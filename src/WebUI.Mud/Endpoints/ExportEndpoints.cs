@@ -72,7 +72,8 @@ internal static class ExportEndpoints
         catch (ExportFailure failure)
         {
             loggers.CreateLogger(typeof(ExportEndpoints)).LogInformation("Strava connection not completed: {Code}", failure.Code);
-            return Results.LocalRedirect(WithResult(null, failure.Code ?? "service_failed"));
+            // WithResult keeps only a local path, whatever the Export API sent.
+            return Results.LocalRedirect(WithResult(failure.ReturnPath, failure.Code ?? "service_failed"));
         }
     }
 

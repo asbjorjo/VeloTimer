@@ -1737,6 +1737,15 @@
   <data name="ExportResultFailed" xml:space="preserve">
     <value>Fikk ikke kontakt med Strava. Prøv igjen senere.</value>
   </data>
+  <data name="ExportConnectToSend" xml:space="preserve">
+    <value>Koble til Strava for å sende</value>
+  </data>
+  <data name="ExportReconnectToSend" xml:space="preserve">
+    <value>Koble til Strava på nytt for å sende</value>
+  </data>
+  <data name="ExportConnectToSendHint" xml:space="preserve">
+    <value>Koble til Strava-kontoen din for å sende økter dit. Du kommer tilbake hit etterpå.</value>
+  </data>
   <data name="ExportSendStrava" xml:space="preserve">
     <value>Send til Strava</value>
   </data>

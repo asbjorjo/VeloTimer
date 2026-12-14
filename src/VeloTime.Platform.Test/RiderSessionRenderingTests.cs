@@ -99,8 +99,17 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("data-testid=\"export-send\"", connected);
         Assert.DoesNotContain("export-send-again", connected);
 
+        Assert.DoesNotContain("export-connect-to-send", connected);
+
+        // Without a working connection the rider is offered to connect (and come back) instead.
+        var notConnected = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.NotConnected));
+        Assert.DoesNotContain("export-send", notConnected);
+        Assert.Contains("data-testid=\"export-connect-to-send\"", notConnected);
+        Assert.Contains("Connect Strava to send", notConnected);
+
         var reconnect = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.ReconnectNeeded));
         Assert.DoesNotContain("export-send", reconnect);
+        Assert.Contains("Reconnect Strava to send", reconnect);
         var sentReconnect = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.ReconnectNeeded, job: ExportJobStatus.Done));
         Assert.DoesNotContain("export-send", sentReconnect);
 
@@ -122,6 +131,7 @@ public sealed class RiderSessionRenderingTests
     {
         var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));
         Assert.DoesNotContain("Send to Strava", html);
+        Assert.DoesNotContain("export-connect-to-send", html);
         Assert.DoesNotContain("On Strava", html);
     }
 

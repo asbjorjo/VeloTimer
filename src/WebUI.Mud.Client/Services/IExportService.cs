@@ -28,10 +28,12 @@ public sealed record SendSessionRequest(string Provider, string Name, string? De
 
 /// <summary>An export call failed; <see cref="Code"/> is the Export API's problem code (for example
 /// <c>not_connected</c>, <c>already_exported</c>, <c>scope_missing</c>) when it gave one.</summary>
-public sealed class ExportFailure(System.Net.HttpStatusCode status, string? code, string message)
+public sealed class ExportFailure(System.Net.HttpStatusCode status, string? code, string message, string? returnPath = null)
     : HttpRequestException(message, null, status)
 {
     public string? Code { get; } = code;
+    /// <summary>For a connect that failed after its state was verified: the page the rider started from.</summary>
+    public string? ReturnPath { get; } = returnPath;
 }
 
 /// <summary>Routes shared by the BFF and the browser client.</summary>

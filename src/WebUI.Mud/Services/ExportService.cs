@@ -79,7 +79,7 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         }
         catch (ApiException exception)
         {
-            string? code = null;
+            string? code = null, returnPath = null;
             var message = "The request could not be completed.";
             try
             {
@@ -87,11 +87,12 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
                 if (problem.RootElement.ValueKind == JsonValueKind.Object)
                 {
                     if (problem.RootElement.TryGetProperty("code", out var value) && value.ValueKind == JsonValueKind.String) code = value.GetString();
+                    if (problem.RootElement.TryGetProperty("returnPath", out var path) && path.ValueKind == JsonValueKind.String) returnPath = path.GetString();
                     if (problem.RootElement.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String) message = detail.GetString() ?? message;
                 }
             }
             catch (JsonException) { }
-            throw new ExportFailure((HttpStatusCode)exception.StatusCode, code, message);
+            throw new ExportFailure((HttpStatusCode)exception.StatusCode, code, message, returnPath);
         }
     }
 }

@@ -1737,6 +1737,15 @@
   <data name="ExportResultFailed" xml:space="preserve">
     <value>Strava could not be reached. Try again later.</value>
   </data>
+  <data name="ExportConnectToSend" xml:space="preserve">
+    <value>Connect Strava to send</value>
+  </data>
+  <data name="ExportReconnectToSend" xml:space="preserve">
+    <value>Reconnect Strava to send</value>
+  </data>
+  <data name="ExportConnectToSendHint" xml:space="preserve">
+    <value>Connect your Strava account to send sessions there. You come back here afterwards.</value>
+  </data>
   <data name="ExportSendStrava" xml:space="preserve">
     <value>Send to Strava</value>
   </data>

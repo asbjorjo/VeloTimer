@@ -27,6 +27,11 @@
           "audience": "riders",
           "en": "Deleted a session's activity on Strava? Press Send again on the session to send it once more.",
           "nb": "Slettet du en økts aktivitet på Strava? Trykk Send på nytt på økten for å sende den igjen."
+        },
+        {
+          "audience": "riders",
+          "en": "Not connected to Strava yet? Sessions now offer Connect Strava to send, and bring you straight back to the session.",
+          "nb": "Ikke koblet til Strava ennå? Øktene har nå Koble til Strava for å sende, og tar deg rett tilbake til økten."
         }
       ]
     },

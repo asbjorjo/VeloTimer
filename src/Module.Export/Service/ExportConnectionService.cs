@@ -19,9 +19,11 @@ public enum ExportConnectionError
     ServiceFailed,
 }
 
-public sealed class ExportConnectionException(ExportConnectionError error, string message) : Exception(message)
+public sealed class ExportConnectionException(ExportConnectionError error, string message, string? returnPath = null) : Exception(message)
 {
     public ExportConnectionError Error { get; } = error;
+    /// <summary>The page to return to, once the state proved it is this rider's own connect.</summary>
+    public string? ReturnPath { get; } = returnPath;
 }
 
 /// <summary>
@@ -82,9 +84,9 @@ public sealed class ExportConnectionService(
             throw new ExportConnectionException(ExportConnectionError.InvalidState, "The connection link belongs to another account.");
         var returnPath = parts[2];
         if (!string.IsNullOrEmpty(request.Error) || string.IsNullOrWhiteSpace(request.Code))
-            throw new ExportConnectionException(ExportConnectionError.Declined, "Strava access was not granted.");
+            throw new ExportConnectionException(ExportConnectionError.Declined, "Strava access was not granted.", returnPath);
         if (!StravaScopes.AllowsUpload(request.Scope))
-            throw new ExportConnectionException(ExportConnectionError.ScopeMissing, "Allow VeloTime to upload activities to connect Strava.");
+            throw new ExportConnectionException(ExportConnectionError.ScopeMissing, "Allow VeloTime to upload activities to connect Strava.", returnPath);
 
         StravaTokens granted;
         try
@@ -94,7 +96,7 @@ public sealed class ExportConnectionService(
         catch (StravaException exception)
         {
             logger.LogWarning("Strava code exchange failed with {Status}.", (int)exception.Status);
-            throw new ExportConnectionException(ExportConnectionError.ServiceFailed, "Strava did not accept the connection. Try again.");
+            throw new ExportConnectionException(ExportConnectionError.ServiceFailed, "Strava did not accept the connection. Try again.", returnPath);
         }
 
         var now = time.GetUtcNow().UtcDateTime;

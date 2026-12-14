@@ -85,7 +85,7 @@ public static class ExportEndpoints
         catch (ExportConnectionException exception)
         {
             return Problem(exception.Error == ExportConnectionError.ServiceFailed ? StatusCodes.Status502BadGateway : StatusCodes.Status400BadRequest,
-                Code(exception.Error), exception.Message);
+                Code(exception.Error), exception.Message, exception.ReturnPath);
         }
     }
 
@@ -149,6 +149,11 @@ public static class ExportEndpoints
         _ => "service_failed",
     };
 
-    private static ProblemHttpResult Problem(int status, string code, string detail) =>
-        TypedResults.Problem(statusCode: status, detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
+    private static ProblemHttpResult Problem(int status, string code, string detail, string? returnPath = null)
+    {
+        var extensions = new Dictionary<string, object?> { ["code"] = code };
+        // Only after the state proved the connect is this rider's own, so the page they started from is not guessed.
+        if (returnPath is not null) extensions["returnPath"] = returnPath;
+        return TypedResults.Problem(statusCode: status, detail: detail, extensions: extensions);
+    }
 }
