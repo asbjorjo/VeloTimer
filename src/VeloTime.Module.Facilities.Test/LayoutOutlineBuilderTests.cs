@@ -110,6 +110,33 @@ public class LayoutOutlineBuilderTests
     }
 
     [Fact]
+    public void LapFrom_TurnsASingleRecordedLoopRound()
+    {
+        // A recording of one loop that returns to where it began.
+        var loop = LayoutOutlineBuilder.Oval(10.75, 59.91, 0, 25, 250, 0);
+        var recording = loop.Append(loop[0]).ToList();
+        var halfway = recording[recording.Count / 2];
+
+        var lap = LayoutOutlineBuilder.LapFrom(recording, halfway, 250, closed: true);
+
+        Assert.Equal(250, LayoutOutlineBuilder.PlanarLength(lap, false), 0);
+        Assert.True(LayoutGeometry.Distance(lap[0], halfway) < 0.5);
+    }
+
+    [Fact]
+    public void LapFrom_CutsALapOutOfALongerRecording()
+    {
+        var loop = LayoutOutlineBuilder.Oval(10.75, 59.91, 0, 25, 250, 0);
+        var recording = loop.Concat(loop).Concat(loop).ToList();
+        var pick = loop[loop.Count / 4];
+
+        var lap = LayoutOutlineBuilder.LapFrom(recording, pick, 250, closed: true);
+
+        Assert.Equal(250, LayoutOutlineBuilder.PlanarLength(lap, false), 0);
+        Assert.True(LayoutGeometry.Distance(lap[0], pick) < 0.5);
+    }
+
+    [Fact]
     public void TrimToLength_CutsAnOpenTrack()
     {
         IReadOnlyList<double[]> line = [[10.0, 60.0], [10.002, 60.0], [10.004, 60.0]];

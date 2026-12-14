@@ -271,9 +271,8 @@
         }
         if (_mode == ImportMode && _imported is { Count: >= 2 } track)
         {
-            // Cut one lap out of the recording, starting at the picked lap line.
-            var rest = LayoutOutlineBuilder.StartAt(track, false, LayoutOutlineBuilder.Project(track, false, point));
-            var lap = LapLength > 0 ? LayoutOutlineBuilder.TrimToLength(rest, LapLength) : rest;
+            // One lap of the recording, starting at the picked lap line (a single recorded loop is turned round).
+            var lap = LayoutOutlineBuilder.LapFrom(track, point, LapLength, Closed);
             _outline = LayoutOutlineBuilder.Simplify(lap, Closed).ToList();
             _fitVersion++;
             Changed();
@@ -322,6 +321,8 @@
         if (file is null) return;
         _importError = null;
         if (file.Size > OutlineImport.MaximumBytes) { _importError = L["OutlineImportTooLarge"]; return; }
+        // Busy while the file is read, so no edit, mode change or save can land in between.
+        _busy = true;
         try
         {
             using var reader = new StreamReader(file.OpenReadStream(OutlineImport.MaximumBytes, _lifetime.Token));
@@ -337,6 +338,7 @@
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (IOException) { _importError = L["OutlineImportUnreadable"]; }
+        finally { _busy = false; }
     }
 
     private (Severity Severity, string Text)? Check

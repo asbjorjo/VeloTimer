@@ -119,6 +119,25 @@ public static class LayoutOutlineBuilder
         return result;
     }
 
+    /// <summary>
+    /// One lap of a recording, starting where it passes closest to <paramref name="point"/> (the picked lap line). A
+    /// recording of a single loop of a closed layout (under one and a half laps) is turned round to start there; a longer
+    /// one is cut from there onwards. The result is an open line of at most <paramref name="lapLength"/> metres.
+    /// </summary>
+    public static IReadOnlyList<double[]> LapFrom(IReadOnlyList<double[]> recording, double[] point, double lapLength, bool closed)
+    {
+        if (recording.Count < 2) return recording.ToList();
+        var length = PlanarLength(recording, false);
+        IReadOnlyList<double[]> rest;
+        if (closed && lapLength > 0 && length < 1.5 * lapLength)
+        {
+            var loop = StartAt(recording, true, Project(recording, true, point));
+            rest = loop.Append(loop[0]).ToList();
+        }
+        else rest = StartAt(recording, false, Project(recording, false, point));
+        return lapLength > 0 ? TrimToLength(rest, lapLength) : rest;
+    }
+
     /// <summary>The first <paramref name="length"/> drawn metres of an open outline, ending on an interpolated point.</summary>
     public static IReadOnlyList<double[]> TrimToLength(IReadOnlyList<double[]> outline, double length)
     {
