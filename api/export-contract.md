@@ -61,8 +61,8 @@ default 10 minutes; the latest due time wins). The auto-export worker claims due
 - never exported, auto-export on and connected, started after `AutoExportFrom`, at least one valid entry, samples
   not truncated: queue one `automatic` job (the FIT file and a title and description written by Export from the
   stored text settings);
-- exported before with another sample hash: set `out_of_date_at`, and for a `done` job with changed text set
-  `update_due_at`; the same hash again clears the flag.
+- exported before with another fingerprint (sport, sample times, distances, lap length, layout and course points; `v2` prefix, older samples-only hashes still compare): set `out_of_date_at`, and for a `done` job with changed text set
+  `update_due_at`; the same fingerprint again clears the flag and restores the title and description. The watch keeps the owner from the latest event, so a late event never points it back at a previous owner.
 
 A refused grant on a connection with auto-export on stores a reconnect notice id; the worker sends it as a warning
 notice to the rider (`PUT /api/system/notifications/{id}`, 14 days), retrying 8 times.

@@ -573,7 +573,7 @@ public sealed class StatisticsRecomputeService(
             : await batteryWarnings.DetectAsync(transponderId, sessions.Zip(sessionFacts), now, cancellationToken);
         await storage.SaveChangesAsync(cancellationToken);
         // In the recompute transaction: a rolled back step sends nothing (docs/session-export-plan.md, phase 3).
-        if (events is not null) await events.EnqueueAsync(RidingSessionChanges.Select(sessionPlan, now), cancellationToken);
+        if (events is not null) await events.EnqueueAsync(RidingSessionChanges.Select(sessionPlan, now, sessions, samplePlan), cancellationToken);
         storage.ChangeTracker.Clear();
 
         var changed = sessionPlan.Changed + samplePlan.Changed + entryPlan.Changed;

@@ -123,7 +123,7 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
             var stored = await db.Jobs.SingleAsync();
             Assert.Equal("Track session at Sola Arena", stored.Name);
             Assert.StartsWith("Distance: 1,000 m\n", stored.Description);
-            Assert.Equal(ExportContentHash.Of(data.Samples), stored.ContentHash);
+            Assert.Equal(ExportContentHash.Of(data.Detail.Session, data.Samples), stored.ContentHash);
             Assert.Empty(db.SessionWatches);
         }
 
@@ -285,5 +285,62 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
 
         Assert.False(await factory.RunAutoExportAsync());
         Assert.Empty(factory.Notices.Sent);
+    }
+
+    [PostgresFact]
+    public async Task A_late_event_for_the_previous_owner_does_not_take_the_watch_back()
+    {
+        var newOwner = Guid.Parse("2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091");
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18);
+        var older = Changed(data) with { OccurredAtUtc = factory.Time.Now };
+        var newer = Changed(data, RidingSessionChange.OwnerChanged) with { RiderId = newOwner, OccurredAtUtc = factory.Time.Now.AddMinutes(1) };
+
+        await factory.HandleAsync(newer with { RiderId = RiderId }); // relevant: the old owner's watch exists after this
+        await using (var db = factory.Db())
+            await db.Database.ExecuteSqlRawAsync("UPDATE export.session_watch SET user_id = {0}", newOwner);
+        await factory.HandleAsync(older);
+
+        await using var check = factory.Db();
+        var watch = await check.SessionWatches.SingleAsync();
+        Assert.Equal(newOwner, watch.UserId);
+        Assert.Equal(newer.OccurredAtUtc.UtcDateTime, watch.OwnerAt);
+    }
+
+    [PostgresFact]
+    public async Task A_session_that_comes_back_to_what_was_sent_gets_its_title_back()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18, 17);
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+        string original;
+        await using (var db = factory.Db()) original = (await db.Jobs.SingleAsync()).Description!;
+
+        // Recomputed to something else, then back.
+        var changed = data with { Samples = new RiderSessionSamplesDTO(
+            [.. data.Samples.Samples.Take(2), data.Samples.Samples[2] with { DistanceMetres = 260 }], false) };
+        foreach (var (version, reply) in new[] { (changed, """{"id":3030}"""), (data, """{"id":3030}""") })
+        {
+            factory.Sessions.Sessions[SessionId] = version;
+            factory.Time.Advance(TimeSpan.FromHours(1));
+            await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+            Assert.True(await factory.RunAutoExportAsync());
+            factory.Strava.Reply(HttpStatusCode.OK, reply);
+            Assert.True(await factory.RunWorkerAsync());
+        }
+
+        await using var check = factory.Db();
+        var job = await check.Jobs.SingleAsync();
+        Assert.Null(job.OutOfDateAt);
+        Assert.Equal(original, job.Description);
+        Assert.Equal(2, factory.Strava.Requests.Count(r => r.Method == HttpMethod.Put));
     }
 }

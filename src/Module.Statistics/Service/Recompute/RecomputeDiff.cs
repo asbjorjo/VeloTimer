@@ -45,6 +45,9 @@ public static class RecomputeDiff
         /// <summary>The stored rows that changed, as they were before the change. Only <see cref="Sessions"/> fills it.</summary>
         public IReadOnlyList<(T Before, T After)> Changes { get; init; } = [];
 
+        /// <summary>The sessions whose rows were inserted, deleted or changed. Only <see cref="Samples"/> fills it.</summary>
+        public IReadOnlySet<Guid> TouchedSessions { get; init; } = new HashSet<Guid>();
+
         public int Changed => Inserts.Count + Deletes.Count + Updated;
     }
 
@@ -55,13 +58,20 @@ public static class RecomputeDiff
         var inserts = new List<Sample>();
         var updated = 0;
         var seen = new HashSet<Guid>();
+        var touched = new HashSet<Guid>();
         foreach (var sample in derived)
         {
             if (!seen.Add(sample.Id)) continue;
-            if (!byId.TryGetValue(sample.Id, out var current)) { inserts.Add(sample); continue; }
-            if (Copy(sample, current)) updated++;
+            if (!byId.TryGetValue(sample.Id, out var current)) { inserts.Add(sample); touched.Add(sample.SessionId); continue; }
+            var before = current.SessionId;
+            if (!Copy(sample, current)) continue;
+            updated++;
+            touched.Add(before);
+            touched.Add(current.SessionId);
         }
-        return new(inserts, byId.Values.Where(s => !seen.Contains(s.Id)).ToList(), updated);
+        var deletes = byId.Values.Where(s => !seen.Contains(s.Id)).ToList();
+        foreach (var sample in deletes) touched.Add(sample.SessionId);
+        return new(inserts, deletes, updated) { TouchedSessions = touched };
     }
 
     /// <summary>Copies changed values onto tracked stored entries; new entries are inserted, missing ones deleted.</summary>

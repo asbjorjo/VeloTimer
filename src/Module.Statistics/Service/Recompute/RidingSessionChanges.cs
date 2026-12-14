@@ -11,7 +11,13 @@ namespace VeloTime.Module.Statistics.Service.Recompute;
 /// </summary>
 public static class RidingSessionChanges
 {
-    public static IReadOnlyList<RidingSessionChangedV1> Select(RecomputeDiff.Plan<RidingSession> plan, DateTime now)
+    /// <param name="plan">The session diff.</param>
+    /// <param name="sessions">The derived sessions of the recompute.</param>
+    /// <param name="samples">The sample diff: a closed session whose samples changed while its summary stayed the same
+    /// (distances shifting between segments) is announced too, since an exported file would no longer match.</param>
+    /// <param name="now">The recompute time.</param>
+    public static IReadOnlyList<RidingSessionChangedV1> Select(RecomputeDiff.Plan<RidingSession> plan, DateTime now,
+        IEnumerable<RidingSession>? sessions = null, RecomputeDiff.Plan<Sample>? samples = null)
     {
         var events = new List<RidingSessionChangedV1>();
         foreach (var session in plan.Inserts)
@@ -21,6 +27,14 @@ public static class RidingSessionChanges
             if (after.StatsProfileUserId is not { } owner) continue;
             if (before.StatsProfileUserId != owner) events.Add(Event(after, owner, RidingSessionChange.OwnerChanged, now));
             else if (ClosesAt(before) <= now) events.Add(Event(after, owner, RidingSessionChange.Updated, now));
+        }
+        if (sessions is not null && samples is { TouchedSessions.Count: > 0 })
+        {
+            var handled = plan.Inserts.Select(s => s.Id).Concat(plan.Changes.Select(c => c.After.Id)).ToHashSet();
+            foreach (var session in sessions)
+                if (session.StatsProfileUserId is { } owner && samples.TouchedSessions.Contains(session.Id)
+                    && handled.Add(session.Id) && ClosesAt(session) <= now)
+                    events.Add(Event(session, owner, RidingSessionChange.Updated, now));
         }
         return events;
     }

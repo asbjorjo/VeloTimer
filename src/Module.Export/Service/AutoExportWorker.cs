@@ -114,27 +114,28 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
             .ToListAsync(cancellationToken);
         if (earlier.Any(j => j.Status is ExportJobStatus.Queued or ExportJobStatus.Processing)) return now + BusyDelay;
 
-        var hash = ExportContentHash.Of(data.Samples);
+        var hash = ExportContentHash.Of(session, data.Samples);
         var sent = earlier.Where(j => j.Status is ExportJobStatus.Done or ExportJobStatus.Duplicate).ToList();
         if (sent.Count > 0)
         {
             foreach (var job in sent)
             {
-                if (job.ContentHash == hash)
+                if (ExportContentHash.Matches(job.ContentHash, session, data.Samples))
                 {
-                    // A later recompute brought the session back to what was sent.
+                    // Unchanged: leave the rider's own title alone.
                     if (job.OutOfDateAt is null) continue;
+                    // A later recompute brought the session back to what was sent: the text follows it back below.
                     job.OutOfDateAt = null;
                     job.UpdatedAt = now;
-                    continue;
                 }
-                if (job.OutOfDateAt is null)
+                else if (job.OutOfDateAt is null)
                 {
                     job.OutOfDateAt = now;
                     job.UpdatedAt = now;
                     logger.LogInformation("Export {JobId} of session {SessionId} is out of date after a recompute", job.Id, watch.SessionId);
                 }
-                // Strava keeps the uploaded data; only the title and description can follow the recompute.
+                // Strava keeps the uploaded data; only the title and description can follow the recompute (or come back
+                // with the session).
                 if (job.Status != ExportJobStatus.Done || string.IsNullOrEmpty(job.RemoteActivityId)
                     || connection is not { Status: ExportConnectionStatus.Connected, Text: { } text }) continue;
                 var texts = ExportActivityText.Build(session, data.Samples, data.FacilityName, text);

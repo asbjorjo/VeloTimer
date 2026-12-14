@@ -9,6 +9,9 @@ public class ExportSessionWatch
 {
     public Guid SessionId { get; init; }
     public Guid UserId { get; set; }
+    /// <summary>When Statistics announced <see cref="UserId"/> as the owner (the event's time). An older event never
+    /// replaces a newer owner, since events can arrive out of order.</summary>
+    public DateTime OwnerAt { get; set; }
     /// <summary>When to look: the session's close time plus a settle delay. Only moves later.</summary>
     public DateTime DueAt { get; set; }
     /// <summary>Failed tries to read the session; the watch is dropped after <see cref="Service.AutoExportWorker.MaximumAttempts"/>.</summary>

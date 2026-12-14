@@ -75,4 +75,26 @@ public sealed class RidingSessionChangesTests
         derived.PassingCount = stored.PassingCount;
         return derived;
     }
+
+    private static Sample Sample(Guid sessionId, Guid id, double distance) => new()
+    {
+        Id = id, SessionId = sessionId, TimeStart = Now.AddHours(-3), TimeEnd = Now.AddHours(-3).AddSeconds(20),
+        Duration = TimeSpan.FromSeconds(20), Distance = distance, Speed = distance / 20,
+    };
+
+    [Fact]
+    public void AClosedSessionWhoseSamplesAloneChangedIsAnnounced()
+    {
+        var closed = Session(Now.AddHours(-2));
+        var open = Session(Now.AddMinutes(-5));
+        var sessionPlan = RecomputeDiff.Sessions([closed, open], [closed, open]);
+        var (a, b, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var samples = RecomputeDiff.Samples([Sample(closed.Id, a, 250), Sample(closed.Id, b, 250), Sample(open.Id, c, 250)],
+            [Sample(closed.Id, a, 200), Sample(closed.Id, b, 300), Sample(open.Id, c, 200)]);
+
+        var updated = Assert.Single(RidingSessionChanges.Select(sessionPlan, Now, [closed, open], samples));
+        Assert.Equal((RidingSessionChange.Updated, closed.Id), (updated.Change, updated.SessionId));
+        Assert.Empty(RidingSessionChanges.Select(sessionPlan, Now, [closed, open],
+            RecomputeDiff.Samples([Sample(closed.Id, a, 250)], [Sample(closed.Id, a, 250)])));
+    }
 }

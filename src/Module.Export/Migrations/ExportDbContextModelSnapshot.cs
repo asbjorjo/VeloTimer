@@ -328,6 +328,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("last_error");
 
+                    b.Property<DateTime>("OwnerAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owner_at");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");

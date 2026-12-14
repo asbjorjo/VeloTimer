@@ -44,15 +44,13 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);
         var description = request.Description is null ? null : Clip(request.Description, ExportLimits.MaximumDescriptionLength);
         return await Call(() => export.QueueOwnSessionExportAsync(sessionId,
-            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ContentHash(samples), activity.HasPositions, request.Again,
+            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ExportContentHash.Of(session.Session, samples), activity.HasPositions, request.Again,
                 ExportTextOptions.IsValid(request.Text) ? request.Text : null), cancellationToken));
     }
 
     public Task<IReadOnlyList<ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
         Call(async () => (IReadOnlyList<ExportJobDTO>)(await export.ListOwnSessionExportsAsync(sessionId, cancellationToken)).ToList());
 
-    /// <summary>A hash of the samples the file was built from, so a later recompute can tell the export is out of date.</summary>
-    internal static string ContentHash(VeloTime.Module.Statistics.Interface.Data.RiderSessionSamplesDTO samples) => ExportContentHash.Of(samples);
 
     private static string Clip(string value, int length)
     {

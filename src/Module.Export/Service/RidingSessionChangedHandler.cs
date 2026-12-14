@@ -25,11 +25,16 @@ public sealed class RidingSessionChangedHandler(ExportDbContext storage, IOption
         if (!relevant) return;
         var now = time.GetUtcNow().UtcDateTime;
         var due = message.ClosesAtUtc.UtcDateTime + options.Value.SettleDelay;
+        var ownerAt = message.OccurredAtUtc.UtcDateTime;
+        // Events can arrive out of order: the owner from the latest event wins, so a late event for the previous owner
+        // never points the watch back at a rider who no longer owns the session.
         await storage.Database.ExecuteSqlAsync($"""
-            INSERT INTO export.session_watch (session_id, user_id, due_at, attempts, created_at, updated_at)
-            VALUES ({message.SessionId}, {message.RiderId}, {due}, 0, {now}, {now})
+            INSERT INTO export.session_watch (session_id, user_id, owner_at, due_at, attempts, created_at, updated_at)
+            VALUES ({message.SessionId}, {message.RiderId}, {ownerAt}, {due}, 0, {now}, {now})
             ON CONFLICT (session_id) DO UPDATE SET
-                user_id = EXCLUDED.user_id,
+                user_id = CASE WHEN EXCLUDED.owner_at >= export.session_watch.owner_at
+                    THEN EXCLUDED.user_id ELSE export.session_watch.user_id END,
+                owner_at = GREATEST(export.session_watch.owner_at, EXCLUDED.owner_at),
                 due_at = GREATEST(export.session_watch.due_at, EXCLUDED.due_at),
                 attempts = 0,
                 last_error = NULL,

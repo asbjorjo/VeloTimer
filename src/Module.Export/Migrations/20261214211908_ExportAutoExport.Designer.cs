@@ -12,7 +12,7 @@ using VeloTime.Module.Export.Storage;
 namespace VeloTime.Module.Export.Migrations
 {
     [DbContext(typeof(ExportDbContext))]
-    [Migration("20261214203308_ExportAutoExport")]
+    [Migration("20261214211908_ExportAutoExport")]
     partial class ExportAutoExport
     {
         /// <inheritdoc />
@@ -330,6 +330,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("last_error");
+
+                    b.Property<DateTime>("OwnerAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owner_at");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
