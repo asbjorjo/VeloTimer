@@ -201,6 +201,39 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task A_sent_session_can_be_sent_again_on_purpose_and_the_earlier_export_counts_as_deleted()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export());
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+
+        // No delete event arrived: a plain send is still refused, sending again on purpose is not.
+        using (var plain = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export()))
+            Assert.Equal(HttpStatusCode.Conflict, plain.StatusCode);
+        using (var again = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export() with { Again = true }))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+            Assert.Equal(ExportJobStatus.Queued, (await again.Content.ReadFromJsonAsync<ExportJobDTO>(Json))!.Status);
+        }
+        // A waiting export is never replaced.
+        using (var twice = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export() with { Again = true }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, twice.StatusCode);
+            Assert.Contains("already_exported", await twice.Content.ReadAsStringAsync());
+        }
+
+        // The activity was still there: Strava reports the duplicate and the session links to it again.
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":8,"id_str":"8","activity_id":null,"error":"session.fit duplicate of activity 3030","status":"There was an error processing your activity."}""");
+        Assert.True(await factory.RunWorkerAsync());
+        var jobs = (await client.GetFromJsonAsync<List<ExportJobDTO>>($"/api/export/me/sessions/{SessionId}/exports", Json))!;
+        Assert.Equal([ExportJobStatus.Duplicate, ExportJobStatus.Deleted], jobs.Select(j => j.Status));
+        Assert.Equal("https://www.strava.com/activities/3030", jobs[0].RemoteUrl);
+        Assert.Null(jobs[1].RemoteUrl);
+    }
+
+    [PostgresFact]
     public async Task A_refused_grant_marks_the_connection_for_reconnecting_and_blocks_new_exports()
     {
         using var client = factory.Rider(RiderId);

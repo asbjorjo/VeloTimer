@@ -22,8 +22,9 @@ public interface IExportService
 }
 
 /// <summary>What the session page sends: the service and the activity's title and description in the rider's
-/// language and units. The BFF builds the file from the session itself.</summary>
-public sealed record SendSessionRequest(string Provider, string Name, string? Description);
+/// language and units. The BFF builds the file from the session itself. <see cref="Again"/> sends a session that was
+/// already sent, after the rider deleted the activity on the service.</summary>
+public sealed record SendSessionRequest(string Provider, string Name, string? Description, bool Again = false);
 
 /// <summary>An export call failed; <see cref="Code"/> is the Export API's problem code (for example
 /// <c>not_connected</c>, <c>already_exported</c>, <c>scope_missing</c>) when it gave one.</summary>

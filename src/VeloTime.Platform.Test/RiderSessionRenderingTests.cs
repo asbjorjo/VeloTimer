@@ -97,14 +97,24 @@ public sealed class RiderSessionRenderingTests
         var connected = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected));
         Assert.Contains("Send to Strava", connected);
         Assert.Contains("data-testid=\"export-send\"", connected);
+        Assert.DoesNotContain("export-send-again", connected);
 
         var reconnect = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.ReconnectNeeded));
         Assert.DoesNotContain("export-send", reconnect);
+        var sentReconnect = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.ReconnectNeeded, job: ExportJobStatus.Done));
+        Assert.DoesNotContain("export-send", sentReconnect);
 
+        // A sent session offers only "Send again", for an activity deleted on Strava without a delete event.
         var sent = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected, job: ExportJobStatus.Done));
         Assert.Contains("On Strava", sent);
         Assert.Contains("href=\"https://www.strava.com/activities/77\"", sent);
-        Assert.DoesNotContain("export-send", sent);
+        Assert.DoesNotContain("data-testid=\"export-send\"", sent);
+        Assert.Contains("data-testid=\"export-send-again\"", sent);
+        Assert.Contains("Send again", sent);
+
+        var deleted = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected, job: ExportJobStatus.Deleted));
+        Assert.Contains("data-testid=\"export-send\"", deleted);
+        Assert.DoesNotContain("export-send-again", deleted);
     }
 
     [Fact]

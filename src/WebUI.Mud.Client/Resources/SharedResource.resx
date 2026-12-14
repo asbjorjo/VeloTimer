@@ -1776,6 +1776,18 @@
   <data name="ExportJobDeleted" xml:space="preserve">
     <value>Deleted on Strava</value>
   </data>
+  <data name="ExportSendAgain" xml:space="preserve">
+    <value>Send again</value>
+  </data>
+  <data name="ExportSendAgainHint" xml:space="preserve">
+    <value>Deleted the activity on Strava? Send the session again.</value>
+  </data>
+  <data name="ExportSendAgainQuestion" xml:space="preserve">
+    <value>Send to Strava again?</value>
+  </data>
+  <data name="ExportSendAgainConfirm" xml:space="preserve">
+    <value>Only do this if you deleted the activity on Strava. If it is still there, Strava usually reports it as a duplicate, but you could end up with two copies.</value>
+  </data>
   <data name="ExportAlreadyExported" xml:space="preserve">
     <value>This session is already on Strava.</value>
   </data>

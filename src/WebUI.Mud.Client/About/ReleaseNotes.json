@@ -12,6 +12,11 @@
           "audience": "admins",
           "en": "Place a track layout on a map from its edit page: build an oval from its size and direction, click the line point by point, or import a GPX or GeoJSON recording. Facilities also get a map pin under Location.",
           "nb": "Plasser et baneoppsett på kartet fra redigeringssiden: lag en oval ut fra størrelse og retning, klikk linjen punkt for punkt, eller importer et GPX- eller GeoJSON-opptak. Anlegg får også en kartnål under Plassering."
+        },
+        {
+          "audience": "riders",
+          "en": "Deleted a session's activity on Strava? Press Send again on the session to send it once more.",
+          "nb": "Slettet du en økts aktivitet på Strava? Trykk Send på nytt på økten for å sende den igjen."
         }
       ]
     },
