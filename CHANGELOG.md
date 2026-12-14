@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.1"></a>
+## [2.9.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.1) (2026-12-14)
+
+### Bug Fixes
+
+* **webui:** connect Blazor circuits over WebSockets without negotiation ([f8e07b9](https://www.github.com/asbjorjo/VeloTimer/commit/f8e07b909e0f2f3ad0aed77eabcaf7a218a9883e))
+* **webui:** connect Blazor circuits over WebSockets without negotiation ([#458](https://www.github.com/asbjorjo/VeloTimer/issues/458)) ([68d9005](https://www.github.com/asbjorjo/VeloTimer/commit/68d9005ec2303620e9fb6d0a9151c645cac6ee32))
+
 <a name="2.9.0"></a>
 ## [2.9.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0) (2026-12-14)
 
