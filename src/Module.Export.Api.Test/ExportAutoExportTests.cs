@@ -283,7 +283,7 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         factory.Strava.Reply(HttpStatusCode.Unauthorized, """{"message":"Authorization Error"}""");
         Assert.True(await factory.RunWorkerAsync());
 
-        Assert.False(await factory.RunAutoExportAsync());
+        while (await factory.RunAutoExportAsync()) { } // the manual send's own watch
         Assert.Empty(factory.Notices.Sent);
     }
 
@@ -342,5 +342,59 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         Assert.Null(job.OutOfDateAt);
         Assert.Equal(original, job.Description);
         Assert.Equal(2, factory.Strava.Requests.Count(r => r.Method == HttpMethod.Put));
+    }
+
+    private async Task<ExportSessionData> SendByHandAsync(HttpClient client, ExportSessionData data)
+    {
+        using var queued = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports",
+            new QueueSessionExportRequest(ExportProviders.Strava, "fit", [0x0E, 0x10], "Track session", "By hand",
+                ExportContentHash.Of(data.Detail.Session, data.Samples)));
+        Assert.Equal(HttpStatusCode.Accepted, queued.StatusCode);
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+        return data;
+    }
+
+    [PostgresFact]
+    public async Task A_session_sent_by_hand_while_open_is_checked_once_it_closes()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        var partial = await SendByHandAsync(client, Session(TimeSpan.FromMinutes(-10), 18, 18));
+
+        // The rider kept riding after sending: no event, but the send left a watch.
+        var final = Session(TimeSpan.FromMinutes(-10), 18, 18, 18, 18);
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.False(Assert.Single(await ExportsAsync(client)).OutOfDate);
+        factory.Time.Now = final.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+
+        var job = Assert.Single(await ExportsAsync(client));
+        Assert.True(job.OutOfDate);
+        Assert.False(job.Automatic);
+        Assert.NotEqual(ExportContentHash.Of(partial.Detail.Session, partial.Samples), ExportContentHash.Of(final.Detail.Session, final.Samples));
+    }
+
+    [PostgresFact]
+    public async Task Exports_of_a_session_merged_away_or_left_without_samples_are_out_of_date()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        var data = await SendByHandAsync(client, Session(TimeSpan.FromHours(-3), 18, 18));
+        while (await factory.RunAutoExportAsync()) { }
+
+        // A recompute left the session without samples it can use.
+        factory.Sessions.Sessions[SessionId] = data with { Samples = new RiderSessionSamplesDTO([], false) };
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        factory.Time.Advance(TimeSpan.FromHours(2));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.True(Assert.Single(await ExportsAsync(client)).OutOfDate);
+
+        // Merged into another session: gone, flagged without a read.
+        await using (var db = factory.Db())
+            await db.Jobs.ExecuteUpdateAsync(set => set.SetProperty(j => j.OutOfDateAt, (DateTime?)null));
+        factory.Sessions.Sessions.Clear();
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Removed));
+        Assert.True(Assert.Single(await ExportsAsync(client)).OutOfDate);
     }
 }

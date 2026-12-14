@@ -37,4 +37,7 @@ public enum RidingSessionChange
     Updated,
     /// <summary>The session got a new owner.</summary>
     OwnerChanged,
+    /// <summary>The session is gone (merged into another by a late passing, or no passings left); <c>RiderId</c> is the
+    /// owner it had. Reading it returns 404.</summary>
+    Removed,
 }

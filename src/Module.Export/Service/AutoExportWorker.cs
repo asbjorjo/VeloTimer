@@ -104,8 +104,8 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
         // Still open (it grew since the event): look again once it closes.
         var closes = (session.ClosesAt ?? session.TimeEnd + TimeSpan.FromHours(1)).UtcDateTime + options.Value.SettleDelay;
         if (closes > now) return closes;
-        // A cut-off file would not match the session's totals.
-        if (data.Samples.Truncated || data.Samples.Samples.Count == 0) return null;
+        // Too many samples to read them all: neither a file nor a fingerprint would match the session.
+        if (data.Samples.Truncated) return null;
 
         var provider = ExportProviders.Strava;
         var connection = await storage.Connections.AsNoTracking()
@@ -148,7 +148,8 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
         }
 
         // Sent automatically only once: a failed or deleted export is the rider's to send again.
-        if (earlier.Count > 0 || connection is not { AutoExport: true, Status: ExportConnectionStatus.Connected, Text: { } settings }
+        if (earlier.Count > 0 || data.Samples.Samples.Count == 0
+            || connection is not { AutoExport: true, Status: ExportConnectionStatus.Connected, Text: { } settings }
             || connection.AutoExportFrom is not { } from || session.TimeStart.UtcDateTime < from || session.ValidEntryCount == 0)
             return null;
 

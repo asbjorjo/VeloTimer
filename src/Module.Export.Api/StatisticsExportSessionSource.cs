@@ -24,8 +24,9 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
             detail = Map(await statistics.GetRidingSessionForExportAsync(riderId, sessionId, cancellationToken));
             samples = Map(await statistics.ListRidingSessionSamplesForExportAsync(riderId, sessionId, cancellationToken));
         }
-        // Gone (merged into another session, or no longer the rider's) or at a facility the rider can't see.
-        catch (Statistics.Client.ApiException exception) when (exception.StatusCode is (int)HttpStatusCode.NotFound or (int)HttpStatusCode.PaymentRequired)
+        // Gone (merged into another session, or no longer the rider's). A 402 (facility hidden) can also be a passing
+        // Facilities outage, so it throws and the worker tries again with backoff before giving up.
+        catch (Statistics.Client.ApiException exception) when (exception.StatusCode is (int)HttpStatusCode.NotFound)
         {
             return null;
         }

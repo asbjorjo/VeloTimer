@@ -142,7 +142,8 @@ platform admin's own token gets 403. The facility gate applies as for any non-ad
 The recompute worker enqueues `RidingSessionChangedV1` (`VeloTime.Module.Statistics.Interface.Messages`) through
 `statistics.smb_outbox` in the recompute transaction, on topic `velotime-statistics` (subscription `export`, no
 sessions). Only sessions with an owner: `Created` for a new session, `Updated` when a session changes after it closed
-(`ClosesAtUtc` had passed), `OwnerChanged` when it gets a new owner. A session growing while open sends nothing more,
+(`ClosesAtUtc` had passed) or its samples alone changed, `OwnerChanged` when it gets a new owner, `Removed` (with the
+owner it had) when it is gone, merged into another by a late passing. A session growing while open sends nothing more,
 so a live passing costs no event; consumers read the session again when it closes. Consumers must accept repeats and
 any order.
 

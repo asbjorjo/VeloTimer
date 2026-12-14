@@ -115,9 +115,11 @@ Phase 3 notes:
 - Statistics announces `RidingSessionChangedV1` (topic `velotime-statistics`, subscription `export`) through a new
   Statistics outbox (`statistics` schema) in the same transaction as the recompute chunk that changed the session:
   `Created` when an owned session is first stored, `Updated` when a session that had already closed changes (a
-  recompute), `OwnerChanged` when its rider changes. A session still open grows without events; its close time
+  recompute, including sample-only changes), `OwnerChanged` when its rider changes, `Removed` when it is merged away
+  (exports of it are flagged out of date without a read). A session still open grows without events; its close time
   (`ClosesAt`, last passing plus the sport's session gap, one hour by default) is in the event and on the session DTO.
-- Export keeps a watch row per session (`export.session_watch`) for riders with auto-export on and for sessions sent
+- Export keeps a watch row per session (`export.session_watch`) for riders with auto-export on, for sessions sent by
+  hand (so one sent while still open is checked once it closes), and for sessions sent
   before. The auto-export worker looks at it ten minutes after the session closes (settle delay for late agent
   passings), re-reading the session from Statistics as the service client `velotime.export.api` (realm role
   `export-api`, permission `statistics.sessions.export`, service-only routes under

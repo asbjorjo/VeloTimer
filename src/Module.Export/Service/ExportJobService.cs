@@ -20,7 +20,8 @@ public sealed class QueueExportException(QueueExportError error, string message)
 /// <summary>Queues and lists a rider's session exports. One live export per session and service: a new one is
 /// refused while one is queued, processing or done, and allowed after it failed or the activity was deleted. A done one
 /// gives way when the rider sends again on purpose (<see cref="QueueSessionExportRequest.Again"/>).</summary>
-public sealed class ExportJobService(ExportDbContext storage, ExportConnectionService connections, TimeProvider time)
+public sealed class ExportJobService(ExportDbContext storage, ExportConnectionService connections, TimeProvider time,
+    Microsoft.Extensions.Options.IOptions<AutoExportOptions>? autoExport = null)
 {
     public static readonly IReadOnlyList<string> Formats = ["fit"];
 
@@ -71,6 +72,10 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
         try
         {
             await storage.SaveChangesAsync(cancellationToken);
+            // A session sent by hand may still be open, and growing sends no event: look at it again once it closes, so
+            // the export is checked against the final session (the worker reschedules while it is open).
+            if (autoExport?.Value.Available == true)
+                await RidingSessionChangedHandler.WatchAsync(storage, sessionId, userId, now, now, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException

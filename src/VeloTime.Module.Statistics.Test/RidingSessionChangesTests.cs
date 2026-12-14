@@ -97,4 +97,14 @@ public sealed class RidingSessionChangesTests
         Assert.Empty(RidingSessionChanges.Select(sessionPlan, Now, [closed, open],
             RecomputeDiff.Samples([Sample(closed.Id, a, 250)], [Sample(closed.Id, a, 250)])));
     }
+
+    [Fact]
+    public void AnOwnedSessionThatIsGoneIsAnnouncedAsRemoved()
+    {
+        var merged = Session(Now.AddHours(-2));
+        var unowned = Session(Now.AddHours(-2));
+        unowned.StatsProfileUserId = null;
+        var removed = Assert.Single(RidingSessionChanges.Select(RecomputeDiff.Sessions([merged, unowned], []), Now));
+        Assert.Equal((RidingSessionChange.Removed, merged.Id, Owner), (removed.Change, removed.SessionId, removed.RiderId));
+    }
 }

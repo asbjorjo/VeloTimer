@@ -55,7 +55,9 @@ Only when `ConnectionStrings:MessageBus` (or the Azure identity namespace) is se
 service client `velotime.export.api` (`CLIENT_SECRET`) from Statistics (`/api/statistics/export/riders/...`),
 Facilities (facility name) and Notifications (reconnect notice). An event for a rider with auto-export on, or for a
 session with an earlier export, upserts `export.session_watch` (due = `closesAt` + `Export:AutoExport:SettleDelay`,
-default 10 minutes; the latest due time wins). The auto-export worker claims due watches with `FOR UPDATE SKIP LOCKED`:
+default 10 minutes; the latest due time wins). A manual send also adds a watch, due at once (the worker waits for the
+session to close), and a `Removed` event flags the session's sent exports out of date without a read. A 402 from
+Statistics retries like other read failures (it can mean Facilities was briefly unreachable); 404 drops the watch. The auto-export worker claims due watches with `FOR UPDATE SKIP LOCKED`:
 
 - still open: look again when it closes;
 - never exported, auto-export on and connected, started after `AutoExportFrom`, at least one valid entry, samples

@@ -22,6 +22,9 @@ public static class RidingSessionChanges
         var events = new List<RidingSessionChangedV1>();
         foreach (var session in plan.Inserts)
             if (session.StatsProfileUserId is { } owner) events.Add(Event(session, owner, RidingSessionChange.Created, now));
+        // A session merged into another (or emptied) keeps no ID to read: exports of it are out of date as they stand.
+        foreach (var session in plan.Deletes)
+            if (session.StatsProfileUserId is { } owner) events.Add(Event(session, owner, RidingSessionChange.Removed, now));
         foreach (var (before, after) in plan.Changes)
         {
             if (after.StatsProfileUserId is not { } owner) continue;

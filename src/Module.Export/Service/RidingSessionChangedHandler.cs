@@ -17,20 +17,34 @@ public sealed class RidingSessionChangedHandler(ExportDbContext storage, IOption
 {
     public async Task OnHandle(RidingSessionChangedV1 message, CancellationToken cancellationToken)
     {
+        if (message.Change == RidingSessionChange.Removed)
+        {
+            // Nothing left to read: what was sent no longer matches any session (docs/session-export-plan.md, phase 3).
+            var at = time.GetUtcNow().UtcDateTime;
+            await storage.Jobs.Where(j => j.SessionId == message.SessionId && j.UserId == message.RiderId && j.OutOfDateAt == null
+                    && (j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate))
+                .ExecuteUpdateAsync(set => set.SetProperty(j => j.OutOfDateAt, at).SetProperty(j => j.UpdatedAt, at), cancellationToken);
+            return;
+        }
         var relevant = await storage.Connections.AnyAsync(c => c.UserId == message.RiderId && c.AutoExport
                 && c.Status == ExportConnectionStatus.Connected, cancellationToken)
             || await storage.Jobs.AnyAsync(j => j.SessionId == message.SessionId && j.UserId == message.RiderId
                 && (j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate
                     || j.Status == ExportJobStatus.Queued || j.Status == ExportJobStatus.Processing), cancellationToken);
         if (!relevant) return;
-        var now = time.GetUtcNow().UtcDateTime;
-        var due = message.ClosesAtUtc.UtcDateTime + options.Value.SettleDelay;
-        var ownerAt = message.OccurredAtUtc.UtcDateTime;
+        await WatchAsync(storage, message.SessionId, message.RiderId, message.OccurredAtUtc.UtcDateTime,
+            message.ClosesAtUtc.UtcDateTime + options.Value.SettleDelay, time.GetUtcNow().UtcDateTime, cancellationToken);
+    }
+
+    /// <summary>Upserts the session's watch: the latest due time and the owner from the latest event win.</summary>
+    internal static async Task WatchAsync(ExportDbContext storage, Guid sessionId, Guid riderId, DateTime ownerAt, DateTime due,
+        DateTime now, CancellationToken cancellationToken)
+    {
         // Events can arrive out of order: the owner from the latest event wins, so a late event for the previous owner
         // never points the watch back at a rider who no longer owns the session.
         await storage.Database.ExecuteSqlAsync($"""
             INSERT INTO export.session_watch (session_id, user_id, owner_at, due_at, attempts, created_at, updated_at)
-            VALUES ({message.SessionId}, {message.RiderId}, {ownerAt}, {due}, 0, {now}, {now})
+            VALUES ({sessionId}, {riderId}, {ownerAt}, {due}, 0, {now}, {now})
             ON CONFLICT (session_id) DO UPDATE SET
                 user_id = CASE WHEN EXCLUDED.owner_at >= export.session_watch.owner_at
                     THEN EXCLUDED.user_id ELSE export.session_watch.user_id END,
