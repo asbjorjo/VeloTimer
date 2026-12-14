@@ -23,7 +23,7 @@ public sealed class TransponderOwnerRealmTests
     }
 
     [Fact]
-    public async Task Realm_HasNoPerModuleHumanAdminRolesAndUsersMigrationHasNoRealmComposites()
+    public async Task Realm_HasNoPerModuleHumanAdminRoles()
     {
         // Human permissions are Access grants (docs/access-control-plan.md); only velotime-admin stays as break-glass.
         using var realm = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "velotime-realm.json")));
@@ -32,8 +32,6 @@ public sealed class TransponderOwnerRealmTests
         foreach (var removed in new[] { "facilities-admin", "timing-admin", "statistics-admin", "displays-admin" })
             Assert.DoesNotContain(removed, names);
         Assert.Contains("velotime-admin", names);
-        var migration = roles.Single(role => role.GetProperty("name").GetString() == "velotime-users-migration");
-        Assert.False(migration.GetProperty("composites").TryGetProperty("realm", out _));
         var assigned = realm.RootElement.GetProperty("users").EnumerateArray()
             .SelectMany(user => user.TryGetProperty("realmRoles", out var userRoles) ? userRoles.EnumerateArray().Select(role => role.GetString()) : [])
             .Where(role => role != "default-roles-velotime");

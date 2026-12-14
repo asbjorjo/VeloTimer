@@ -1,6 +1,6 @@
 # Agent onboarding runbook
 
-How to connect a timing agent (an X2 or P3 decoder PC, or an in-cluster agent) to VeloTime, re-install one, and cut one
+How to connect a timing agent (an X2 or P3 decoder PC) to VeloTime, re-install one, and cut one
 off. The design is in [agent-onboarding-plan.md](agent-onboarding-plan.md); the API details are in the README under
 [agent enrollment and tokens](../README.md#agent-enrollment-and-tokens).
 
@@ -15,8 +15,7 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
    Pick the timing system and, if known, the facility. The installation starts as **Waiting for enrollment**.
 2. **Issue a code.** Open the installation → **Agent access** → **New enrollment code**. The code
    (`VT1.<API address>.<secret>`, for example `VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2`) carries
-   the address of the environment it was issued in; it is shown once and works once, for 48 hours. Tick **In-cluster
-   agent** first for an agent that runs in the VeloTime cluster.
+   the address of the environment it was issued in; it is shown once and works once, for 48 hours.
 3. **Set the agent's settings.** Give the installation its expected **Agent type** on the installation form (until the
    agent reports, its type's settings come from another agent of the type), then fill in the **Configuration** tab.
    This can also wait until the agent has started: it enrolls and then waits for a saved version.
@@ -61,14 +60,6 @@ Regenerate the keys of the `agent-token-send` and `agent-token-listen` shared ac
 update the vault secrets `velotime-agent-token-send` and `velotime-agent-token-listen` (Terraform writes them; run the
 Terraform apply) and restart the Timing API. New connections fail at once, open ones within the hour. Agents fetch new
 tokens on their own once the Timing API has the new keys; their secrets stay valid.
-
-## In-cluster agents
-
-The legacy migration agent (`velotimer-v1`) enrolls like any other, with an **In-cluster agent** code (it carries
-`http://module-timing-api/`); the code goes in the vault secret `velotime-agent-legacy-enrollment-code`. The chart sets
-the agent ID (and, for now, `apiUrl`, which carries an agent enrolled with a bare code over); the v1 database, track
-and cut-over are on its Configuration tab. Its identity lives in its agent
-schema in `velotimedb`, so restarts need no new code; dropping that schema does.
 
 ## Agents enrolled before codes carried the address
 

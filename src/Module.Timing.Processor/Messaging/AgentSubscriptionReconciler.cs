@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using VeloTime.Agent.Interface;
+using VeloTime.Module.Common.Azure;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Storage;
 
@@ -230,18 +231,20 @@ public static class AgentSubscriptionRegistration
     public const string ConnectionStringName = "MessageBusManagement";
 
     /// <summary>
-    /// Runs the reconciler when a Manage-rights connection (<c>ConnectionStrings:MessageBusManagement</c>) is configured
-    /// and <c>Timing:AgentSubscriptions:Enabled</c> is not false. Without one, agents keep provisioning their own
-    /// subscriptions (static mode, local development).
+    /// Runs the reconciler when a Manage-rights connection is configured and <c>Timing:AgentSubscriptions:Enabled</c> is
+    /// not false: the processor's Azure identity (which then needs Azure Service Bus Data Owner) or
+    /// <c>ConnectionStrings:MessageBusManagement</c>. Without either, agents keep provisioning their own subscriptions
+    /// (static mode, local development).
     /// </summary>
     public static IHostApplicationBuilder AddAgentSubscriptionReconciler(this IHostApplicationBuilder builder)
     {
         var options = builder.Configuration.GetSection(AgentSubscriptionOptions.Section).Get<AgentSubscriptionOptions>() ?? new();
-        var connectionString = builder.Configuration.GetConnectionString(ConnectionStringName);
-        if (!options.Enabled || string.IsNullOrWhiteSpace(connectionString)) return builder;
+        if (!options.Enabled) return builder;
+        var connection = MessageBusConnection.From(builder.Configuration, ConnectionStringName);
+        if (!connection.IsConfigured) return builder;
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton<IAgentSubscriptionAdministration>(
-            new ServiceBusAgentSubscriptionAdministration(new ServiceBusAdministrationClient(connectionString)));
+            new ServiceBusAgentSubscriptionAdministration(connection.CreateAdministrationClient()));
         builder.Services.AddHostedService<AgentSubscriptionReconciler>();
         return builder;
     }

@@ -27,7 +27,6 @@ public sealed class AgentEnrollmentPanelTests
         Assert.Contains("data-testid=\"agent-issue-code\"", html);
         Assert.Contains("data-testid=\"agent-revoke\"", html);
         Assert.DoesNotContain("data-testid=\"agent-reactivate\"", html);
-        Assert.Contains("data-testid=\"agent-code-in-cluster\"", html);
     }
 
     [Fact]
@@ -61,7 +60,6 @@ public sealed class AgentEnrollmentPanelTests
         Assert.Contains("data-testid=\"agent-token-fetched\"", html);
         Assert.DoesNotContain("data-testid=\"agent-issue-code\"", html);
         Assert.DoesNotContain("data-testid=\"agent-code-pending\"", html);
-        Assert.DoesNotContain("data-testid=\"agent-code-in-cluster\"", html);
     }
 
     private static InstallationDTO Installation(string status, DateTime? codeExpires) => new()

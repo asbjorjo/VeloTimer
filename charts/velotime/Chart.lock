@@ -20,6 +20,9 @@ dependencies:
 - name: module-access-api
   repository: file://charts/module-access-api
   version: 0.1.0
+- name: module-export-api
+  repository: file://charts/module-export-api
+  version: 0.1.0
 - name: module-statistics-processor
   repository: file://charts/module-statistics-processor
   version: 0.2.0
@@ -35,5 +38,5 @@ dependencies:
 - name: velotime-library
   repository: file://../velotime-library
   version: 0.2.3
-digest: sha256:c2634fd4ee5e1e5420dfd41b4539fe4ab0aa7a573f5b27ef0ac78aa756c43ff7
+digest: sha256:d2d1085d5ae31c36eb07c0951826f3a058765eaec62052c7c4b011cac0aa2b5e
 generated: "2026-12-11T18:55:48.821174609Z"

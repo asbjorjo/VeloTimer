@@ -18,4 +18,8 @@ public class FacilityDTO
     /// <summary>The sport the facility runs now; time no sport assignment covers counts as track cycling.</summary>
     public SportType CurrentSport { get; set; } = SportProfiles.DefaultSport;
     public ICollection<Guid> Layouts { get; set; } = new List<Guid>();
+    /// <summary>The facility's map pin (WGS84 degrees); null when no location is set.</summary>
+    public double? Latitude { get; set; }
+    /// <summary>The facility's map pin (WGS84 degrees); null when no location is set.</summary>
+    public double? Longitude { get; set; }
 }

@@ -21,6 +21,105 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.13"></a>
+## [2.9.0-alpha.13](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.13) (2026-12-14)
+
+### Bug Fixes
+
+* **webui:** skip user token lookup for anonymous backend calls ([#455](https://www.github.com/asbjorjo/VeloTimer/issues/455)) ([db50ae7](https://www.github.com/asbjorjo/VeloTimer/commit/db50ae726aedafaf300013ed3d68dfdcf02c4eea))
+
+<a name="2.9.0-alpha.12"></a>
+## [2.9.0-alpha.12](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.12) (2026-12-14)
+
+### Features
+
+* **export:** offer to connect Strava on the session page ([#454](https://www.github.com/asbjorjo/VeloTimer/issues/454)) ([de989b1](https://www.github.com/asbjorjo/VeloTimer/commit/de989b16624f3036870c46e55f76ae1e0866a309))
+
+<a name="2.9.0-alpha.11"></a>
+## [2.9.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.11) (2026-12-14)
+
+### Features
+
+* **export:** place exported sessions on the layout's map outline ([#451](https://www.github.com/asbjorjo/VeloTimer/issues/451)) ([9689238](https://www.github.com/asbjorjo/VeloTimer/commit/96892386ec7c00d785cf3fe9797e2d14a605a6a8))
+* **webui:** show facilities and their tracks on a public map ([#453](https://www.github.com/asbjorjo/VeloTimer/issues/453)) ([9da2bfa](https://www.github.com/asbjorjo/VeloTimer/commit/9da2bfae09542dda408628ec63985d4de1eef4e5))
+
+<a name="2.9.0-alpha.10"></a>
+## [2.9.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.10) (2026-12-14)
+
+### Features
+
+* **export:** let riders send a session to Strava again ([#452](https://www.github.com/asbjorjo/VeloTimer/issues/452)) ([a3ca6b0](https://www.github.com/asbjorjo/VeloTimer/commit/a3ca6b0aa5202499918262ef1d1af83a7446ef63))
+
+<a name="2.9.0-alpha.9"></a>
+## [2.9.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.9) (2026-12-14)
+
+### Features
+
+* **webui:** place track layouts and facilities on a map in admin ([#450](https://www.github.com/asbjorjo/VeloTimer/issues/450)) ([dfdd77c](https://www.github.com/asbjorjo/VeloTimer/commit/dfdd77c0cb3e2119129393537858d425e64315b0))
+
+<a name="2.9.0-alpha.8"></a>
+## [2.9.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.8) (2026-12-14)
+
+### Features
+
+* **facilities:** store layout outlines and facility pins with PostGIS ([#449](https://www.github.com/asbjorjo/VeloTimer/issues/449)) ([df08f09](https://www.github.com/asbjorjo/VeloTimer/commit/df08f098dde8d9c0f2460b218bf5724753a22125))
+
+<a name="2.9.0-alpha.7"></a>
+## [2.9.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.7) (2026-12-13)
+
+### Features
+
+* **export:** create the Strava push subscription in the owning environment ([#447](https://www.github.com/asbjorjo/VeloTimer/issues/447)) ([2753aef](https://www.github.com/asbjorjo/VeloTimer/commit/2753aeff39cb3e38ff1429c3df358bea2a55f8a2))
+
+<a name="2.9.0-alpha.6"></a>
+## [2.9.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.6) (2026-12-13)
+
+### Features
+
+* **platform:** send riding sessions to Strava ([#243](https://www.github.com/asbjorjo/VeloTimer/issues/243)) ([964077e](https://www.github.com/asbjorjo/VeloTimer/commit/964077ed002783cad39d748539ce56d173eb25a0))
+
+<a name="2.9.0-alpha.5"></a>
+## [2.9.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.5) (2026-12-13)
+
+### Features
+
+* **platform:** let one Keycloak client serve a pod's Azure and API tokens ([#446](https://www.github.com/asbjorjo/VeloTimer/issues/446)) ([131c734](https://www.github.com/asbjorjo/VeloTimer/commit/131c734106f92250b52ef3fec12569372985e6bc))
+
+<a name="2.9.0-alpha.4"></a>
+## [2.9.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.4) (2026-12-13)
+
+### Features
+
+* **platform:** Keycloak service clients authenticate with the pod's service account token ([#445](https://www.github.com/asbjorjo/VeloTimer/issues/445)) ([6071ac5](https://www.github.com/asbjorjo/VeloTimer/commit/6071ac5b86a07e904563746df535323afbca34de))
+
+<a name="2.9.0-alpha.3"></a>
+## [2.9.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.3) (2026-12-13)
+
+### Features
+
+* **messaging:** Azure identity for Timing, Facilities API and the topology job ([#444](https://www.github.com/asbjorjo/VeloTimer/issues/444)) ([67f7f2f](https://www.github.com/asbjorjo/VeloTimer/commit/67f7f2f3e56f0a642dbef0d8e18940ca3d37dc03))
+
+<a name="2.9.0-alpha.2"></a>
+## [2.9.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.2) (2026-12-13)
+
+### Features
+
+* **messaging:** reach Service Bus with a Keycloak-brokered Azure identity ([#443](https://www.github.com/asbjorjo/VeloTimer/issues/443)) ([9852697](https://www.github.com/asbjorjo/VeloTimer/commit/98526978f4886b167910e91e65904372ed9030a0))
+
+<a name="2.9.0-alpha.1"></a>
+## [2.9.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.1) (2026-12-13)
+
+### Features
+
+* **agent:** support lists of records in agent settings ([#441](https://www.github.com/asbjorjo/VeloTimer/issues/441)) ([ca3f7e9](https://www.github.com/asbjorjo/VeloTimer/commit/ca3f7e9d2837942fe1712a0dc9d32ad284940a72))
+
+<a name="2.9.0-alpha.0"></a>
+## [2.9.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.0) (2026-12-13)
+
+### Features
+
+* **agent:** remove the legacy v1 migration agent ([#442](https://www.github.com/asbjorjo/VeloTimer/issues/442)) ([599a224](https://www.github.com/asbjorjo/VeloTimer/commit/599a22481f211c4253af5bb73323e01872855823))
+
 <a name="2.8.0"></a>
 ## [2.8.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.8.0) (2026-12-12)
 

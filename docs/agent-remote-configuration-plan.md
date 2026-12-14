@@ -1,6 +1,9 @@
 # Plan: remote configuration for timing agents
 
 Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-decisions-owner-2026-12-12)); all four phases built.
+The legacy agent (`velotimer-v1`) and the "In-cluster agent" codes (`Agents:InternalApiUrl`, `?inCluster=true`) it
+needed were removed on 2026-12-13 ([legacy-statistics-migration-plan.md](legacy-statistics-migration-plan.md) is
+superseded); the notes below about them are history.
 
 ### Phase 4 as built
 
@@ -43,7 +46,7 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   library's `agent` section last and collapsed ("Advanced") unless it has errors; groups as subheadings. Text, number
   (whole numbers kept as integers, `,` read as decimal point), On/Off/Agent default select for booleans, select for
   `enum` (numeric choices saved as numbers), UTC date-time text with the local time in the hint, `hh:mm:ss` durations
-  saved in .NET constant format, URIs, lists one item per line. Empty means "leave it out", so the agent uses its
+  saved in .NET constant format, URIs, lists one item per line, lists of records as one card per record. Empty means "leave it out", so the agent uses its
   default. A setting whose text is not edited is sent back exactly as saved (explicit nulls, empty values, padding,
   fractional seconds, list items with line breaks); edited text, URIs and choices are kept as typed, other kinds are
   trimmed. Choices keep their JSON type (numbers, booleans). Unsaved edits are guarded like other Admin forms. Hints show the description, default, limits, Required, restart and local-override notes. Secrets show
@@ -100,6 +103,33 @@ Status: approved by the owner 2026-12-12 (see [confirmed decisions](#confirmed-d
   option at its code default (the configuration binder ignores null), so "off" values use 0 where the setting allows.
 - **Lists**: list settings must default to empty in code. A remote list replaces the local one key by key, so a
   local list longer than the remote one is rejected with a message that names the local entries to remove.
+
+### Lists of records (issue #440)
+
+- **Dialect**: an array's `items` may be an object schema (`type` `object`, `properties`, `required`,
+  `additionalProperties: false`). Item settings are scalars only (no nested groups or lists) and follow the scalar
+  rules (types, `enum`, formats, ranges, lengths, `pattern`). Nullable items (`["object", "null"]`) are refused.
+- **Secret and restart**: lists of records cannot hold secrets. Only string settings can be secret, so a list marked
+  `x-velotime-secret` is refused like any other list, and so is an item setting marked secret (secrets are stored per
+  setting path, and a record's path moves when records are reordered). Keep secrets in a separate string setting.
+  Restart applies only to the whole list: an item setting marked `x-velotime-restart` is refused; mark the list
+  `[RestartRequired]` when changing any record needs a restart. Either mistake fails `AddAgentSettings<T>` at agent
+  start-up, as for any schema outside the dialect.
+- **Schema export**: `AgentSettingsSchema.For` finishes the item class like a group (defaults from a new item instance,
+  `required` from `[Required]`, data annotations mapped). `List<T>`, `T[]` and other `IEnumerable<T>` of a settings
+  class count as lists of records. Item schemas are exported afresh per list, so a reused item type is not a `$ref`.
+- **Timing**: values are checked record by record; errors name the record, `section.list[1].port: at least 1.` An
+  empty record (`{}`) is refused, since configuration has no keys to deliver it with; the agent refuses one too.
+- **Delivery**: record `n` binds as `Section:List:n:Key`. Settings a record leaves out are not written (a remote `null`
+  would reset the binder's new item to the type's default), so the item class's own defaults apply. A local setting at
+  `Section:List:n:Key` that the remote record does not set would merge into it, so such a version is rejected with
+  `section.list[n].key: also set in the agent's local files; ...`; a longer local list is rejected as for other lists.
+  The library validates each record's data annotations as `section.list[n]`.
+- **Admin**: one card per record with its settings (same editors as fields, empty = item default), Add entry, move
+  up/down and remove. A record setting whose text is unchanged is sent back as saved (explicit nulls, empty strings);
+  item settings the agent no longer reports are dropped on save. Removing every record leaves the setting out.
+  Timing's record errors show as "Row n, Setting: message" on the list. The saved-version table and the history diff
+  show each record setting as `section.list[n].key`.
 - **Live capability changes**: the AgentStore replay capability re-reports itself when `replay` settings change.
 - **Note**: the first configuration of a waiting agent restarts it when it sets a restart setting, which every
   Dummy and Legacy setting is. Restart settings overridden by a local source do not trigger a restart.
@@ -269,7 +299,8 @@ mapped onto it) and binds the section with `ValidateDataAnnotations()`. The sche
 subset so Admin can render every field:
 
 - types `string`, `integer`, `number`, `boolean`, and arrays of those; `enum`; nested objects one level deep
-  (rendered as a group);
+  (rendered as a group); arrays of objects ("lists of records", issue #440), whose items hold only scalar settings
+  (rendered as one card per record);
 - `format`: `date-time` (UTC), `time-span` (.NET constant format, `[d.]hh:mm:ss[.fffffff]`, for `TimeSpan` values),
   `uri`, `hostname`;
 - `minimum`/`maximum`, `minLength`/`maxLength`, `pattern`, `required`, `default`, `title`, `description`;

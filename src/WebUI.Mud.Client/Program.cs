@@ -32,9 +32,12 @@ builder.Services.AddScoped(_ =>
 	}) { BaseAddress = baseAddress };
 });
 builder.Services.AddScoped<IFacilityService, FacilityHttpService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Maps.IMapBasemapService, VeloTime.WebUI.Mud.Client.Maps.MapBasemapHttpService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, VeloTime.WebUI.Mud.Client.Maps.FacilityMapHttpService>();
 builder.Services.AddScoped<ITimingService, TimingHttpService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsHttpService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionHttpService>();
+builder.Services.AddScoped<IExportService, ExportHttpService>();
 builder.Services.AddScoped<IRiderOverviewService, RiderOverviewHttpService>();
 builder.Services.AddScoped<IRankingProfileService, RankingProfileHttpService>();
 builder.Services.AddScoped<IRiderLiveService, RiderLiveHttpService>();

@@ -365,7 +365,7 @@ internal static class RiderSessionEndpoints
         if (truncated) samples.RemoveAt(MaxSamples);
         return TypedResults.Ok(new RiderSessionSamplesDTO(samples
             .Select(s => new RiderSessionSampleDTO(Utc(s.TimeStart), Utc(s.TimeEnd), s.Duration, s.Distance, s.Speed,
-                s.ClosedLoopDistanceMetres)).ToList(), truncated));
+                s.ClosedLoopDistanceMetres, s.CourseLayoutId, s.CoursePointStartId, s.CoursePointEndId)).ToList(), truncated));
     }
 
     private sealed record PreviousBest(Guid SessionId, DateTime TimeStart, TimeSpan Duration);

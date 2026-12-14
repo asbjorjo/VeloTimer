@@ -33,6 +33,10 @@ from replay.autoscaling.database.connectionSecret (default: the processor's Secr
 {{- $scaled := eq (toString (dig "enabled" false $scaling)) "true" }}
 {{- $_ := set $values "externallyScaled" $scaled }}
 {{- with $replay.resources }}{{- $_ := set $values "resources" . }}{{- end }}
+{{- if include "velotime.azureIdentity.enabled" $root }}
+{{- /* One Keycloak client per ServiceAccount: the lane runs as its processor's. */ -}}
+{{- $_ := set $values "azureIdentity" (merge (dict "serviceAccountName" (include "velotime.azureIdentity.serviceAccountName" $root)) ($values.azureIdentity | default dict)) }}
+{{- end }}
 {{- $ctx := dict "Values" $values "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template }}
 {{ include "velotime.deployment" $ctx }}
 ---

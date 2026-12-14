@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-VeloTimer is a competitive cycling race timing system built as .NET 10 microservices orchestrated with Aspire. It has seven domain services (Timing, Facilities, Statistics, Profiles, Notifications, Displays, Access), shared infrastructure for hardware timing agents, a Blazor web frontend with a backend-for-frontend, and event-driven processors.
+VeloTimer is a competitive cycling race timing system built as .NET 10 microservices orchestrated with Aspire. It has eight domain services (Timing, Facilities, Statistics, Profiles, Notifications, Displays, Access, Export), shared infrastructure for hardware timing agents, a Blazor web frontend with a backend-for-frontend, and event-driven processors.
 
 **Key Technologies:**
 
@@ -40,7 +40,7 @@ These files change together; keep them in one commit.
 ### Local validation
 
 - **PostgreSQL and Redis integration tests** skip unless their connection variables are set. Run them as the CI `integration` job does with [run-tests-locally](.claude/skills/run-tests-locally/SKILL.md) (`.claude/skills/run-tests-locally/scripts/test-with-postgres.sh`), which starts disposable PostgreSQL 18 and Valkey containers and sets every variable plus `VELOTIME_TEST_REQUIRE_INTEGRATION=true`. New integration variables are read through `src/TestSupport/IntegrationEnvironment.cs` and added to the integration job in [ci.yml](.github/workflows/ci.yml) and to that script. A skipped test is not a pass.
-- **Charts** (the CI `charts` job runs these on every pull request): `helm dependency update` for each chart and subchart, `helm lint` and `helm template` for `velotime-library`, `velotime-migration`, and `velotime`, then `python3 -m unittest discover -s charts/tests -v`. See the `charts` job in [ci.yml](.github/workflows/ci.yml).
+- **Charts** (the CI `charts` job runs these on every pull request): `helm dependency update` for each chart and subchart, `helm lint` and `helm template` for `velotime-library` and `velotime`, then `python3 -m unittest discover -s charts/tests -v`. See the `charts` job in [ci.yml](.github/workflows/ci.yml).
 - **Workflows and YAML**: `actionlint` and `yamllint` are installed in the devcontainer.
 - **UI**: `playwright-cli` is installed in the devcontainer for browser checks against a running AppHost.
 
@@ -83,13 +83,13 @@ The shared architecture and conventions in this file remain the source of truth.
 - Reuse the session's assigned worktree for sequential specialist handoffs. Parallel editing specialists must use separate worktrees and branches; the Coordinator integrates their commits explicitly. Read-only reviews do not require a new worktree.
 - Preserve existing worktrees and uncommitted changes belonging to users or other sessions. Do not switch their branches, stage their files, or remove their worktrees.
 - Make atomic commits as work progresses, after each focused, self-contained change passes its relevant checks; do not defer all commits until the end. Stage only the files or hunks belonging to that change, and never commit unrelated work or known-broken intermediate states.
-- Use Conventional Commit messages in the format `<type>(<scope>): <imperative summary>`, for example `fix(timing): validate passing timestamps`. Always include a scope: a domain (`timing`, `facilities`, `statistics`, `profiles`, `notifications`, `displays`, `access`), an area (`webui`, `agent`, `messaging`, `cache`, `users-migration`, `platform`, `charts`, `ci`, `devcontainer`, `agents`), or `deps`. `release` is reserved for the publish workflow. Versionize builds the changelog from these messages.
+- Use Conventional Commit messages in the format `<type>(<scope>): <imperative summary>`, for example `fix(timing): validate passing timestamps`. Always include a scope: a domain (`timing`, `facilities`, `statistics`, `profiles`, `notifications`, `displays`, `access`, `export`), an area (`webui`, `agent`, `messaging`, `cache`, `platform`, `charts`, `ci`, `devcontainer`, `agents`), or `deps`. `release` is reserved for the publish workflow. Versionize builds the changelog from these messages.
 
 ## Architecture
 
 ### Microservices Structure
 
-The system is organized as **independent domain services with vertical slices**. Timing, Facilities, Statistics, Profiles, Notifications, Displays, and Access each follow the layout below; Profiles, Notifications, Displays, and Access have no Processor.
+The system is organized as **independent domain services with vertical slices**. Timing, Facilities, Statistics, Profiles, Notifications, Displays, Access, and Export each follow the layout below; Profiles, Notifications, Displays, Access, and Export have no Processor (Export's upload worker runs inside its API).
 
 ```text
 src/
@@ -106,16 +106,13 @@ src/
 ├── ServiceDefaults/             # Shared: Aspire defaults (health checks, OTEL, discovery, resilience)
 ├── MessageBus.Topology/         # Job: reconciles Azure Service Bus topics/subscriptions from topology.json
 ├── Bootstrap/                   # Utility: seed data and initialization
-├── Users.Migration/             # Runner: one-off import of legacy VeloTimer riders into Keycloak, Timing, and Statistics
 ├── WebUI.Mud/                   # Service: Blazor Server host and backend-for-frontend (BFF) endpoints
 ├── WebUI.Mud.Client/            # Components: Blazor pages, components, and localization resources
 └── AppHost/                     # Orchestration: Aspire AppHost defining all resources
 
 agent/                           # Agent release train (agent/README.md); moves to its own repository later
 ├── src/Agent/                   # Library: shared infrastructure for concrete agent implementations (external)
-├── src/Agent.Dummy/             # Dev tool: local agent simulator for development/testing only
-├── src/Agent.Legacy/            # Migration: replays VeloTimer v1 passings as installation velotimer-v1 (docs/legacy-statistics-migration-plan.md)
-└── deploy/agent-legacy/         # Docker Compose for the legacy agent outside the cluster
+└── src/Agent.Dummy/             # Dev tool: local agent simulator for development/testing only
 ```
 
 ### Service Composition Pattern
@@ -181,7 +178,7 @@ Each **domain service** consists of:
 
 - **Provider**: PostgreSQL with EF Core, snake_case naming convention
 - **Connection**: every module uses the `"velotimedb"` connection, registered with `builder.AddModuleStorage<TContext>(connectionName: "velotimedb")`
-- **Schemas**: each module owns a default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `access`, `agent`); EF history is kept in `ef.__ef_migrations_history`
+- **Schemas**: each module owns a default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `access`, `export`, `agent`); EF history is kept in `ef.__ef_migrations_history`
 - **Migrations path**: `src/Module.{Domain}/Migrations/`. The `src/Module.{Domain}.Migration/` projects only run them.
 - Migration runners apply pending migrations at startup through `MigrateAsync()`; see [MigrationWorker.cs](src/Module.Common/MigrationWorker.cs).
 - **Releases overlap**: the previous release keeps serving against new migrations and topology during a rollout. Expand in one release and contract in the next: drop or rename a column or table, make a column `NOT NULL`, or remove a topology rule only once the release before stopped using it. The `release-compat` check flags these; tick **Contract step** or **Maintenance release** in the PR description. See [the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology) and [maintenance releases](README.md#maintenance-releases).
@@ -200,8 +197,6 @@ Each **domain service** consists of:
 **`src/Agent.Interface/`** defines the shared contracts (events/commands) used by both agents and the processors that consume them (e.g., `PassingObservedV1`, `InstallationLayoutEvent`).
 
 **`agent/src/Agent.Dummy/`** is a local in-solution agent simulator used for development and testing only.
-
-**`agent/src/Agent.Legacy/`** is the one-off VeloTimer v1 migration agent: an `IPassingReplaySource` over the v1 database, deployed opt-in by the `velotime-migration` chart. See [docs/legacy-statistics-migration-plan.md](docs/legacy-statistics-migration-plan.md).
 
 **Building a concrete agent (outside this solution):**
 

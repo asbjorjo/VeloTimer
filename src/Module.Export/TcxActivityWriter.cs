@@ -6,7 +6,8 @@ namespace VeloTime.Module.Export;
 
 /// <summary>
 /// Writes an <see cref="ExportActivity"/> as a Garmin Training Center (TCX v2) activity: sport from <see cref="ExportSport"/> (Biking, Running or Other), one Lap per
-/// lap with its trackpoints (time, cumulative distance, speed in the ActivityExtension), no positions. TCX has no
+/// lap with its trackpoints (time, position when the activity has positions, cumulative distance, speed in the
+/// ActivityExtension). TCX has no
 /// timer pauses; a pause shows as the gap between two laps.
 /// </summary>
 public static class TcxActivityWriter
@@ -53,6 +54,13 @@ public static class TcxActivityWriter
                     var record = records[next];
                     xml.WriteStartElement("Trackpoint", Tcx);
                     xml.WriteElementString("Time", Tcx, Time(record.Time));
+                    if (record.Position is { } position)
+                    {
+                        xml.WriteStartElement("Position", Tcx);
+                        xml.WriteElementString("LatitudeDegrees", Tcx, Degrees(position.Latitude));
+                        xml.WriteElementString("LongitudeDegrees", Tcx, Degrees(position.Longitude));
+                        xml.WriteEndElement();
+                    }
                     xml.WriteElementString("DistanceMeters", Tcx, Number(record.DistanceMetres));
                     if (record.Speed is { } speed && record.Time > lap.Start)
                     {
@@ -85,4 +93,6 @@ public static class TcxActivityWriter
         time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string Degrees(double value) => value.ToString("0.0000000", CultureInfo.InvariantCulture);
 }

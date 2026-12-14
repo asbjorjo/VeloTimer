@@ -8,7 +8,7 @@
     <DockerfileContext>..\..</DockerfileContext>
     <EnableSdkContainerDebugging>True</EnableSdkContainerDebugging>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
-	  <Version>2.8.0</Version>
+	  <Version>2.9.0-alpha.13</Version>
 	  <ContainerRepository>asbjorjo/velotime-webui</ContainerRepository>
 	  <ContainerImageTag>$(Version)</ContainerImageTag>
 	  <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
@@ -36,6 +36,7 @@
     <ProjectReference Include="..\Module.Notifications.Client\VeloTime.Module.Notifications.Client.csproj" />
     <ProjectReference Include="..\Module.Facilities.Interface\VeloTime.Module.Facilities.Interface.csproj" />
     <ProjectReference Include="..\Module.Export\VeloTime.Module.Export.csproj" />
+    <ProjectReference Include="..\Module.Export.Client\VeloTime.Module.Export.Client.csproj" />
     <ProjectReference Include="..\Module.Statistics.Interface\VeloTime.Module.Statistics.Interface.csproj" />
     <ProjectReference Include="..\Module.Timing.Interface\VeloTime.Module.Timing.Interface.csproj" />
     <ProjectReference Include="..\Module.Facilities.Client\VeloTime.Module.Facilities.Client.csproj" />

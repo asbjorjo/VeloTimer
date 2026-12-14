@@ -5,7 +5,7 @@ description: Run VeloTimer .NET tests locally the way CI does, including the Pos
 
 # Run tests locally
 
-Many integration tests **skip** (or return early) when their PostgreSQL or Redis connection variable is missing, so a green run without them proves nothing about database behavior. The CI `integration` job provides `postgres:18-alpine` and `valkey/valkey:8-alpine` services, sets `OIDC_AUDIENCE`, every connection variable and `VELOTIME_TEST_REQUIRE_INTEGRATION=true`, which makes a missing variable fail its tests (see `src/TestSupport/IntegrationEnvironment.cs`). [scripts/test-with-postgres.sh](scripts/test-with-postgres.sh) reproduces that setup.
+Many integration tests **skip** (or return early) when their PostgreSQL or Redis connection variable is missing, so a green run without them proves nothing about database behavior. The CI `integration` job provides `postgis/postgis:18-3.7-alpine` (PostgreSQL 18 with PostGIS, which Facilities needs) and `valkey/valkey:8-alpine` services, sets `OIDC_AUDIENCE`, every connection variable and `VELOTIME_TEST_REQUIRE_INTEGRATION=true`, which makes a missing variable fail its tests (see `src/TestSupport/IntegrationEnvironment.cs`). [scripts/test-with-postgres.sh](scripts/test-with-postgres.sh) reproduces that setup.
 
 ## Usage
 

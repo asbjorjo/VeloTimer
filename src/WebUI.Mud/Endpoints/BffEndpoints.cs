@@ -42,6 +42,13 @@ internal static class BffEndpoints
             {
                 return Results.Json(exception.Preview, statusCode: StatusCodes.Status409Conflict);
             }
+            catch (ExportFailure failure)
+            {
+                // Export problems keep their code so the page can explain them (docs/session-export-plan.md).
+                var status = (int?)failure.StatusCode is 400 or 401 or 403 or 404 or 409 or 422 ? (int)failure.StatusCode! : StatusCodes.Status502BadGateway;
+                return Results.Problem(detail: failure.Message, statusCode: status,
+                    extensions: failure.Code is null ? null : new Dictionary<string, object?> { ["code"] = failure.Code });
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 var status = exception switch
@@ -71,11 +78,18 @@ internal static class BffEndpoints
         api.MapGet("/antiforgery", (HttpContext context, IAntiforgery antiforgery) =>
             TypedResults.Ok(antiforgery.GetAndStoreTokens(context).RequestToken)).AllowAnonymous();
 
+        // The deployment's map backgrounds, for the WebAssembly renderer (its own configuration lacks them).
+        api.MapGet("/maps/basemaps", (IConfiguration configuration) =>
+            TypedResults.Ok(VeloTime.WebUI.Mud.Client.Maps.MapBasemaps.Load(configuration).ToArray())).AllowAnonymous();
+
         api.MapGet("/facilities", async (IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
         // The facilities rider-facing pickers list: Website in effect, or all of them for platform admins.
         api.MapGet("/facilities/visible", async (IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetVisibleFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
+        // The public facility map: visible facilities with their pins and active layout outlines.
+        api.MapGet("/facilities/map", async ([Microsoft.AspNetCore.Mvc.FromServices] VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok((await service.GetFacilityMapAsync(cancellationToken)).ToArray())).AllowAnonymous();
         api.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous();
@@ -105,6 +119,7 @@ internal static class BffEndpoints
 
         api.MapStatisticsEndpoints();
         api.MapRiderSessionEndpoints();
+        api.MapExportEndpoints();
         api.MapStatisticsAdministrationEndpoints();
         api.MapTransponderManagementEndpoints();
         api.MapTransponderStatusEndpoints();

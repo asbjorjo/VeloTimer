@@ -36,6 +36,7 @@ IResourceBuilder<ProjectResource> profilesmigrator;
 IResourceBuilder<ProjectResource> notificationsmigrator;
 IResourceBuilder<ProjectResource> displaysmigrator;
 IResourceBuilder<ProjectResource> accessmigrator;
+IResourceBuilder<ProjectResource> exportmigrator;
 IResourceBuilder<IResourceWithConnectionString> velotimedb;
 
 var k8s = builder.AddKubernetesEnvironment("k8s");
@@ -43,11 +44,8 @@ var k8s = builder.AddKubernetesEnvironment("k8s");
 var servicebusconnection = builder.AddConnectionString("MessageBus");
 var statisticsprocsecret = builder.AddParameter("StatisticsProcessorSecret", secret: true);
 var timingprocsecret = builder.AddParameter("TimingProcessorSecret", secret: true);
-var usermigrationsecret = builder.AddParameter("UserMigrationSecret", secret: true);
 var userdirectorysecret = builder.AddParameter("UserDirectorySecret", secret: true);
 
-var velotimerdb = builder.AddConnectionString("VeloTimerDb");
-var velotimeridentitydb = builder.AddConnectionString("VeloTimerIdentityDb");
 //var keycloakconnection = builder.AddConnectionString("keycloak", "https+http://keycloak/realms/velotime");
 
 var keycloakadminuser = builder.AddParameter("KeycloakAdminUser");
@@ -57,11 +55,12 @@ var keycloak = builder.AddKeycloak("keycloak", 8888, keycloakadminuser, keycloak
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
     .WithEnvironment("STATISTICS_PROCESSOR_SECRET", statisticsprocsecret)
     .WithEnvironment("TIMING_PROCESSOR_SECRET", timingprocsecret)
-    .WithEnvironment("USER_MIGRATION_SECRET", usermigrationsecret)
     .WithEnvironment("USER_DIRECTORY_SECRET", userdirectorysecret)
     .WithOtlpExporter();
 
+// Facilities stores track outlines as PostGIS geography (docs/track-map-plan.md).
 var postgres = builder.AddPostgres("postgres")
+    .WithImage("postgis/postgis", "18-3.7")
     .WithDataVolume(name: "velotime_postgres_data")
     .WithOtlpExporter();
 
@@ -138,6 +137,19 @@ var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("mod
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
+// Session export (docs/session-export-plan.md). Strava stays off unless the AppHost configuration has
+// Export:Strava:ClientId, ClientSecret and RedirectUri (https://<frontend>/export/strava/callback), e.g. in user secrets.
+var exportapi = builder.AddProject<Projects.VeloTime_Module_Export_Api>("module-export-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WaitFor(velotimedb);
+foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "WebhookVerifyToken", "WebhookSubscriptionId" })
+{
+    if (builder.Configuration[$"Export:Strava:{setting}"] is { Length: > 0 } value)
+        exportapi.WithEnvironment($"Export__Strava__{setting}", value);
+}
 
 statisticsapi.WithReference(facilityapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
@@ -150,30 +162,6 @@ foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profile
     moduleapi.WithReference(accessapi);
 }
 
-var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migration")
-    .WithReference(velotimerdb)
-    .WithReference(velotimeridentitydb)
-    .WithReference(velotimedb)
-    .WithReference(keycloak)
-    .WithReference(statisticsapi)
-    .WithReference(timingapi)
-    .WithEnvironment("CLIENT_SECRET", usermigrationsecret)
-    .WaitFor(velotimedb)
-    .WaitFor(keycloak)
-    .WaitFor(statisticsapi)
-    .WaitFor(timingapi);
-
-// The VeloTimer v1 migration agent (docs/legacy-statistics-migration-plan.md): replays v1 passings as installation
-// velotimer-v1. Started by hand; its agent store shares velotimedb (schema agent). Static mode (a Service Bus
-// connection string, local settings) because the local Service Bus has no token signing rules for enrollment.
-builder.AddProject<Projects.VeloTime_Agent_Legacy>("agent-legacy")
-    .WithEnvironment("Legacy__ConnectionString", velotimerdb)
-    .WithReference(velotimedb, "AgentDb")
-    .WithReference(servicebusconnection)
-    .WithEnvironment("VELOTIME_AGENT", "velotimer-v1")
-    .WaitFor(velotimedb)
-    .WithExplicitStart();
-
 var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithExternalHttpEndpoints()
     .WithReference(cache)
@@ -183,6 +171,7 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(profilesapi)
     .WithReference(notificationsapi)
     .WithReference(displaysapi)
+    .WithReference(exportapi)
     .WithReference(accessapi)
     .WithReference(timingapi)
     .WithEnvironment("USER_DIRECTORY_CLIENT_SECRET", userdirectorysecret);
@@ -286,6 +275,9 @@ if (migrate)
     accessmigrator = builder.AddProject<Projects.VeloTime_Module_Access_Migration>("module-access-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
+    exportmigrator = builder.AddProject<Projects.VeloTime_Module_Export_Migration>("module-export-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
 
     facilityapi.WaitForCompletion(facilitiesmigrator);
     statisticsapi.WaitForCompletion(statisticsmigrator);
@@ -294,6 +286,7 @@ if (migrate)
     notificationsapi.WaitForCompletion(notificationsmigrator);
     displaysapi.WaitForCompletion(displaysmigrator);
     accessapi.WaitForCompletion(accessmigrator);
+    exportapi.WaitForCompletion(exportmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 

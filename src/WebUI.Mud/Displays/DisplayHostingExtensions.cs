@@ -14,7 +14,7 @@ public static class DisplayHostingExtensions
     /// </summary>
     public static void AddWebUiDisplays(this WebApplicationBuilder builder)
     {
-        builder.Services.AddDisplaysClient().AddDefaultAccessTokenResiliency().AddUserAccessTokenHandler();
+        builder.Services.AddDisplaysClient().AddDefaultAccessTokenResiliency().AddSignedInUserAccessTokenHandler();
         // Screens poll on their own schedule and back off, so this client does not retry: the defaults' standard
         // handler (retries, 30 s) would multiply upstream load during an outage and outlast the kiosk's 10 s timeout.
 #pragma warning disable EXTEXP0001 // The supported way to drop the handler ConfigureHttpClientDefaults adds.

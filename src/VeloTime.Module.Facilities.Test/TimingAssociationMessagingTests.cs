@@ -32,6 +32,40 @@ public sealed class TimingAssociationMessagingTests
     }
 
     [Fact]
+    public async Task IdentityConfigurationReplacesTheConnectionString()
+    {
+        var tokenPath = Path.GetTempFileName();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration.Sources.Clear();
+            builder.Configuration.AddInMemoryCollection(IdentityConfiguration(tokenPath, "velotime.azure.facilities-api"));
+            builder.Services.AddDbContext<FacilityDbContext>(options => options.UseNpgsql("Host=localhost;Database=unused"));
+            builder.AddCourseConfigMessaging();
+            using var host = builder.Build(); // Do not start: no database or live bus.
+            var bus = Assert.IsType<SlimMessageBus.Host.AzureServiceBus.ServiceBusMessageBus>(
+                host.Services.GetRequiredService<SlimMessageBus.Host.IMasterMessageBus>());
+            var settings = bus.ProviderSettings;
+            await using var client = settings.ClientFactory(host.Services, settings);
+            Assert.Equal("velotime-test.servicebus.windows.net", client.FullyQualifiedNamespace);
+        }
+        finally
+        {
+            File.Delete(tokenPath);
+        }
+    }
+
+    internal static Dictionary<string, string?> IdentityConfiguration(string tokenPath, string keycloakClientId) => new()
+    {
+        ["MessageBus:FullyQualifiedNamespace"] = "velotime-test.servicebus.windows.net",
+        ["AzureIdentity:TenantId"] = "tenant",
+        ["AzureIdentity:ClientId"] = "managed-identity",
+        ["AzureIdentity:KeycloakClientId"] = keycloakClientId,
+        ["AzureIdentity:TokenPath"] = tokenPath,
+        ["ConnectionStrings:keycloak"] = "https://identity.test.invalid/realms/velotime",
+    };
+
+    [Fact]
     public void RegisteredOutboxRetainsDispatchedRowsAndUsesFacilitySchema()
     {
         var builder = Host.CreateApplicationBuilder();

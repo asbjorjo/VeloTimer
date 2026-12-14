@@ -1686,6 +1686,132 @@
   <data name="AccessAuditKind_other" xml:space="preserve"><value>Tilgang endret</value></data>
   <data name="CoachHistoryTitle" xml:space="preserve"><value>Trenerhistorikk</value></data>
   <data name="CoachHistoryEmpty" xml:space="preserve"><value>Ingen trenerendringer ennå</value></data>
+  <data name="ExportConnectionsTitle" xml:space="preserve">
+    <value>Send økter til andre tjenester</value>
+  </data>
+  <data name="ExportConnectionsHelp" xml:space="preserve">
+    <value>Koble til en tjeneste for å sende øktene dine dit. Dette er atskilt fra innlogging, og VeloTime sender bare øktene du velger.</value>
+  </data>
+  <data name="ExportStatusConnected" xml:space="preserve">
+    <value>Tilkoblet</value>
+  </data>
+  <data name="ExportStatusNotConnected" xml:space="preserve">
+    <value>Ikke tilkoblet</value>
+  </data>
+  <data name="ExportStatusReconnectNeeded" xml:space="preserve">
+    <value>Må kobles til på nytt</value>
+  </data>
+  <data name="ExportConnect" xml:space="preserve">
+    <value>Koble til</value>
+  </data>
+  <data name="ExportReconnect" xml:space="preserve">
+    <value>Koble til på nytt</value>
+  </data>
+  <data name="ExportDisconnect" xml:space="preserve">
+    <value>Koble fra</value>
+  </data>
+  <data name="ExportReconnectHelp" xml:space="preserve">
+    <value>Tjenesten godtar ikke lenger tilgangen til VeloTime. Koble til på nytt for å fortsette å sende økter.</value>
+  </data>
+  <data name="ExportConnectionsLoadFailed" xml:space="preserve">
+    <value>Kunne ikke hente tjenestene du kan sende økter til.</value>
+  </data>
+  <data name="ExportConnectFailed" xml:space="preserve">
+    <value>Kunne ikke starte tilkoblingen. Prøv igjen.</value>
+  </data>
+  <data name="ExportDisconnectFailed" xml:space="preserve">
+    <value>Kunne ikke koble fra. Prøv igjen.</value>
+  </data>
+  <data name="ExportResultConnected" xml:space="preserve">
+    <value>Strava er tilkoblet. Send en økt fra siden til økten.</value>
+  </data>
+  <data name="ExportResultDeclined" xml:space="preserve">
+    <value>Tilkoblingen ble avbrutt.</value>
+  </data>
+  <data name="ExportResultScopeMissing" xml:space="preserve">
+    <value>VeloTime trenger tillatelse til å laste opp aktiviteter. Koble til på nytt og la den tillatelsen være huket av.</value>
+  </data>
+  <data name="ExportResultInvalidState" xml:space="preserve">
+    <value>Tilkoblingslenken er utløpt. Prøv å koble til på nytt.</value>
+  </data>
+  <data name="ExportResultFailed" xml:space="preserve">
+    <value>Fikk ikke kontakt med Strava. Prøv igjen senere.</value>
+  </data>
+  <data name="ExportConnectToSend" xml:space="preserve">
+    <value>Koble til Strava for å sende</value>
+  </data>
+  <data name="ExportReconnectToSend" xml:space="preserve">
+    <value>Koble til Strava på nytt for å sende</value>
+  </data>
+  <data name="ExportConnectToSendHint" xml:space="preserve">
+    <value>Koble til Strava-kontoen din for å sende økter dit. Du kommer tilbake hit etterpå.</value>
+  </data>
+  <data name="ExportSendStrava" xml:space="preserve">
+    <value>Send til Strava</value>
+  </data>
+  <data name="ExportViewOnStrava" xml:space="preserve">
+    <value>Vis på Strava</value>
+  </data>
+  <data name="ExportActivityName" xml:space="preserve">
+    <value>Baneøkt på {0}</value>
+  </data>
+  <data name="ExportActivityNameNoFacility" xml:space="preserve">
+    <value>Baneøkt</value>
+  </data>
+  <data name="ExportActivityName_Skating" xml:space="preserve">
+    <value>Skøyteøkt på {0}</value>
+  </data>
+  <data name="ExportActivityNameNoFacility_Skating" xml:space="preserve">
+    <value>Skøyteøkt</value>
+  </data>
+  <data name="ExportTimedBy" xml:space="preserve">
+    <value>Tidtatt av VeloTime</value>
+  </data>
+  <data name="ExportJobQueued" xml:space="preserve">
+    <value>Venter på sending</value>
+  </data>
+  <data name="ExportJobProcessing" xml:space="preserve">
+    <value>Sender til Strava</value>
+  </data>
+  <data name="ExportJobDone" xml:space="preserve">
+    <value>På Strava</value>
+  </data>
+  <data name="ExportJobDuplicate" xml:space="preserve">
+    <value>Allerede på Strava</value>
+  </data>
+  <data name="ExportJobFailed" xml:space="preserve">
+    <value>Sending feilet</value>
+  </data>
+  <data name="ExportJobDeleted" xml:space="preserve">
+    <value>Slettet på Strava</value>
+  </data>
+  <data name="ExportSendAgain" xml:space="preserve">
+    <value>Send på nytt</value>
+  </data>
+  <data name="ExportSendAgainHint" xml:space="preserve">
+    <value>Slettet du aktiviteten på Strava? Send økten på nytt.</value>
+  </data>
+  <data name="ExportSendAgainQuestion" xml:space="preserve">
+    <value>Sende til Strava på nytt?</value>
+  </data>
+  <data name="ExportSendAgainConfirm" xml:space="preserve">
+    <value>Gjør bare dette hvis du har slettet aktiviteten på Strava. Hvis den fortsatt finnes, melder Strava som regel at den er et duplikat, men du kan ende opp med to kopier.</value>
+  </data>
+  <data name="ExportAlreadyExported" xml:space="preserve">
+    <value>Denne økten er allerede på Strava.</value>
+  </data>
+  <data name="ExportNotConnected" xml:space="preserve">
+    <value>Koble til Strava på kontosiden først.</value>
+  </data>
+  <data name="ExportTooLong" xml:space="preserve">
+    <value>Denne økten er for lang til å sendes til Strava.</value>
+  </data>
+  <data name="ExportSendFailed" xml:space="preserve">
+    <value>Kunne ikke sende økten. Prøv igjen.</value>
+  </data>
+  <data name="PrivacyStoredExport" xml:space="preserve">
+    <value>Hvis du kobler til Strava for å sende økter dit: Strava-utøver-ID-en din og krypterte tilgangsnøkler, og øktene du sender til de er lastet opp. Når du kobler fra, eller fjerner VeloTime i Strava, slettes nøklene. VeloTime skriver bare til Strava og leser aldri de andre aktivitetene dine.</value>
+  </data>
   <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Tidtaking og statistikk for ryttere, trenere og anlegg på velodromen.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>Hva er nytt</value></data>
   <data name="WhatsNewSubtitle" xml:space="preserve"><value>Endringer du vil merke, de nyeste først.</value></data>
@@ -2136,6 +2262,12 @@
   <data name="AgentConfigurationOff" xml:space="preserve"><value>Av</value></data>
   <data name="AgentConfigurationDefaultIs" xml:space="preserve"><value>Standard: {0}</value></data>
   <data name="AgentConfigurationOnePerLine" xml:space="preserve"><value>Ett element per linje</value></data>
+  <data name="AgentConfigurationNoRecords" xml:space="preserve"><value>Ingen ennå; agenten bruker sin lokale liste, om den har en.</value></data>
+  <data name="AgentConfigurationRecord" xml:space="preserve"><value>Oppføring {0}</value></data>
+  <data name="AgentConfigurationAddRecord" xml:space="preserve"><value>Legg til oppføring</value></data>
+  <data name="AgentConfigurationRemoveRecord" xml:space="preserve"><value>Fjern oppføring {0}</value></data>
+  <data name="AgentConfigurationMoveUp" xml:space="preserve"><value>Flytt oppføring {0} opp</value></data>
+  <data name="AgentConfigurationMoveDown" xml:space="preserve"><value>Flytt oppføring {0} ned</value></data>
   <data name="AgentConfigurationRequired" xml:space="preserve"><value>Påkrevd</value></data>
   <data name="AgentConfigurationRestartNote" xml:space="preserve"><value>Agenten starter på nytt for å ta i bruk en endring</value></data>
   <data name="AgentConfigurationOverriddenNote" xml:space="preserve"><value>Satt lokalt på agenten, så denne verdien brukes ikke</value></data>
@@ -2150,12 +2282,6 @@
   <data name="AgentTypeExpected" xml:space="preserve"><value>Agenttype</value></data>
   <data name="AgentTypeExpectedHelp" xml:space="preserve"><value>Agenttypen som skal kjøre her, slik at innstillingene kan settes før den starter første gang.</value></data>
   <data name="AgentTypeReported" xml:space="preserve"><value>Rapportert av agenten.</value></data>
-  <data name="AgentCodeInCluster" xml:space="preserve">
-    <value>Agent i klyngen</value>
-  </data>
-  <data name="AgentCodeInClusterHelp" xml:space="preserve">
-    <value>For en agent som kjører i VeloTime-klyngen: koden peker den til Timing-APIet internt i klyngen.</value>
-  </data>
   <data name="AgentCodeOperatorLines" xml:space="preserve">
     <value>Hele den lokale konfigurasjonen til agenten. Alt annet settes i fanen Konfigurasjon:</value>
   </data>
@@ -2165,4 +2291,151 @@
   <data name="AgentCodeNoAddress" xml:space="preserve">
     <value>Denne koden har ingen API-adresse (Timing-APIet har ingen registreringsadresse satt opp), så agenten trenger også VELOTIME_Agent__ApiUrl.</value>
   </data>
+  <data name="MapBackground" xml:space="preserve">
+    <value>Bakgrunnskart</value>
+  </data>
+  <data name="MapUnavailable" xml:space="preserve">
+    <value>Kartet trenger WebGL, som denne nettleseren ikke støtter.</value>
+  </data>
+  <data name="TrackMapLabel" xml:space="preserve">
+    <value>Kart over banen</value>
+  </data>
+  <data name="LayoutMap" xml:space="preserve">
+    <value>Kart</value>
+  </data>
+  <data name="LayoutMapHelp" xml:space="preserve">
+    <value>Plasser banen i kartet, langs linjen runden måles på, i kjøreretningen fra rundelinjen. Linjen skaleres til banens lengde.</value>
+  </data>
+  <data name="LayoutMapSaveLayoutFirst" xml:space="preserve">
+    <value>Lagre banen før du plasserer den i kartet.</value>
+  </data>
+  <data name="LayoutMapUnsavedSegments" xml:space="preserve">
+    <value>Kartet bruker segmentene som gjelder nå. Lagre endringene i segmentene for å se dem her.</value>
+  </data>
+  <data name="OutlineModeOval" xml:space="preserve">
+    <value>Oval</value>
+  </data>
+  <data name="OutlineModeDraw" xml:space="preserve">
+    <value>Tegn</value>
+  </data>
+  <data name="OutlineModeImport" xml:space="preserve">
+    <value>Importer</value>
+  </data>
+  <data name="OvalHelp" xml:space="preserve">
+    <value>Klikk i kartet for å plassere midten av banen. Dra midtpunktet for å flytte den og det andre håndtaket for å dreie den til langsidene følger bygget.</value>
+  </data>
+  <data name="OvalHeading" xml:space="preserve">
+    <value>Retning på langsidene (°)</value>
+  </data>
+  <data name="OvalBendRadius" xml:space="preserve">
+    <value>Svingradius ({0})</value>
+  </data>
+  <data name="OvalLapLineOffset" xml:space="preserve">
+    <value>Rundelinje fra midten av oppløpssiden ({0})</value>
+  </data>
+  <data name="DrawHelp" xml:space="preserve">
+    <value>Klikk langs linjen i kjøreretningen, fra rundelinjen. Dra et punkt for å flytte det.</value>
+  </data>
+  <data name="ImportHelp" xml:space="preserve">
+    <value>Importer et GPX-spor eller en GeoJSON-linje, for eksempel et GPS-opptak av runden. Velg så rundelinjen i kartet for å klippe ut én runde.</value>
+  </data>
+  <data name="ImportOutlineFile" xml:space="preserve">
+    <value>Velg fil</value>
+  </data>
+  <data name="PickLapLine" xml:space="preserve">
+    <value>Velg rundelinje</value>
+  </data>
+  <data name="UndoLastPoint" xml:space="preserve">
+    <value>Fjern siste punkt</value>
+  </data>
+  <data name="ClearOutline" xml:space="preserve">
+    <value>Begynn på nytt</value>
+  </data>
+  <data name="OvalCentreHandle" xml:space="preserve">
+    <value>Banens midtpunkt</value>
+  </data>
+  <data name="OvalTurnHandle" xml:space="preserve">
+    <value>Drei banen</value>
+  </data>
+  <data name="OutlineImportTooLarge" xml:space="preserve">
+    <value>Filen er for stor.</value>
+  </data>
+  <data name="OutlineImportNoTrack" xml:space="preserve">
+    <value>Filen har ikke noe spor eller noen linje.</value>
+  </data>
+  <data name="OutlineImportBadCoordinates" xml:space="preserve">
+    <value>Filen har koordinater utenfor kartet.</value>
+  </data>
+  <data name="OutlineImportUnreadable" xml:space="preserve">
+    <value>Filen er ikke GPX eller GeoJSON.</value>
+  </data>
+  <data name="OutlineTooFewPoints" xml:space="preserve">
+    <value>Linjen trenger minst {0} punkter.</value>
+  </data>
+  <data name="OutlineTooManyPoints" xml:space="preserve">
+    <value>Linjen har mer enn {0} punkter.</value>
+  </data>
+  <data name="OutlineLength" xml:space="preserve">
+    <value>Linjen er {0} lang; banen er {1} ({2} avvik).</value>
+  </data>
+  <data name="OutlineLengthTooFar" xml:space="preserve">
+    <value>Den må være innenfor {0}.</value>
+  </data>
+  <data name="OutlineLengthCheck" xml:space="preserve">
+    <value>Kontroller plasseringen.</value>
+  </data>
+  <data name="SaveOutline" xml:space="preserve">
+    <value>Lagre kart</value>
+  </data>
+  <data name="RemoveOutline" xml:space="preserve">
+    <value>Fjern fra kartet</value>
+  </data>
+  <data name="OutlineSaved" xml:space="preserve">
+    <value>Kart lagret</value>
+  </data>
+  <data name="OutlineRemoved" xml:space="preserve">
+    <value>Fjernet fra kartet</value>
+  </data>
+  <data name="OutlineRejected" xml:space="preserve">
+    <value>Kartet ble avvist. Kontroller linjen og banens lagrede lengde.</value>
+  </data>
+  <data name="OutlineSaveFailed" xml:space="preserve">
+    <value>Kartet kunne ikke lagres.</value>
+  </data>
+  <data name="FacilityLocation" xml:space="preserve">
+    <value>Plassering</value>
+  </data>
+  <data name="FacilityLocationHelp" xml:space="preserve">
+    <value>Klikk i kartet eller dra nålen dit anlegget er. Den første banen som plasseres i kartet fyller den ut.</value>
+  </data>
+  <data name="Latitude" xml:space="preserve">
+    <value>Breddegrad</value>
+  </data>
+  <data name="Longitude" xml:space="preserve">
+    <value>Lengdegrad</value>
+  </data>
+  <data name="SaveLocation" xml:space="preserve">
+    <value>Lagre plassering</value>
+  </data>
+  <data name="ClearLocation" xml:space="preserve">
+    <value>Fjern plassering</value>
+  </data>
+  <data name="LocationSaved" xml:space="preserve">
+    <value>Plassering lagret</value>
+  </data>
+  <data name="LocationCleared" xml:space="preserve">
+    <value>Plassering fjernet</value>
+  </data>
+  <data name="LocationRejected" xml:space="preserve">
+    <value>Oppgi både breddegrad og lengdegrad.</value>
+  </data>
+  <data name="LocationSaveFailed" xml:space="preserve">
+    <value>Plasseringen kunne ikke lagres.</value>
+  </data>
+  <data name="FacilitiesMapDescription" xml:space="preserve"><value>Her tar VeloTime tiden. Velg et anlegg for å se banen på kartet.</value></data>
+  <data name="FacilitiesMapEmpty" xml:space="preserve"><value>Ingen anlegg å vise ennå.</value></data>
+  <data name="FacilitiesMapLabel" xml:space="preserve"><value>Kart over anleggene</value></data>
+  <data name="FacilityLapLength" xml:space="preserve"><value>{0} runde</value></data>
+  <data name="FacilityNotOnMap" xml:space="preserve"><value>Ikke på kartet ennå.</value></data>
+  <data name="FacilityShowOnMap" xml:space="preserve"><value>Vis på kartet</value></data>
 </root>

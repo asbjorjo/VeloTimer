@@ -39,6 +39,12 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         ?? throw new HttpRequestException("Missing layout assignment response.");
     public Task DeleteLayoutAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/facilities/{facilityId}/layouts/{id}", null, cancellationToken);
+    public async Task<Facilities.CourseLayoutDTO> SetLayoutOutlineAsync(Guid facilityId, Guid id, Facilities.SetCourseLayoutOutlineRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.CourseLayoutDTO>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/layouts/{id}/outline", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing layout response.");
+    public async Task<Facilities.FacilityDTO> SetFacilityLocationAsync(Guid facilityId, Facilities.SetFacilityLocationRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilityDTO>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/location", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing facility response.");
     public Task SetTimingLinkAsync(Guid pointId, Guid? timingPointId, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Put, $"api/admin/coursepoints/{pointId}/timing-link", new Facilities.SetCoursePointTimingLinkRequest(timingPointId), cancellationToken);
     public async Task<IReadOnlyList<Facilities.CoursePointTimingAssociationSnapshot>> GetCoursePointTimingAssociationsAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -55,12 +61,12 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         await client.SendAsync<Timing.InstallationDTO>(id.HasValue ? HttpMethod.Put : HttpMethod.Post, $"api/admin/timing/installations{Suffix(id)}", request, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
     public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/timing/installations/{id}", null, cancellationToken);
-    public async Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, bool inCluster, CancellationToken cancellationToken = default) =>
-        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/enrollment-code{InCluster(inCluster)}", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
+    public async Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/enrollment-code", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
     public async Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Timing.InstallationDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/revoke", null, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
-    public async Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, bool inCluster, CancellationToken cancellationToken = default) =>
-        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/reactivate{InCluster(inCluster)}", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
+    public async Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/reactivate", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Post, $"api/admin/timing/installations/{id}/capabilities/refresh", null, cancellationToken);
     public async Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -80,6 +86,4 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
     public Task DeleteTimingPointAsync(Guid installationId, Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/timing/installations/{installationId}/points/{id}", null, cancellationToken);
     private static string Suffix(Guid? id) => id.HasValue ? $"/{id}" : "";
-
-    private static string InCluster(bool inCluster) => inCluster ? "?inCluster=true" : "";
 }

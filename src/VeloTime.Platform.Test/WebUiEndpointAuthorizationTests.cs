@@ -24,6 +24,7 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /about/velotime", "POST /about/velotime",
         "GET /access-denied", "POST /access-denied",
         "GET /hall-of-fame", "POST /hall-of-fame",
+        "GET /facilities", "POST /facilities",
         "GET /results", "POST /results",
         "GET /results/{FacilityId}/{ItemId}", "POST /results/{FacilityId}/{ItemId}",
         "GET /results/{FacilityId}/{ItemId}/{ConfigurationId}", "POST /results/{FacilityId}/{ItemId}/{ConfigurationId}",
@@ -44,8 +45,10 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /language/state", "POST /language/select",
         // BFF reads for anonymous pages: antiforgery token, facility and layout pickers, public statistics.
         "GET /api/antiforgery",
+        "GET /api/maps/basemaps",
         "GET /api/facilities",
         "GET /api/facilities/visible",
+        "GET /api/facilities/map",
         "GET /api/facilities/{facilityId:guid}/layouts",
         "GET /api/layouts/{layoutId:guid}",
         "GET /api/statistics/activity",
@@ -63,6 +66,8 @@ public sealed class WebUiEndpointAuthorizationTests
         // Earlier screen addresses: redirects to the short ones.
         "GET /display/{slug}", "GET /display/{slug}/basic", "GET /display/{slug}/basic/{page:int}",
         "GET /bff/displays/assets/{id:guid}", "GET /bff/displays/{slug}/content", "GET /bff/displays/{slug}/frame",
+        // Strava's push subscription calls the WebUI host unsigned; the Export API behind it can only remove data.
+        "GET /webhooks/strava/{key}", "POST /webhooks/strava/{key}",
     ];
 
     [Fact]

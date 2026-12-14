@@ -1,4 +1,9 @@
 existingSecret: ""
+# The pod's service account token replaces the Keycloak client secret (VeloTimer docs/azure-workload-identity-plan.md,
+# "Keycloak service clients"); the Keycloak client must use the federated-jwt authenticator bound to this chart's
+# ServiceAccount.
+keycloakIdentity:
+  enabled: false
 # ASP.NET Core environment. Production shows the error page instead of the developer exception page and sends HSTS;
 # Development also turns on the access token debug page. Development clusters may set Development.
 environment: Production

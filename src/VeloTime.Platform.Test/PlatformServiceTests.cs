@@ -9,8 +9,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -28,7 +26,6 @@ using VeloTime.Module.Common;
 using VeloTime.Module.Facilities.Client;
 using VeloTime.Module.Statistics.Client;
 using VeloTime.Module.Timing.Client;
-using VeloTime.Users.Migration.Util;
 using VeloTime.WebUI.Keycloak;
 using VeloTime.WebUI.Mud.Client.ViewModel;
 using VeloTime.WebUI.Mud.Services;
@@ -96,7 +93,6 @@ public sealed class PlatformServiceTests
     [Theory]
     [InlineData("velotime-admin", false, true, "", System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
     [InlineData("statistics-processor", false, false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend, System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
-    [InlineData("velotime-users-migration", false, false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage, System.Net.HttpStatusCode.OK, "Development", "https://development.veloti.me")]
     [InlineData("timing-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("facilities-admin", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
     [InlineData("velotime-user", false, false, "", System.Net.HttpStatusCode.Forbidden, "Development", "https://development.veloti.me")]
@@ -199,9 +195,6 @@ public sealed class PlatformServiceTests
     [InlineData("velotime-admin", true, "", AllPolicies)]
     [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend,
         AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
-    [InlineData("velotime-users-migration", false, AccessPermissions.TimingManage + "," + AccessPermissions.StatisticsDefinitionsManage,
-        AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," + AccessPolicies.TimingLink + "," + AccessPolicies.OwnershipRead + "," + AccessPolicies.References + "," +
-        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.FacilityOverview)]
     [InlineData("facilities-admin", false, "", "")]
     [InlineData("timing-admin", false, "", "")]
     [InlineData("statistics-admin", false, "", "")]
@@ -384,34 +377,6 @@ public sealed class PlatformServiceTests
                 Permissions = grants.Select(grant => new AccessPermissionEntry(grant.Permission, grant.ObjectType, grant.ObjectId)).ToList()
             });
         }
-    }
-
-    [Theory]
-    [InlineData("InstallationDetails", "installation_details")]
-    [InlineData("Version2Id", "version2_id")]
-    [InlineData("", "")]
-    public void ToSnakeCase_ConvertsNames(string input, string expected)
-    {
-        Assert.Equal(expected, input.ToSnakeCase());
-    }
-
-    [Fact]
-    public void SnakeCaseModel_ConvertsTableColumnsKeysAndIndexes()
-    {
-        var builder = new ModelBuilder();
-        builder.Entity<SnakeCaseEntity>(entity =>
-        {
-            entity.HasKey(item => item.Id).HasName("PK_SnakeCaseEntity");
-            entity.HasIndex(item => item.CreatedAt).HasDatabaseName("IX_SnakeCaseEntity_CreatedAt");
-        });
-
-        builder.SnakeCaseModel();
-
-        var entityType = Assert.IsAssignableFrom<IEntityType>(builder.Model.FindEntityType(typeof(SnakeCaseEntity)));
-        Assert.Equal("snake_case_entity", entityType.GetTableName());
-        Assert.Equal("created_at", entityType.FindProperty(nameof(SnakeCaseEntity.CreatedAt))!.GetColumnName());
-        Assert.Equal("pk_snake_case_entity", entityType.FindPrimaryKey()!.GetName());
-        Assert.Equal("ix_snake_case_entity_created_at", entityType.GetIndexes().Single().GetDatabaseName());
     }
 
     [Theory]
@@ -847,12 +812,6 @@ public sealed class PlatformServiceTests
     {
         update((Module.Timing.Client.InstallationDTO)args[1]!);
         return null;
-    }
-
-    private sealed class SnakeCaseEntity
-    {
-        public int Id { get; set; }
-        public DateTime CreatedAt { get; set; }
     }
 
     public class TestProxy : DispatchProxy

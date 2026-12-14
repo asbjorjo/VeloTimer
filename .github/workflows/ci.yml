@@ -164,31 +164,31 @@ jobs:
       - name: Update dependencies
         run: |
           set -e
-          for chart in charts/velotime/charts/*/ charts/velotime-migration/charts/*/; do
+          for chart in charts/velotime/charts/*/; do
             helm dependency update "$chart"
           done
-          for chart in velotime-library velotime-migration velotime; do
+          for chart in velotime-library velotime; do
             helm dependency update "charts/$chart"
           done
 
       - name: Lint
         run: |
           set -e
-          for chart in velotime-library velotime-migration velotime; do
+          for chart in velotime-library velotime; do
             helm lint "charts/$chart"
           done
 
       - name: Template
         run: |
           set -e
-          for chart in velotime-migration velotime; do
+          for chart in velotime; do
             helm template "$chart" "charts/$chart" > /dev/null
           done
 
       - name: Package
         run: |
           set -e
-          for chart in velotime-library velotime-migration velotime; do
+          for chart in velotime-library velotime; do
             helm package "charts/$chart" --destination .cr-release
           done
 
@@ -208,8 +208,8 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        # Matches the UpCloud managed PostgreSQL version (velotime-infra terraform/database).
-        image: postgres:18-alpine
+        # Matches the UpCloud managed PostgreSQL version (velotime-infra terraform/database), with PostGIS for Facilities.
+        image: postgis/postgis:18-3.7-alpine
         env:
           POSTGRES_PASSWORD: outbox-tests
         ports:
@@ -240,6 +240,7 @@ jobs:
       PROFILES_TEST_POSTGRES_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
       NOTIFICATIONS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
       DISPLAYS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
+      EXPORT_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
       ACCESS_API_TEST_ADMIN_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=outbox-tests
       VELOTIME_TEST_REDIS: localhost:6379
     steps:

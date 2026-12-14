@@ -1,0 +1,128 @@
+.vt-track-map {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vt-track-map-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+::deep .vt-track-map-basemap {
+    max-width: 220px;
+}
+
+.vt-track-map-canvas {
+    width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
+/* Markers are created by trackmap.js, outside Blazor's scoped attributes, so they need ::deep. */
+::deep .vt-map-point {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #1f2937;
+    background: #ffffff;
+    /* No position here: MapLibre places markers with position: absolute, which also anchors the label. */
+}
+
+::deep .vt-map-point.timed {
+    background: #1f2937;
+    border-color: #ffffff;
+}
+
+::deep .vt-map-point-label {
+    position: absolute;
+    left: 14px;
+    top: -6px;
+    white-space: nowrap;
+    font: 600 12px/1.2 var(--mud-typography-default-family, sans-serif);
+    color: #111827;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 1px 4px;
+    border-radius: 4px;
+    pointer-events: none;
+}
+
+::deep .vt-map-arrow {
+    font-size: 16px;
+    line-height: 1;
+    color: #111827;
+    text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff;
+    pointer-events: none;
+}
+
+::deep .vt-map-lapline {
+    width: 28px;
+    height: 5px;
+    background: repeating-linear-gradient(90deg, #111827 0 4px, #ffffff 4px 8px);
+    border: 1px solid #111827;
+    pointer-events: none;
+}
+
+::deep .vt-map-vertex {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: #ffffff;
+    border: 2px solid var(--mud-palette-primary);
+    cursor: move;
+}
+
+::deep .vt-map-handle {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--mud-palette-primary);
+    border: 3px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    cursor: move;
+}
+
+::deep .vt-map-handle-turn {
+    background: var(--mud-palette-secondary);
+}
+
+::deep .vt-map-pin {
+    width: 22px;
+    height: 30px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+::deep .vt-map-pin-head {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    background: var(--mud-palette-error);
+    border: 3px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+::deep .vt-map-place {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+::deep .vt-map-place-label {
+    position: absolute;
+    left: 24px;
+    top: 2px;
+    white-space: nowrap;
+    font: 600 13px/1.2 var(--mud-typography-default-family, sans-serif);
+    color: #111827;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 4px;
+    padding: 1px 4px;
+}

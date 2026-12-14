@@ -14,6 +14,7 @@ using VeloTime.Module.Timing.Messaging;
 using VeloTime.Module.Timing.Operations;
 using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
+using VeloTime.Module.Common.Azure;
 using VeloTime.Module.Common.Operations;
 
 public static class StartupExtensions
@@ -34,11 +35,13 @@ public static class StartupExtensions
         // Live (default) consumes live passings and every other agent event; Replay consumes only replayed passings
         // (production cluster plan, Part 3). Both lanes run the same image.
         var lane = ProcessorLaneSettings.From(configuration, "Timing:Processor");
+        // The Azure identity when configured (docs/azure-workload-identity-plan.md), otherwise the SAS connection string.
+        var bus = MessageBusConnection.From(configuration);
         services.AddSlimMessageBus(mbb =>
         {
             mbb.WithProviderServiceBus(options =>
             {
-                options.ConnectionString = configuration.GetConnectionString("MessageBus");
+                options.UseConnection(bus);
                 // One session per transponder: enough slots for a busy track, released quickly between passings.
                 options.MaxConcurrentSessions = sessions.MaxConcurrentSessions;
                 options.SessionIdleTimeout = sessions.SessionIdleTimeout;

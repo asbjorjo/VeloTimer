@@ -1,5 +1,14 @@
 module: timing
 existingSecret: ""
+# Keycloak-brokered Azure identity for Service Bus (VeloTimer docs/azure-workload-identity-plan.md). Off keeps
+# ConnectionStrings__MessageBus.
+azureIdentity:
+  enabled: false
+  keycloakClientId: ""
+  # e.g. velotime-development.servicebus.windows.net
+  serviceBusNamespace: ""
+  clientId: ""
+  tenantId: ""
 oidcAudience: ""
 cache:
   host: cache-service
@@ -16,12 +25,10 @@ secrets:
   # With existingSecret, add ConnectionStrings__AgentTokenSend and ConnectionStrings__AgentTokenListen to it instead.
   AgentTokenSend: ""
   AgentTokenListen: ""
-# Addresses put into agent enrollment codes (docs/agent-remote-configuration-plan.md, section 1): the public API root
-# for agents outside the cluster (e.g. https://api.veloti.me/; empty issues bare codes, and agents then need
-# Agent:ApiUrl), and the cluster-internal root for "In-cluster agent" codes (the legacy agent).
+# The address put into agent enrollment codes (docs/agent-remote-configuration-plan.md, section 1): the public API
+# root (e.g. https://api.veloti.me/; empty issues bare codes, and agents then need Agent:ApiUrl).
 agents:
   enrollmentApiUrl: ""
-  internalApiUrl: http://module-timing-api/
 image:
   tag: 3.0.0.alpha.11
   pullPolicy: Always

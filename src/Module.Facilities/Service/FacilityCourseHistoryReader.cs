@@ -57,6 +57,7 @@ public sealed class FacilityCourseHistoryReader(FacilityDbContext storage)
                 {
                     Order = segment.Order, StartPointId = segment.Start.Id, EndPointId = segment.End.Id, Length = segment.Length
                 }).ToList()
-            }).ToList()
+            }).ToList(),
+        Outline = LayoutOutlineMapping.ToPairs(layout.Outline)
     };
 }

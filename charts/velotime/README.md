@@ -59,5 +59,4 @@ holds the permission snapshots other services read and Access evicts on grant ch
 
 The per-module human realm roles (`facilities-admin`, `timing-admin`, `statistics-admin`,
 `displays-admin`) are gone; grant platform roles on the Access page instead. A realm
-import does not change an existing realm, so delete those four roles by hand there, and
-remove `timing-admin`/`statistics-admin` from the `velotime-users-migration` composite.
+import does not change an existing realm, so delete those four roles by hand there.

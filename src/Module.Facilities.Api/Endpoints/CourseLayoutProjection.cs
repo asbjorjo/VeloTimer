@@ -27,6 +27,8 @@ internal static class CourseLayoutProjection
                 RevisionValidFromUtc = revision?.ValidFromUtc,
                 RevisionValidToUtc = revision?.ValidToUtc,
                 InUse = layout.InUseAt(at),
+                Outline = LayoutOutlineMapping.ToPairs(layout.Outline),
+                OutlineSource = LayoutOutlineMapping.ToDto(layout.OutlineSource),
                 Segments = revision?.Segments.OrderBy(segment => segment.Order).Select(segment => new SegmentDTO
                 {
                     Id = segment.Id,

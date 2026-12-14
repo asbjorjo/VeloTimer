@@ -123,6 +123,29 @@ public sealed class AgentSettingsRegistry
         return data;
     }
 
+    /// <summary>Records of <paramref name="configuration"/> that set nothing, as <c>section.list[n]</c> or <c>section.group.list[n]</c>.</summary>
+    private static IEnumerable<string> EmptyRecords(AgentConfigurationV1 configuration)
+    {
+        static IEnumerable<string> Walk(string path, JsonElement value, int depth)
+        {
+            if (value.ValueKind == JsonValueKind.Object && depth < 2)
+            {
+                foreach (var property in value.EnumerateObject())
+                    foreach (var found in Walk($"{path}.{property.Name}", property.Value, depth + 1)) yield return found;
+            }
+            else if (value.ValueKind == JsonValueKind.Array)
+            {
+                var index = 0;
+                foreach (var item in value.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Object && !item.EnumerateObject().Any()) yield return $"{path}[{index}]";
+                    index++;
+                }
+            }
+        }
+        return configuration.Sections.SelectMany(section => Walk(section.Key, section.Value, 0));
+    }
+
     internal readonly record struct Setting(string Path, string? Value, bool Restart);
 
     private static void Add(Dictionary<string, Setting> data, List<(string Key, string Path, int Count)>? lists, string key,
@@ -133,7 +156,20 @@ public sealed class AgentSettingsRegistry
             case JsonValueKind.Array:
                 lists?.Add((key, path, value.GetArrayLength()));
                 var index = 0;
-                foreach (var item in value.EnumerateArray()) data[$"{key}:{index++}"] = new Setting(path, Text(item), restart);
+                foreach (var item in value.EnumerateArray())
+                {
+                    var itemKey = $"{key}:{index++}";
+                    if (item.ValueKind != JsonValueKind.Object)
+                    {
+                        data[itemKey] = new Setting(path, Text(item), restart);
+                        continue;
+                    }
+                    // A record binds as Key:0:Host, Key:0:Port, ... (a null would reset the binder's item to the type
+                    // default, so settings the record leaves out are left out; Validate refuses local ones in their place).
+                    foreach (var setting in item.EnumerateObject())
+                        if (setting.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
+                            data[$"{itemKey}:{setting.Name}"] = new Setting(path, Text(setting.Value), restart);
+                }
                 break;
             case JsonValueKind.Object:
                 break;
@@ -171,12 +207,21 @@ public sealed class AgentSettingsRegistry
     {
         var errors = new List<string>();
         var lists = new List<(string Key, string Path, int Count)>();
-        Flatten(version, lists);
+        var remote = Flatten(version, lists);
+        // An empty record has no configuration keys and would be lost (Timing refuses it; this covers older platforms).
+        if (version is not null)
+            foreach (var path in EmptyRecords(version)) errors.Add($"{path}: set at least one setting.");
         foreach (var (key, path, count) in lists)
         {
             var effective = configuration.GetSection(key).GetChildren().Count();
             if (effective > count)
                 errors.Add($"{path}: {effective - count} more entries are set in the agent's local files; remove them there to set this list here.");
+            // A local setting inside a remote record would merge into it (lists of records, issue #440).
+            for (var index = 0; index < count; index++)
+                foreach (var setting in configuration.GetSection($"{key}:{index}").GetChildren())
+                    if (!remote.ContainsKey(setting.Path))
+                        errors.Add($"{path}[{index}].{AgentSettingsSchema.Json.PropertyNamingPolicy!.ConvertName(setting.Key)}: "
+                                   + "also set in the agent's local files; remove it there to set this list here.");
         }
         foreach (var section in sections)
         foreach (var part in section.Parts)
@@ -213,10 +258,23 @@ public sealed class AgentSettingsRegistry
         foreach (var property in instance.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
         {
             var type = property.PropertyType;
-            if (!property.CanRead || property.GetIndexParameters().Length > 0 || !type.IsClass || type == typeof(string)
-                || typeof(System.Collections.IEnumerable).IsAssignableFrom(type) || type == typeof(Uri)) continue;
-            if (property.GetValue(instance) is { } nested)
-                ValidateObject(nested, $"{prefix}.{AgentSettingsSchema.Json.PropertyNamingPolicy!.ConvertName(property.Name)}", errors);
+            if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
+            var name = $"{prefix}.{AgentSettingsSchema.Json.PropertyNamingPolicy!.ConvertName(property.Name)}";
+            // Interfaces (IList<T>, IEnumerable<T>) are record lists too, so this comes before the class check.
+            if (AgentSettingsSchema.RecordType(type) is not null)
+            {
+                // Each record of a list of records, as list[0], list[1], ...
+                if (property.GetValue(instance) is System.Collections.IEnumerable records)
+                {
+                    var index = 0;
+                    foreach (var record in records)
+                        if (record is not null) ValidateObject(record, $"{name}[{index++}]", errors);
+                        else index++;
+                }
+                continue;
+            }
+            if (!type.IsClass || type == typeof(string) || type == typeof(Uri) || typeof(System.Collections.IEnumerable).IsAssignableFrom(type)) continue;
+            if (property.GetValue(instance) is { } nested) ValidateObject(nested, name, errors);
         }
     }
 

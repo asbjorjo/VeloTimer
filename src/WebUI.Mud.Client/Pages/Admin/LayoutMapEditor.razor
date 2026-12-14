@@ -1,0 +1,393 @@
+@* The layout editor's Map section (docs/track-map-plan.md "Editing on a map"): an oval generator, drawing and GPX/GeoJSON
+   import. The outline is saved on its own route, apart from layout revisions. *@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Facilities.Interface.Course
+@using VeloTime.Module.Facilities.Interface.Data
+@using Microsoft.AspNetCore.Components.Forms
+@inject IInfrastructureAdministrationService Service
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<PageSection Title="@L["LayoutMap"]" Subtitle="@L["LayoutMapHelp"]" TestId="layout-map">
+    <ChildContent>
+        @if (LayoutId is null)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">@L["LayoutMapSaveLayoutFirst"]</MudAlert>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                <MudToggleGroup T="string" Value="_mode" ValueChanged="ChangeMode" SelectionMode="SelectionMode.SingleSelection" Disabled="_busy" Size="Size.Small" Outlined="true" aria-label="@L["LayoutMap"]">
+                    <MudToggleItem Value="@OvalMode" Text="@L["OutlineModeOval"]" />
+                    <MudToggleItem Value="@DrawMode" Text="@L["OutlineModeDraw"]" />
+                    <MudToggleItem Value="@ImportMode" Text="@L["OutlineModeImport"]" />
+                </MudToggleGroup>
+                @if (_mode == OvalMode)
+                {
+                    <MudText Typo="Typo.body2">@L["OvalHelp"]</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="4"><MudNumericField T="double" Value="_heading" ValueChanged="HeadingChanged" Label="@L["OvalHeading"]" Min="0" Max="360" Step="1" Format="0.#" Culture="Display.NumberCulture" Margin="Margin.Dense" Disabled="@(_busy || _centre is null)" /></MudItem>
+                        <MudItem xs="12" sm="4"><MudNumericField T="double" Value="Round(Display.DistanceFromMetres(_radius))" ValueChanged="RadiusChanged" Label="@L["OvalBendRadius", Display.DistanceUnit]" Min="@Round(Display.DistanceFromMetres(1))" Step="0.5" Culture="Display.NumberCulture" Margin="Margin.Dense" Disabled="@(_busy || _centre is null)" /></MudItem>
+                        <MudItem xs="12" sm="4"><MudNumericField T="double" Value="Round(Display.DistanceFromMetres(_offset))" ValueChanged="OffsetChanged" Label="@L["OvalLapLineOffset", Display.DistanceUnit]" Step="1" Culture="Display.NumberCulture" Margin="Margin.Dense" Disabled="@(_busy || _centre is null)" /></MudItem>
+                    </MudGrid>
+                }
+                else if (_mode == DrawMode)
+                {
+                    <MudText Typo="Typo.body2">@L["DrawHelp"]</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">@L["ImportHelp"]</MudText>
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                        <MudFileUpload T="IBrowserFile" FilesChanged="Import" Accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json" Disabled="_busy">
+                            <CustomContent Context="upload">
+                                <MudButton StartIcon="@Icons.Material.Filled.Upload" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy"
+                                           OnClick="upload.OpenFilePickerAsync" data-testid="outline-import">@L["ImportOutlineFile"]</MudButton>
+                            </CustomContent>
+                            <SelectedTemplate Context="selected"></SelectedTemplate>
+                        </MudFileUpload>
+                        @if (_importName is not null) { <MudText Typo="Typo.body2">@_importName</MudText> }
+                    </MudStack>
+                }
+                <TrackMap Overlay="_overlay" Centre="MapCentre" Zoom="@(MapCentre is null ? 4 : 17)" FitVersion="_fitVersion" Clickable="Clickable" Label="@L["TrackMapLabel"]"
+                          OnClick="MapClicked" OnVertexMoved="VertexMoved" OnHandleMoved="HandleMoved">
+                    <Toolbar>
+                        <MudButton Size="Size.Small" Variant="@(_pickLapLine ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Flag"
+                                   OnClick="TogglePickLapLine" Disabled="@(_busy || _outline.Count < 2)" aria-pressed="@(_pickLapLine ? "true" : "false")">@L["PickLapLine"]</MudButton>
+                        @if (_mode != OvalMode)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Undo" OnClick="UndoLastPoint" Disabled="@(_busy || _outline.Count == 0)">@L["UndoLastPoint"]</MudButton>
+                        }
+                        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="StartOver" Disabled="@(_busy || (_outline.Count == 0 && _centre is null))">@L["ClearOutline"]</MudButton>
+                    </Toolbar>
+                </TrackMap>
+                @if (_importError is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@_importError</MudAlert> }
+                @if (Check is { } check) { <MudAlert Severity="@check.Severity" Dense="true" data-testid="outline-check">@check.Text</MudAlert> }
+                @if (LayoutDirty) { <MudAlert Severity="Severity.Info" Dense="true">@L["LayoutMapUnsavedSegments"]</MudAlert> }
+                @if (_error is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@_error</MudAlert> }
+                <MudStack Row="true" Wrap="Wrap.Wrap">
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save" OnClick="Save"
+                               Disabled="@(_busy || !_dirty || LayoutDirty || !CanSave)" data-testid="outline-save">@L["SaveOutline"]</MudButton>
+                    @if (_hasSaved)
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteOutline" OnClick="Remove" Disabled="_busy">@L["RemoveOutline"]</MudButton>
+                    }
+                </MudStack>
+            </MudStack>
+        }
+    </ChildContent>
+</PageSection>
+
+@code {
+    private const string OvalMode = "oval", DrawMode = "draw", ImportMode = "import";
+
+    [Parameter, EditorRequired] public Guid FacilityId { get; set; }
+    /// <summary>The saved layout; null for a layout not saved yet.</summary>
+    [Parameter] public Guid? LayoutId { get; set; }
+    /// <summary>The layout as loaded (its saved outline and source).</summary>
+    [Parameter] public CourseLayoutDTO? Layout { get; set; }
+    /// <summary>The segments as edited now, for colouring and the length check.</summary>
+    [Parameter] public IReadOnlyList<TrackMapSegment> Segments { get; set; } = [];
+    [Parameter] public bool Closed { get; set; }
+    /// <summary>Unsaved segment changes: the server checks the outline against the saved lap length.</summary>
+    [Parameter] public bool LayoutDirty { get; set; }
+    /// <summary>The facility's pin, [longitude, latitude], if set.</summary>
+    [Parameter] public double[]? FacilityPin { get; set; }
+    [Parameter] public EventCallback<bool> DirtyChanged { get; set; }
+
+    private string _mode = OvalMode;
+    private List<double[]> _outline = [];
+    private IReadOnlyList<double[]>? _imported;
+    private string? _importName, _importError, _error;
+    private double[]? _centre;
+    private double _heading, _radius = 25, _offset;
+    private bool _pickLapLine, _busy, _dirty, _hasSaved;
+    private TrackMapOverlay _overlay = TrackMapOverlay.Empty;
+    private int _fitVersion;
+    private double? _lastLap;
+    private CourseLayoutDTO? _loaded;
+    private string _sourceKind = CourseLayoutOutlineSourceDTO.OvalKind;
+    private readonly CancellationTokenSource _lifetime = new();
+
+    private double LapLength => Segments.Sum(segment => Math.Max(segment.Length, 0));
+    private double[]? MapCentre => _centre ?? FacilityPin;
+    private bool Clickable => _mode != ImportMode || _pickLapLine;
+    private bool CanSave => _outline.Count >= LayoutGeometry.MinimumVertices && LayoutGeometry.Validate(_outline) is null
+        && LayoutGeometry.ValidateLength(_outline, Closed, LapLength) is null;
+
+    protected override void OnParametersSet()
+    {
+        // Reload only when the page loads another layout; a saved outline is kept here, not pushed back to the page.
+        if (!ReferenceEquals(_loaded, Layout))
+        {
+            _loaded = Layout;
+            LoadSaved(Layout);
+        }
+        // An oval follows the lap length as the segments are edited; a new length is an unsaved map change.
+        var oval = _mode == OvalMode && _centre is not null;
+        if (oval && _lastLap is { } last && Math.Abs(last - LapLength) > 1e-9) SetDirty(true);
+        _lastLap = LapLength;
+        Refresh(regenerate: oval);
+    }
+
+    private void LoadSaved(CourseLayoutDTO? layout)
+    {
+        _outline = layout?.Outline?.Select(point => point.ToArray()).ToList() ?? [];
+        _hasSaved = _outline.Count > 0;
+        _imported = null; _importName = null; _importError = null; _error = null; _pickLapLine = false;
+        var source = layout?.OutlineSource;
+        _sourceKind = source?.Kind ?? CourseLayoutOutlineSourceDTO.OvalKind;
+        _mode = source?.Kind switch
+        {
+            CourseLayoutOutlineSourceDTO.DrawnKind => DrawMode,
+            CourseLayoutOutlineSourceDTO.ImportedKind => ImportMode,
+            _ when _outline.Count > 0 && source?.Oval is null => DrawMode,
+            _ => OvalMode
+        };
+        if (source?.Oval is { } oval)
+        {
+            _centre = [oval.CentreLongitude, oval.CentreLatitude];
+            _heading = oval.HeadingDegrees; _radius = oval.BendRadiusMetres; _offset = oval.LapLineOffsetMetres;
+        }
+        else
+        {
+            _centre = null; _heading = 0; _offset = 0; _radius = DefaultRadius(LapLength);
+        }
+        SetDirty(false);
+        _lastLap = null;
+        _fitVersion++;
+    }
+
+    /// <summary>Starting bend radii: 250 m velodrome about 25 m, 400 m skating oval about 26 m, short track 8 m.</summary>
+    private static double DefaultRadius(double lap) => lap switch
+    {
+        <= 0 => 25,
+        < 160 => 8,
+        < 330 => 25,
+        < 480 => 26,
+        _ => Math.Round(lap / 16)
+    };
+
+    private void Refresh(bool regenerate)
+    {
+        if (regenerate && _centre is { } centre && LapLength > 0)
+            _outline = LayoutOutlineBuilder.Oval(centre[0], centre[1], _heading, _radius, LapLength, _offset).ToList();
+        var overlay = _outline.Count >= 2
+            ? TrackMapOverlays.ForLayout(_outline, Segments, Closed)
+            : TrackMapOverlay.Empty;
+        var handles = new List<TrackMapHandle>();
+        if (_mode == OvalMode && _centre is { } c)
+        {
+            handles.Add(new("centre", c[0], c[1], L["OvalCentreHandle"]));
+            var (lon, lat) = LayoutOutlineBuilder.OvalHandle(c[0], c[1], _heading, _radius, LapLength);
+            handles.Add(new("turn", lon, lat, L["OvalTurnHandle"]));
+        }
+        _overlay = overlay with
+        {
+            Vertices = _mode == OvalMode ? [] : _outline,
+            Handles = handles,
+            Pin = FacilityPin
+        };
+    }
+
+    private void Changed(bool regenerate = false)
+    {
+        SetDirty(true);
+        Refresh(regenerate);
+    }
+
+    private void SetDirty(bool dirty)
+    {
+        if (_dirty == dirty) return;
+        _dirty = dirty;
+        _ = DirtyChanged.InvokeAsync(dirty);
+    }
+
+    private void ChangeMode(string mode)
+    {
+        if (mode == _mode) return;
+        _mode = mode; _pickLapLine = false; _importError = null;
+        _sourceKind = mode switch { OvalMode => CourseLayoutOutlineSourceDTO.OvalKind, DrawMode => CourseLayoutOutlineSourceDTO.DrawnKind, _ => CourseLayoutOutlineSourceDTO.ImportedKind };
+        // Leaving the oval keeps its line as editable points; returning rebuilds it from the oval settings.
+        if (mode == OvalMode && _centre is not null) Changed(regenerate: true);
+        else if (mode == OvalMode) { _outline = []; Changed(); }
+        else Changed();
+    }
+
+    private void HeadingChanged(double heading) { _heading = ((heading % 360) + 360) % 360; Changed(regenerate: true); }
+    private void RadiusChanged(double radius)
+    {
+        var metres = Display.DistanceToMetres(radius);
+        if (!(metres >= 1) || !double.IsFinite(metres)) return;
+        _radius = metres; Changed(regenerate: true);
+    }
+    private void OffsetChanged(double offset)
+    {
+        var metres = Display.DistanceToMetres(offset);
+        if (!double.IsFinite(metres)) return;
+        _offset = LapLength > 0 ? ((metres % LapLength) + LapLength) % LapLength : 0;
+        Changed(regenerate: true);
+    }
+
+    private static double Round(double value) => Math.Round(value, 2);
+
+    private void MapClicked(double[] point)
+    {
+        if (_busy) return;
+        if (_pickLapLine)
+        {
+            MoveLapLine(point);
+            _pickLapLine = false;
+            return;
+        }
+        switch (_mode)
+        {
+            case OvalMode:
+                if (LapLength <= 0) return;
+                var first = _centre is null;
+                _centre = point;
+                Changed(regenerate: true);
+                if (first) _fitVersion++;
+                break;
+            case DrawMode:
+                if (_outline.Count >= LayoutGeometry.MaximumVertices) return;
+                if (_outline.Count > 0 && LayoutGeometry.Distance(_outline[^1], point) < 0.01) return;
+                _outline.Add(point);
+                _sourceKind = CourseLayoutOutlineSourceDTO.DrawnKind;
+                Changed();
+                break;
+        }
+    }
+
+    private void MoveLapLine(double[] point)
+    {
+        if (_mode == OvalMode && _centre is not null)
+        {
+            var along = LayoutOutlineBuilder.Project(_outline, true, point);
+            var drawn = LayoutOutlineBuilder.PlanarLength(_outline, true);
+            _offset = drawn > 0 ? ((_offset + along * LapLength / drawn) % LapLength + LapLength) % LapLength : _offset;
+            Changed(regenerate: true);
+            return;
+        }
+        if (_mode == ImportMode && _imported is { Count: >= 2 } track)
+        {
+            // One lap of the recording, starting at the picked lap line (a single recorded loop is turned round).
+            var lap = LayoutOutlineBuilder.LapFrom(track, point, LapLength, Closed);
+            _outline = LayoutOutlineBuilder.Simplify(lap, Closed).ToList();
+            _fitVersion++;
+            Changed();
+            return;
+        }
+        // Starting inside an edge adds a vertex; Simplify keeps the new start and the vertex cap.
+        _outline = LayoutOutlineBuilder.Simplify(LayoutOutlineBuilder.StartAt(_outline, Closed, LayoutOutlineBuilder.Project(_outline, Closed, point)), Closed).ToList();
+        Changed();
+    }
+
+    private void VertexMoved((int Index, double[] Point) moved)
+    {
+        if (_busy || moved.Index < 0 || moved.Index >= _outline.Count) return;
+        _outline[moved.Index] = moved.Point;
+        _imported = null;
+        Changed();
+    }
+
+    private void HandleMoved((string Id, double[] Point) moved)
+    {
+        if (_busy || _centre is not { } centre) return;
+        if (moved.Id == "centre") _centre = moved.Point;
+        else if (moved.Id == "turn") _heading = Math.Round(LayoutOutlineBuilder.Bearing(centre, moved.Point), 1);
+        else return;
+        Changed(regenerate: true);
+    }
+
+    private void TogglePickLapLine() => _pickLapLine = !_pickLapLine;
+
+    private void UndoLastPoint()
+    {
+        if (_outline.Count == 0) return;
+        _outline.RemoveAt(_outline.Count - 1);
+        Changed();
+    }
+
+    private void StartOver()
+    {
+        _outline = []; _imported = null; _importName = null; _importError = null; _pickLapLine = false;
+        if (_mode == OvalMode) _centre = null;
+        Changed();
+    }
+
+    private async Task Import(IBrowserFile? file)
+    {
+        if (file is null) return;
+        _importError = null;
+        if (file.Size > OutlineImport.MaximumBytes) { _importError = L["OutlineImportTooLarge"]; return; }
+        // Busy while the file is read, so no edit, mode change or save can land in between.
+        _busy = true;
+        try
+        {
+            using var reader = new StreamReader(file.OpenReadStream(OutlineImport.MaximumBytes, _lifetime.Token));
+            var text = await reader.ReadToEndAsync(_lifetime.Token);
+            var track = OutlineImport.Parse(text, out var error);
+            if (track is null) { _importError = L[error ?? "OutlineImportUnreadable"]; return; }
+            _imported = LayoutOutlineBuilder.Simplify(track, false, int.MaxValue);
+            _outline = LayoutOutlineBuilder.Simplify(_imported, Closed).ToList();
+            _importName = file.Name;
+            _sourceKind = CourseLayoutOutlineSourceDTO.ImportedKind;
+            _fitVersion++;
+            Changed();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (IOException) { _importError = L["OutlineImportUnreadable"]; }
+        finally { _busy = false; }
+    }
+
+    private (Severity Severity, string Text)? Check
+    {
+        get
+        {
+            if (_outline.Count == 0) return null;
+            if (_outline.Count < LayoutGeometry.MinimumVertices) return (Severity.Info, L["OutlineTooFewPoints", LayoutGeometry.MinimumVertices]);
+            if (_outline.Count > LayoutGeometry.MaximumVertices) return (Severity.Error, L["OutlineTooManyPoints", LayoutGeometry.MaximumVertices]);
+            if (LapLength <= 0) return null;
+            var drawn = LayoutGeometry.Length(_outline, Closed);
+            var deviation = Math.Abs(drawn - LapLength) / LapLength;
+            var text = L["OutlineLength", Display.Distance(drawn, "0.#"), Display.Distance(LapLength, "0.##"), deviation.ToString("P0", Display.NumberCulture)].Value;
+            return deviation > LayoutGeometry.MaximumLengthDeviation ? (Severity.Error, $"{text} {L["OutlineLengthTooFar", LayoutGeometry.MaximumLengthDeviation.ToString("P0", Display.NumberCulture)]}")
+                : deviation > LayoutGeometry.LengthWarningDeviation ? (Severity.Warning, $"{text} {L["OutlineLengthCheck"]}")
+                : (Severity.Success, text);
+        }
+    }
+
+    private CourseLayoutOutlineSourceDTO Source() => _mode == OvalMode && _centre is { } centre
+        ? new(CourseLayoutOutlineSourceDTO.OvalKind, new(centre[0], centre[1], _heading, _radius, _offset))
+        : new(_mode == ImportMode ? CourseLayoutOutlineSourceDTO.ImportedKind : _sourceKind == CourseLayoutOutlineSourceDTO.ImportedKind ? _sourceKind : CourseLayoutOutlineSourceDTO.DrawnKind);
+
+    private Task Save() => Submit(new(_outline.Select(point => point.ToArray()).ToList(), Source()), L["OutlineSaved"]);
+    private Task Remove() => Submit(new(null), L["OutlineRemoved"]);
+
+    private async Task Submit(SetCourseLayoutOutlineRequest request, string done)
+    {
+        if (LayoutId is not { } layoutId || _busy) return;
+        _busy = true; _error = null;
+        try
+        {
+            var saved = await Service.SetLayoutOutlineAsync(FacilityId, layoutId, request, _lifetime.Token);
+            LoadSaved(saved);
+            Refresh(regenerate: false);
+            Snackbar.Add(done, Severity.Success);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) { _error = exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
+            System.Net.HttpStatusCode.Forbidden => L["NoPermission"].Value,
+            System.Net.HttpStatusCode.BadRequest => L["OutlineRejected"].Value,
+            System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.GatewayTimeout => L["ServiceUnavailable"].Value,
+            _ => L["OutlineSaveFailed"].Value
+        }; }
+        catch (Exception) { _error = L["OutlineSaveFailed"]; }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

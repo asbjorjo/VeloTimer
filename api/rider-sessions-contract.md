@@ -43,7 +43,9 @@ The rider's entries in the session, valid or not, ordered by end time, optionall
 
 The session's samples in start-time order, at most 5000; `Truncated` is true when there were more. Each sample
 carries `ClosedLoopDistanceMetres`, the full lap length of the layout ridden, or null when Facilities has no
-closed-loop evidence; session exports use it to split laps (docs/session-export-plan.md).
+closed-loop evidence; session exports use it to split laps (docs/session-export-plan.md). It also carries
+`CourseLayoutId` (null when unknown), `CoursePointStartId` and `CoursePointEndId`, which session exports use to place
+the sample on the layout's map outline (docs/track-map-plan.md "Export with positions").
 
 ## Trend
 

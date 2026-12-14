@@ -1,0 +1,10 @@
+apiVersion: v2
+name: module-export-api
+description: VeloTime Export API
+type: application
+version: 0.1.0
+appVersion: "2.9.0-alpha.5"
+dependencies:
+  - name: velotime-library
+    version: 0.2.3
+    repository: "file://../../../velotime-library"

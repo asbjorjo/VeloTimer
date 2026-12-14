@@ -69,14 +69,23 @@ namespace Microsoft.Extensions.Hosting
                 {
                     tracing.AddSource(builder.Environment.ApplicationName)
                         .AddAspNetCoreInstrumentation(tracing =>
+                        {
                             // Exclude health check requests from tracing
                             tracing.Filter = context =>
                                 !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                                && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath)
-                        )
+                                && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath);
+                            tracing.EnrichWithHttpRequest = (activity, request) =>
+                            {
+                                if (SecretPaths.Redact(request.Path.Value) is { } redacted) activity.SetTag("url.path", redacted);
+                            };
+                        })
                         // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
                         //.AddGrpcClientInstrumentation()
-                        .AddHttpClientInstrumentation();
+                        .AddHttpClientInstrumentation(tracing => tracing.EnrichWithHttpRequestMessage = (activity, request) =>
+                        {
+                            if (request.RequestUri is { } uri && SecretPaths.Redact(uri.AbsolutePath) is { } redacted)
+                                activity.SetTag("url.full", new UriBuilder(uri) { Path = redacted, Query = "" }.Uri.ToString());
+                        });
                 });
 
             builder.AddOpenTelemetryExporters();

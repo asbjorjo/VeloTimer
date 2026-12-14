@@ -20,7 +20,7 @@ public sealed class StatsProfilePrivacyTests(StatisticsApiFactory factory) : ICl
     private static readonly Guid PrivateRider = Guid.Parse("b0000000-0000-0000-0000-00000000000b");
     private static readonly Guid OtherPrivate = Guid.Parse("c0000000-0000-0000-0000-00000000000c");
     private static readonly Guid Stranger = Guid.Parse("d0000000-0000-0000-0000-00000000000d");
-    private const string ServiceAccount = "service-account-velotime-users-migration";
+    private const string ServiceAccount = "service-account-velotime.statistics.processor";
 
     public async Task InitializeAsync()
     {

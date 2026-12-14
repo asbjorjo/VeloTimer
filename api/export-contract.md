@@ -1,0 +1,49 @@
+# Export API contract
+
+Phase 2 (Strava manual export) of [docs/session-export-plan.md](../docs/session-export-plan.md). The OpenAPI document
+is [VeloTime.Module.Export.Api.json](VeloTime.Module.Export.Api.json); the NSwag client is `Module.Export.Client`
+(`AddExportClient()`, service `module-export-api`). DTOs and enums live in `Module.Export.Interface`
+(`ExportContract.cs`), and the generated client uses them directly. Enums travel as snake_case codes.
+
+## Routes
+
+Every `/me` route acts only on the token's user (`sub`): their connections, their exports, sent to their own
+connected account. A token without a user id gets 403.
+
+| Route | Auth | Result |
+| --- | --- | --- |
+| `GET /api/export/me/connections` | user | `ExportConnectionDTO[]`, one per set-up service: `provider`, `status` (`not_connected`, `connected`, `reconnect_needed`), `connectedAt`, `remoteAccountId`. Empty when no service is set up. `Cache-Control: no-store` |
+| `POST /api/export/me/connections/{provider}/authorize` | user | `ExportAuthorizeDTO(authorizeUrl)`; body `StartExportConnectionRequest(returnPath?)`. The URL carries a state bound to the user, the provider and the return path, valid 10 minutes. 404 when the provider is not set up |
+| `POST /api/export/me/connections/{provider}/complete` | user | `ExportConnectionCompletedDTO(connection, returnPath)`; body `CompleteExportConnectionRequest(code, state, scope, error)` as the consent page returned them. 400 `invalid_state` (expired, another user or provider), `declined`, `scope_missing` (`activity:write` not granted); 502 `service_failed`. Once the state checks out, these problems carry `returnPath` too, so the rider returns to the page they started from |
+| `DELETE /api/export/me/connections/{provider}` | user | 204 after revoking the grant at the service (best effort), deleting the tokens and failing waiting exports; 404 when not connected |
+| `POST /api/export/me/sessions/{sessionId}/exports` | user | 202 `ExportJobDTO`; body `QueueSessionExportRequest(provider, format, file, name, description?, contentHash, again=false)`. Format `fit`, file at most 10 MB, name at most 255 characters, description at most 2,000. 409 `not_connected`, 409 `already_exported` (a job is queued or processing, or without `again` done or a duplicate), 400 `invalid`. `again` sends a done session once more, for an activity the rider deleted on the service without a delete event reaching us: the earlier `done`/`duplicate` jobs become `deleted` (on the rider's word) in the same transaction, so no status older releases can't read; if the activity still exists the service usually answers with a duplicate |
+| `GET /api/export/me/sessions/{sessionId}/exports` | user | `ExportJobDTO[]` newest first, at most 20: `status` (`queued`, `processing`, `done`, `duplicate`, `failed`, `deleted`), `remoteUrl` for `done` and `duplicate`, `error` for `failed`. `Cache-Control: no-store` |
+| `GET /api/export/webhooks/strava/{key}` | anonymous | `{"hub.challenge": …}` when `hub.mode=subscribe` and `hub.verify_token` matches; 403 otherwise |
+| `POST /api/export/webhooks/strava/{key}` | anonymous, `{key}` = webhook verify token (404 otherwise) | 200 for every event. `athlete` with `updates.authorized=false` removes the athlete's connection; `activity` `delete` marks the matching job `deleted`. Nothing else changes, so an unsigned event can only remove data |
+
+Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the code (`ExportFailure.Code`).
+
+## WebUI routes
+
+| Route | Auth | Purpose |
+| --- | --- | --- |
+| `GET /api/me/export/connections`, `POST …/{provider}/authorize`, `DELETE …/{provider}` | cookie, antiforgery on writes | Account › Security (`/me/account?tab=security`) connections |
+| `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false)`; the BFF builds the FIT file from the rider's own session |
+| `GET /api/me/sessions/{id}/exports` | cookie | Job status for the session page |
+| `GET /export/strava/callback` | cookie | Strava's redirect URI: completes the connection and redirects to the local return path with `?export=connected` or the problem code |
+| `GET`/`POST /webhooks/strava/{key}` | anonymous | Strava's push subscription callback, forwarded unchanged to the Export API (bodies over 16 KB are refused) |
+
+## Upload worker
+
+One job at a time, claimed with `FOR UPDATE SKIP LOCKED`: upload the FIT file (`external_id` is
+`velotime-{sessionId:N}-{jobId last 8}`, `trainer=1` unless the request said `hasPositions`, since the trainer flag
+hides the map of a session placed on the layout's outline), then poll the upload every 2 seconds for up to 2 minutes.
+"duplicate of activity N" ends as `duplicate` with N. Failures retry 5 times with a backoff of 2^n minutes; a 401
+marks the connection `reconnect_needed`; a 429, or usage above 80% of a Strava limit, pauses the queue until the next
+15-minute window or midnight UTC. The file is deleted when the job ends.
+
+## Configuration
+
+`Export:Strava`: `ClientId`, `ClientSecret`, `RedirectUri` (all three needed to offer Strava), `WebhookVerifyToken`,
+`WebhookSubscriptionId` (optional; events for other subscriptions are ignored). Tokens are encrypted with Data
+Protection, keys in `export.data_protection_key`.

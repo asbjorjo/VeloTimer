@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UserSecretsId>103fca41-9f30-4779-8f62-678337e4f92c</UserSecretsId>
-	<Version>2.8.0</Version>
+	<Version>2.9.0-alpha.13</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,7 +20,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\agent\src\Agent.Legacy\VeloTime.Agent.Legacy.csproj" />
     <ProjectReference Include="..\Bootstrap\VeloTime.Bootstrap.csproj" />
     <ProjectReference Include="..\MessageBus.Topology\VeloTime.MessageBus.Topology.csproj" />
     <ProjectReference Include="..\Module.Facilities.Api\VeloTime.Module.Facilities.Api.csproj" />
@@ -32,6 +31,8 @@
     <ProjectReference Include="..\Module.Notifications.Migration\VeloTime.Module.Notifications.Migration.csproj" />
     <ProjectReference Include="..\Module.Displays.Api\VeloTime.Module.Displays.Api.csproj" />
     <ProjectReference Include="..\Module.Displays.Migration\VeloTime.Module.Displays.Migration.csproj" />
+    <ProjectReference Include="..\Module.Export.Api\VeloTime.Module.Export.Api.csproj" />
+    <ProjectReference Include="..\Module.Export.Migration\VeloTime.Module.Export.Migration.csproj" />
     <ProjectReference Include="..\Module.Access.Api\VeloTime.Module.Access.Api.csproj" />
     <ProjectReference Include="..\Module.Access.Migration\VeloTime.Module.Access.Migration.csproj" />
     <ProjectReference Include="..\Module.Statistics.Api\VeloTime.Module.Statistics.Api.csproj" />
@@ -40,7 +41,6 @@
     <ProjectReference Include="..\Module.Timing.Api\VeloTime.Module.Timing.Api.csproj" />
     <ProjectReference Include="..\Module.Timing.Migration\VeloTime.Module.Timing.Migration.csproj" />
     <ProjectReference Include="..\Module.Timing.Processor\VeloTime.Module.Timing.Processor.csproj" />
-    <ProjectReference Include="..\Users.Migration\VeloTime.Users.Migration.csproj" />
     <!-- Built so the local Keycloak container can mount the VeloTime theme (src/Keycloak.Theme/bin/themes). -->
     <ProjectReference Include="..\Keycloak.Theme\VeloTime.Keycloak.Theme.csproj" ReferenceOutputAssembly="false" IsAspireProjectResource="false" />
     <ProjectReference Include="..\WebUI.Mud\VeloTime.WebUI.Mud.csproj" />

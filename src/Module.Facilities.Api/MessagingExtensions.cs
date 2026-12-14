@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Trace;
 using SlimMessageBus.Host;
+using VeloTime.Module.Common.Azure;
 using VeloTime.Module.Common.Operations;
 using SlimMessageBus.Host.AzureServiceBus;
 using SlimMessageBus.Host.Outbox;
@@ -19,9 +20,10 @@ public static class MessagingExtensions
 
     public static IHostApplicationBuilder AddCourseConfigMessaging(this IHostApplicationBuilder builder)
     {
-        var connectionString = builder.Configuration.GetConnectionString("MessageBus");
-        if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException("ConnectionStrings:MessageBus is required for Facilities course configuration events.");
+        // The Azure identity when configured (docs/azure-workload-identity-plan.md), otherwise the SAS connection string.
+        var connection = MessageBusConnection.From(builder.Configuration);
+        if (!connection.IsConfigured)
+            throw new InvalidOperationException("ConnectionStrings:MessageBus is required for Facilities course configuration events (or AzureIdentity with MessageBus:FullyQualifiedNamespace).");
 
         builder.Services.ConfigureOpenTelemetryTracerProvider(tracer => tracer.AddSource("Azure.Messaging.*"));
         builder.Services.AddScoped<ICourseConfigEventPublisher, CourseConfigEventPublisher>();
@@ -30,7 +32,7 @@ public static class MessagingExtensions
             mbb.AutoStartConsumersEnabled(false);
             mbb.WithProviderServiceBus(options =>
             {
-                options.ConnectionString = connectionString;
+                options.UseConnection(connection);
                 // Facilities topology is precreated by the VeloTime.MessageBus.Topology deployment job;
                 // never reuse Timing's topic.
                 options.TopologyProvisioning.Enabled = false;

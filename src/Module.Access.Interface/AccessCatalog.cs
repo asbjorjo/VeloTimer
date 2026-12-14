@@ -117,12 +117,10 @@ public static class AccessRealmRoles
 {
     public const string PlatformAdministrator = "velotime-admin";
     public const string StatisticsProcessor = "statistics-processor";
-    public const string UsersMigration = "velotime-users-migration";
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ServicePermissions =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead, AccessPermissions.NotificationsSend],
-            [UsersMigration] = [AccessPermissions.TimingManage, AccessPermissions.StatisticsDefinitionsManage],
         };
 }

@@ -11,15 +11,13 @@ namespace VeloTime.Module.Timing.Api.Test;
 public sealed class EnrollmentAddressTimingApiFactory : TimingApiFactory
 {
     public const string PublicApi = "https://api.veloti.me/";
-    public const string InternalApi = "http://module-timing-api/";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Agents:EnrollmentApiUrl"] = PublicApi,
-            ["Agents:InternalApiUrl"] = InternalApi
+            ["Agents:EnrollmentApiUrl"] = PublicApi
         }));
     }
 }
@@ -38,7 +36,7 @@ public sealed class AgentEnrollmentCodeAddressTests(EnrollmentAddressTimingApiFa
         using var agent = factory.CreateClient();
         var installation = await CreateInstallationAsync(admin, "address-agent");
 
-        var code = await IssueCodeAsync(admin, installation.Id, inCluster: false);
+        var code = await IssueCodeAsync(admin, installation.Id);
         Assert.StartsWith("VT1.", code.Code);
         Assert.Equal(EnrollmentAddressTimingApiFactory.PublicApi, code.ApiUrl);
         var (root, secret) = AgentEnrollmentCode.Parse(code.Code);
@@ -47,26 +45,22 @@ public sealed class AgentEnrollmentCodeAddressTests(EnrollmentAddressTimingApiFa
 
         // The library sends only the secret; agents that do not split the code may send it whole.
         Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(agent, secret)).StatusCode);
-        var whole = await IssueCodeAsync(admin, installation.Id, inCluster: false);
+        var whole = await IssueCodeAsync(admin, installation.Id);
         Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(agent, whole.Code)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await EnrollAsync(agent, whole.Code)).StatusCode);
     }
 
     [Fact]
-    public async Task InClusterCodesCarryTheInternalAddress()
+    public async Task ReactivatedCodesCarryThePublicAddress()
     {
         using var admin = factory.CreateClient();
-        var installation = await CreateInstallationAsync(admin, "in-cluster-agent");
+        var installation = await CreateInstallationAsync(admin, "reactivated-agent");
 
-        var code = await IssueCodeAsync(admin, installation.Id, inCluster: true);
-
-        Assert.Equal(EnrollmentAddressTimingApiFactory.InternalApi, code.ApiUrl);
-        Assert.Equal(EnrollmentAddressTimingApiFactory.InternalApi, AgentEnrollmentCode.Parse(code.Code).ApiRoot!.AbsoluteUri);
-        // Reactivating offers the same choice.
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/timing/admin/installations/{installation.Id}/revoke", null)).StatusCode);
-        var reactivated = await (await admin.PostAsync($"/api/timing/admin/installations/{installation.Id}/reactivate?inCluster=true", null))
+        var reactivated = await (await admin.PostAsync($"/api/timing/admin/installations/{installation.Id}/reactivate", null))
             .Content.ReadFromJsonAsync<EnrollmentCodeDTO>();
-        Assert.Equal(EnrollmentAddressTimingApiFactory.InternalApi, reactivated!.ApiUrl);
+        Assert.Equal(EnrollmentAddressTimingApiFactory.PublicApi, reactivated!.ApiUrl);
+        Assert.Equal(EnrollmentAddressTimingApiFactory.PublicApi, AgentEnrollmentCode.Parse(reactivated.Code).ApiRoot!.AbsoluteUri);
     }
 
     private static Task<HttpResponseMessage> EnrollAsync(HttpClient agent, string code) =>
@@ -80,9 +74,9 @@ public sealed class AgentEnrollmentCodeAddressTests(EnrollmentAddressTimingApiFa
         return (await created.Content.ReadFromJsonAsync<InstallationDTO>())!;
     }
 
-    private static async Task<EnrollmentCodeDTO> IssueCodeAsync(HttpClient admin, Guid installationId, bool inCluster)
+    private static async Task<EnrollmentCodeDTO> IssueCodeAsync(HttpClient admin, Guid installationId)
     {
-        var response = await admin.PostAsync($"/api/timing/admin/installations/{installationId}/enrollment-code?inCluster={inCluster}", null);
+        var response = await admin.PostAsync($"/api/timing/admin/installations/{installationId}/enrollment-code", null);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<EnrollmentCodeDTO>())!;
     }

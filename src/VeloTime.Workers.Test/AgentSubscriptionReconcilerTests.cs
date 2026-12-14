@@ -90,6 +90,36 @@ public sealed class AgentSubscriptionReconcilerTests
         Assert.Equal(expected, builder.Services.Any(s => s.ImplementationType == typeof(AgentSubscriptionReconciler)));
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("false", false)]
+    public void Registration_RunsWithTheProcessorsAzureIdentity(string? enabled, bool expected)
+    {
+        var tokenPath = Path.GetTempFileName();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            var settings = new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:MessageBusManagement"] = null,
+                ["MessageBus:FullyQualifiedNamespace"] = "velotime-test.servicebus.windows.net",
+                ["AzureIdentity:TenantId"] = "tenant",
+                ["AzureIdentity:ClientId"] = "managed-identity",
+                ["AzureIdentity:KeycloakClientId"] = "velotime.azure.timing-processor",
+                ["AzureIdentity:TokenPath"] = tokenPath,
+                ["ConnectionStrings:keycloak"] = "https://identity.test.invalid/realms/velotime",
+            };
+            if (enabled is not null) settings["Timing:AgentSubscriptions:Enabled"] = enabled;
+            builder.Configuration.AddInMemoryCollection(settings);
+            builder.AddAgentSubscriptionReconciler();
+            Assert.Equal(expected, builder.Services.Any(s => s.ImplementationType == typeof(AgentSubscriptionReconciler)));
+        }
+        finally
+        {
+            File.Delete(tokenPath);
+        }
+    }
+
     private static RuleProperties Rule(RuleFilter filter) => ServiceBusModelFactory.RuleProperties("rule", filter);
 
     private static AgentSubscriptionReconciler Reconciler(FakeAdministration administration) =>

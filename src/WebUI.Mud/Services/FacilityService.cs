@@ -9,7 +9,7 @@ namespace VeloTime.WebUI.Mud.Services
     public class FacilityService(IFacilitiesClient facilities, ITimingClient timing, WebUiCache cache,
         VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility? visibility = null, IHttpContextAccessor? httpContextAccessor = null,
         Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider? authenticationStateProvider = null,
-        ILogger<FacilityService>? logger = null) : IFacilityService
+        ILogger<FacilityService>? logger = null, TimeProvider? time = null) : IFacilityService, VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService
     {
         /// <summary>
         /// The facilities riders can pick (docs/facility-subscription-plan.md, phase 2): those with Website in effect, or
@@ -107,13 +107,16 @@ namespace VeloTime.WebUI.Mud.Services
             }
         }
 
-        private async Task<IEnumerable<FacilityView>> GetFacilityListAsync(CancellationToken token)
-        {
-            var f = await cache.GetPublicAsync(
+        private Task<FacilityLookupSnapshot[]> FacilitySnapshotsAsync(CancellationToken token) =>
+            cache.GetPublicAsync(
                 "facility-list", "facility-view-v3", "all",
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
                     FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: factoryToken)),
                 [FacilitiesCacheTags.Relationships], token);
+
+        private async Task<IEnumerable<FacilityView>> GetFacilityListAsync(CancellationToken token)
+        {
+            var f = await FacilitySnapshotsAsync(token);
 
             return f.Select(facility => new FacilityView
             {
@@ -125,14 +128,80 @@ namespace VeloTime.WebUI.Mud.Services
             }).OrderBy(facility => facility.Name).ToArray();
         }
 
-        public async Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid id, CancellationToken token)
-        {
-            var layouts = await cache.GetPublicAsync(
+        private Task<LayoutLookupSnapshot[]> GeometryLayoutsAsync(Guid id, CancellationToken token) =>
+            cache.GetPublicAsync(
                 "facility-layout-list", "course-layout-geometry-view-v2", id.ToString("N"),
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
                     FacilityLookupSnapshots.GeometryLayouts(
                         await factoryClient.LayoutsAllAsync(id, cancellationToken: factoryToken), id),
                 [FacilitiesCacheTags.Relationships], token);
+
+        /// <summary>
+        /// The public facility map (docs/track-map-plan.md, phase 3): every facility the caller may see, with its pin and
+        /// the outline of the layout it runs now. A facility whose layouts cannot be read keeps its pin.
+        /// </summary>
+        public async Task<IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.FacilityMapView>> GetFacilityMapAsync(CancellationToken cancellationToken = default)
+        {
+            var visible = (await GetVisibleFacilitiesAsync(cancellationToken)).ToArray();
+            var snapshots = (await FacilitySnapshotsAsync(cancellationToken)).ToDictionary(facility => facility.Id);
+            var now = (time ?? TimeProvider.System).GetUtcNow();
+            var maps = new List<VeloTime.WebUI.Mud.Client.Maps.FacilityMapView>(visible.Length);
+            foreach (var facility in visible)
+            {
+                snapshots.TryGetValue(facility.Id, out var snapshot);
+                var tracks = new List<VeloTime.WebUI.Mud.Client.Maps.FacilityMapTrack>();
+                try
+                {
+                    var course = await CourseMapAsync(facility.Id, cancellationToken);
+                    var active = FacilityLookupSnapshots.ActiveLayouts(course.Layouts, now);
+                    if (active.Count > 0)
+                    {
+                        var timed = course.TimedPoints.Where(point => point.Covers(now)).Select(point => point.Id).ToHashSet();
+                        var layouts = await GeometryLayoutsAsync(facility.Id, cancellationToken);
+                        foreach (var id in active)
+                        {
+                            if (layouts.FirstOrDefault(candidate => candidate.Id == id) is not { } layout) continue;
+                            var segments = layout.Segments.OrderBy(segment => segment.Order).ToArray();
+                            tracks.Add(new()
+                            {
+                                Outline = layout.Outline,
+                                Closed = segments.Length > 0 && segments[^1].End.Id == segments[0].Start.Id,
+                                Segments = segments.Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
+                                    segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length,
+                                    timed.Contains(segment.Start.Id), timed.Contains(segment.End.Id))).ToArray(),
+                            });
+                        }
+                    }
+                }
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    logger?.LogWarning(exception, "The layouts of facility {FacilityId} could not be read for the map.", facility.Id);
+                }
+                maps.Add(new()
+                {
+                    Id = facility.Id,
+                    Name = facility.Name,
+                    Sport = facility.Sport,
+                    WebsiteOff = facility.WebsiteOff,
+                    Latitude = snapshot?.Latitude,
+                    Longitude = snapshot?.Longitude,
+                    Tracks = tracks,
+                });
+            }
+            return maps;
+        }
+
+        /// <summary>When the facility runs each layout and which course points are timed (cached; "now" is applied per request).</summary>
+        private Task<FacilityCourseMapSnapshot> CourseMapAsync(Guid id, CancellationToken token) =>
+            cache.GetPublicAsync(
+                "facility-course-map", "course-map-v1", id.ToString("N"),
+                async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
+                    FacilityLookupSnapshots.CourseMap(await factoryClient.GetFacilityCourseHistoryAsync(id, factoryToken), id),
+                [FacilitiesCacheTags.Relationships], token);
+
+        public async Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid id, CancellationToken token)
+        {
+            var layouts = await GeometryLayoutsAsync(id, token);
 
             return layouts.Select(layout => new CourseLayoutView
             {

@@ -1,0 +1,184 @@
+@* A MapLibre map of a course layout (docs/track-map-plan.md). The parent owns the state and passes an Overlay; clicks
+   and drags come back through the callbacks. Maps need the interactive renderer and WebGL; otherwise a note shows. *@
+@using VeloTime.WebUI.Mud.Client.Theme
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+@inject ThemeState Theme
+@implements IAsyncDisposable
+
+<div class="vt-track-map @Class" data-testid="track-map">
+    <div class="vt-track-map-bar">
+        @if (_basemaps.Count > 1)
+        {
+            <MudSelect T="string" Value="_basemap.Id" ValueChanged="SelectBasemap" Label="@L["MapBackground"]" Dense="true"
+                       Margin="Margin.Dense" Variant="Variant.Outlined" Class="vt-track-map-basemap" ToStringFunc="BasemapName">
+                @foreach (var basemap in _basemaps) { <MudSelectItem T="string" Value="@basemap.Id">@basemap.Name</MudSelectItem> }
+            </MudSelect>
+        }
+        @Toolbar
+    </div>
+    @if (_unsupported)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true">@L["MapUnavailable"]</MudAlert>
+    }
+    <div @ref="_container" class="vt-track-map-canvas" style="height: @Height" role="application" aria-label="@Label"></div>
+</div>
+
+@code {
+    [Parameter] public TrackMapOverlay Overlay { get; set; } = TrackMapOverlay.Empty;
+    /// <summary>Where to look when the overlay is empty, as [longitude, latitude].</summary>
+    [Parameter] public double[]? Centre { get; set; }
+    [Parameter] public double Zoom { get; set; } = 16;
+    /// <summary>Change it to zoom the map to the overlay on the next update.</summary>
+    [Parameter] public int FitVersion { get; set; }
+    [Parameter] public bool Clickable { get; set; }
+    [Parameter] public string Height { get; set; } = "420px";
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? Toolbar { get; set; }
+    [Parameter] public EventCallback<double[]> OnClick { get; set; }
+    [Parameter] public EventCallback<(int Index, double[] Point)> OnVertexMoved { get; set; }
+    [Parameter] public EventCallback<(string Id, double[] Point)> OnHandleMoved { get; set; }
+    [Parameter] public EventCallback<double[]> OnPinMoved { get; set; }
+    [Parameter] public EventCallback<string> OnPlaceClicked { get; set; }
+    /// <summary>
+    /// Where the automatic basemap is chosen for, when not the overlay's first point: a regional basemap only when it
+    /// covers all of them, else a worldwide one. A basemap someone picked stays.
+    /// </summary>
+    [Parameter] public IReadOnlyList<double[]>? BasemapFocus { get; set; }
+
+    public const string ModulePath = "./trackmap.js";
+
+    private ElementReference _container;
+    private IJSObjectReference? _module, _map;
+    private DotNetObjectReference<TrackMap>? _self;
+    private IReadOnlyList<MapBasemap> _basemaps = MapBasemaps.Defaults;
+    private MapBasemap _basemap = MapBasemaps.Defaults[0];
+    private bool _basemapChosen, _unsupported, _dark, _clickable;
+    private MapBasemap? _applied;
+    private TrackMapOverlay? _sent;
+    private int _fitted = -1;
+    // Renders that land while the map is being created must not create a second map in the same container.
+    private bool _creating, _disposed;
+    // A ShowAsync that came before the map existed; applied after its first overlay.
+    private IReadOnlyList<double[]>? _pendingShow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Theme.Changed += ThemeChanged;
+        // Hosts without the service (component tests) use the defaults.
+        if (Services.GetService(typeof(IMapBasemapService)) is IMapBasemapService basemaps)
+            _basemaps = await basemaps.GetBasemapsAsync();
+        if (_basemaps.Count == 0) _basemaps = MapBasemaps.Defaults;
+        if (!_basemapChosen) _basemap = PickBasemap();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!_basemapChosen) _basemap = PickBasemap();
+    }
+
+    private MapBasemap PickBasemap() =>
+        BasemapFocus is { Count: > 0 } focus ? MapBasemaps.PickFor(_basemaps, focus.ToList())
+        : Focus() is { } point ? MapBasemaps.PickFor(_basemaps, point[0], point[1]) : _basemaps[0];
+
+    private string BasemapName(string? id) => _basemaps.FirstOrDefault(basemap => basemap.Id == id)?.Name ?? "";
+
+    private double[]? Focus() =>
+        Overlay.Lines.FirstOrDefault()?.Coordinates.FirstOrDefault() ?? Overlay.Vertices.FirstOrDefault()
+        ?? (Overlay.Handles.FirstOrDefault() is { } handle ? new[] { handle.Longitude, handle.Latitude } : null) ?? Overlay.Pin
+        ?? (Overlay.Places.FirstOrDefault() is { } place ? new[] { place.Longitude, place.Latitude } : null) ?? Centre;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!RendererInfo.IsInteractive) return;
+        try
+        {
+            if (_module is null)
+            {
+                if (_creating) return;
+                _creating = true;
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+                if (!await _module.InvokeAsync<bool>("supported")) { _unsupported = true; StateHasChanged(); return; }
+                _self = DotNetObjectReference.Create(this);
+                _dark = Theme.IsDark;
+                _clickable = Clickable;
+                var centre = Focus() ?? [10.75, 59.91];
+                _applied = _basemap;
+                _map = await _module.InvokeAsync<IJSObjectReference>("create", _container, _self,
+                    new { basemap = _basemap, dark = _dark, centre, zoom = Focus() is null ? 4 : Zoom, clickable = Clickable });
+                _creating = false;
+                // Removed from the page while the library loaded: release the map at once.
+                if (_disposed) { await ReleaseAsync(); return; }
+            }
+            if (_map is null) return;
+            // The basemap follows the track until someone picks one (an import far away switches it).
+            if (!ReferenceEquals(_applied, _basemap)) await ApplyBasemap();
+            if (_clickable != Clickable) { _clickable = Clickable; await _map.InvokeVoidAsync("setClickable", Clickable); }
+            if (!ReferenceEquals(_sent, Overlay) || _fitted != FitVersion)
+            {
+                var fit = _fitted != FitVersion;
+                _sent = Overlay; _fitted = FitVersion;
+                await _map.InvokeVoidAsync("setOverlay", Overlay, fit);
+            }
+            if (_pendingShow is { } pending) { _pendingShow = null; await _map.InvokeVoidAsync("show", pending); }
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    /// <summary>Zooms the map to these <c>[longitude, latitude]</c> points (one point: street zoom).</summary>
+    public async Task ShowAsync(IReadOnlyList<double[]> points)
+    {
+        if (points.Count == 0) return;
+        if (_map is null) { _pendingShow = points; return; }
+        try { await _map.InvokeVoidAsync("show", points); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    private async Task SelectBasemap(string id)
+    {
+        if (_basemaps.FirstOrDefault(basemap => basemap.Id == id) is not { } chosen) return;
+        _basemap = chosen; _basemapChosen = true;
+        await ApplyBasemap();
+    }
+
+    private async Task ApplyBasemap()
+    {
+        if (_map is null) return;
+        _applied = _basemap;
+        try { await _map.InvokeVoidAsync("setBasemap", _basemap, _dark); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
+    }
+
+    private void ThemeChanged()
+    {
+        if (_dark == Theme.IsDark) return;
+        _dark = Theme.IsDark;
+        _ = InvokeAsync(ApplyBasemap);
+    }
+
+    [JSInvokable] public Task MapClicked(double longitude, double latitude) => OnClick.InvokeAsync([longitude, latitude]);
+    [JSInvokable] public Task VertexMoved(int index, double longitude, double latitude) => OnVertexMoved.InvokeAsync((index, [longitude, latitude]));
+    [JSInvokable] public Task HandleMoved(string id, double longitude, double latitude) => OnHandleMoved.InvokeAsync((id, [longitude, latitude]));
+    [JSInvokable] public Task PinMoved(double longitude, double latitude) => OnPinMoved.InvokeAsync([longitude, latitude]);
+    [JSInvokable] public Task PlaceClicked(string id) => OnPlaceClicked.InvokeAsync(id);
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        Theme.Changed -= ThemeChanged;
+        await ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        try
+        {
+            if (_map is not null) { var map = _map; _map = null; await map.InvokeVoidAsync("dispose"); await map.DisposeAsync(); }
+            if (_module is not null) { var module = _module; _module = null; await module.DisposeAsync(); }
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
+        _self?.Dispose();
+        _self = null;
+    }
+}

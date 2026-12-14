@@ -42,11 +42,14 @@ public static class AgentConfigurationSchemaValidator
             errors.Add($"{section}: section names must match {AgentConfiguration.SectionNamePattern}.");
             return errors;
         }
-        CheckObject(section, schema, nested: false, errors);
+        CheckObject(section, schema, Level.Section, errors);
         return errors;
     }
 
-    private static void CheckObject(string path, JsonElement schema, bool nested, List<string> errors)
+    /// <summary>Where an object schema sits: the section, a group in it, or the items of a list of records.</summary>
+    private enum Level { Section, Group, Item }
+
+    private static void CheckObject(string path, JsonElement schema, Level level, List<string> errors)
     {
         if (schema.ValueKind != JsonValueKind.Object || TypeOf(schema, errors, path) is not ("object", _))
         {
@@ -81,17 +84,23 @@ public static class AgentConfigurationSchemaValidator
             }
             switch (TypeOf(property.Value, errors, propertyPath))
             {
-                case ("object", _) when nested:
+                case ("object" or "array", _) when level == Level.Item:
+                    errors.Add($"{propertyPath}: list items can only hold strings, numbers or booleans.");
+                    break;
+                case ("object", _) when level == Level.Group:
                     errors.Add($"{propertyPath}: groups cannot be nested.");
                     break;
                 case ("object", _):
-                    CheckObject(propertyPath, property.Value, nested: true, errors);
+                    CheckObject(propertyPath, property.Value, Level.Group, errors);
                     break;
                 case ("array", _):
                     CheckArray(propertyPath, property.Value, errors);
                     break;
                 case ({ } type, _):
                     CheckScalar(propertyPath, type, property.Value, errors);
+                    if (level == Level.Item && (IsTrue(property.Value, AgentConfiguration.Keywords.Secret)
+                                                || IsTrue(property.Value, AgentConfiguration.Keywords.Restart)))
+                        errors.Add($"{propertyPath}: item settings cannot be secret (lists hold no secrets) or restart (mark the whole list instead).");
                     break;
             }
         }
@@ -119,14 +128,21 @@ public static class AgentConfigurationSchemaValidator
             errors.Add($"{path}: items is missing.");
             return;
         }
-        if (TypeOf(items, errors, path + "[]") is ({ } type, _) && ScalarTypes.Contains(type))
-        {
+        var itemType = TypeOf(items, errors, path + "[]");
+        if (itemType is ({ } type, _) && ScalarTypes.Contains(type))
             CheckScalar(path + "[]", type, items, errors);
-            if (IsTrue(items, AgentConfiguration.Keywords.Secret) || IsTrue(items, AgentConfiguration.Keywords.Restart))
-                errors.Add($"{path}[]: secret and restart apply to the whole setting, not its items.");
+        else if (itemType is ("object", _))
+        {
+            // A list of records (issue #440): each item an object of scalar settings, one level deep.
+            CheckObject(path + "[]", items, Level.Item, errors);
         }
         else
-            errors.Add($"{path}: array items must be strings, numbers or booleans.");
+        {
+            errors.Add($"{path}: array items must be strings, numbers, booleans or objects.");
+            return;
+        }
+        if (IsTrue(items, AgentConfiguration.Keywords.Secret) || IsTrue(items, AgentConfiguration.Keywords.Restart))
+            errors.Add($"{path}[]: secret and restart apply to the whole setting, not its items.");
     }
 
     private static void CheckScalar(string path, string type, JsonElement schema, List<string> errors)
@@ -324,6 +340,8 @@ public static class AgentConfigurationSchemaValidator
                 }
     }
 
+    private static readonly IReadOnlySet<string> NoSecrets = new HashSet<string>();
+
     private static readonly JsonElement EmptyObject = JsonDocument.Parse("{}").RootElement.Clone();
 
     private static void CheckArrayValue(string path, JsonElement schema, JsonElement value, List<string> errors)
@@ -342,6 +360,14 @@ public static class AgentConfigurationSchemaValidator
         foreach (var item in value.EnumerateArray())
         {
             var itemPath = $"{path}[{index++}]";
+            if (type == "object")
+            {
+                if (item.ValueKind != JsonValueKind.Object) errors.Add($"{itemPath}: must be a group of settings.");
+                // Configuration has no way to deliver an empty record, so it would be lost on the way to the agent.
+                else if (!item.EnumerateObject().Any()) errors.Add($"{itemPath}: set at least one setting.");
+                else CheckObjectValues(itemPath, "", items, item, NoSecrets, errors);
+                continue;
+            }
             if (item.ValueKind == JsonValueKind.Null)
             {
                 if (!nullable) errors.Add($"{itemPath}: a value is required.");

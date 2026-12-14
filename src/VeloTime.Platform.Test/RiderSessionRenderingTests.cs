@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MudBlazor;
 using MudBlazor.Services;
+using VeloTime.Module.Export.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Client.ViewModel;
@@ -90,7 +91,51 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("1 km", html); // the saved item comes first
     }
 
-    private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null)
+    [Fact]
+    public async Task Detail_OffersSendToStravaOnlyWhileConnected()
+    {
+        var connected = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected));
+        Assert.Contains("Send to Strava", connected);
+        Assert.Contains("data-testid=\"export-send\"", connected);
+        Assert.DoesNotContain("export-send-again", connected);
+
+        Assert.DoesNotContain("export-connect-to-send", connected);
+
+        // Without a working connection the rider is offered to connect (and come back) instead.
+        var notConnected = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.NotConnected));
+        Assert.DoesNotContain("export-send", notConnected);
+        Assert.Contains("data-testid=\"export-connect-to-send\"", notConnected);
+        Assert.Contains("Connect Strava to send", notConnected);
+
+        var reconnect = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.ReconnectNeeded));
+        Assert.DoesNotContain("export-send", reconnect);
+        Assert.Contains("Reconnect Strava to send", reconnect);
+        var sentReconnect = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.ReconnectNeeded, job: ExportJobStatus.Done));
+        Assert.DoesNotContain("export-send", sentReconnect);
+
+        // A sent session offers only "Send again", for an activity deleted on Strava without a delete event.
+        var sent = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected, job: ExportJobStatus.Done));
+        Assert.Contains("On Strava", sent);
+        Assert.Contains("href=\"https://www.strava.com/activities/77\"", sent);
+        Assert.DoesNotContain("data-testid=\"export-send\"", sent);
+        Assert.Contains("data-testid=\"export-send-again\"", sent);
+        Assert.Contains("Send again", sent);
+
+        var deleted = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected, job: ExportJobStatus.Deleted));
+        Assert.Contains("data-testid=\"export-send\"", deleted);
+        Assert.DoesNotContain("export-send-again", deleted);
+    }
+
+    [Fact]
+    public async Task Detail_HidesStravaWhenItIsNotSetUp()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));
+        Assert.DoesNotContain("Send to Strava", html);
+        Assert.DoesNotContain("export-connect-to-send", html);
+        Assert.DoesNotContain("On Strava", html);
+    }
+
+    private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -131,6 +176,16 @@ public sealed class RiderSessionRenderingTests
             ]),
             nameof(IRiderSessionService.GetEntriesAsync) => entries,
             nameof(IRiderSessionService.GetSamplesAsync) => samplesFail ? throw new HttpRequestException("down") : samples,
+            _ => throw new NotSupportedException(method.Name)
+        }));
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IExportService>((method, _) => method.Name switch
+        {
+            nameof(IExportService.GetConnectionsAsync) => strava is { } status
+                ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, status, Start, "42")]
+                : (IReadOnlyList<ExportConnectionDTO>)[],
+            nameof(IExportService.GetSessionExportsAsync) => job is { } done
+                ? (IReadOnlyList<ExportJobDTO>)[new(Guid.NewGuid(), SessionId, ExportProviders.Strava, done, "https://www.strava.com/activities/77", null, Start, Start)]
+                : (IReadOnlyList<ExportJobDTO>)[],
             _ => throw new NotSupportedException(method.Name)
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch

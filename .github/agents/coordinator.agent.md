@@ -17,7 +17,7 @@ Select only the specialists needed for the request, using their exact names:
 | Planner | Research notes and implementation plans in `docs/`, draft contract notes in `api/*-contract.md` |
 | .NET API Developer | Domain services (all six modules), Minimal APIs, DTOs/mapping, OpenAPI documents and generated clients, authorization integration |
 | Blazor UI Developer | Blazor/MudBlazor components, BFF endpoints, UI state, forms, localization, accessibility, authentication UX |
-| Data & Migrations Developer | EF Core models/storage, PostgreSQL schemas, migrations and runners, indexes, transactions, Users.Migration |
+| Data & Migrations Developer | EF Core models/storage, PostgreSQL schemas, migrations and runners, indexes, transactions |
 | Messaging & Workers Developer | SlimMessageBus contracts/handlers, processors, outbox, Service Bus topology, timing-agent infrastructure |
 | Platform & Deployment Developer | Aspire, ServiceDefaults, observability, configuration, CI, containers, Helm |
 | Tester | Regression tests, targeted execution, build verification, reproducible failure reports |

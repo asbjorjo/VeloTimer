@@ -25,6 +25,11 @@ public sealed class CourseLayoutHistoryDTO
     public required IReadOnlyList<EffectiveIntervalDTO> Assignments { get; init; }
     /// <summary>The layout's geometry over time, in start order. Never overlapping.</summary>
     public required IReadOnlyList<CourseLayoutRevisionHistoryDTO> Revisions { get; init; }
+    /// <summary>
+    /// The layout's outline on the map (undated): <c>[longitude, latitude]</c> pairs from the lap line in riding direction.
+    /// Null when no outline is set. Place points on it with <see cref="Course.LayoutGeometry"/>.
+    /// </summary>
+    public IReadOnlyList<double[]>? Outline { get; init; }
 }
 
 public sealed class CourseLayoutRevisionHistoryDTO

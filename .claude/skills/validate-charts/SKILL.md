@@ -5,7 +5,7 @@ description: Validate VeloTimer Helm charts locally the way charts CI does (depe
 
 # Validate Helm charts
 
-Three charts live in `charts/`: `velotime-library` (shared templates), `velotime-migration`, and `velotime` (application, including the Service Bus topology, schema migration and optional bootstrap hooks). `charts/tests/` holds Python `unittest` regression tests that render the charts with `helm template`.
+Two charts live in `charts/`: `velotime-library` (shared templates) and `velotime` (application, including the Service Bus topology, schema migration and optional bootstrap hooks). `charts/tests/` holds Python `unittest` regression tests that render the charts with `helm template`.
 
 ## Steps
 
@@ -15,17 +15,17 @@ Run from the repository root. `helm` is installed in the devcontainer.
 set -e
 helm repo list 2>/dev/null | grep -q '^valkey' || helm repo add valkey https://valkey.io/valkey-helm/
 
-for chart in charts/velotime/charts/*/ charts/velotime-migration/charts/*/; do
+for chart in charts/velotime/charts/*/; do
   helm dependency update "$chart"
 done
-for chart in velotime-library velotime-migration velotime; do
+for chart in velotime-library velotime; do
   helm dependency update "charts/$chart"
 done
 
-for chart in velotime-library velotime-migration velotime; do
+for chart in velotime-library velotime; do
   helm lint "charts/$chart"
 done
-for chart in velotime-migration velotime; do
+for chart in velotime; do
   helm template "$chart" "charts/$chart" > /dev/null
 done
 

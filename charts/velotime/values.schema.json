@@ -48,6 +48,9 @@
             },
             "access": {
               "$ref": "#/definitions/domain"
+            },
+            "export": {
+              "$ref": "#/definitions/domain"
             }
           }
         }
@@ -80,6 +83,33 @@
               "type": "string"
             },
             "key": {
+              "type": "string"
+            }
+          }
+        },
+        "azureIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "keycloakClientId": {
+              "type": "string"
+            },
+            "keycloakScope": {
+              "type": "string"
+            },
+            "serviceBusNamespace": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "string"
+            },
+            "tenantId": {
+              "type": "string"
+            },
+            "serviceAccountName": {
               "type": "string"
             }
           }

@@ -189,6 +189,17 @@
             foreach (var property in value.EnumerateObject()) Add(rows, $"{path}.{property.Name}", property.Value);
             return;
         }
+        if (AgentConfigurationForm.IsRecordList(value))
+        {
+            var index = 0;
+            foreach (var item in value.EnumerateArray())
+            {
+                var itemPath = $"{path}[{index++}]";
+                if (item.ValueKind == JsonValueKind.Object && !item.EnumerateObject().Any()) rows.Add(new SettingRow(itemPath, "{}", false));
+                else Add(rows, itemPath, item);
+            }
+            return;
+        }
         rows.Add(new SettingRow(path, value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText(), false));
     }
 

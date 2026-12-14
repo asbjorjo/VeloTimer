@@ -31,6 +31,10 @@ const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+// The Strava webhook path holds its key, and hosting diagnostics put the raw path in request-start logs and in the
+// request log scope (RequestPath) of every log written during a request: off whatever the config says. Logs still
+// correlate with traces through TraceId/SpanId.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
 CultureResolver.Configure(builder);
 
 builder.Services.AddAuthentication(options =>
@@ -134,7 +138,7 @@ builder.Services
         client.BaseAddress = new System.Uri("https+http://keycloak/realms/");
     })
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 
 // User directory reads (owner names, grant by email) use the frontend's own service account, so administrators need
 // no Keycloak roles: the BFF checks AccessPolicies before every lookup (api/access-contract.md "User directory").
@@ -148,22 +152,35 @@ builder.Services
 builder.Services
     .AddFacilitiesClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 builder.Services.AddFacilityVisibility();
 builder.Services
     .AddStatisticsClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 builder.Services
     .AddTimingClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 builder.Services
     .AddProfilesClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
+
+builder.Services
+    .AddExportClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddSignedInUserAccessTokenHandler();
+// Strava's webhook is anonymous: forwarded to the Export API without a token (it can only remove data there).
+// The URL carries the webhook key: no request logging for this client (traces redact it, see SecretPaths).
+builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Endpoints.ExportEndpoints.WebhookClient,
+        client => client.BaseAddress = new Uri("https+http://module-export-api"))
+    .RemoveAllLoggers();
 
 builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<IExportCourseSource, FacilitiesExportCourseSource>();
+builder.Services.AddScoped<ExportService>();
+builder.Services.AddScoped<IExportService>(provider => provider.GetRequiredService<ExportService>());
 builder.Services.AddScoped<WebUiCache>();
 builder.Services.AddScoped<IDisplayPreferenceService, DisplayPreferenceService>();
 builder.Services.AddScoped<IHomeFacilityService, HomeFacilityService>();
@@ -175,6 +192,8 @@ builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>();
 builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService>(services => (FacilityService)services.GetRequiredService<IFacilityService>());
+builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IMapBasemapService, VeloTime.WebUI.Mud.Client.Maps.ConfiguredMapBasemapService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
 builder.Services.AddScoped<IRiderOverviewService, RiderOverviewService>();
@@ -189,7 +208,7 @@ builder.Services
         client.Timeout = Timeout.InfiniteTimeSpan;
     })
     .RemoveAllResilienceHandlers()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 #pragma warning restore EXTEXP0001
 builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
@@ -250,6 +269,7 @@ app.MapRazorComponents<App>()
 
 app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
+app.MapExportRedirectEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapDisplayScreenEndpoints();
 app.MapDisplayAdministrationBffEndpoints();
