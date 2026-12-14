@@ -88,7 +88,7 @@
             if (Waiting(_job)) _ = PollAsync();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
-        catch (HttpRequestException) { _connected = false; } // The rest of the page works without it.
+        catch (HttpRequestException) { _connected = false; _setUp = false; } // The rest of the page works without it.
     }
 
     private async Task ConnectAsync()

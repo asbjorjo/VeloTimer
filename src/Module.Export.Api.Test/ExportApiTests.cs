@@ -107,6 +107,22 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task A_failed_connect_returns_to_the_page_it_started_from_only_for_the_states_owner()
+    {
+        using var client = factory.Rider(RiderId);
+        var state = State(await AuthorizeAsync(client, "/me/sessions/abc"));
+
+        using (var stolen = await factory.Rider(OtherRider).PostAsJsonAsync("/api/export/me/connections/strava/complete",
+                   new CompleteExportConnectionRequest(null, state, null, "access_denied")))
+            Assert.DoesNotContain("returnPath", await stolen.Content.ReadAsStringAsync());
+        using var declined = await client.PostAsJsonAsync("/api/export/me/connections/strava/complete",
+            new CompleteExportConnectionRequest(null, state, null, "access_denied"));
+        var problem = await declined.Content.ReadFromJsonAsync<Dictionary<string, System.Text.Json.JsonElement>>(Json);
+        Assert.Equal("declined", problem!["code"].GetString());
+        Assert.Equal("/me/sessions/abc", problem["returnPath"].GetString());
+    }
+
+    [PostgresFact]
     public async Task Connecting_refuses_another_riders_state_a_missing_upload_scope_and_off_site_return_paths()
     {
         using var client = factory.Rider(RiderId);
