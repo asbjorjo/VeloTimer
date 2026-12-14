@@ -27,7 +27,7 @@ public sealed class RidingSessionChangedHandler(ExportDbContext storage, IOption
             // for a session that came back changes nothing) under the watch's lock (no race with a look in progress).
             if (await sent.AnyAsync(cancellationToken))
                 await WatchAsync(storage, message.SessionId, message.RiderId, message.OccurredAtUtc.UtcDateTime, now, now,
-                    cancellationToken);
+                    cancellationToken, bringForward: true);
             return;
         }
         var relevant = await storage.Connections.AnyAsync(c => c.UserId == message.RiderId && c.AutoExport
@@ -38,9 +38,11 @@ public sealed class RidingSessionChangedHandler(ExportDbContext storage, IOption
             message.ClosesAtUtc.UtcDateTime + options.Value.SettleDelay, now, cancellationToken);
     }
 
-    /// <summary>Upserts the session's watch: the latest due time and the owner from the latest event win.</summary>
+    /// <summary>Upserts the session's watch: the latest due time and the owner from the latest event win. With
+    /// <paramref name="bringForward"/> (a removal) the earliest due time wins instead, so the look happens now rather than
+    /// at a close time the watch already had.</summary>
     internal static async Task WatchAsync(ExportDbContext storage, Guid sessionId, Guid riderId, DateTime ownerAt, DateTime due,
-        DateTime now, CancellationToken cancellationToken)
+        DateTime now, CancellationToken cancellationToken, bool bringForward = false)
     {
         // Events can arrive out of order: the owner from the latest event wins, so a late event for the previous owner
         // never points the watch back at a rider who no longer owns the session.
@@ -51,7 +53,8 @@ public sealed class RidingSessionChangedHandler(ExportDbContext storage, IOption
                 user_id = CASE WHEN EXCLUDED.owner_at >= export.session_watch.owner_at
                     THEN EXCLUDED.user_id ELSE export.session_watch.user_id END,
                 owner_at = GREATEST(export.session_watch.owner_at, EXCLUDED.owner_at),
-                due_at = GREATEST(export.session_watch.due_at, EXCLUDED.due_at),
+                due_at = CASE WHEN {bringForward} THEN LEAST(export.session_watch.due_at, EXCLUDED.due_at)
+                    ELSE GREATEST(export.session_watch.due_at, EXCLUDED.due_at) END,
                 attempts = 0,
                 last_error = NULL,
                 updated_at = EXCLUDED.updated_at

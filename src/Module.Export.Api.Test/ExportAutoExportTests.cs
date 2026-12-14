@@ -416,6 +416,22 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
     }
 
     [PostgresFact]
+    public async Task A_session_merged_away_while_open_is_checked_at_once()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        // Sent by hand while open: its watch waits for the close time.
+        var data = await SendByHandAsync(client, Session(TimeSpan.FromMinutes(-10), 18, 18));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.False(await factory.RunAutoExportAsync());
+
+        factory.Sessions.Sessions.Clear();
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Removed));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.True(Assert.Single(await ExportsAsync(client)).OutOfDate);
+    }
+
+    [PostgresFact]
     public async Task A_session_removed_while_its_export_is_being_sent_is_flagged_once_it_is_done()
     {
         using var client = factory.Rider(RiderId);
