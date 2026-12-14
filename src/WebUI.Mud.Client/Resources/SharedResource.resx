@@ -2270,4 +2270,145 @@
   <data name="AgentCodeNoAddress" xml:space="preserve">
     <value>This code carries no API address (the Timing API has no enrollment address configured), so the agent also needs VELOTIME_Agent__ApiUrl.</value>
   </data>
+  <data name="MapBackground" xml:space="preserve">
+    <value>Background map</value>
+  </data>
+  <data name="MapUnavailable" xml:space="preserve">
+    <value>The map needs WebGL, which this browser does not offer.</value>
+  </data>
+  <data name="TrackMapLabel" xml:space="preserve">
+    <value>Map of the course layout</value>
+  </data>
+  <data name="LayoutMap" xml:space="preserve">
+    <value>Map</value>
+  </data>
+  <data name="LayoutMapHelp" xml:space="preserve">
+    <value>Place the layout on the map, along the line the lap is measured on, in riding direction from the lap line. The line is scaled to the layout's length.</value>
+  </data>
+  <data name="LayoutMapSaveLayoutFirst" xml:space="preserve">
+    <value>Save the layout before placing it on the map.</value>
+  </data>
+  <data name="LayoutMapUnsavedSegments" xml:space="preserve">
+    <value>The map uses the segments in effect now. Save the segment changes to see them here.</value>
+  </data>
+  <data name="OutlineModeOval" xml:space="preserve">
+    <value>Oval</value>
+  </data>
+  <data name="OutlineModeDraw" xml:space="preserve">
+    <value>Draw</value>
+  </data>
+  <data name="OutlineModeImport" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="OvalHelp" xml:space="preserve">
+    <value>Click the map to place the centre of the track. Drag the centre handle to move it and the other handle to turn it until the straights follow the building.</value>
+  </data>
+  <data name="OvalHeading" xml:space="preserve">
+    <value>Direction of the straights (°)</value>
+  </data>
+  <data name="OvalBendRadius" xml:space="preserve">
+    <value>Bend radius ({0})</value>
+  </data>
+  <data name="OvalLapLineOffset" xml:space="preserve">
+    <value>Lap line from the middle of the home straight ({0})</value>
+  </data>
+  <data name="DrawHelp" xml:space="preserve">
+    <value>Click along the line in riding direction, starting at the lap line. Drag a point to move it.</value>
+  </data>
+  <data name="ImportHelp" xml:space="preserve">
+    <value>Import a GPX track or a GeoJSON line, for example a GPS recording of the circuit. Then pick the lap line on the map to cut out one lap.</value>
+  </data>
+  <data name="ImportOutlineFile" xml:space="preserve">
+    <value>Choose file</value>
+  </data>
+  <data name="PickLapLine" xml:space="preserve">
+    <value>Pick lap line</value>
+  </data>
+  <data name="UndoLastPoint" xml:space="preserve">
+    <value>Remove last point</value>
+  </data>
+  <data name="ClearOutline" xml:space="preserve">
+    <value>Start over</value>
+  </data>
+  <data name="OvalCentreHandle" xml:space="preserve">
+    <value>Track centre</value>
+  </data>
+  <data name="OvalTurnHandle" xml:space="preserve">
+    <value>Turn the track</value>
+  </data>
+  <data name="OutlineImportTooLarge" xml:space="preserve">
+    <value>The file is too large.</value>
+  </data>
+  <data name="OutlineImportNoTrack" xml:space="preserve">
+    <value>The file has no track or line.</value>
+  </data>
+  <data name="OutlineImportBadCoordinates" xml:space="preserve">
+    <value>The file has coordinates outside the map.</value>
+  </data>
+  <data name="OutlineImportUnreadable" xml:space="preserve">
+    <value>The file is not GPX or GeoJSON.</value>
+  </data>
+  <data name="OutlineTooFewPoints" xml:space="preserve">
+    <value>The line needs at least {0} points.</value>
+  </data>
+  <data name="OutlineTooManyPoints" xml:space="preserve">
+    <value>The line has more than {0} points.</value>
+  </data>
+  <data name="OutlineLength" xml:space="preserve">
+    <value>The line is {0} long; the layout is {1} ({2} off).</value>
+  </data>
+  <data name="OutlineLengthTooFar" xml:space="preserve">
+    <value>It must be within {0}.</value>
+  </data>
+  <data name="OutlineLengthCheck" xml:space="preserve">
+    <value>Check the placement.</value>
+  </data>
+  <data name="SaveOutline" xml:space="preserve">
+    <value>Save map</value>
+  </data>
+  <data name="RemoveOutline" xml:space="preserve">
+    <value>Remove from map</value>
+  </data>
+  <data name="OutlineSaved" xml:space="preserve">
+    <value>Map saved</value>
+  </data>
+  <data name="OutlineRemoved" xml:space="preserve">
+    <value>Removed from the map</value>
+  </data>
+  <data name="OutlineRejected" xml:space="preserve">
+    <value>The map was rejected. Check the line and the layout's saved length.</value>
+  </data>
+  <data name="OutlineSaveFailed" xml:space="preserve">
+    <value>The map could not be saved.</value>
+  </data>
+  <data name="FacilityLocation" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="FacilityLocationHelp" xml:space="preserve">
+    <value>Click the map or drag the pin to where the facility is. The first layout placed on the map fills it in.</value>
+  </data>
+  <data name="Latitude" xml:space="preserve">
+    <value>Latitude</value>
+  </data>
+  <data name="Longitude" xml:space="preserve">
+    <value>Longitude</value>
+  </data>
+  <data name="SaveLocation" xml:space="preserve">
+    <value>Save location</value>
+  </data>
+  <data name="ClearLocation" xml:space="preserve">
+    <value>Remove location</value>
+  </data>
+  <data name="LocationSaved" xml:space="preserve">
+    <value>Location saved</value>
+  </data>
+  <data name="LocationCleared" xml:space="preserve">
+    <value>Location removed</value>
+  </data>
+  <data name="LocationRejected" xml:space="preserve">
+    <value>Give both latitude and longitude.</value>
+  </data>
+  <data name="LocationSaveFailed" xml:space="preserve">
+    <value>The location could not be saved.</value>
+  </data>
 </root>

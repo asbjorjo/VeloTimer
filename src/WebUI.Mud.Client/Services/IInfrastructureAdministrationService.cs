@@ -24,6 +24,10 @@ public interface IInfrastructureAdministrationService
     Task<Facilities.SetCourseLayoutRevisionResponse> SetLayoutRevisionAsync(Guid facilityId, Guid id, Facilities.SetCourseLayoutRevisionRequest request, CancellationToken cancellationToken = default);
     Task<Facilities.SetFacilityLayoutAssignmentResponse> SetLayoutAssignmentAsync(Guid facilityId, Guid id, Facilities.SetFacilityLayoutAssignmentRequest request, CancellationToken cancellationToken = default);
     Task DeleteLayoutAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Sets or clears the layout's map outline (docs/track-map-plan.md); a null outline clears it.</summary>
+    Task<Facilities.CourseLayoutDTO> SetLayoutOutlineAsync(Guid facilityId, Guid id, Facilities.SetCourseLayoutOutlineRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Sets or clears the facility's map pin; both coordinates null clears it.</summary>
+    Task<Facilities.FacilityDTO> SetFacilityLocationAsync(Guid facilityId, Facilities.SetFacilityLocationRequest request, CancellationToken cancellationToken = default);
     Task SetTimingLinkAsync(Guid pointId, Guid? timingPointId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Facilities.CoursePointTimingAssociationSnapshot>> GetCoursePointTimingAssociationsAsync(Guid id, CancellationToken cancellationToken = default);
     Task SetCoursePointTimingAssociationAsync(Guid id, Facilities.SetCoursePointTimingAssociationRequest request, CancellationToken cancellationToken = default);

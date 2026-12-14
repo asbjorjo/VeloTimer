@@ -14,7 +14,10 @@ no recompute.
   constraint `ck_course_layout_outline` (point count and `ST_IsValid`).
 - **Outline source**: how the outline was made, so the editor can reopen it: `kind` `Oval`, `Drawn` or `Imported`, and
   for `Oval` the generator's `oval` parameters (`centreLongitude`, `centreLatitude`, `headingDegrees`,
-  `bendRadiusMetres`, `lapLineOffsetMetres`). Stored as jsonb in `facility.course_layout.outline_source`.
+  `bendRadiusMetres`, `lapLineOffsetMetres`). The oval is a stadium (two straights joined by half-circle bends) ridden
+  anticlockwise; `headingDegrees` is the compass bearing of the straights, the home straight lies to the right of it, and
+  `lapLineOffsetMetres` is the distance in riding direction from the middle of the home straight to the lap line.
+  Stored as jsonb in `facility.course_layout.outline_source`.
 - **Facility location**: the map pin, `latitude` and `longitude` in WGS84 degrees. Stored as PostGIS
   `geography(Point, 4326)` in `facility.facility.location`.
 - The outline is not dated. Place course points and distances on it with `LayoutGeometry` in

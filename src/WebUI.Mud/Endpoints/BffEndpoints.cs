@@ -78,6 +78,10 @@ internal static class BffEndpoints
         api.MapGet("/antiforgery", (HttpContext context, IAntiforgery antiforgery) =>
             TypedResults.Ok(antiforgery.GetAndStoreTokens(context).RequestToken)).AllowAnonymous();
 
+        // The deployment's map backgrounds, for the WebAssembly renderer (its own configuration lacks them).
+        api.MapGet("/maps/basemaps", (IConfiguration configuration) =>
+            TypedResults.Ok(VeloTime.WebUI.Mud.Client.Maps.MapBasemaps.Load(configuration).ToArray())).AllowAnonymous();
+
         api.MapGet("/facilities", async (IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
         // The facilities rider-facing pickers list: Website in effect, or all of them for platform admins.

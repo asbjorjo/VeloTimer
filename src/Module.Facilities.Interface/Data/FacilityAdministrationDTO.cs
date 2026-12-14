@@ -40,6 +40,7 @@ public sealed record CourseLayoutOutlineSourceDTO(string Kind, CourseLayoutOvalD
 /// <param name="CentreLatitude">Oval centre, WGS84 degrees.</param>
 /// <param name="HeadingDegrees">Direction of the straights, degrees clockwise from north.</param>
 /// <param name="BendRadiusMetres">Radius of the bends along the measurement line.</param>
-/// <param name="LapLineOffsetMetres">Where the lap line sits, metres along the line from the start of the first straight.</param>
+/// <param name="LapLineOffsetMetres">Where the lap line sits: metres in riding direction from the middle of the home straight
+/// (the straight on the right of <paramref name="HeadingDegrees"/>; the oval is ridden anticlockwise).</param>
 public sealed record CourseLayoutOvalDTO(double CentreLongitude, double CentreLatitude, double HeadingDegrees,
     double BendRadiusMetres, double LapLineOffsetMetres);

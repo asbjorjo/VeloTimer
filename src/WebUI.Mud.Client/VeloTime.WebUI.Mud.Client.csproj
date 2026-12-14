@@ -26,6 +26,36 @@
     <EmbeddedResource Include="About\ReleaseNotes.json" LogicalName="VeloTime.WebUI.Mud.Client.About.ReleaseNotes.json" />
   </ItemGroup>
 
+  <!--
+    Browser libraries come from npm (package.json, kept current by Dependabot). The build installs them with npm ci
+    when package-lock.json changes and copies the files the site serves into wwwroot/lib, which git ignores. Needs
+    Node.js and npm on the build machine.
+  -->
+  <PropertyGroup>
+    <NpmInstallStamp>node_modules/.package-lock.json</NpmInstallStamp>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="package.json;package-lock.json" />
+    <None Include="package.json;package-lock.json" />
+    <BrowserLibrary Include="node_modules/maplibre-gl/dist/maplibre-gl.mjs;node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs;node_modules/maplibre-gl/dist/maplibre-gl.css;node_modules/maplibre-gl/LICENSE.txt"
+                    Destination="wwwroot/lib/maplibre-gl/" />
+  </ItemGroup>
+
+  <Target Name="NpmInstallBrowserLibraries" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="package.json;package-lock.json" Outputs="$(NpmInstallStamp)">
+    <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Touch Files="$(NpmInstallStamp)" />
+  </Target>
+
+  <!-- Runs before static web assets are collected, so the copied files are served and published like any wwwroot file. -->
+  <Target Name="CopyBrowserLibraries" DependsOnTargets="NpmInstallBrowserLibraries" BeforeTargets="BeforeBuild;ResolveStaticWebAssetsInputs" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="@(BrowserLibrary)" DestinationFolder="%(BrowserLibrary.Destination)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <Content Remove="@(BrowserLibrary->'%(Destination)%(Filename)%(Extension)')" />
+      <Content Include="@(BrowserLibrary->'%(Destination)%(Filename)%(Extension)')" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\Module.Access.Interface\VeloTime.Module.Access.Interface.csproj" />
     <ProjectReference Include="..\Ui.Tokens\VeloTime.Ui.Tokens.csproj" />

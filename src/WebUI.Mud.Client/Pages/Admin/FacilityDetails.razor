@@ -27,6 +27,7 @@
     else if (_facility is not null)
     {
         <FacilitySportSection FacilityId="FacilityId" />
+        <FacilityLocationSection Facility="_facility" Layouts="_layouts" Saved="LocationSaved" />
         <AdminTable T="CourseLayoutDTO" Items="_layouts" Loading="_loading" OnRowClick="Open" EmptyTitle="@L["NoCourseLayouts"]" EmptyIcon="@Icons.Material.Outlined.Route">
             <HeaderContent><MudTh>@L["Layout"]</MudTh><MudTh>@L["Segments"]</MudTh><MudTh>@L["Distance"]</MudTh></HeaderContent>
             <RowTemplate>
@@ -68,6 +69,7 @@
         catch (Exception) { _error = L["CourseLayoutsLoadFailed"]; }
         finally { _loading = false; }
     }
+    private void LocationSaved(FacilityDTO saved) => _facility = saved;
     private void Open(TableRowClickEventArgs<CourseLayoutDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{FacilityId}/layouts/{item.Id}"); }
     private async Task Delete(CourseLayoutDTO layout)
     {
