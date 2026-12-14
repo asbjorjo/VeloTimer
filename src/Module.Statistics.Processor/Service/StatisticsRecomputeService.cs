@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Messaging;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
@@ -82,7 +83,8 @@ public sealed class StatisticsRecomputeService(
     Metrics metrics,
     ILogger<StatisticsRecomputeService> logger,
     TimeProvider? timeProvider = null,
-    BatteryWarningDetector? batteryWarnings = null)
+    BatteryWarningDetector? batteryWarnings = null,
+    IStatisticsEventPublisher? events = null)
 {
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
     // Totals of the last RecomputeAsync, for the step's progress log.
@@ -570,6 +572,8 @@ public sealed class StatisticsRecomputeService(
         var warning = batteryWarnings is null ? null
             : await batteryWarnings.DetectAsync(transponderId, sessions.Zip(sessionFacts), now, cancellationToken);
         await storage.SaveChangesAsync(cancellationToken);
+        // In the recompute transaction: a rolled back step sends nothing (docs/session-export-plan.md, phase 3).
+        if (events is not null) await events.EnqueueAsync(RidingSessionChanges.Select(sessionPlan, now), cancellationToken);
         storage.ChangeTracker.Clear();
 
         var changed = sessionPlan.Changed + samplePlan.Changed + entryPlan.Changed;

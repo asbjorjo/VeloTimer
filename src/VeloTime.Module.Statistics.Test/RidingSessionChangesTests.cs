@@ -1,0 +1,78 @@
+using VeloTime.Module.Statistics.Interface.Messages;
+using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.Recompute;
+
+namespace VeloTime.Module.Statistics.Test;
+
+/// <summary>Which session changes become RidingSessionChangedV1 events (docs/session-export-plan.md, phase 3).</summary>
+public sealed class RidingSessionChangesTests
+{
+    private static readonly DateTime Now = new(2026, 12, 14, 20, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid Owner = Guid.NewGuid();
+
+    private static RidingSession Session(DateTime end, Guid? owner = null, Guid? id = null) => new()
+    {
+        Id = id ?? Guid.NewGuid(), TransponderId = Guid.Empty, StartPassingId = Guid.Empty, FacilityId = Guid.NewGuid(),
+        TimeStart = end.AddMinutes(-30), TimeEnd = end, SessionGap = TimeSpan.FromHours(1), StatsProfileUserId = owner ?? Owner,
+    };
+
+    private static RidingSession Grown(RidingSession session, TimeSpan by, Guid? owner = null) => new()
+    {
+        Id = session.Id, TransponderId = session.TransponderId, StartPassingId = session.StartPassingId, FacilityId = session.FacilityId,
+        TimeStart = session.TimeStart, TimeEnd = session.TimeEnd + by, SessionGap = session.SessionGap,
+        StatsProfileUserId = owner ?? session.StatsProfileUserId, PassingCount = session.PassingCount + 1,
+    };
+
+    [Fact]
+    public void ANewOwnedSessionIsAnnouncedWithWhenItCloses()
+    {
+        var session = Session(Now.AddMinutes(-5));
+        var plan = RecomputeDiff.Sessions([], [session]);
+        var created = Assert.Single(RidingSessionChanges.Select(plan, Now));
+        Assert.Equal((RidingSessionChange.Created, session.Id, Owner), (created.Change, created.SessionId, created.RiderId));
+        Assert.Equal(new DateTimeOffset(Now.AddMinutes(55)), created.ClosesAtUtc);
+    }
+
+    [Fact]
+    public void SessionsWithoutAnOwnerAreNeverAnnounced()
+    {
+        var session = Session(Now.AddHours(-3));
+        session.StatsProfileUserId = null;
+        Assert.Empty(RidingSessionChanges.Select(RecomputeDiff.Sessions([], [session]), Now));
+    }
+
+    [Fact]
+    public void AnOpenSessionGrowsQuietlyAndAClosedOneIsAnnouncedWhenItChanges()
+    {
+        var open = Session(Now.AddMinutes(-5));
+        var closed = Session(Now.AddHours(-2));
+        var plan = RecomputeDiff.Sessions([open, closed], [Grown(open, TimeSpan.FromMinutes(1)), Grown(closed, TimeSpan.FromSeconds(10))]);
+        Assert.Equal(2, plan.Updated);
+        var updated = Assert.Single(RidingSessionChanges.Select(plan, Now));
+        Assert.Equal((RidingSessionChange.Updated, closed.Id), (updated.Change, updated.SessionId));
+    }
+
+    [Fact]
+    public void ANewOwnerIsAnnouncedEvenWhileTheSessionIsOpen()
+    {
+        var open = Session(Now.AddMinutes(-5), Guid.NewGuid());
+        var plan = RecomputeDiff.Sessions([open], [Grown(open, TimeSpan.Zero, Owner)]);
+        var changed = Assert.Single(RidingSessionChanges.Select(plan, Now));
+        Assert.Equal((RidingSessionChange.OwnerChanged, Owner), (changed.Change, changed.RiderId));
+    }
+
+    [Fact]
+    public void AnUnchangedSessionIsNotAnnounced()
+    {
+        var closed = Session(Now.AddHours(-2));
+        var plan = RecomputeDiff.Sessions([closed], [Grown(closed, TimeSpan.Zero) is var same ? Unchanged(closed, same) : same]);
+        Assert.Equal(0, plan.Changed);
+        Assert.Empty(RidingSessionChanges.Select(plan, Now));
+    }
+
+    private static RidingSession Unchanged(RidingSession stored, RidingSession derived)
+    {
+        derived.PassingCount = stored.PassingCount;
+        return derived;
+    }
+}

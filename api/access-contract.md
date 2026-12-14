@@ -118,6 +118,7 @@ route group or page when the permission is held on any facility, and the handler
 | `Notifications.Admin` | Anywhere | `notifications.manage` | the notice's facility (and the new one when it moves); global notices and notices to one user need the platform ([notifications plan](../docs/notifications-plan.md#facility-notices-issue-213)) |
 | `Timing.Admin`, `Transponder.Status.Admin`, `Statistics.Admin` | Platform | unchanged | transponder register, ownerships, rejected passings, definitions and recompute stay platform-wide |
 | `Notifications.Send` | Platform | `notifications.send` | sending a notice to one user (`PUT /api/system/notifications/{id}`); held by the `statistics-processor` service role (transponder battery warnings) and platform admins, no other role grants it |
+| `Statistics.Sessions.Export` | Platform | `statistics.sessions.export` | reading one rider's own session for export (`GET /api/statistics/export/riders/{riderId}/riding-sessions/{id}`, `…/samples`); held by the `export-api` service role (client `velotime.export.api`, [session export phase 3](../docs/session-export-plan.md)). The routes also require a service account, so a platform admin's token never opens them |
 
 A failed object check returns 403 (object ids are not secret, so there is no 404 masking). Lists are filtered with
 `AccessSnapshotDTO.ObjectsWith(permission, "facility")` (null means every facility). Facility pickers in the WebUI
@@ -258,7 +259,7 @@ moderation are separate features and stay.
 ### Requirement tests
 
 The permission matrix (`src/Module.Access.Api.Test/AccessPermissionMatrixTests.cs`) writes out, for every catalogue
-role on its scope, `velotime-admin`, the two service realm roles, a plain user and an anonymous caller, which named
+role on its scope, `velotime-admin`, the service realm roles, a plain user and an anonymous caller, which named
 policies pass and what `Has` answers on facility F, another facility, the platform, rider R and another rider, plus
 `HasGrantOn("rider.view", Rider(R))`. It runs through Access's grant expansion and the server authorization pipeline,
 and its expectations are literal, so a change to the role catalogue or the policy table fails it until this contract
