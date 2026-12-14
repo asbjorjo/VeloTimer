@@ -348,7 +348,7 @@
             if (LapLength <= 0) return null;
             var drawn = LayoutGeometry.Length(_outline, Closed);
             var deviation = Math.Abs(drawn - LapLength) / LapLength;
-            var text = L["OutlineLength", Display.Distance(drawn), Display.Distance(LapLength), deviation.ToString("P0", Display.NumberCulture)].Value;
+            var text = L["OutlineLength", Display.Distance(drawn, "0.#"), Display.Distance(LapLength, "0.##"), deviation.ToString("P0", Display.NumberCulture)].Value;
             return deviation > LayoutGeometry.MaximumLengthDeviation ? (Severity.Error, $"{text} {L["OutlineLengthTooFar", LayoutGeometry.MaximumLengthDeviation.ToString("P0", Display.NumberCulture)]}")
                 : deviation > LayoutGeometry.LengthWarningDeviation ? (Severity.Warning, $"{text} {L["OutlineLengthCheck"]}")
                 : (Severity.Success, text);

@@ -52,6 +52,8 @@
     private bool _basemapChosen, _unsupported, _dark, _clickable;
     private TrackMapOverlay? _sent;
     private int _fitted = -1;
+    // Renders that land while the map is being created must not create a second map in the same container.
+    private bool _creating;
 
     protected override void OnInitialized()
     {
@@ -79,6 +81,8 @@
         {
             if (_module is null)
             {
+                if (_creating) return;
+                _creating = true;
                 _module = await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
                 if (!await _module.InvokeAsync<bool>("supported")) { _unsupported = true; StateHasChanged(); return; }
                 _self = DotNetObjectReference.Create(this);
@@ -87,6 +91,7 @@
                 var centre = Focus() ?? [10.75, 59.91];
                 _map = await _module.InvokeAsync<IJSObjectReference>("create", _container, _self,
                     new { basemap = _basemap, dark = _dark, centre, zoom = Focus() is null ? 4 : Zoom, clickable = Clickable });
+                _creating = false;
             }
             if (_map is null) return;
             if (_clickable != Clickable) { _clickable = Clickable; await _map.InvokeVoidAsync("setClickable", Clickable); }

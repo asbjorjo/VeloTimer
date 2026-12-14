@@ -86,6 +86,27 @@ public sealed class TrackMapTests
     }
 
     [Fact]
+    public void Overlay_PointsLieOnTheOutline_WhereTheirSegmentsMeet()
+    {
+        var oval = LayoutOutlineBuilder.Oval(10.76, 59.9178, 35, 25, 250, 18);
+        TrackMapSegment[] segments =
+        [
+            new("Finish", "Pursuit B", 125, true, false),
+            new("Pursuit B", "200 m", 75, false, true),
+            new("200 m", "Finish", 50, true, true)
+        ];
+
+        var overlay = TrackMapOverlays.ForLayout(oval, segments, closed: true);
+
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var point = overlay.Points.Single(candidate => candidate.Label == segments[i].EndLabel);
+            Assert.True(LayoutGeometry.Distance(overlay.Lines[i].Coordinates[^1], [point.Longitude, point.Latitude]) < 0.2,
+                $"{point.Label} should sit where segment {i + 1} ends.");
+        }
+    }
+
+    [Fact]
     public void Overlay_ScalesSegmentsToTheDrawnLength()
     {
         var oval = LayoutOutlineBuilder.Oval(10.75, 59.91, 0, 25, 240, 0);
