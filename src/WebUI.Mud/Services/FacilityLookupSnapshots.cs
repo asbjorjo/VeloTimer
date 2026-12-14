@@ -19,6 +19,9 @@ internal sealed record FacilityLookupSnapshot
     public DateOnly? OpeningDate { get; init; }
     /// <summary>The facility's current sport (a Facilities <c>SportType</c> name); older snapshots read as track cycling.</summary>
     public string Sport { get; init; } = nameof(VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling);
+    /// <summary>The facility's map pin (WGS84 degrees); null when not set.</summary>
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
     public FacilityLookupSnapshot() { }
     public FacilityLookupSnapshot(Guid id, string name, string timeZone, Guid[] layoutIds, bool liveTimingOff = false) =>
         (Id, Name, TimeZone, LayoutIds, LiveTimingOff) = (id, name, timeZone, layoutIds, liveTimingOff);
@@ -52,6 +55,12 @@ internal sealed record LayoutLookupSnapshot
     public Guid Id { get; init; }
     public Guid FacilityId { get; init; }
     public SegmentLookupSnapshot[] Segments { get; init; } = [];
+    /// <summary>The map outline as <c>[longitude, latitude]</c> pairs; null when not drawn.</summary>
+    public double[][]? Outline { get; init; }
+    /// <summary>How the outline was made (flattened: positional records cannot nest in cache payloads).</summary>
+    public string? OutlineKind { get; init; }
+    /// <summary>Oval parameters: centre longitude, centre latitude, heading, bend radius, lap line offset.</summary>
+    public double[]? OutlineOval { get; init; }
     public LayoutLookupSnapshot() { }
     public LayoutLookupSnapshot(Guid id, Guid facilityId, SegmentLookupSnapshot[] segments) =>
         (Id, FacilityId, Segments) = (id, facilityId, segments);
@@ -84,9 +93,13 @@ internal static class FacilityLookupSnapshots
             !VeloTime.Module.Facilities.Interface.FacilityTimeZone.IsValid(facility.TimeZone) ||
             facility.Layouts is null || facility.Layouts.Any(id => id == Guid.Empty))
             throw new InvalidDataException("The facility response is invalid.");
+        if (facility.Latitude.HasValue != facility.Longitude.HasValue)
+            throw new InvalidDataException("The facility location is incomplete.");
         return new(facility.Id, facility.Name, facility.TimeZone, facility.Layouts.ToArray(), !facility.LiveTiming)
         {
             Sport = facility.CurrentSport.ToString(),
+            Latitude = facility.Latitude,
+            Longitude = facility.Longitude,
             OpeningDate = facility.OpeningDate is { } opening ? DateOnly.FromDateTime(opening.Date) : null
         };
     }
@@ -111,6 +124,10 @@ internal static class FacilityLookupSnapshots
                 segment.Start.TimingPointId == Guid.Empty || segment.End.TimingPointId == Guid.Empty)
                 throw new InvalidDataException("The course-layout segment response is invalid.");
         }
+        var outline = layout.Outline?.Select(pair => pair?.ToArray() ?? []).ToArray();
+        if (outline is not null && VeloTime.Module.Facilities.Interface.Course.LayoutGeometry.Validate(outline) is not null)
+            throw new InvalidDataException("The course-layout outline is invalid.");
+        var oval = layout.OutlineSource?.Oval;
         return new(layout.Id, layout.FacilityId, layout.Segments
             .OrderBy(segment => segment.Order)
             .Select(segment => new SegmentLookupSnapshot(
@@ -119,11 +136,18 @@ internal static class FacilityLookupSnapshots
                 segment.Length,
                 new CoursePointLookupSnapshot(segment.Start.Id, segment.Start.Name, segment.Start.TimingPointId),
                 new CoursePointLookupSnapshot(segment.End.Id, segment.End.Name, segment.End.TimingPointId)))
-            .ToArray());
+            .ToArray())
+        {
+            Outline = outline,
+            OutlineKind = outline is null ? null : layout.OutlineSource?.Kind,
+            OutlineOval = outline is null || oval is null ? null
+                : [oval.CentreLongitude, oval.CentreLatitude, oval.HeadingDegrees, oval.BendRadiusMetres, oval.LapLineOffsetMetres]
+        };
     }
 
     public static FacilitiesContract.FacilityDTO ToContract(FacilityLookupSnapshot facility) =>
         new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, LiveTiming = !facility.LiveTimingOff, OpeningDate = facility.OpeningDate, Layouts = facility.LayoutIds.ToList(),
+            Latitude = facility.Latitude, Longitude = facility.Longitude,
             CurrentSport = Enum.TryParse<VeloTime.Module.Facilities.Interface.Sports.SportType>(facility.Sport, out var sport) ? sport
                 : VeloTime.Module.Facilities.Interface.Sports.SportProfiles.DefaultSport };
 
@@ -132,6 +156,9 @@ internal static class FacilityLookupSnapshots
         {
             Id = layout.Id,
             FacilityId = layout.FacilityId,
+            Outline = layout.Outline?.Select(pair => pair.ToArray()).ToArray(),
+            OutlineSource = layout.OutlineKind is null ? null : new FacilitiesContract.CourseLayoutOutlineSourceDTO(layout.OutlineKind,
+                layout.OutlineOval is { Length: 5 } oval ? new FacilitiesContract.CourseLayoutOvalDTO(oval[0], oval[1], oval[2], oval[3], oval[4]) : null),
             Segments = layout.Segments.Select(segment => new FacilitiesContract.SegmentDTO
             {
                 Id = segment.Id,

@@ -1,0 +1,115 @@
+@* The facility's map pin (docs/track-map-plan.md): click the map or drag the pin, or type the coordinates. Saving the first
+   layout outline fills an empty pin, so most facilities never need this by hand. *@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Facilities.Interface.Data
+@inject IInfrastructureAdministrationService Service
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<PageSection Title="@L["FacilityLocation"]" Subtitle="@L["FacilityLocationHelp"]" TestId="facility-location">
+    <ChildContent>
+        <MudStack Spacing="3">
+            <TrackMap Overlay="_overlay" Centre="Pin" Zoom="@(Pin is null ? 4 : 16)" FitVersion="_fitVersion" Clickable="true" Height="320px"
+                      Label="@L["FacilityLocation"]" OnClick="Place" OnPinMoved="Place" />
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4"><MudNumericField T="double?" @bind-Value="_latitude" @bind-Value:after="Typed" Label="@L["Latitude"]" Min="-90" Max="90" Step="0.0001" Format="0.######" Culture="System.Globalization.CultureInfo.InvariantCulture" Margin="Margin.Dense" Disabled="_busy" /></MudItem>
+                <MudItem xs="12" sm="4"><MudNumericField T="double?" @bind-Value="_longitude" @bind-Value:after="Typed" Label="@L["Longitude"]" Min="-180" Max="180" Step="0.0001" Format="0.######" Culture="System.Globalization.CultureInfo.InvariantCulture" Margin="Margin.Dense" Disabled="_busy" /></MudItem>
+            </MudGrid>
+            @if (_error is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@_error</MudAlert> }
+            <MudStack Row="true" Wrap="Wrap.Wrap">
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="@(_busy || !_dirty || Pin is null)" data-testid="location-save">@L["SaveLocation"]</MudButton>
+                @if (Facility.Latitude is not null)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Filled.LocationOff" OnClick="Clear" Disabled="_busy">@L["ClearLocation"]</MudButton>
+                }
+            </MudStack>
+        </MudStack>
+    </ChildContent>
+</PageSection>
+
+@code {
+    [Parameter, EditorRequired] public FacilityDTO Facility { get; set; } = default!;
+    /// <summary>The facility's layouts; their outlines are drawn for reference.</summary>
+    [Parameter] public IReadOnlyList<CourseLayoutDTO> Layouts { get; set; } = [];
+    [Parameter] public EventCallback<FacilityDTO> Saved { get; set; }
+
+    private double? _latitude, _longitude;
+    private bool _busy, _dirty;
+    private string? _error;
+    private TrackMapOverlay _overlay = TrackMapOverlay.Empty;
+    private int _fitVersion;
+    private FacilityDTO? _loaded;
+    private IReadOnlyList<CourseLayoutDTO>? _loadedLayouts;
+    private readonly CancellationTokenSource _lifetime = new();
+
+    private double[]? Pin => _latitude is { } latitude && _longitude is { } longitude
+        && latitude is >= -90 and <= 90 && longitude is >= -180 and <= 180 ? [longitude, latitude] : null;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_loaded, Facility) && ReferenceEquals(_loadedLayouts, Layouts)) return;
+        if (!ReferenceEquals(_loaded, Facility)) { _latitude = Facility.Latitude; _longitude = Facility.Longitude; _dirty = false; }
+        _loaded = Facility; _loadedLayouts = Layouts;
+        Refresh();
+        _fitVersion++;
+    }
+
+    private void Refresh()
+    {
+        var lines = Layouts.Where(layout => layout.Outline is { Count: >= 2 })
+            .Select((layout, index) => new TrackMapLine(Closed(layout), ChartColors.Palette[index % ChartColors.Palette.Length]))
+            .ToList();
+        _overlay = new() { Lines = lines, Pin = Pin, PinDraggable = true };
+    }
+
+    private static IReadOnlyList<double[]> Closed(CourseLayoutDTO layout)
+    {
+        var outline = layout.Outline!;
+        var segments = layout.Segments.OrderBy(segment => segment.Order).ToList();
+        return segments.Count > 0 && segments[^1].End.Id == segments[0].Start.Id ? outline.Append(outline[0]).ToList() : outline;
+    }
+
+    private void Place(double[] point)
+    {
+        if (_busy) return;
+        _longitude = Math.Round(point[0], 6);
+        _latitude = Math.Round(point[1], 6);
+        _dirty = true;
+        Refresh();
+    }
+
+    private void Typed()
+    {
+        _dirty = true;
+        Refresh();
+    }
+
+    private Task Save() => Pin is { } pin ? Submit(new(pin[1], pin[0]), L["LocationSaved"]) : Task.CompletedTask;
+    private Task Clear() => Submit(new(null, null), L["LocationCleared"]);
+
+    private async Task Submit(SetFacilityLocationRequest request, string done)
+    {
+        _busy = true; _error = null;
+        try
+        {
+            var saved = await Service.SetFacilityLocationAsync(Facility.Id, request, _lifetime.Token);
+            _latitude = saved.Latitude; _longitude = saved.Longitude; _dirty = false;
+            Refresh();
+            Snackbar.Add(done, Severity.Success);
+            await Saved.InvokeAsync(saved);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) { _error = exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
+            System.Net.HttpStatusCode.Forbidden => L["NoPermission"].Value,
+            System.Net.HttpStatusCode.BadRequest => L["LocationRejected"].Value,
+            System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.GatewayTimeout => L["ServiceUnavailable"].Value,
+            _ => L["LocationSaveFailed"].Value
+        }; }
+        catch (Exception) { _error = L["LocationSaveFailed"]; }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

@@ -39,6 +39,12 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         ?? throw new HttpRequestException("Missing layout assignment response.");
     public Task DeleteLayoutAsync(Guid facilityId, Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Delete, $"api/admin/facilities/{facilityId}/layouts/{id}", null, cancellationToken);
+    public async Task<Facilities.CourseLayoutDTO> SetLayoutOutlineAsync(Guid facilityId, Guid id, Facilities.SetCourseLayoutOutlineRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.CourseLayoutDTO>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/layouts/{id}/outline", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing layout response.");
+    public async Task<Facilities.FacilityDTO> SetFacilityLocationAsync(Guid facilityId, Facilities.SetFacilityLocationRequest request, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Facilities.FacilityDTO>(HttpMethod.Put, $"api/admin/facilities/{facilityId}/location", request, cancellationToken)
+        ?? throw new HttpRequestException("Missing facility response.");
     public Task SetTimingLinkAsync(Guid pointId, Guid? timingPointId, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Put, $"api/admin/coursepoints/{pointId}/timing-link", new Facilities.SetCoursePointTimingLinkRequest(timingPointId), cancellationToken);
     public async Task<IReadOnlyList<Facilities.CoursePointTimingAssociationSnapshot>> GetCoursePointTimingAssociationsAsync(Guid id, CancellationToken cancellationToken = default) =>

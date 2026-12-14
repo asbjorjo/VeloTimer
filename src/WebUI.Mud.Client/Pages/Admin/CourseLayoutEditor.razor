@@ -11,7 +11,7 @@
 @implements IDisposable
 
 <PageTitle>@L["CourseLayoutEditor"]</PageTitle>
-<NavigationLock ConfirmExternalNavigation="_dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
+<NavigationLock ConfirmExternalNavigation="@(_dirty || _mapDirty)" OnBeforeInternalNavigation="ConfirmNavigation" />
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
     <PageHeader Title="@(_savedId.HasValue ? L["EditCourseLayout"] : L["NewCourseLayout"])" Subtitle="@_facilityName">
         <Actions>
@@ -34,6 +34,8 @@
                     </div>
                 </ChildContent>
             </PageSection>
+            <LayoutMapEditor FacilityId="FacilityId" LayoutId="_savedId" Layout="_selectedLayout" Segments="MapSegments" Closed="MapClosed"
+                             LayoutDirty="_dirty" FacilityPin="_facilityPin" DirtyChanged="MapDirtyChanged" />
             <PageSection Title="@L["Coursepoints"]" TestId="layout-points">
                 <Actions>
                     <MudButton StartIcon="@Icons.Material.Filled.AddLocationAlt" Variant="Variant.Outlined" OnClick="AddPoint" Disabled="_busy">@L["NewPoint"]</MudButton>
@@ -231,6 +233,18 @@
         return new TrackDiagram.Segment(PointLabel(start), PointLabel(end), Math.Max(segment.Length, 0),
             start?.TimingPointId is not null, end?.TimingPointId is not null);
     }).ToList();
+    private IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.TrackMapSegment> MapSegments => _segments.Select(segment =>
+    {
+        var start = _points.FirstOrDefault(point => point.Id == segment.StartId);
+        var end = _points.FirstOrDefault(point => point.Id == segment.EndId);
+        return new VeloTime.WebUI.Mud.Client.Maps.TrackMapSegment(PointLabel(start), PointLabel(end),
+            segment.Distance.IsValid ? Math.Max(segment.Distance.Metres, 0) : 0, start?.TimingPointId is not null, end?.TimingPointId is not null);
+    }).ToList();
+    private bool MapClosed => _segments.Count > 0 && _segments[^1].EndId is { } last && last == _segments[0].StartId;
+    private CourseLayoutDTO? _selectedLayout;
+    private double[]? _facilityPin;
+    private bool _mapDirty;
+    private void MapDirtyChanged(bool dirty) => _mapDirty = dirty;
     private string PointLabel(EditablePoint? point) => point is null ? "?" : string.IsNullOrWhiteSpace(point.Name) ? L["UnnamedCoursePoint"].Value : point.Name;
     [Parameter] public Guid FacilityId { get; set; }
     [Parameter] public Guid? LayoutId { get; set; }
@@ -264,7 +278,7 @@
     private CourseLayoutHistoryDTO? _history;
     private bool _historyLoading;
     private string? _historyError, _assignmentError;
-    protected override void OnInitialized() => _unsavedRegistration = UnsavedChanges.Register(() => _dirty);
+    protected override void OnInitialized() => _unsavedRegistration = UnsavedChanges.Register(() => _dirty || _mapDirty);
     private sealed class EditablePoint { public Guid Id { get; init; } = Guid.NewGuid(); public string Name { get; set; } = ""; public Guid? TimingPointId { get; set; } }
     private sealed class EditableSegment { public Guid Id { get; init; } = Guid.NewGuid(); public Guid? StartId { get; set; } public Guid? EndId { get; set; } public DistanceEditorValue Distance { get; set; } = default!; public double Length { get => Distance.Value; set => Distance.Value = value; } }
     private sealed record TimingChoice(Guid Id, string Name);
@@ -298,12 +312,14 @@
             var facility = (await Service.GetFacilitiesAsync(_lifetime.Token)).FirstOrDefault(facility => facility.Id == FacilityId);
             if (facility is null) { _error = L["FacilityNotFound"]; return; }
             _facilityName = facility.Name;
+            _facilityPin = facility.Latitude is { } latitude && facility.Longitude is { } longitude ? [longitude, latitude] : null;
             var layouts = await Service.GetLayoutsAsync(FacilityId, _lifetime.Token);
             _facilityPoints = layouts.SelectMany(layout => layout.Segments).SelectMany(segment => new[] { segment.Start, segment.End }).DistinctBy(point => point.Id).ToList();
             _timingPoints = (await Service.GetInstallationsAsync(_lifetime.Token)).Where(installation => installation.FacilityId == FacilityId)
                 .SelectMany(installation => installation.TimingPoints.Select(point => new TimingChoice(point.Id, $"{installation.AgentId}: {(string.IsNullOrWhiteSpace(point.Description) ? point.SystemId : point.Description)}"))).ToList();
             var selected = LayoutId.HasValue ? layouts.FirstOrDefault(layout => layout.Id == LayoutId) : null;
             if (LayoutId.HasValue && selected is null) { _error = L["CourseLayoutNotFound"]; return; }
+            _selectedLayout = selected; _mapDirty = false;
             _points = selected?.Segments.SelectMany(segment => new[] { segment.Start, segment.End }).DistinctBy(point => point.Id)
                 .Select(point => new EditablePoint { Id = point.Id, Name = point.Name, TimingPointId = point.TimingPointId }).ToList() ?? [];
             _segments = selected?.Segments.OrderBy(segment => segment.Order).Select(segment => new EditableSegment { Id = segment.Id, StartId = segment.Start.Id, EndId = segment.End.Id, Distance = new(segment.Length, _editorSettings) }).ToList() ?? [];
@@ -480,7 +496,7 @@
     private sealed record AssignmentRow(DateTimeOffset? ValidFromUtc, DateTimeOffset? ValidToUtc, bool InUse);
     private async Task ConfirmNavigation(LocationChangingContext context)
     {
-        if (_dirty && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardLayoutChanges"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
+        if ((_dirty || _mapDirty) && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["DiscardLayoutChanges"], yesText: L["Discard"], cancelText: L["KeepEditingAction"]) != true) context.PreventNavigation();
     }
     private string ErrorFor(HttpRequestException exception) => exception.StatusCode switch
     {

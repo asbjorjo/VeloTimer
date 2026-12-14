@@ -2270,4 +2270,145 @@
   <data name="AgentCodeNoAddress" xml:space="preserve">
     <value>Denne koden har ingen API-adresse (Timing-APIet har ingen registreringsadresse satt opp), så agenten trenger også VELOTIME_Agent__ApiUrl.</value>
   </data>
+  <data name="MapBackground" xml:space="preserve">
+    <value>Bakgrunnskart</value>
+  </data>
+  <data name="MapUnavailable" xml:space="preserve">
+    <value>Kartet trenger WebGL, som denne nettleseren ikke støtter.</value>
+  </data>
+  <data name="TrackMapLabel" xml:space="preserve">
+    <value>Kart over banen</value>
+  </data>
+  <data name="LayoutMap" xml:space="preserve">
+    <value>Kart</value>
+  </data>
+  <data name="LayoutMapHelp" xml:space="preserve">
+    <value>Plasser banen i kartet, langs linjen runden måles på, i kjøreretningen fra rundelinjen. Linjen skaleres til banens lengde.</value>
+  </data>
+  <data name="LayoutMapSaveLayoutFirst" xml:space="preserve">
+    <value>Lagre banen før du plasserer den i kartet.</value>
+  </data>
+  <data name="LayoutMapUnsavedSegments" xml:space="preserve">
+    <value>Lagre endringene i segmentene først: kartet kontrolleres mot den lagrede rundelengden.</value>
+  </data>
+  <data name="OutlineModeOval" xml:space="preserve">
+    <value>Oval</value>
+  </data>
+  <data name="OutlineModeDraw" xml:space="preserve">
+    <value>Tegn</value>
+  </data>
+  <data name="OutlineModeImport" xml:space="preserve">
+    <value>Importer</value>
+  </data>
+  <data name="OvalHelp" xml:space="preserve">
+    <value>Klikk i kartet for å plassere midten av banen. Dra midtpunktet for å flytte den og det andre håndtaket for å dreie den til langsidene følger bygget.</value>
+  </data>
+  <data name="OvalHeading" xml:space="preserve">
+    <value>Retning på langsidene (°)</value>
+  </data>
+  <data name="OvalBendRadius" xml:space="preserve">
+    <value>Svingradius ({0})</value>
+  </data>
+  <data name="OvalLapLineOffset" xml:space="preserve">
+    <value>Rundelinje fra midten av oppløpssiden ({0})</value>
+  </data>
+  <data name="DrawHelp" xml:space="preserve">
+    <value>Klikk langs linjen i kjøreretningen, fra rundelinjen. Dra et punkt for å flytte det.</value>
+  </data>
+  <data name="ImportHelp" xml:space="preserve">
+    <value>Importer et GPX-spor eller en GeoJSON-linje, for eksempel et GPS-opptak av runden. Velg så rundelinjen i kartet for å klippe ut én runde.</value>
+  </data>
+  <data name="ImportOutlineFile" xml:space="preserve">
+    <value>Velg fil</value>
+  </data>
+  <data name="PickLapLine" xml:space="preserve">
+    <value>Velg rundelinje</value>
+  </data>
+  <data name="UndoLastPoint" xml:space="preserve">
+    <value>Fjern siste punkt</value>
+  </data>
+  <data name="ClearOutline" xml:space="preserve">
+    <value>Begynn på nytt</value>
+  </data>
+  <data name="OvalCentreHandle" xml:space="preserve">
+    <value>Banens midtpunkt</value>
+  </data>
+  <data name="OvalTurnHandle" xml:space="preserve">
+    <value>Drei banen</value>
+  </data>
+  <data name="OutlineImportTooLarge" xml:space="preserve">
+    <value>Filen er for stor.</value>
+  </data>
+  <data name="OutlineImportNoTrack" xml:space="preserve">
+    <value>Filen har ikke noe spor eller noen linje.</value>
+  </data>
+  <data name="OutlineImportBadCoordinates" xml:space="preserve">
+    <value>Filen har koordinater utenfor kartet.</value>
+  </data>
+  <data name="OutlineImportUnreadable" xml:space="preserve">
+    <value>Filen er ikke GPX eller GeoJSON.</value>
+  </data>
+  <data name="OutlineTooFewPoints" xml:space="preserve">
+    <value>Linjen trenger minst {0} punkter.</value>
+  </data>
+  <data name="OutlineTooManyPoints" xml:space="preserve">
+    <value>Linjen har mer enn {0} punkter.</value>
+  </data>
+  <data name="OutlineLength" xml:space="preserve">
+    <value>Linjen er {0} lang; banen er {1} ({2} avvik).</value>
+  </data>
+  <data name="OutlineLengthTooFar" xml:space="preserve">
+    <value>Den må være innenfor {0}.</value>
+  </data>
+  <data name="OutlineLengthCheck" xml:space="preserve">
+    <value>Kontroller plasseringen.</value>
+  </data>
+  <data name="SaveOutline" xml:space="preserve">
+    <value>Lagre kart</value>
+  </data>
+  <data name="RemoveOutline" xml:space="preserve">
+    <value>Fjern fra kartet</value>
+  </data>
+  <data name="OutlineSaved" xml:space="preserve">
+    <value>Kart lagret</value>
+  </data>
+  <data name="OutlineRemoved" xml:space="preserve">
+    <value>Fjernet fra kartet</value>
+  </data>
+  <data name="OutlineRejected" xml:space="preserve">
+    <value>Kartet ble avvist. Kontroller linjen og banens lagrede lengde.</value>
+  </data>
+  <data name="OutlineSaveFailed" xml:space="preserve">
+    <value>Kartet kunne ikke lagres.</value>
+  </data>
+  <data name="FacilityLocation" xml:space="preserve">
+    <value>Plassering</value>
+  </data>
+  <data name="FacilityLocationHelp" xml:space="preserve">
+    <value>Klikk i kartet eller dra nålen dit anlegget er. Den første banen som plasseres i kartet fyller den ut.</value>
+  </data>
+  <data name="Latitude" xml:space="preserve">
+    <value>Breddegrad</value>
+  </data>
+  <data name="Longitude" xml:space="preserve">
+    <value>Lengdegrad</value>
+  </data>
+  <data name="SaveLocation" xml:space="preserve">
+    <value>Lagre plassering</value>
+  </data>
+  <data name="ClearLocation" xml:space="preserve">
+    <value>Fjern plassering</value>
+  </data>
+  <data name="LocationSaved" xml:space="preserve">
+    <value>Plassering lagret</value>
+  </data>
+  <data name="LocationCleared" xml:space="preserve">
+    <value>Plassering fjernet</value>
+  </data>
+  <data name="LocationRejected" xml:space="preserve">
+    <value>Oppgi både breddegrad og lengdegrad.</value>
+  </data>
+  <data name="LocationSaveFailed" xml:space="preserve">
+    <value>Plasseringen kunne ikke lagres.</value>
+  </data>
 </root>

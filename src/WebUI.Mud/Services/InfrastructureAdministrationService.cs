@@ -196,6 +196,38 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             throw new InvalidDataException("The course layout assignment response is invalid.");
         return new Facilities.SetFacilityLayoutAssignmentResponse(response.ChangeId, response.Assignments.Select(ToContract).ToArray());
     });
+    public Task<Facilities.CourseLayoutDTO> SetLayoutOutlineAsync(Guid facilityId, Guid id, Facilities.SetCourseLayoutOutlineRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        var body = new VeloTime.Module.Facilities.Client.SetCourseLayoutOutlineRequest
+        {
+            Outline = request.Outline?.Select(pair => (ICollection<double>)pair.ToList()).ToList(),
+            Source = request.Outline is null || request.Source is null ? null : new VeloTime.Module.Facilities.Client.CourseLayoutOutlineSourceDTO
+            {
+                Kind = request.Source.Kind,
+                Oval = request.Source.Oval is not { } oval ? null : new VeloTime.Module.Facilities.Client.CourseLayoutOvalDTO
+                {
+                    CentreLongitude = oval.CentreLongitude, CentreLatitude = oval.CentreLatitude, HeadingDegrees = oval.HeadingDegrees,
+                    BendRadiusMetres = oval.BendRadiusMetres, LapLineOffsetMetres = oval.LapLineOffsetMetres
+                }
+            }
+        };
+        var response = await cache.WriteAndInvalidateAsync(
+            () => facilities.SetCourseLayoutOutlineAsync(facilityId, id, body, cancellationToken),
+            FacilitiesCacheTags.Relationships, "setting a course layout outline");
+        return FacilityLookupSnapshots.ToContract(FacilityLookupSnapshots.From(response, id, facilityId));
+    });
+    public Task<Facilities.FacilityDTO> SetFacilityLocationAsync(Guid facilityId, Facilities.SetFacilityLocationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+        var body = new VeloTime.Module.Facilities.Client.SetFacilityLocationRequest { Latitude = request.Latitude, Longitude = request.Longitude };
+        var response = await cache.WriteAndInvalidateAsync(
+            () => facilities.SetFacilityLocationAsync(facilityId, body, cancellationToken),
+            FacilitiesCacheTags.Relationships, "setting a facility location");
+        var snapshot = FacilityLookupSnapshots.From(response);
+        if (snapshot.Id != facilityId) throw new InvalidDataException("The facility has an unexpected ID.");
+        return FacilityLookupSnapshots.ToContract(snapshot);
+    });
     private static List<SaveCoursePointRequest> ToClientPoints(IEnumerable<Facilities.SaveCoursePointRequest> points) =>
         points.Select(point => new SaveCoursePointRequest { Id = point.Id, Name = point.Name }).ToList();
     private static List<SaveCourseSegmentRequest> ToClientSegments(IEnumerable<Facilities.SaveCourseSegmentRequest> segments) =>
