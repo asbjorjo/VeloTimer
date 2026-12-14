@@ -149,7 +149,11 @@ internal static class RiderSessionEndpoints
             if (format is not ("fit" or "tcx")) return Results.NotFound();
             var rider = Rider(http);
             if (await sessions.GetAsync(rider, id, cancellationToken) is not { } session) return Results.NotFound();
-            var activity = ExportActivityBuilder.Build(session.Session, await sessions.GetSamplesAsync(rider, id, cancellationToken));
+            var samples = await sessions.GetSamplesAsync(rider, id, cancellationToken);
+            var course = http.RequestServices.GetService<Services.IExportCourseSource>() is { } courses
+                ? await courses.GetAsync(session.Session.FacilityId, cancellationToken)
+                : null;
+            var activity = ExportActivityBuilder.Build(session.Session, samples, course);
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.{format}";
             return format == "fit"
                 ? Results.File(FitActivityWriter.Write(activity), FitActivityWriter.ContentType, name)

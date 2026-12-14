@@ -47,7 +47,8 @@ One in-memory `ExportActivity` is built from Statistics data; every format is wr
 - Start = session `time_start` (UTC). Elapsed time = time on track. Timer time = moving time (pauses of 2 minutes or
   more left out, as on the sessions page).
 - Records: one point per passing with timestamp, cumulative distance (m) and the speed (m/s) of the sample ending
-  there. No positions.
+  there. Positions came later with the track map (docs/track-map-plan.md "Export with positions"): when the layout
+  has a map outline, points every second along it and `trainer=1` dropped on Strava.
 - Laps: one per closed loop of the track (consecutive samples summing to `closed_loop_distance_metres`) with start,
   elapsed and moving time, distance, average and max speed. Track exits (sets) become timer stop/start events, not
   laps.

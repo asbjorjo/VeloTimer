@@ -4,14 +4,19 @@
     {
       "date": "2026-12-14",
       "title": {
-        "en": "Put your track on the map",
-        "nb": "Plasser banen på kartet"
+        "en": "Tracks on the map",
+        "nb": "Banene på kartet"
       },
       "items": [
         {
           "audience": "everyone",
           "en": "See where VeloTime keeps time: the new Facilities page shows every facility on a map. Pick one to zoom in on its track, with the timing points and riding direction.",
           "nb": "Se hvor VeloTime tar tiden: den nye Anlegg-siden viser alle anleggene på et kart. Velg et anlegg for å zoome inn på banen, med tidtakingspunkter og kjøreretning."
+        },
+        {
+          "audience": "riders",
+          "en": "When your track has been put on the map, sessions you download or send to Strava show your laps on the map. Distance and lap times stay exactly as measured by the timing system.",
+          "nb": "Når banen din er lagt inn på kartet, viser økter du laster ned eller sender til Strava rundene dine på kartet. Distanse og rundetider er fortsatt nøyaktig slik tidtakingen målte dem."
         },
         {
           "audience": "admins",

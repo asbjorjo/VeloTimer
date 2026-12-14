@@ -178,6 +178,7 @@ builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Endpoints.ExportEndpoints.Webh
     .RemoveAllLoggers();
 
 builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<IExportCourseSource, FacilitiesExportCourseSource>();
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddScoped<IExportService>(provider => provider.GetRequiredService<ExportService>());
 builder.Services.AddScoped<WebUiCache>();

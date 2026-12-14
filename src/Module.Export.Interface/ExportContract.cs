@@ -70,13 +70,15 @@ public sealed record ExportConnectionCompletedDTO(ExportConnectionDTO Connection
 /// <param name="Name">Activity title, at most 255 characters.</param>
 /// <param name="Description">Activity description, at most 2000 characters.</param>
 /// <param name="ContentHash">A hash of the session data the file was built from (for re-export after a recompute).</param>
+/// <param name="HasPositions">The file places the session on the map (the layout has an outline). Strava then gets it
+/// as an outdoor-style activity with a map instead of a trainer ride (docs/track-map-plan.md "Export with positions").</param>
 /// <param name="Again">Send again although an earlier export is done: the rider deleted the activity on the service
 /// and its delete event never reached VeloTime. The earlier export becomes <see cref="ExportJobStatus.Deleted"/>, on
 /// the rider's word; one
 /// still queued or processing is never replaced. When the activity is still there the service usually reports a
 /// duplicate.</param>
 public sealed record QueueSessionExportRequest(string Provider, string Format, byte[] File, string Name, string? Description, string ContentHash,
-    bool Again = false);
+    bool HasPositions = false, bool Again = false);
 
 /// <summary>One export of a session to a service.</summary>
 public sealed record ExportJobDTO(

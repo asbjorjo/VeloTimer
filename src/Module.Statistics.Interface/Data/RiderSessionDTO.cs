@@ -93,13 +93,19 @@ public sealed record RiderSessionSamplesDTO(IReadOnlyList<RiderSessionSampleDTO>
 /// <summary>Two consecutive passings. Distance is metres; speed is metres per second.</summary>
 /// <param name="ClosedLoopDistanceMetres">The full lap length of the track layout ridden, when Facilities knows it
 /// (used to split exported activities into laps).</param>
+/// <param name="CourseLayoutId">The layout ridden, when known (places exported activities on the layout's map outline).</param>
+/// <param name="CoursePointStartId">The course point of the passing that starts the sample.</param>
+/// <param name="CoursePointEndId">The course point of the passing that ends the sample.</param>
 public sealed record RiderSessionSampleDTO(
     DateTimeOffset TimeStart,
     DateTimeOffset TimeEnd,
     TimeSpan Duration,
     double DistanceMetres,
     double Speed,
-    double? ClosedLoopDistanceMetres = null);
+    double? ClosedLoopDistanceMetres = null,
+    Guid? CourseLayoutId = null,
+    Guid? CoursePointStartId = null,
+    Guid? CoursePointEndId = null);
 
 /// <summary>The statistics items a rider shows on their session pages, in their order (at most 50).</summary>
 /// <param name="StatisticsItemIds">Item identifiers; an empty list means "every item ridden".</param>

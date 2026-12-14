@@ -32,13 +32,20 @@ public sealed record ExportActivity(
     /// <summary>From the first to the last passing.</summary>
     public TimeSpan ElapsedTime => End - Start;
 
+    /// <summary>The records carry map positions (the layout has an outline); see <see cref="ExportActivityBuilder"/>.</summary>
+    public bool HasPositions => Records.Any(record => record.Position is not null);
+
+    /// <summary>The first map position at or after <paramref name="time"/>, for lap and session start positions.</summary>
+    public ExportPosition? PositionAt(DateTimeOffset time) =>
+        Records.FirstOrDefault(record => record.Time >= time && record.Position is not null)?.Position;
+
     /// <summary>Distance over moving time, or null when there is no moving time.</summary>
     public double? AverageSpeed => TimerTime > TimeSpan.Zero ? DistanceMetres / TimerTime.TotalSeconds : null;
 }
 
-/// <summary>A passing: cumulative distance from the start, and the speed of the sample ending here (null at the start
-/// and after a pause).</summary>
-public sealed record ExportRecord(DateTimeOffset Time, double DistanceMetres, double? Speed);
+/// <summary>A passing, or a point between passings when the activity has positions: cumulative distance from the start,
+/// the speed of the sample (null at the start and after a pause) and, when the layout is on the map, where on the track.</summary>
+public sealed record ExportRecord(DateTimeOffset Time, double DistanceMetres, double? Speed, ExportPosition? Position = null);
 
 /// <summary>A lap of moving samples. Laps never span a pause, so elapsed time is also timer time.</summary>
 public sealed record ExportLap(DateTimeOffset Start, DateTimeOffset End, double DistanceMetres, double MaxSpeed)

@@ -56,7 +56,7 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
         {
             Id = id, UserId = userId, SessionId = sessionId, Provider = request.Provider, Format = request.Format,
             File = request.File, Name = request.Name.Trim(), Description = request.Description?.Trim(),
-            ContentHash = request.ContentHash, ExternalId = $"velotime-{sessionId:N}-{id.ToString("N")[^8..]}",
+            ContentHash = request.ContentHash, HasPositions = request.HasPositions, ExternalId = $"velotime-{sessionId:N}-{id.ToString("N")[^8..]}",
             CreatedAt = now, UpdatedAt = now, NextAttemptAt = now,
         };
         storage.Jobs.Add(job);

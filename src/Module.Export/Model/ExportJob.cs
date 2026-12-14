@@ -16,6 +16,8 @@ public class ExportJob
     public string Name { get; init; } = "";
     public string? Description { get; init; }
     public string ContentHash { get; init; } = "";
+    /// <summary>The file has map positions: uploaded without the trainer flag, which would hide the map.</summary>
+    public bool HasPositions { get; init; }
     /// <summary>Our id for the upload on the service, unique per job.</summary>
     public string ExternalId { get; init; } = "";
     public string? UploadId { get; set; }

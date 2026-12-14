@@ -134,6 +134,13 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.False(samples.Truncated);
         Assert.Equal([12.5, 16.5], samples.Samples.Select(s => s.Speed), (a, b) => Math.Abs(a - b) < 1e-9);
         Assert.All(samples.Samples, s => Assert.Equal(250, s.ClosedLoopDistanceMetres));
+        // Exports place samples on the layout's map outline from these (docs/track-map-plan.md).
+        Assert.All(samples.Samples, s =>
+        {
+            Assert.Equal(LayoutId, s.CourseLayoutId);
+            Assert.NotNull(s.CoursePointStartId);
+            Assert.NotNull(s.CoursePointEndId);
+        });
     }
 
     [Fact]
@@ -368,6 +375,9 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
         TransponderId = session.TransponderId, CoursePointStartId = Guid.NewGuid(),
         CoursePointEndId = Guid.NewGuid(), TimeStart = start, TimeEnd = start.AddSeconds(seconds),
-        Duration = TimeSpan.FromSeconds(seconds), Distance = metres, Speed = metres / seconds, ClosedLoopDistanceMetres = 250
+        Duration = TimeSpan.FromSeconds(seconds), Distance = metres, Speed = metres / seconds, ClosedLoopDistanceMetres = 250,
+        CourseLayoutId = LayoutId
     };
+
+    private static readonly Guid LayoutId = Guid.Parse("1a700000-0000-4000-8000-0000000000a1");
 }

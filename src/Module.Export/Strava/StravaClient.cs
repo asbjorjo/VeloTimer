@@ -110,7 +110,7 @@ public sealed partial class StravaClient(HttpClient http, IOptions<StravaOptions
     }
 
     public async Task<StravaUpload> UploadAsync(string accessToken, byte[] file, string format, string name, string? description,
-        string externalId, CancellationToken cancellationToken)
+        string externalId, CancellationToken cancellationToken, bool hasPositions = false)
     {
         using var content = new MultipartFormDataContent();
         var fileContent = new ByteArrayContent(file);
@@ -119,8 +119,9 @@ public sealed partial class StravaClient(HttpClient http, IOptions<StravaOptions
         content.Add(new StringContent(format), "data_type");
         content.Add(new StringContent(name), "name");
         if (!string.IsNullOrWhiteSpace(description)) content.Add(new StringContent(description), "description");
-        // Indoor track: no map; activities without positions are stationary anyway (docs/session-export-plan.md).
-        content.Add(new StringContent("1"), "trainer");
+        // Without positions the activity is an indoor trainer ride with no map (docs/session-export-plan.md); with them
+        // the trainer flag would hide the map (docs/track-map-plan.md "Export with positions").
+        if (!hasPositions) content.Add(new StringContent("1"), "trainer");
         content.Add(new StringContent(externalId), "external_id");
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(Options.ApiBase, "api/v3/uploads")) { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
