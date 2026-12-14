@@ -248,14 +248,22 @@ internal static class FacilityAdministrationEndpoints
                 return Invalid(lengthError);
             layout.Outline = LayoutOutlineMapping.ToLineString(request.Outline);
             layout.OutlineSource = LayoutOutlineMapping.FromDto(request.Source);
-            var facility = await storage.Set<Facility>().SingleAsync(candidate => candidate.Id == facilityId, cancellationToken);
-            if (facility.Location is null)
-            {
-                var (longitude, latitude) = LayoutGeometry.Centre(request.Outline);
-                facility.Location = LayoutOutlineMapping.ToPoint(longitude, latitude);
-            }
         }
-        await storage.SaveChangesAsync(cancellationToken);
+        await using (var transaction = await storage.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await storage.SaveChangesAsync(cancellationToken);
+            if (request.Outline is not null)
+            {
+                // Fill an empty pin in the same statement that checks it, so a concurrent explicit pin (or another
+                // layout's first outline) is never overwritten.
+                var (longitude, latitude) = LayoutGeometry.Centre(request.Outline);
+                var pin = LayoutOutlineMapping.ToPoint(longitude, latitude);
+                await storage.Set<Facility>()
+                    .Where(candidate => candidate.Id == facilityId && candidate.Location == null)
+                    .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.Location, pin), cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
+        }
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
         return TypedResults.Ok(await LayoutAtAsync(storage, layout.Id, now, cancellationToken));
     }
