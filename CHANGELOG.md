@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.11"></a>
+## [2.9.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.11) (2026-12-14)
+
+### Features
+
+* **export:** place exported sessions on the layout's map outline ([#451](https://www.github.com/asbjorjo/VeloTimer/issues/451)) ([9689238](https://www.github.com/asbjorjo/VeloTimer/commit/96892386ec7c00d785cf3fe9797e2d14a605a6a8))
+* **webui:** show facilities and their tracks on a public map ([#453](https://www.github.com/asbjorjo/VeloTimer/issues/453)) ([9da2bfa](https://www.github.com/asbjorjo/VeloTimer/commit/9da2bfae09542dda408628ec63985d4de1eef4e5))
+
 <a name="2.9.0-alpha.10"></a>
 ## [2.9.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.10) (2026-12-14)
 
