@@ -147,7 +147,9 @@ public sealed class LocalizationContractTests
         var markup = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "App.razor"));
         Assert.Contains("<html lang=\"@documentLanguage\"", markup);
         Assert.Contains("autostart=\"false\"", markup);
-        Assert.Contains("Blazor.start({ webAssembly: { applicationCulture: document.documentElement.lang } });", markup);
+        Assert.Contains("webAssembly: { applicationCulture: document.documentElement.lang }", markup);
+        // Interactive Server circuits connect over WebSockets only, without negotiation, so no sticky sessions are needed.
+        Assert.Contains("builder.withUrl(\"_blazor\", { skipNegotiation: true, transport: 1 })", markup);
 
         var languageScript = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "language.js"));
         Assert.Contains("fetch(\"/language/select\"", languageScript);
