@@ -156,6 +156,10 @@ namespace VeloTime.Module.Export.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("format");
 
+                    b.Property<bool>("HasPositions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_positions");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)

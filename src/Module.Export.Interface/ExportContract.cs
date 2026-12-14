@@ -69,7 +69,10 @@ public sealed record ExportConnectionCompletedDTO(ExportConnectionDTO Connection
 /// <param name="Name">Activity title, at most 255 characters.</param>
 /// <param name="Description">Activity description, at most 2000 characters.</param>
 /// <param name="ContentHash">A hash of the session data the file was built from (for re-export after a recompute).</param>
-public sealed record QueueSessionExportRequest(string Provider, string Format, byte[] File, string Name, string? Description, string ContentHash);
+/// <param name="HasPositions">The file places the session on the map (the layout has an outline). Strava then gets it
+/// as an outdoor-style activity with a map instead of a trainer ride (docs/track-map-plan.md "Export with positions").</param>
+public sealed record QueueSessionExportRequest(string Provider, string Format, byte[] File, string Name, string? Description, string ContentHash,
+    bool HasPositions = false);
 
 /// <summary>One export of a session to a service.</summary>
 public sealed record ExportJobDTO(

@@ -36,7 +36,8 @@ Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the c
 ## Upload worker
 
 One job at a time, claimed with `FOR UPDATE SKIP LOCKED`: upload the FIT file (`external_id` is
-`velotime-{sessionId:N}-{jobId last 8}`, `trainer=1`), then poll the upload every 2 seconds for up to 2 minutes.
+`velotime-{sessionId:N}-{jobId last 8}`, `trainer=1` unless the request said `hasPositions`, since the trainer flag
+hides the map of a session placed on the layout's outline), then poll the upload every 2 seconds for up to 2 minutes.
 "duplicate of activity N" ends as `duplicate` with N. Failures retry 5 times with a backoff of 2^n minutes; a 401
 marks the connection `reconnect_needed`; a 429, or usage above 80% of a Strava limit, pauses the queue until the next
 15-minute window or midnight UTC. The file is deleted when the job ends.

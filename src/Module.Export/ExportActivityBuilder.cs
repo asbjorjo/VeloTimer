@@ -7,6 +7,13 @@ namespace VeloTime.Module.Export;
 /// "Activity mapping"). Samples of <see cref="MovingPause"/> or more are track exits: they stop the timer and end the
 /// current lap, the same rule as the session's moving time. Other samples are grouped into laps of the layout's full
 /// closed-loop length; when that length is unknown, each sample is a lap.
+/// <para>
+/// With an <see cref="ExportCourse"/> that places every moving sample on a layout outline, the records carry map
+/// positions (docs/track-map-plan.md "Export with positions"): one every <see cref="PositionInterval"/> inside each
+/// moving sample, at the sample's constant speed from its start point, plus each passing at its course point. Distances
+/// stay the samples' (not the drawn line's). Pauses get no points in between. When any moving sample can't be placed,
+/// the activity has no positions at all.
+/// </para>
 /// </summary>
 public static class ExportActivityBuilder
 {
@@ -16,11 +23,20 @@ public static class ExportActivityBuilder
     /// <summary>A lap closes once its distance reaches this share of the lap length (timing points are not exact).</summary>
     internal const double LapCompletion = 0.98;
 
-    public static ExportActivity Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples)
+    /// <summary>Time between position points inside a sample (1 Hz, like a GPS head unit).</summary>
+    public static readonly TimeSpan PositionInterval = TimeSpan.FromSeconds(1);
+
+    public static ExportActivity Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, ExportCourse? course = null)
     {
         var ordered = samples.Samples.OrderBy(s => s.TimeStart).ThenBy(s => s.TimeEnd).ToList();
+        var placed = course is not null && Placeable(ordered, course);
+        ExportPosition? Place(RiderSessionSampleDTO sample, Guid? pointId, double distance) =>
+            placed && sample.CourseLayoutId is { } layout && pointId is { } point
+                ? course!.Locate(layout, sample.TimeStart, point, distance)
+                : null;
+
         var start = ordered.Count > 0 ? ordered[0].TimeStart.ToUniversalTime() : session.TimeStart.ToUniversalTime();
-        var records = new List<ExportRecord> { new(start, 0, null) };
+        var records = new List<ExportRecord> { new(start, 0, null, ordered.Count > 0 ? Place(ordered[0], ordered[0].CoursePointStartId, 0) : null) };
         var laps = new List<ExportLap>();
         var pauses = new List<ExportPause>();
         var distance = 0d;
@@ -49,13 +65,23 @@ public static class ExportActivityBuilder
             {
                 CloseLap(sampleStart);
                 pauses.Add(new ExportPause(sampleStart, sampleEnd, sample.DistanceMetres));
-                records.Add(new ExportRecord(sampleEnd, distance, null));
+                records.Add(new ExportRecord(sampleEnd, distance, null, Place(sample, sample.CoursePointEndId, 0)));
                 continue;
             }
 
             timer += sample.Duration;
             maxSpeed = Math.Max(maxSpeed ?? 0, sample.Speed);
-            records.Add(new ExportRecord(sampleEnd, distance, sample.Speed));
+            if (placed && sample.Duration > TimeSpan.Zero)
+            {
+                // Between the passings the rider moves at the sample's constant speed from its start point.
+                var before = distance - sample.DistanceMetres;
+                for (var at = sampleStart + PositionInterval; at < sampleEnd; at += PositionInterval)
+                {
+                    var along = sample.DistanceMetres * ((at - sampleStart) / sample.Duration);
+                    records.Add(new ExportRecord(at, before + along, sample.Speed, Place(sample, sample.CoursePointStartId, along)));
+                }
+            }
+            records.Add(new ExportRecord(sampleEnd, distance, sample.Speed, Place(sample, sample.CoursePointEndId, 0)));
 
             lapStart ??= sampleStart;
             lapDistance += sample.DistanceMetres;
@@ -67,5 +93,15 @@ public static class ExportActivityBuilder
         var end = ordered.Count > 0 ? ordered[^1].TimeEnd.ToUniversalTime() : session.TimeEnd.ToUniversalTime();
         CloseLap(end);
         return new ExportActivity(session.Id, start, end, timer, distance, maxSpeed, records, laps, pauses, samples.Truncated, session.Sport);
+    }
+
+    /// <summary>Every moving sample's start and end course points lie on a layout outline (no half-mapped tracks).</summary>
+    private static bool Placeable(IReadOnlyList<RiderSessionSampleDTO> samples, ExportCourse course)
+    {
+        var moving = samples.Where(sample => sample.Duration < MovingPause).ToList();
+        return moving.Count > 0 && moving.All(sample => sample.CourseLayoutId is { } layout
+            && sample.CoursePointStartId is { } from && sample.CoursePointEndId is { } to
+            && course.Locate(layout, sample.TimeStart, from, 0) is not null
+            && course.Locate(layout, sample.TimeStart, to, 0) is not null);
     }
 }

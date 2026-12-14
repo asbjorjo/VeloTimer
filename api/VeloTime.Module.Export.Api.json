@@ -632,6 +632,10 @@
           },
           "contentHash": {
             "type": "string"
+          },
+          "hasPositions": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

@@ -137,6 +137,24 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
+    public async Task An_export_with_positions_is_uploaded_without_the_trainer_flag()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+
+        using (var queued = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports", Export() with { HasPositions = true }))
+            Assert.Equal(HttpStatusCode.Accepted, queued.StatusCode);
+
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":556,"id_str":"556","activity_id":null,"error":null,"status":"Your activity is still being processed."}""",
+            ("X-RateLimit-Limit", "200,2000"), ("X-RateLimit-Usage", "10,100"));
+        Assert.True(await factory.RunWorkerAsync());
+        var upload = factory.Strava.Requests[^1];
+        Assert.Equal("/api/v3/uploads", upload.Path);
+        // The trainer flag would hide the map of a session placed on the layout's outline.
+        Assert.DoesNotContain("name=trainer", upload.Body);
+    }
+
+    [PostgresFact]
     public async Task An_export_is_uploaded_polled_and_linked_to_the_strava_activity()
     {
         using var client = factory.Rider(RiderId);

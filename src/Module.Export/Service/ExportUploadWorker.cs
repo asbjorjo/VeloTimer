@@ -157,7 +157,7 @@ public sealed class ExportUploadWorker(IServiceScopeFactory scopes, StravaRateLi
             Finish(job, ExportJobStatus.Failed, "The file is gone. Send the session again.", now);
             return;
         }
-        var upload = await strava.UploadAsync(token, file, job.Format, job.Name, job.Description, job.ExternalId, cancellationToken);
+        var upload = await strava.UploadAsync(token, file, job.Format, job.Name, job.Description, job.ExternalId, cancellationToken, job.HasPositions);
         job.UploadId = upload.Id;
         job.Attempts = 0;
         job.Polls = 0;

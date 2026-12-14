@@ -4,6 +4,20 @@
     {
       "date": "2026-12-14",
       "title": {
+        "en": "Your laps on the map in Strava",
+        "nb": "Rundene dine på kartet i Strava"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "When your track has been put on the map, sessions you download or send to Strava show your laps on the map. Distance and lap times stay exactly as measured by the timing system.",
+          "nb": "Når banen din er lagt inn på kartet, viser økter du laster ned eller sender til Strava rundene dine på kartet. Distanse og rundetider er fortsatt nøyaktig slik tidtakingen målte dem."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "title": {
         "en": "Put your track on the map",
         "nb": "Plasser banen på kartet"
       },

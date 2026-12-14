@@ -15,7 +15,7 @@ namespace VeloTime.WebUI.Mud.Services;
 /// rider's own session, read from Statistics with their token, so the Export service only ever uploads a rider's own
 /// data to the rider's own account.
 /// </summary>
-public sealed class ExportService(IExportClient export, IRiderSessionService sessions) : IExportService
+public sealed class ExportService(IExportClient export, IRiderSessionService sessions, IExportCourseSource? courses = null) : IExportService
 {
     public Task<IReadOnlyList<ExportConnectionDTO>> GetConnectionsAsync(CancellationToken cancellationToken = default) =>
         Call(async () => (IReadOnlyList<ExportConnectionDTO>)(await export.ListOwnExportConnectionsAsync(cancellationToken)).ToList());
@@ -38,12 +38,13 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         // Statistics returns a bounded number of samples; a cut-off file would not match the session's totals.
         if (samples.Truncated)
             throw new ExportFailure(HttpStatusCode.UnprocessableEntity, "too_long", "The session is too long to send.");
-        var activity = ExportActivityBuilder.Build(session.Session, samples);
+        var course = courses is null ? null : await courses.GetAsync(session.Session.FacilityId, cancellationToken);
+        var activity = ExportActivityBuilder.Build(session.Session, samples, course);
         var file = FitActivityWriter.Write(activity);
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);
         var description = request.Description is null ? null : Clip(request.Description, ExportLimits.MaximumDescriptionLength);
         return await Call(() => export.QueueOwnSessionExportAsync(sessionId,
-            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ContentHash(samples)), cancellationToken));
+            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ContentHash(samples), activity.HasPositions), cancellationToken));
     }
 
     public Task<IReadOnlyList<ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>

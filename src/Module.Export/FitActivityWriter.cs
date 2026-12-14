@@ -5,8 +5,9 @@ namespace VeloTime.Module.Export;
 
 /// <summary>
 /// Writes an <see cref="ExportActivity"/> as a FIT activity file (Garmin FIT SDK): file id, timer events around each
-/// pause, one record per passing, laps, one session (sport and sub-sport from <see cref="ExportSport"/>) and the activity. No positions, heart
-/// rate, power or cadence.
+/// pause, one record per passing (and per position point when the activity has positions), laps, one session (sport and
+/// sub-sport from <see cref="ExportSport"/>) and the activity. Positions are in semicircles on records, with start
+/// positions on laps and the session. No heart rate, power or cadence.
 /// </summary>
 public static class FitActivityWriter
 {
@@ -42,6 +43,11 @@ public static class FitActivityWriter
             var mesg = new RecordMesg();
             mesg.SetTimestamp(Time(record.Time));
             mesg.SetDistance((float)record.DistanceMetres);
+            if (record.Position is { } position)
+            {
+                mesg.SetPositionLat(Semicircles(position.Latitude));
+                mesg.SetPositionLong(Semicircles(position.Longitude));
+            }
             if (record.Speed is { } speed)
             {
                 mesg.SetSpeed((float)speed);
@@ -71,6 +77,11 @@ public static class FitActivityWriter
             mesg.SetEnhancedAvgSpeed((float)lap.AverageSpeed);
             mesg.SetMaxSpeed((float)lap.MaxSpeed);
             mesg.SetEnhancedMaxSpeed((float)lap.MaxSpeed);
+            if (activity.PositionAt(lap.Start) is { } lapStart)
+            {
+                mesg.SetStartPositionLat(Semicircles(lapStart.Latitude));
+                mesg.SetStartPositionLong(Semicircles(lapStart.Longitude));
+            }
             encoder.Write(mesg);
         }
 
@@ -96,6 +107,11 @@ public static class FitActivityWriter
             session.SetMaxSpeed((float)max);
             session.SetEnhancedMaxSpeed((float)max);
         }
+        if (activity.PositionAt(activity.Start) is { } sessionStart)
+        {
+            session.SetStartPositionLat(Semicircles(sessionStart.Latitude));
+            session.SetStartPositionLong(Semicircles(sessionStart.Longitude));
+        }
         session.SetFirstLapIndex(0);
         session.SetNumLaps(index);
         encoder.Write(session);
@@ -116,6 +132,9 @@ public static class FitActivityWriter
     }
 
     private static FitDateTime Time(DateTimeOffset time) => new(time.UtcDateTime);
+
+    /// <summary>FIT positions are semicircles: 2^31 per 180 degrees.</summary>
+    internal static int Semicircles(double degrees) => (int)Math.Round(degrees * (2147483648.0 / 180.0));
 
     private static EventMesg TimerEvent(DateTimeOffset time, EventType type)
     {
