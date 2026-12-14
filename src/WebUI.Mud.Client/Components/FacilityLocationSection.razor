@@ -92,9 +92,12 @@
     private async Task Submit(SetFacilityLocationRequest request, string done)
     {
         _busy = true; _error = null;
+        var facilityId = Facility.Id;
         try
         {
-            var saved = await Service.SetFacilityLocationAsync(Facility.Id, request, _lifetime.Token);
+            var saved = await Service.SetFacilityLocationAsync(facilityId, request, _lifetime.Token);
+            // The page moved on to another facility (the component is reused) while this saved: don't touch it.
+            if (facilityId != Facility.Id || _lifetime.IsCancellationRequested) return;
             _latitude = saved.Latitude; _longitude = saved.Longitude; _dirty = false;
             Refresh();
             Snackbar.Add(done, Severity.Success);

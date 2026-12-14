@@ -406,12 +406,6 @@
         catch (Exception) { _error = L["LayoutSaveFailed"]; }
         finally { _busy = false; }
     }
-    private async Task RefreshMapGeometry(Guid layoutId)
-    {
-        try { SetMapGeometry((await Service.GetLayoutsAsync(FacilityId, _lifetime.Token)).FirstOrDefault(layout => layout.Id == layoutId)); }
-        catch (HttpRequestException) { }
-    }
-
     private async Task SubmitRevision(Guid layoutId, SetCourseLayoutRevisionRequest request)
     {
         _busy = true; _error = null;
@@ -420,7 +414,6 @@
             await Service.SetLayoutRevisionAsync(FacilityId, layoutId, request, _lifetime.Token);
             _revisionPreview = null; _pendingRevisionRequest = null;
             _dirty = false; Snackbar.Add(L["LayoutSaved"], Severity.Success);
-            await RefreshMapGeometry(layoutId);
             await RefreshCurrentMappings();
             await LoadHistory();
         }
@@ -644,6 +637,8 @@
             foreach (var point in _points)
                 if (current.TryGetValue(point.Id, out var timingPointId))
                     point.TimingPointId = timingPointId;
+            // Revisions and timing links change the map's segments and timed markers too.
+            if (_savedId is { } layoutId) SetMapGeometry(layouts.FirstOrDefault(layout => layout.Id == layoutId));
             _currentMappingUnavailable = false;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
