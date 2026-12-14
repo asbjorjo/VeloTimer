@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.9.0-alpha.8"></a>
+## [2.9.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.8) (2026-12-14)
+
+### Features
+
+* **facilities:** store layout outlines and facility pins with PostGIS ([#449](https://www.github.com/asbjorjo/VeloTimer/issues/449)) ([df08f09](https://www.github.com/asbjorjo/VeloTimer/commit/df08f098dde8d9c0f2460b218bf5724753a22125))
+
 <a name="2.9.0-alpha.7"></a>
 ## [2.9.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.0-alpha.7) (2026-12-13)
 
