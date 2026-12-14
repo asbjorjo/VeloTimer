@@ -74,6 +74,7 @@ public sealed class StravaException(HttpStatusCode status, string message) : Exc
     public bool Unauthorized => Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
     public bool RateLimited => Status == HttpStatusCode.TooManyRequests;
     public bool Permanent => (int)Status is >= 400 and < 500 && !RateLimited;
+    public bool NotFound => Status == HttpStatusCode.NotFound;
 }
 
 /// <summary>Strava OAuth and uploads (developers.strava.com/docs/uploads, /authentication).</summary>
@@ -135,6 +136,21 @@ public sealed partial class StravaClient(HttpClient http, IOptions<StravaOptions
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await SendAsync(request, cancellationToken);
         return Upload(await response.Content.ReadFromJsonAsync<UploadResponse>(Json, cancellationToken));
+    }
+
+    /// <summary>
+    /// Updates an activity's title and description (<c>PUT /activities/{id}</c>, the only change Strava allows after an
+    /// upload). A 404 means the activity is gone.
+    /// </summary>
+    public async Task UpdateActivityAsync(string accessToken, string activityId, string name, string? description,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(Options.ApiBase, $"api/v3/activities/{Uri.EscapeDataString(activityId)}"))
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["name"] = name, ["description"] = description ?? "" })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await SendAsync(request, cancellationToken);
     }
 
     /// <summary>The app's push subscriptions (Strava allows one).</summary>

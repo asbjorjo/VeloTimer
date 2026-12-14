@@ -44,6 +44,7 @@ var k8s = builder.AddKubernetesEnvironment("k8s");
 var servicebusconnection = builder.AddConnectionString("MessageBus");
 var statisticsprocsecret = builder.AddParameter("StatisticsProcessorSecret", secret: true);
 var timingprocsecret = builder.AddParameter("TimingProcessorSecret", secret: true);
+var exportapisecret = builder.AddParameter("ExportApiSecret", secret: true);
 var userdirectorysecret = builder.AddParameter("UserDirectorySecret", secret: true);
 
 //var keycloakconnection = builder.AddConnectionString("keycloak", "https+http://keycloak/realms/velotime");
@@ -55,6 +56,7 @@ var keycloak = builder.AddKeycloak("keycloak", 8888, keycloakadminuser, keycloak
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
     .WithEnvironment("STATISTICS_PROCESSOR_SECRET", statisticsprocsecret)
     .WithEnvironment("TIMING_PROCESSOR_SECRET", timingprocsecret)
+    .WithEnvironment("EXPORT_API_SECRET", exportapisecret)
     .WithEnvironment("USER_DIRECTORY_SECRET", userdirectorysecret)
     .WithOtlpExporter();
 
@@ -139,11 +141,15 @@ var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("mod
     .WaitFor(velotimedb);
 // Session export (docs/session-export-plan.md). Strava stays off unless the AppHost configuration has
 // Export:Strava:ClientId, ClientSecret and RedirectUri (https://<frontend>/export/strava/callback), e.g. in user secrets.
+// Auto-export (phase 3) consumes RidingSessionChangedV1 from velotime-statistics and reads closed sessions from Statistics
+// with its own service client.
 var exportapi = builder.AddProject<Projects.VeloTime_Module_Export_Api>("module-export-api")
     .WithHttpEndpoint(name: "http")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(servicebusconnection)
     .WithReference(velotimedb)
     .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", exportapisecret)
     .WaitFor(velotimedb);
 foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "WebhookVerifyToken", "WebhookSubscriptionId" })
 {
@@ -152,6 +158,7 @@ foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "Webh
 }
 
 statisticsapi.WithReference(facilityapi);
+exportapi.WithReference(statisticsapi).WithReference(facilityapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
 // Info screens show their facility's notices; facility notices check that the facility exists.
 displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi);
@@ -238,6 +245,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageB
     statsproc.WaitForCompletion(messagebustopology);
     timingproc.WaitForCompletion(messagebustopology);
     statsreplayproc.WaitForCompletion(messagebustopology);
+    exportapi.WaitForCompletion(messagebustopology);
     timingreplayproc.WaitForCompletion(messagebustopology);
 }
 

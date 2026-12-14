@@ -49,6 +49,10 @@
         "description": "Read transponder ownership for statistics profile assignment"
       },
       {
+        "name": "export-api",
+        "description": "Read a rider's own sessions to send them to the rider's connected services"
+      },
+      {
         "name": "velotime-user",
         "description": "User role"
       },
@@ -106,6 +110,19 @@
       "name": "VeloTime Statistics Processor",
       "enabled": true,
       "secret": "${STATISTICS_PROCESSOR_SECRET}",
+      "clientAuthenticatorType": "client-secret",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "velotime.export.api",
+      "name": "VeloTime Export API",
+      "enabled": true,
+      "secret": "${EXPORT_API_SECRET}",
       "clientAuthenticatorType": "client-secret",
       "protocol": "openid-connect",
       "publicClient": false,
@@ -247,6 +264,14 @@
       "serviceAccountClientId": "velotime.statistics.processor",
       "realmRoles": [
         "statistics-processor"
+      ]
+    },
+    {
+      "username": "service-account-velotime.export.api",
+      "enabled": true,
+      "serviceAccountClientId": "velotime.export.api",
+      "realmRoles": [
+        "export-api"
       ]
     },
     {

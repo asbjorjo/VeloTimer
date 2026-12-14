@@ -148,7 +148,7 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
         session.Id, session.FacilityId, session.TimeStart, session.TimeEnd, Duration(session.TimeOnTrack), Duration(session.MovingTime),
         session.DistanceMetres, session.AverageSpeed, session.MaxSpeed, session.ValidEntryCount,
         session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList(),
-        string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport);
+        string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport, session.ClosesAt);
 
     // NSwag carries TimeSpan as the invariant "c" string; zero is valid here (a session of one passing).
     internal static TimeSpan Duration(string? value) =>

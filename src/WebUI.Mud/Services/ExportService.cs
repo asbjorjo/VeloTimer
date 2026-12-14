@@ -1,7 +1,4 @@
-using System.Globalization;
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using VeloTime.Module.Export;
 using VeloTime.Module.Export.Client;
@@ -51,14 +48,7 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         Call(async () => (IReadOnlyList<ExportJobDTO>)(await export.ListOwnSessionExportsAsync(sessionId, cancellationToken)).ToList());
 
     /// <summary>A hash of the samples the file was built from, so a later recompute can tell the export is out of date.</summary>
-    internal static string ContentHash(VeloTime.Module.Statistics.Interface.Data.RiderSessionSamplesDTO samples)
-    {
-        var text = new StringBuilder();
-        foreach (var sample in samples.Samples)
-            text.Append(sample.TimeStart.UtcTicks).Append(',').Append(sample.TimeEnd.UtcTicks).Append(',')
-                .Append(sample.DistanceMetres.ToString("R", CultureInfo.InvariantCulture)).Append(';');
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
-    }
+    internal static string ContentHash(VeloTime.Module.Statistics.Interface.Data.RiderSessionSamplesDTO samples) => ExportContentHash.Of(samples);
 
     private static string Clip(string value, int length)
     {

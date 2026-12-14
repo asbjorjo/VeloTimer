@@ -44,11 +44,25 @@ public static class HostingExtensions
         builder.Services.AddScoped<ExportConnectionService>();
         builder.Services.AddScoped<ExportJobService>();
         builder.Services.AddScoped<StravaWebhookService>();
+        builder.Services.AddOptions<AutoExportOptions>().BindConfiguration(AutoExportOptions.Section);
         if (!openApiGeneration)
         {
             builder.Services.AddHostedService<ExportUploadWorker>();
             builder.Services.AddHostedService<StravaSubscriptionWorker>();
         }
+        return builder;
+    }
+
+    /// <summary>
+    /// Auto-export (docs/session-export-plan.md, phase 3): the worker that looks at closed sessions. The host supplies the
+    /// <see cref="IExportSessionSource"/> and the <c>RidingSessionChangedV1</c> consumer, and marks the feature available.
+    /// </summary>
+    public static IHostApplicationBuilder AddModuleExportAutoExport(this IHostApplicationBuilder builder)
+    {
+        builder.Services.PostConfigure<AutoExportOptions>(o => o.Available = true);
+        builder.Services.AddScoped<RidingSessionChangedHandler>();
+        if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
+            builder.Services.AddHostedService<AutoExportWorker>();
         return builder;
     }
 }

@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using SlimMessageBus;
+using VeloTime.Module.Export.Interface;
+using VeloTime.Module.Export.Storage;
+using VeloTime.Module.Statistics.Interface.Messages;
+
+namespace VeloTime.Module.Export.Service;
+
+/// <summary>
+/// Notes a rider's session to look at once it closes (docs/session-export-plan.md, phase 3): when the rider has
+/// auto-export on, or when the session was sent before (its export may now be out of date). Other events are dropped.
+/// Repeats and any order are fine: the watch keeps the latest due time.
+/// </summary>
+public sealed class RidingSessionChangedHandler(ExportDbContext storage, IOptions<AutoExportOptions> options, TimeProvider time)
+    : IConsumer<RidingSessionChangedV1>
+{
+    public async Task OnHandle(RidingSessionChangedV1 message, CancellationToken cancellationToken)
+    {
+        var relevant = await storage.Connections.AnyAsync(c => c.UserId == message.RiderId && c.AutoExport
+                && c.Status == ExportConnectionStatus.Connected, cancellationToken)
+            || await storage.Jobs.AnyAsync(j => j.SessionId == message.SessionId && j.UserId == message.RiderId
+                && (j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate
+                    || j.Status == ExportJobStatus.Queued || j.Status == ExportJobStatus.Processing), cancellationToken);
+        if (!relevant) return;
+        var now = time.GetUtcNow().UtcDateTime;
+        var due = message.ClosesAtUtc.UtcDateTime + options.Value.SettleDelay;
+        await storage.Database.ExecuteSqlAsync($"""
+            INSERT INTO export.session_watch (session_id, user_id, due_at, attempts, created_at, updated_at)
+            VALUES ({message.SessionId}, {message.RiderId}, {due}, 0, {now}, {now})
+            ON CONFLICT (session_id) DO UPDATE SET
+                user_id = EXCLUDED.user_id,
+                due_at = GREATEST(export.session_watch.due_at, EXCLUDED.due_at),
+                attempts = 0,
+                last_error = NULL,
+                updated_at = EXCLUDED.updated_at
+            """, cancellationToken);
+    }
+}

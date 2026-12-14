@@ -46,7 +46,25 @@ public enum ExportJobStatus
 /// <param name="Status">Connection state.</param>
 /// <param name="ConnectedAt">When the rider connected, UTC.</param>
 /// <param name="RemoteAccountId">The rider's account id on the service (Strava athlete id).</param>
-public sealed record ExportConnectionDTO(string Provider, ExportConnectionStatus Status, DateTimeOffset? ConnectedAt, string? RemoteAccountId);
+/// <param name="AutoExport">New sessions are sent automatically once they close (docs/session-export-plan.md, phase 3).</param>
+/// <param name="AutoExportAvailable">This deployment can send automatically (it receives session events).</param>
+public sealed record ExportConnectionDTO(string Provider, ExportConnectionStatus Status, DateTimeOffset? ConnectedAt, string? RemoteAccountId,
+    bool AutoExport = false, bool AutoExportAvailable = false);
+
+/// <summary>
+/// How activity titles and descriptions are written when Export writes them itself (automatic sends and updates after a
+/// recompute): the rider's language and units, as the WebUI shows them.
+/// </summary>
+/// <param name="Language">UI language: <c>en</c> or <c>nb-NO</c>.</param>
+/// <param name="NumberLocale">Culture for numbers, for example <c>nb-NO</c> or <c>en-GB</c>.</param>
+/// <param name="DistanceUnit"><c>m</c> or <c>ft</c>.</param>
+/// <param name="SpeedUnit"><c>km/h</c>, <c>mph</c> or <c>m/s</c>.</param>
+public sealed record ExportTextSettings(string Language, string NumberLocale, string DistanceUnit, string SpeedUnit);
+
+/// <summary>Turns automatic sending to a service on or off. <paramref name="Text"/> is required to turn it on.</summary>
+/// <param name="Enabled">Send each new session once it closes. Sessions that started before this is turned on are not sent.</param>
+/// <param name="Text">How Export writes the activity title and description.</param>
+public sealed record UpdateAutoExportRequest(bool Enabled, ExportTextSettings? Text);
 
 /// <summary>Starts connecting a service. <paramref name="ReturnPath"/> is a local path the browser returns to.</summary>
 public sealed record StartExportConnectionRequest(string? ReturnPath);
@@ -77,10 +95,16 @@ public sealed record ExportConnectionCompletedDTO(ExportConnectionDTO Connection
 /// the rider's word; one
 /// still queued or processing is never replaced. When the activity is still there the service usually reports a
 /// duplicate.</param>
+/// <param name="Text">The rider's language and units; kept on the connection, so a later update of the title and
+/// description after a recompute is written the same way.</param>
 public sealed record QueueSessionExportRequest(string Provider, string Format, byte[] File, string Name, string? Description, string ContentHash,
-    bool HasPositions = false, bool Again = false);
+    bool HasPositions = false, bool Again = false, ExportTextSettings? Text = null);
 
 /// <summary>One export of a session to a service.</summary>
+/// <param name="Automatic">Sent by auto-export rather than by the rider.</param>
+/// <param name="OutOfDate">The session changed after it was sent (a recompute): the service can't replace the
+/// activity's data, so only its title and description were updated. Delete the activity on the service and send again
+/// to replace it.</param>
 public sealed record ExportJobDTO(
     Guid Id,
     Guid SessionId,
@@ -89,7 +113,9 @@ public sealed record ExportJobDTO(
     string? RemoteUrl,
     string? Error,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool Automatic = false,
+    bool OutOfDate = false);
 
 /// <summary>Limits shared by the API and its callers.</summary>
 public static class ExportLimits
@@ -98,4 +124,16 @@ public static class ExportLimits
     public const int MaximumNameLength = 255;
     public const int MaximumDescriptionLength = 2000;
     public const int MaximumReturnPathLength = 500;
+}
+
+/// <summary>The values <see cref="ExportTextSettings"/> accepts.</summary>
+public static class ExportTextOptions
+{
+    public static readonly IReadOnlyList<string> Languages = ["en", "nb-NO"];
+    public static readonly IReadOnlyList<string> DistanceUnits = ["m", "ft"];
+    public static readonly IReadOnlyList<string> SpeedUnits = ["km/h", "mph", "m/s"];
+
+    public static bool IsValid(ExportTextSettings? text) => text is not null
+        && Languages.Contains(text.Language) && DistanceUnits.Contains(text.DistanceUnit) && SpeedUnits.Contains(text.SpeedUnit)
+        && !string.IsNullOrWhiteSpace(text.NumberLocale) && text.NumberLocale.Length <= 35;
 }

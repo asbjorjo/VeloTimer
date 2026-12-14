@@ -1,0 +1,244 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Export.Interface;
+using VeloTime.Module.Export.Service;
+using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Interface.Messages;
+
+namespace VeloTime.Module.Export.Api.Test;
+
+/// <summary>Auto-export (docs/session-export-plan.md, phase 3): session events, the auto-export worker and title updates.</summary>
+public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixture<PostgresFixture>, IAsyncLifetime
+{
+    private static readonly Guid RiderId = Guid.Parse("0b6f5d1e-6a52-4d2c-9a39-2a9b5d1e0c11");
+    private static readonly Guid SessionId = Guid.Parse("5e0c1b2a-3d4e-4f50-8a61-7b8c9d0e1f20");
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly ExportTextSettings Text = new("en", "en-GB", "m", "km/h");
+    private ExportApiFactory factory = null!;
+
+    public async Task InitializeAsync()
+    {
+        if (database.ConnectionString is null) return;
+        await database.ResetAsync();
+        factory = new ExportApiFactory(database);
+    }
+
+    public Task DisposeAsync()
+    {
+        factory?.Dispose();
+        return Task.CompletedTask;
+    }
+
+    private async Task ConnectAsync(HttpClient client)
+    {
+        using var authorize = await client.PostAsJsonAsync("/api/export/me/connections/strava/authorize", new StartExportConnectionRequest("/me"));
+        var url = (await authorize.Content.ReadFromJsonAsync<ExportAuthorizeDTO>(Json))!.AuthorizeUrl;
+        var state = Uri.UnescapeDataString(new Uri(url).Query.TrimStart('?').Split('&').Single(p => p.StartsWith("state=")).Split('=', 2)[1]);
+        factory.Strava.Reply(HttpStatusCode.OK, FakeStrava.Token("access-1", "refresh-1", factory.Time.Now.AddDays(30), 98765));
+        using var response = await client.PostAsJsonAsync("/api/export/me/connections/strava/complete",
+            new CompleteExportConnectionRequest("the-code", state, "read,activity:write", null));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private async Task<HttpResponseMessage> SetAutoExportAsync(HttpClient client, bool enabled, ExportTextSettings? text = null) =>
+        await client.PutAsJsonAsync("/api/export/me/connections/strava/auto-export", new UpdateAutoExportRequest(enabled, text ?? Text));
+
+    /// <summary>A session starting <paramref name="startsIn"/> from now with laps of the given seconds; closes an hour after its end.</summary>
+    private ExportSessionData Session(TimeSpan startsIn, params double[] laps)
+    {
+        var start = factory.Time.Now + startsIn;
+        var samples = new List<RiderSessionSampleDTO>();
+        var at = 0.0;
+        foreach (var seconds in laps)
+        {
+            samples.Add(new(start.AddSeconds(at), start.AddSeconds(at + seconds), TimeSpan.FromSeconds(seconds), 250, 250 / seconds, 250));
+            at += seconds;
+        }
+        var end = start.AddSeconds(at);
+        var summary = new RiderSessionSummaryDTO(SessionId, Guid.NewGuid(), start, end, TimeSpan.FromSeconds(at), TimeSpan.FromSeconds(at),
+            250 * laps.Length, 250 * laps.Length / at, laps.Max(l => 250 / l), 3, [], ClosesAt: end.AddHours(1));
+        var data = new ExportSessionData(new RiderSessionDetailDTO(summary, []), new RiderSessionSamplesDTO(samples, false), "Sola Arena",
+            ExportCourse.Empty);
+        factory.Sessions.Sessions[SessionId] = data;
+        return data;
+    }
+
+    private static RidingSessionChangedV1 Changed(ExportSessionData data, RidingSessionChange change = RidingSessionChange.Created) =>
+        new(Guid.NewGuid(), SessionId, RiderId, data.Detail.Session.FacilityId, data.Detail.Session.TimeStart, data.Detail.Session.TimeEnd,
+            data.Detail.Session.ClosesAt!.Value, change, DateTimeOffset.UtcNow);
+
+    private async Task<List<ExportJobDTO>> ExportsAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<List<ExportJobDTO>>($"/api/export/me/sessions/{SessionId}/exports", Json))!;
+
+    [PostgresFact]
+    public async Task Turning_auto_export_on_needs_a_connection_and_valid_text_settings()
+    {
+        using var client = factory.Rider(RiderId);
+        using (var notConnected = await SetAutoExportAsync(client, true)) Assert.Equal(HttpStatusCode.Conflict, notConnected.StatusCode);
+
+        await ConnectAsync(client);
+        using (var invalid = await SetAutoExportAsync(client, true, Text with { SpeedUnit = "knots" }))
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using (var on = await SetAutoExportAsync(client, true))
+        {
+            Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+            var connection = (await on.Content.ReadFromJsonAsync<ExportConnectionDTO>(Json))!;
+            Assert.True(connection.AutoExport);
+            Assert.True(connection.AutoExportAvailable);
+        }
+
+        await using var db = factory.Db();
+        var stored = await db.Connections.SingleAsync();
+        Assert.Equal(factory.Time.Now.UtcDateTime, stored.AutoExportFrom);
+        Assert.Equal(Text, stored.Text);
+
+        using var off = await SetAutoExportAsync(client, false, null);
+        Assert.False((await off.Content.ReadFromJsonAsync<ExportConnectionDTO>(Json))!.AutoExport);
+    }
+
+    [PostgresFact]
+    public async Task A_closed_session_is_sent_once_with_a_title_written_by_export()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18, 17, 16);
+
+        await factory.HandleAsync(Changed(data));
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        Assert.False(await factory.RunAutoExportAsync());
+
+        // Ten minutes after the session closes.
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.False(await factory.RunAutoExportAsync());
+
+        var job = Assert.Single(await ExportsAsync(client));
+        Assert.True(job.Automatic);
+        Assert.Equal(ExportJobStatus.Queued, job.Status);
+        await using (var db = factory.Db())
+        {
+            var stored = await db.Jobs.SingleAsync();
+            Assert.Equal("Track session at Sola Arena", stored.Name);
+            Assert.StartsWith("Distance: 1,000 m\n", stored.Description);
+            Assert.Equal(ExportContentHash.Of(data.Samples), stored.ContentHash);
+            Assert.Empty(db.SessionWatches);
+        }
+
+        // Another event for the same session never sends it twice.
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.Single(await ExportsAsync(client));
+    }
+
+    [PostgresFact]
+    public async Task Sessions_are_not_watched_or_sent_unless_the_rider_asked_for_it()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18);
+
+        // Auto-export off and never sent: the event is dropped.
+        await factory.HandleAsync(Changed(data));
+        await using (var db = factory.Db()) Assert.Empty(db.SessionWatches);
+
+        // Turned on after the session started: not sent.
+        factory.Time.Advance(TimeSpan.FromMinutes(10));
+        (await SetAutoExportAsync(client, true)).Dispose();
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromHours(1);
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.Empty(await ExportsAsync(client));
+    }
+
+    [PostgresFact]
+    public async Task A_session_that_grew_is_looked_at_again_once_it_closes()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var first = Session(TimeSpan.FromMinutes(5), 18, 18);
+        await factory.HandleAsync(Changed(first));
+
+        factory.Time.Now = first.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        // The rider came back before the first close (the event for that is still on its way).
+        var grown = Session(TimeSpan.FromMinutes(-60), Enumerable.Repeat(18.0, 200).ToArray());
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.Empty(await ExportsAsync(client));
+        await using (var db = factory.Db())
+            Assert.Equal((grown.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10)).UtcDateTime, (await db.SessionWatches.SingleAsync()).DueAt);
+
+        factory.Time.Now = grown.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.Single(await ExportsAsync(client));
+    }
+
+    [PostgresFact]
+    public async Task A_recompute_after_sending_flags_the_export_and_updates_the_title_on_strava()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18, 17);
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+        Assert.Equal(ExportJobStatus.Done, Assert.Single(await ExportsAsync(client)).Status);
+
+        // A configuration change recomputes the session: one lap faster.
+        var recomputed = Session(TimeSpan.Zero, 18, 18, 15);
+        recomputed = recomputed with
+        {
+            Detail = recomputed.Detail with { Session = recomputed.Detail.Session with { TimeStart = data.Detail.Session.TimeStart } }
+        };
+        factory.Sessions.Sessions[SessionId] = recomputed;
+        factory.Time.Advance(TimeSpan.FromDays(1));
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        Assert.True(await factory.RunAutoExportAsync());
+
+        var job = Assert.Single(await ExportsAsync(client));
+        Assert.True(job.OutOfDate);
+        Assert.Equal(ExportJobStatus.Done, job.Status);
+
+        factory.Strava.Reply(HttpStatusCode.OK, """{"id":3030}""");
+        Assert.True(await factory.RunWorkerAsync());
+        var update = factory.Strava.Requests[^1];
+        Assert.Equal(HttpMethod.Put, update.Method);
+        Assert.Equal("/api/v3/activities/3030", update.Path);
+        Assert.Contains("name=Track+session+at+Sola+Arena", update.Body);
+        Assert.Contains("description=", update.Body);
+        Assert.False(await factory.RunWorkerAsync());
+        await using var db = factory.Db();
+        Assert.Null((await db.Jobs.SingleAsync()).UpdateDueAt);
+    }
+
+    [PostgresFact]
+    public async Task Statistics_failures_are_retried_with_backoff()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18);
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        factory.Sessions.Failure = new HttpRequestException("statistics down");
+
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.False(await factory.RunAutoExportAsync());
+        await using (var db = factory.Db())
+        {
+            var watch = await db.SessionWatches.SingleAsync();
+            Assert.Equal(1, watch.Attempts);
+            Assert.Equal(factory.Time.Now.UtcDateTime + TimeSpan.FromMinutes(2), watch.DueAt);
+        }
+
+        factory.Sessions.Failure = null;
+        factory.Time.Advance(TimeSpan.FromMinutes(2));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.True(Assert.Single(await ExportsAsync(client)).Automatic);
+    }
+}

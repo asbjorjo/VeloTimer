@@ -39,9 +39,24 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
         return client;
     }
 
+    /// <summary>Sessions as Statistics would return them to the Export service client.</summary>
+    public FakeSessions Sessions { get; } = new();
+
     public HttpClient Anonymous() => CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
     public async Task<bool> RunWorkerAsync() => await Worker().RunOnceAsync(CancellationToken.None);
+
+    /// <summary>Delivers a session event to the auto-export handler, as the bus would.</summary>
+    public async Task HandleAsync(VeloTime.Module.Statistics.Interface.Messages.RidingSessionChangedV1 message)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<RidingSessionChangedHandler>().OnHandle(message, CancellationToken.None);
+    }
+
+    /// <summary>Looks at the next due session once.</summary>
+    public Task<bool> RunAutoExportAsync() => new AutoExportWorker(Services.GetRequiredService<IServiceScopeFactory>(),
+        Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<AutoExportOptions>>(), Time,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<AutoExportWorker>.Instance).RunOnceAsync(CancellationToken.None);
 
     /// <summary>Shares a replica's Strava pause through the database; the app's own when none is given.</summary>
     public Task ShareRateLimitAsync(StravaRateLimit? replica = null) => Worker(replica).ShareRateLimitAsync(CancellationToken.None);
@@ -84,7 +99,12 @@ public sealed class ExportApiFactory(PostgresFixture database) : WebApplicationF
         builder.ConfigureTestServices(services =>
         {
             foreach (var hosted in services.Where(s => s.ImplementationType == typeof(ExportUploadWorker)
-                         || s.ImplementationType == typeof(StravaSubscriptionWorker)).ToArray()) services.Remove(hosted);
+                         || s.ImplementationType == typeof(StravaSubscriptionWorker)
+                         || s.ImplementationType == typeof(AutoExportWorker)).ToArray()) services.Remove(hosted);
+            // No bus in tests: the auto-export pieces the bus registration would add, over scripted sessions.
+            services.PostConfigure<AutoExportOptions>(o => o.Available = true);
+            services.AddScoped<RidingSessionChangedHandler>();
+            services.AddSingleton<IExportSessionSource>(Sessions);
             services.AddSingleton<TimeProvider>(Time);
             services.AddHttpClient<StravaClient>().ConfigurePrimaryHttpMessageHandler(() => Strava).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
@@ -147,6 +167,21 @@ public sealed class FakeStrava : HttpMessageHandler
         var response = respond(request);
         response.RequestMessage = request;
         return response;
+    }
+}
+
+/// <summary>Sessions by id; a missing one reads as gone, and <see cref="Failure"/> throws on every read.</summary>
+public sealed class FakeSessions : IExportSessionSource
+{
+    public Dictionary<Guid, ExportSessionData> Sessions { get; } = [];
+    public Exception? Failure { get; set; }
+    public int Reads { get; private set; }
+
+    public Task<ExportSessionData?> GetAsync(Guid riderId, Guid sessionId, CancellationToken cancellationToken)
+    {
+        Reads++;
+        if (Failure is not null) throw Failure;
+        return Task.FromResult(Sessions.TryGetValue(sessionId, out var data) && data.Detail.Session.Id == sessionId ? data : null);
     }
 }
 

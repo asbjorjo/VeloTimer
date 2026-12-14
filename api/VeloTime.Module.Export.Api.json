@@ -196,6 +196,78 @@
         ]
       }
     },
+    "/api/export/me/connections/{provider}/auto-export": {
+      "put": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "Turn sending new sessions automatically once they close on or off (sessions that started earlier are not sent)",
+        "operationId": "SetOwnExportAutoExport",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAutoExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportConnectionDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/export/me/sessions/{sessionId}/exports": {
       "post": {
         "tags": [
@@ -488,6 +560,14 @@
               "null",
               "string"
             ]
+          },
+          "autoExport": {
+            "type": "boolean",
+            "default": false
+          },
+          "autoExportAvailable": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -545,6 +625,14 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "automatic": {
+            "type": "boolean",
+            "default": false
+          },
+          "outOfDate": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -558,6 +646,29 @@
           "deleted"
         ],
         "type": "string"
+      },
+      "ExportTextSettings": {
+        "required": [
+          "language",
+          "numberLocale",
+          "distanceUnit",
+          "speedUnit"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "numberLocale": {
+            "type": "string"
+          },
+          "distanceUnit": {
+            "type": "string"
+          },
+          "speedUnit": {
+            "type": "string"
+          }
+        }
       },
       "ProblemDetails": {
         "type": "object",
@@ -640,6 +751,16 @@
           "again": {
             "type": "boolean",
             "default": false
+          },
+          "text": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExportTextSettings"
+              }
+            ]
           }
         }
       },
@@ -711,6 +832,28 @@
             "type": [
               "null",
               "object"
+            ]
+          }
+        }
+      },
+      "UpdateAutoExportRequest": {
+        "required": [
+          "enabled",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "text": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExportTextSettings"
+              }
             ]
           }
         }

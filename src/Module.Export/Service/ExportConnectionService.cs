@@ -38,8 +38,11 @@ public sealed class ExportConnectionService(
     IDataProtectionProvider protection,
     TimeProvider time,
     StravaRateLimit rateLimit,
-    ILogger<ExportConnectionService> logger)
+    ILogger<ExportConnectionService> logger,
+    IOptions<AutoExportOptions>? autoExport = null)
 {
+    private bool AutoExportAvailable => autoExport?.Value.Available == true;
+
     public static readonly TimeSpan StateLifetime = TimeSpan.FromMinutes(10);
     /// <summary>Refresh when the access token has less than this left.</summary>
     public static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(5);
@@ -55,8 +58,8 @@ public sealed class ExportConnectionService(
         var connections = await storage.Connections.AsNoTracking().Where(c => c.UserId == userId).ToListAsync(cancellationToken);
         return ExportProviders.All.Where(Configured)
             .Select(provider => connections.SingleOrDefault(c => c.Provider == provider) is { } connection
-                ? ToDto(connection)
-                : new ExportConnectionDTO(provider, ExportConnectionStatus.NotConnected, null, null))
+                ? ToDto(connection, AutoExportAvailable)
+                : new ExportConnectionDTO(provider, ExportConnectionStatus.NotConnected, null, null, AutoExportAvailable: AutoExportAvailable))
             .ToList();
     }
 
@@ -123,7 +126,7 @@ public sealed class ExportConnectionService(
         connection.Status = ExportConnectionStatus.Connected;
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new ExportConnectionCompletedDTO(ToDto(connection), returnPath);
+        return new ExportConnectionCompletedDTO(ToDto(connection, AutoExportAvailable), returnPath);
     }
 
     public async Task<bool> DisconnectAsync(Guid userId, string provider, CancellationToken cancellationToken)
@@ -246,9 +249,36 @@ public sealed class ExportConnectionService(
         connection.UpdatedAt = now;
     }
 
-    public static ExportConnectionDTO ToDto(ExportConnection connection) => new(connection.Provider, connection.Status,
+    public static ExportConnectionDTO ToDto(ExportConnection connection, bool autoExportAvailable = false) => new(connection.Provider, connection.Status,
         new DateTimeOffset(DateTime.SpecifyKind(connection.ConnectedAt, DateTimeKind.Utc)),
-        string.IsNullOrEmpty(connection.RemoteAccountId) ? null : connection.RemoteAccountId);
+        string.IsNullOrEmpty(connection.RemoteAccountId) ? null : connection.RemoteAccountId,
+        connection.AutoExport, autoExportAvailable);
+
+    /// <summary>
+    /// Turns sending new sessions automatically on or off (docs/session-export-plan.md, phase 3). Turning it on needs
+    /// the rider's language and units for the titles Export writes, and counts from now: sessions that started before
+    /// are not sent. Returns null when the rider has no connection to the service.
+    /// </summary>
+    public async Task<ExportConnectionDTO?> SetAutoExportAsync(Guid userId, string provider, UpdateAutoExportRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!Configured(provider)) throw new ExportConnectionException(ExportConnectionError.NotConfigured, "Export to this service is not set up.");
+        if (request.Enabled && !AutoExportAvailable)
+            throw new ExportConnectionException(ExportConnectionError.NotConfigured, "Automatic sending is not set up here.");
+        if (request.Enabled && !ExportTextOptions.IsValid(request.Text) || request.Text is not null && !ExportTextOptions.IsValid(request.Text))
+            throw new ArgumentException("Send a known language, a number locale and known distance and speed units.");
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        var connection = await LockAsync(userId, provider, skipLocked: false, cancellationToken);
+        if (connection is null) return null;
+        var now = time.GetUtcNow().UtcDateTime;
+        if (request.Enabled && !connection.AutoExport) connection.AutoExportFrom = now;
+        connection.AutoExport = request.Enabled;
+        if (request.Text is { } text) connection.SetText(text);
+        connection.UpdatedAt = now;
+        await storage.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ToDto(connection, AutoExportAvailable);
+    }
 
     /// <summary>Only local paths come back from the state, so the callback cannot redirect off site.</summary>
     internal static string LocalPath(string? path) =>
