@@ -636,6 +636,10 @@
           "hasPositions": {
             "type": "boolean",
             "default": false
+          },
+          "again": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

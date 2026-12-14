@@ -43,6 +43,9 @@ public sealed partial class WebUiBffTests
             await browser.StartConnectAsync(ExportProviders.Strava, ExportRoutes.AccountPage));
         Assert.Equal(job.Id, (await browser.SendSessionAsync(ExportSession, new(ExportProviders.Strava, "Track session at Arena", "Timed by VeloTime"))).Id);
         Assert.Equal("Timed by VeloTime", sent!.Description);
+        Assert.False(sent.Again);
+        await browser.SendSessionAsync(ExportSession, new(ExportProviders.Strava, "Track session at Arena", null, Again: true));
+        Assert.True(sent.Again);
         Assert.Equal(job.Id, Assert.Single(await browser.GetSessionExportsAsync(ExportSession)).Id);
         await browser.DisconnectAsync(ExportProviders.Strava);
 
