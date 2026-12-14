@@ -31,7 +31,7 @@ public static class ExportActivityBuilder
         var ordered = samples.Samples.OrderBy(s => s.TimeStart).ThenBy(s => s.TimeEnd).ToList();
         var placed = course is not null && Placeable(ordered, course);
         ExportPosition? Place(RiderSessionSampleDTO sample, Guid? pointId, double distance) =>
-            placed && sample.CourseLayoutId is { } layout && pointId is { } point
+            placed && LayoutOf(sample, course!) is { } layout && pointId is { } point
                 ? course!.Locate(layout, sample.TimeStart, point, distance)
                 : null;
 
@@ -99,9 +99,14 @@ public static class ExportActivityBuilder
     private static bool Placeable(IReadOnlyList<RiderSessionSampleDTO> samples, ExportCourse course)
     {
         var moving = samples.Where(sample => sample.Duration < MovingPause).ToList();
-        return moving.Count > 0 && moving.All(sample => sample.CourseLayoutId is { } layout
-            && sample.CoursePointStartId is { } from && sample.CoursePointEndId is { } to
-            && course.Locate(layout, sample.TimeStart, from, 0) is not null
-            && course.Locate(layout, sample.TimeStart, to, 0) is not null);
+        return moving.Count > 0 && moving.All(sample => LayoutOf(sample, course) is { } layout
+            && course.Locate(layout, sample.TimeStart, sample.CoursePointStartId!.Value, 0) is not null
+            && course.Locate(layout, sample.TimeStart, sample.CoursePointEndId!.Value, 0) is not null);
     }
+
+    /// <summary>The layout a sample lies on: Statistics names it for closed loops; open layouts are found by their points.</summary>
+    private static Guid? LayoutOf(RiderSessionSampleDTO sample, ExportCourse course) =>
+        sample.CoursePointStartId is { } from && sample.CoursePointEndId is { } to
+            ? course.Resolve(sample.CourseLayoutId, sample.TimeStart, from, to)
+            : null;
 }

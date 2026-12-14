@@ -28,8 +28,9 @@ public sealed class FacilitiesExportCourseSource(IFacilitiesClient facilities, I
                             Order = segment.Order, StartPointId = segment.StartPointId, EndPointId = segment.EndPointId, Length = segment.Length
                         }).ToList())).ToList())));
         }
-        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException
-            && !cancellationToken.IsCancellationRequested)
+        // Any failure reading the course (API errors, resilience timeouts and open circuits included) exports without
+        // positions; only the caller's own cancellation propagates.
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Could not read the course of facility {FacilityId}; exporting without positions", facilityId);
             return ExportCourse.Empty;

@@ -147,4 +147,47 @@ public class ExportPositionTests
             Assert.NotNull(point.Element(tcx + "Position")!.Element(tcx + "LatitudeDegrees"));
         });
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Locate_matches_the_layout_geometry_anywhere_on_the_outline(bool closed)
+    {
+        var segments = closed ? Segments : [Segments[0]];
+        var course = new ExportCourse([new ExportCourseLayout(LayoutId, Outline, [new ExportCourseRevision(null, null, segments)])]);
+
+        for (var metres = -40.0; metres <= 400; metres += 7.3)
+        {
+            var expected = LayoutGeometry.Locate(Outline, segments, Finish, metres)!.Value;
+            Assert.True(Metres(course.Locate(LayoutId, Start, Finish, metres)!.Value, expected) < 0.001, $"{metres} m");
+        }
+    }
+
+    [Fact]
+    public void Build_places_open_layouts_that_statistics_does_not_name()
+    {
+        var mid = Guid.NewGuid();
+        var open = new CourseSegmentHistoryDTO[]
+        {
+            new() { Order = 0, StartPointId = Finish, EndPointId = mid, Length = 100 },
+            new() { Order = 1, StartPointId = mid, EndPointId = Back, Length = 100 }
+        };
+        var course = new ExportCourse([new ExportCourseLayout(LayoutId, Outline.Take(30).ToList(), [new ExportCourseRevision(null, null, open)])]);
+        var samples = new List<RiderSessionSampleDTO>
+        {
+            new(Start, Start.AddSeconds(8), TimeSpan.FromSeconds(8), 100, 12.5, null, null, Finish, mid),
+            new(Start.AddSeconds(8), Start.AddSeconds(16), TimeSpan.FromSeconds(8), 100, 12.5, null, null, mid, Back),
+        };
+        var session = new RiderSessionSummaryDTO(SessionId, Guid.NewGuid(), Start, Start.AddSeconds(16), TimeSpan.FromSeconds(16),
+            TimeSpan.FromSeconds(16), 200, null, null, 0, []);
+
+        var activity = ExportActivityBuilder.Build(session, new RiderSessionSamplesDTO(samples, false), course);
+
+        Assert.True(activity.HasPositions);
+        // A second layout through the same points makes the guess ambiguous: no positions rather than a wrong map.
+        var twice = new ExportCourse([
+            new ExportCourseLayout(LayoutId, Outline.Take(30).ToList(), [new ExportCourseRevision(null, null, open)]),
+            new ExportCourseLayout(Guid.NewGuid(), Outline.Take(30).ToList(), [new ExportCourseRevision(null, null, open)])]);
+        Assert.False(ExportActivityBuilder.Build(session, new RiderSessionSamplesDTO(samples, false), twice).HasPositions);
+    }
 }
