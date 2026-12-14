@@ -25,7 +25,16 @@
     <script src=@Assets["language.js"]></script>
     <script src=@Assets["sport.js"]></script>
     <script>
-        Blazor.start({ webAssembly: { applicationCulture: document.documentElement.lang } });
+        // WebSockets only, without the negotiate request: the circuit's connection is then one request that stays on
+        // one WebUI pod. With negotiation, the negotiate POST and the WebSocket upgrade could land on different
+        // replicas (the gateway balances each request), and neither the UpCloud load balancer (tcp mode) nor Cilium
+        // 1.18's Gateway API can pin a browser to a pod. Transport 1 is SignalR's HttpTransportType.WebSockets.
+        Blazor.start({
+            circuit: {
+                configureSignalR: builder => builder.withUrl("_blazor", { skipNegotiation: true, transport: 1 })
+            },
+            webAssembly: { applicationCulture: document.documentElement.lang }
+        });
     </script>
 </body>
 
