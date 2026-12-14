@@ -9,7 +9,7 @@ public static class NotificationHostingExtensions
     public static void AddWebUiNotifications(this WebApplicationBuilder builder)
     {
         builder.Services.AddNotificationsClient().AddDefaultAccessTokenResiliency()
-            .AddUserAccessTokenHandler();
+            .AddSignedInUserAccessTokenHandler();
         // Anonymous reads (and the fallback after a rejected token) carry no Authorization header.
         builder.Services.AddHttpClient(NotificationListReader.AnonymousClientName,
             static client => client.BaseAddress = new("https+http://module-notifications-api"));

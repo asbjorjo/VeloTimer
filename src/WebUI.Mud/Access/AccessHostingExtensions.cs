@@ -22,7 +22,7 @@ public static class AccessHostingExtensions
     /// </summary>
     public static void AddWebUiAccess(this WebApplicationBuilder builder)
     {
-        builder.Services.AddAccessClient().AddDefaultAccessTokenResiliency().AddUserAccessTokenHandler();
+        builder.Services.AddAccessClient().AddDefaultAccessTokenResiliency().AddSignedInUserAccessTokenHandler();
         // Replaces the bearer-forwarding source AddAdministrationAuthorization registered.
         builder.Services.RemoveAll<IAccessSnapshotSource>();
         builder.Services.AddScoped<IAccessSnapshotSource, WebUiAccessSnapshotSource>();
