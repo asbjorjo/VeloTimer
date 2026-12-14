@@ -66,8 +66,42 @@ internal sealed record LayoutLookupSnapshot
         (Id, FacilityId, Segments) = (id, facilityId, segments);
 }
 
+/// <summary>One period in which the facility runs a layout; null bounds are open.</summary>
+internal sealed record LayoutAssignmentSnapshot
+{
+    public Guid LayoutId { get; init; }
+    public DateTimeOffset? ValidFromUtc { get; init; }
+    public DateTimeOffset? ValidToUtc { get; init; }
+}
+
 internal static class FacilityLookupSnapshots
 {
+    public static LayoutAssignmentSnapshot[] Assignments(FacilitiesClient.FacilityCourseHistoryDTO? history, Guid facilityId)
+    {
+        if (history is null || history.FacilityId != facilityId || history.Layouts is null)
+            throw new InvalidDataException("The facility course history is invalid.");
+        return history.Layouts
+            .Where(layout => layout is not null && layout.LayoutId != Guid.Empty)
+            .SelectMany(layout => (layout.Assignments ?? []).Select(interval => new LayoutAssignmentSnapshot
+            {
+                LayoutId = layout.LayoutId, ValidFromUtc = interval.ValidFromUtc, ValidToUtc = interval.ValidToUtc
+            }))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// The layout the facility runs at <paramref name="now"/>; between runs, the one it ran last; before any, the first
+    /// one it will run. Null when no layout is assigned.
+    /// </summary>
+    public static Guid? ActiveLayout(IReadOnlyList<LayoutAssignmentSnapshot> assignments, DateTimeOffset now)
+    {
+        var current = assignments.FirstOrDefault(a => (a.ValidFromUtc is null || a.ValidFromUtc <= now) && (a.ValidToUtc is null || now < a.ValidToUtc));
+        if (current is not null) return current.LayoutId;
+        var last = assignments.Where(a => a.ValidToUtc is { } end && end <= now).MaxBy(a => a.ValidToUtc);
+        if (last is not null) return last.LayoutId;
+        return assignments.Where(a => a.ValidFromUtc is { } start && start > now).MinBy(a => a.ValidFromUtc)?.LayoutId;
+    }
+
     public static FacilityLookupSnapshot[] Facilities(IEnumerable<FacilitiesClient.FacilityDTO>? response) =>
         (response ?? throw new InvalidDataException("The facility list is missing.")).Select(From).ToArray();
 

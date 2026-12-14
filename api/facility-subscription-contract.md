@@ -77,6 +77,7 @@ crosses a subscription change. FIT and TCX downloads go through the session read
 The WebUI BFF lists the facilities rider-facing pickers show at `GET /api/facilities/visible` (anonymous; Website in
 effect, or all of them for platform admins with `websiteOff: true` on those without it, which the pickers label
 "Disabled"; all of them if the snapshot cannot be read, since Statistics enforces the rule on the data).
+The public facility map, `GET /api/facilities/map` (docs/track-map-plan.md, phase 3), lists the same facilities.
 Facility admin pages keep listing every facility they manage, and the facility page shows a banner while Website is off.
 
 ## Opening date

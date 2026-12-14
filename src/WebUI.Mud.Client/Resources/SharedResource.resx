@@ -2411,4 +2411,10 @@
   <data name="LocationSaveFailed" xml:space="preserve">
     <value>The location could not be saved.</value>
   </data>
+  <data name="FacilitiesMapDescription" xml:space="preserve"><value>Where VeloTime keeps time. Pick a facility to see its track on the map.</value></data>
+  <data name="FacilitiesMapEmpty" xml:space="preserve"><value>No facilities to show yet.</value></data>
+  <data name="FacilitiesMapLabel" xml:space="preserve"><value>Map of the facilities</value></data>
+  <data name="FacilityLapLength" xml:space="preserve"><value>{0} lap</value></data>
+  <data name="FacilityNotOnMap" xml:space="preserve"><value>Not on the map yet.</value></data>
+  <data name="FacilityShowOnMap" xml:space="preserve"><value>Show on map</value></data>
 </root>

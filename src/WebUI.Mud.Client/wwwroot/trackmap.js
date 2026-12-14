@@ -1,6 +1,6 @@
 // Map for course layouts (docs/track-map-plan.md): MapLibre GL JS, loaded on first use from the vendored copy in
 // lib/maplibre-gl. The .NET TrackMap component owns all state; this module draws what it is given (setOverlay) and
-// reports clicks and drags back (MapClicked, VertexMoved, HandleMoved, PinMoved).
+// reports clicks and drags back (MapClicked, VertexMoved, HandleMoved, PinMoved, PlaceClicked).
 
 let library;
 
@@ -148,6 +148,18 @@ export async function create(container, dotnet, options) {
                 dotnet.invokeMethodAsync('HandleMoved', handle.id, at.lng, at.lat);
             });
         }
+        for (const place of overlay.places || []) {
+            const node = document.createElement('button');
+            node.type = 'button';
+            node.className = 'vt-map-pin vt-map-place';
+            node.setAttribute('aria-label', place.label);
+            node.appendChild(element('vt-map-pin-head'));
+            node.appendChild(element('vt-map-place-label', place.label));
+            node.addEventListener('click', () => {
+                if (!disposed) dotnet.invokeMethodAsync('PlaceClicked', place.id);
+            });
+            add(node, [place.longitude, place.latitude], { anchor: 'bottom' });
+        }
         if (overlay.pin) {
             // MapLibre positions a marker with its own transform, so the rotated pin head is a child.
             const node = element('vt-map-pin');
@@ -166,6 +178,7 @@ export async function create(container, dotnet, options) {
         for (const vertex of overlay.vertices || []) all.push(vertex);
         for (const handle of overlay.handles || []) all.push([handle.longitude, handle.latitude]);
         if (overlay.pin) all.push(overlay.pin);
+        for (const place of overlay.places || []) all.push([place.longitude, place.latitude]);
         if (all.length === 0) return null;
         const box = new maplibre.LngLatBounds(all[0], all[0]);
         for (const point of all) box.extend(point);
@@ -197,6 +210,15 @@ export async function create(container, dotnet, options) {
         },
         centre(longitude, latitude, zoom) {
             map.jumpTo({ center: [longitude, latitude], zoom: zoom ?? map.getZoom() });
+        },
+        /** Zooms to a box of [longitude, latitude] points (one point: that point at street zoom). */
+        show(points) {
+            if (!points || points.length === 0) return;
+            const box = new maplibre.LngLatBounds(points[0], points[0]);
+            for (const point of points) box.extend(point);
+            const ne = box.getNorthEast(), sw = box.getSouthWest();
+            if (ne.lng === sw.lng && ne.lat === sw.lat) map.easeTo({ center: ne, zoom: 16 });
+            else map.fitBounds(box, { padding: 48, maxZoom: 18 });
         },
         resize() {
             map.resize();

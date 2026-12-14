@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "everyone",
+          "en": "See where VeloTime keeps time: the new Facilities page shows every facility on a map. Pick one to zoom in on its track, with the timing points and riding direction.",
+          "nb": "Se hvor VeloTime tar tiden: den nye Anlegg-siden viser alle anleggene på et kart. Velg et anlegg for å zoome inn på banen, med tidtakingspunkter og kjøreretning."
+        },
+        {
           "audience": "admins",
           "en": "Place a track layout on a map from its edit page: build an oval from its size and direction, click the line point by point, or import a GPX or GeoJSON recording. Facilities also get a map pin under Location.",
           "nb": "Plasser et baneoppsett på kartet fra redigeringssiden: lag en oval ut fra størrelse og retning, klikk linjen punkt for punkt, eller importer et GPX- eller GeoJSON-opptak. Anlegg får også en kartnål under Plassering."

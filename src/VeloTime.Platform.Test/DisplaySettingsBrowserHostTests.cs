@@ -163,6 +163,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IProfileService, FakeProfileService>();
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, FakeFacilityMapService>();
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
@@ -1285,6 +1286,36 @@ public sealed class DisplaySettingsBrowserHostTests
                 [new Stats.RiderSessionItemDTO(LapItem, "Lap 250 m")]));
 
         private static RiderLiveMessage Message<T>(string type, T value) => new(type, System.Text.Json.JsonSerializer.Serialize(value, Json));
+    }
+
+    /// <summary>The public facility map: the harness velodrome (the admin editor's oval), an ice oval in Hamar and one without a pin.</summary>
+    public sealed class FakeFacilityMapService : VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService
+    {
+        public Task<IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.FacilityMapView>> GetFacilityMapAsync(CancellationToken cancellationToken = default)
+        {
+            var layout = HarnessLayout;
+            var ice = VeloTime.Module.Facilities.Interface.Course.LayoutOutlineBuilder.Oval(11.0866, 60.7929, 162, 26, 400, 0);
+            Guid lane = Guid.Parse("1ce00000-0000-4000-8000-000000000001"), back = Guid.Parse("1ce00000-0000-4000-8000-000000000002");
+            IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.FacilityMapView> map =
+            [
+                new()
+                {
+                    Id = FacilityId, Name = "Harness Arena", Latitude = 59.9178, Longitude = 10.7600, Closed = true,
+                    Outline = layout.Outline!.ToArray(),
+                    Segments = layout.Segments.OrderBy(segment => segment.Order).Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
+                        segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length)).ToList()
+                },
+                new()
+                {
+                    Id = Guid.Parse("1ce00000-0000-4000-8000-0000000000f1"), Name = "Harness Ice Oval",
+                    Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating,
+                    Latitude = 60.7929, Longitude = 11.0866, Closed = true, Outline = ice.ToArray(),
+                    Segments = [new(lane, "Finish", back, "200 m", 200), new(back, "200 m", lane, "Finish", 200)]
+                },
+                new() { Id = Guid.Parse("1ce00000-0000-4000-8000-0000000000f2"), Name = "Harness Hall", WebsiteOff = true },
+            ];
+            return Task.FromResult(map);
+        }
     }
 
     public sealed class FakeFacilityService : IFacilityService

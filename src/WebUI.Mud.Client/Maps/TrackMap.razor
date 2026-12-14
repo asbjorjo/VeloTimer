@@ -40,6 +40,7 @@
     [Parameter] public EventCallback<(int Index, double[] Point)> OnVertexMoved { get; set; }
     [Parameter] public EventCallback<(string Id, double[] Point)> OnHandleMoved { get; set; }
     [Parameter] public EventCallback<double[]> OnPinMoved { get; set; }
+    [Parameter] public EventCallback<string> OnPlaceClicked { get; set; }
 
     public const string ModulePath = "./trackmap.js";
 
@@ -76,7 +77,8 @@
 
     private double[]? Focus() =>
         Overlay.Lines.FirstOrDefault()?.Coordinates.FirstOrDefault() ?? Overlay.Vertices.FirstOrDefault()
-        ?? (Overlay.Handles.FirstOrDefault() is { } handle ? new[] { handle.Longitude, handle.Latitude } : null) ?? Overlay.Pin ?? Centre;
+        ?? (Overlay.Handles.FirstOrDefault() is { } handle ? new[] { handle.Longitude, handle.Latitude } : null) ?? Overlay.Pin
+        ?? (Overlay.Places.FirstOrDefault() is { } place ? new[] { place.Longitude, place.Latitude } : null) ?? Centre;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -114,6 +116,14 @@
         catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
     }
 
+    /// <summary>Zooms the map to these <c>[longitude, latitude]</c> points (one point: street zoom).</summary>
+    public async Task ShowAsync(IReadOnlyList<double[]> points)
+    {
+        if (_map is null || points.Count == 0) return;
+        try { await _map.InvokeVoidAsync("show", points); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
     private async Task SelectBasemap(string id)
     {
         if (_basemaps.FirstOrDefault(basemap => basemap.Id == id) is not { } chosen) return;
@@ -140,6 +150,7 @@
     [JSInvokable] public Task VertexMoved(int index, double longitude, double latitude) => OnVertexMoved.InvokeAsync((index, [longitude, latitude]));
     [JSInvokable] public Task HandleMoved(string id, double longitude, double latitude) => OnHandleMoved.InvokeAsync((id, [longitude, latitude]));
     [JSInvokable] public Task PinMoved(double longitude, double latitude) => OnPinMoved.InvokeAsync([longitude, latitude]);
+    [JSInvokable] public Task PlaceClicked(string id) => OnPlaceClicked.InvokeAsync(id);
 
     public async ValueTask DisposeAsync()
     {
