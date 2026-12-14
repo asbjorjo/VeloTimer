@@ -196,7 +196,7 @@ riders only in existing admin tools):
 
 | Route | Who sees what |
 | --- | --- |
-| `GET /api/statistics/profiles` (`GetAllStatsProfiles`) | public profiles plus the caller's own; every profile for service accounts and holders of `statistics.definitions.manage` on the platform (platform admins, `velotime-users-migration`) |
+| `GET /api/statistics/profiles` (`GetAllStatsProfiles`) | public profiles plus the caller's own; every profile for service accounts and holders of `statistics.definitions.manage` on the platform (platform admins) |
 | `GET /api/statistics/profiles/{userId}` (`GetStatsProfileById`) | a public profile for any signed-in user; a private one only for its owner, a coach of that rider (`HasGrantOn("rider.view", Rider(userId))`), a platform `statistics.definitions.manage` holder or a service account, otherwise 404 (as if it did not exist) |
 | `POST /api/statistics/profiles/public-names` (`ResolvePublicProfileNames`) | any signed-in user; body `ResolvePublicProfileNamesRequest(userIds)` with at most 200 non-empty ids (400 otherwise); returns `PublicProfileNameDTO(userId, profileName)[]` for the public profiles among them, in no particular order. Users without a profile or with a private one are left out, whoever asks |
 

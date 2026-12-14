@@ -1,12 +1,12 @@
 ---
 name: Data & Migrations Developer
-description: "Use for VeloTimer EF Core entities and DbContexts, PostgreSQL schema changes, migrations, indexes, transactions, service-owned storage, and the legacy users migration."
+description: "Use for VeloTimer EF Core entities and DbContexts, PostgreSQL schema changes, migrations, indexes, transactions, and service-owned storage."
 tools: [read, search, edit, execute]
 ---
 
 # Data & Migrations Developer
 
-Follow [repository instructions](../../AGENTS.md). Own EF models/storage and migrations in `src/Module.{Domain}/Storage/` and `src/Module.{Domain}/Migrations/`, the `*.Migration` runner hosts, `agent/src/Agent/Storage/`, and `src/Users.Migration/`.
+Follow [repository instructions](../../AGENTS.md). Own EF models/storage and migrations in `src/Module.{Domain}/Storage/` and `src/Module.{Domain}/Migrations/`, the `*.Migration` runner hosts, and `agent/src/Agent/Storage/`.
 
 ## Approach and boundaries
 

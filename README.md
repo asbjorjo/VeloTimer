@@ -345,7 +345,7 @@ Pushes to `master` (the promotion PR from `develop`, merged with a merge commit)
 CI, then Publish with no prerelease label, so versionize releases the stable
 version (`2.1.0-alpha.N` plus a `feat` commit gives `2.1.0`). It then publishes the
 Helm charts for that version to GHCR (chart version = release version, at
-`oci://ghcr.io/asbjorjo/charts/velotime` and `.../velotime-migration`), creates the `v<version>` GitHub Release
+`oci://ghcr.io/asbjorjo/charts/velotime`), creates the `v<version>` GitHub Release
 marked latest (notes from the release's CHANGELOG sections, plus the prereleases a promotion brings;
 the Release Notes workflow rewrites existing releases the same way), and merges `master` back into `develop` so the next alphas build on
 the released version. A manual run can set `release_as` to force a version;
@@ -777,7 +777,7 @@ A grant gives one user one role on one object: the platform, a facility or a rid
 Every API, BFF route, page and navigation entry uses the named policies in `AccessPolicies`
 (`Module.Access.Interface`), shared by the servers and the WebAssembly client. A service builds the caller's
 snapshot from two parts: the realm roles in the token (`velotime-admin` is the break-glass platform admin;
-the service roles `statistics-processor` and `velotime-users-migration` map to platform permissions) and the
+the service role `statistics-processor` maps to platform permissions) and the
 caller's grants, fetched from Access `GET /api/access/me/snapshot` with the caller's own token. The grant part is
 cached for 30 seconds in the shared module cache (key `velotime:access:snapshot:v1:{userId}`); Access removes the
 key when a user's grants change and the Redis backplane evicts it on every replica. If Access is unreachable and
@@ -841,17 +841,11 @@ Statistics profile mutations (`POST /api/statistics/profiles` and
 `PUT`/`DELETE /api/statistics/profiles/{userId}`) require the `Statistics.Admin`
 policy (`statistics.definitions.manage` on the platform). A `Statistics.Write` scope alone no longer grants write access.
 Profile reads keep private profile names private. `GET /api/statistics/profiles` returns public profiles plus the
-caller's own; platform holders of `statistics.definitions.manage` (including `velotime-admin` and the
-users-migration service role) and service accounts get every profile. `GET /api/statistics/profiles/{userId}` answers
+caller's own; platform holders of `statistics.definitions.manage` (including `velotime-admin`) and service accounts get every profile. `GET /api/statistics/profiles/{userId}` answers
 404 for a private profile unless the caller is its owner, a coach of that rider (`rider.view` on the rider), a
 platform `statistics.definitions.manage` holder or a service account. Any signed-in caller can resolve public names
 in bulk with `POST /api/statistics/profiles/public-names` (`ResolvePublicProfileNames`, body `{ userIds }`, at most
 200 ids): it returns `[{ userId, profileName }]` for public profiles only and leaves everyone else out.
-The users-migration service account must include the `velotime-users-migration` realm role
-in its access token's `realm_access.roles`; assigning a role
-in Keycloak is insufficient if client scope mappings exclude it from the token.
-Obtain a fresh service-account token after changing role or scope mappings.
-
 Administrative provisioning can use `POST /api/statistics/profiles/ensure`
 (`EnsureStatsProfile`) with the existing create-profile request shape. It returns
 `201 Created` with a profile Location header when it creates a missing profile, or
@@ -861,56 +855,6 @@ creation serialize with Statistics processor fallback creation using the same
 per-user PostgreSQL transaction lock. Ordinary POST creation still returns `409`
 for an existing profile; explicit PUT updates remain available to administrators.
 Creation and ensure reject an empty user ID or blank profile name.
-
-#### Legacy ownership migration
-
-The users-migration service account needs the `velotime-users-migration` realm role in its
-access token, which Access maps to `timing.manage` and `statistics.definitions.manage` on the
-platform; existing realms must be updated separately.
-
-Before any ownership writes, the worker validates legacy periods and groups them by
-rider and canonical X2 transponder ID. It merges duplicates, overlaps, touching
-periods, and gaps **strictly less than 15 minutes** into continuous coverage.
-A gap of exactly 15 minutes stays separate. Open-ended periods remain open-ended.
-Different riders and transponders are never merged. Invalid groups and cross-owner
-conflicts (including another owner's coverage inside a merged gap) are reported
-and withheld before any ownership writes; independent groups can proceed.
-
-UTC start timestamps are preserved without calendar-day truncation. Legacy finite
-ends were inclusive; the worker adds **one PostgreSQL microsecond** to convert
-each merged end to the registration API's exclusive-end convention. It does not
-add a day. Gap comparisons use the original timestamps before this conversion.
-
-Each normalized period is submitted to the administrative ownership registration
-endpoint, not the append-only ownership creation endpoint. Identical retries are
-no-ops. Conflicts and HTTP 200 responses requiring shortening confirmation are
-reported for manual review; the worker never automatically confirms shortening.
-Expected registration validation/conflict failures do not prevent independent
-registrations, but unresolved issues fail the run with a nonzero exit code after its
-summary. Cancellation, authentication/authorization errors, and unexpected server
-failures stop immediately.
-There is no global transaction: completed registrations remain saved and are safe
-to retry. This is not a general cleanup of existing destination ownership records.
-
-The worker also ensures each migrated user's Statistics profile rather than
-overwriting an existing profile after a create conflict. It compares the returned
-name exactly (including case and whitespace) and checks privacy against legacy
-values. Differences are logged as unresolved migration conflicts, never silently
-updated. This includes processor-generated `Rider {userId}` placeholder names.
-Even when a profile differs, that rider's ownership registrations and later riders
-continue. Profile and ownership issues are combined into the final failure with
-a nonzero exit code. Resolve preference differences explicitly before rerunning;
-matching existing profiles are successful retries. Missing identity accounts are
-reported as unresolved profile migrations. If the identity account lookup throws,
-the error is logged, that rider is skipped, and its profile and ownership work is
-reported as unresolved.
-
-When the migration creates a Keycloak user, it normalizes first and last names to
-fit Keycloak's default user-profile rules. It composes Unicode, and turns
-prohibited characters (`<>&"$%!#?§;*~/\|^=[]{}()`), control characters, and
-runs of whitespace into a single space. It trims the result and caps it at 255
-characters. Names with nothing valid left are left empty. Each changed name is
-logged as a warning.
 
 For a new realm, the checked-in import declares these roles and includes realm roles
 in the WebUI ID token. Existing Keycloak realms are not updated by editing the import:
@@ -1414,7 +1358,7 @@ The checked-in realm import uses the development URL; update its audience mapper
 when configuring a different environment.
 
 The local Aspire realm import uses the `StatisticsProcessorSecret`,
-`TimingProcessorSecret`, `UserMigrationSecret`, and `UserDirectorySecret` AppHost parameters for both
+`TimingProcessorSecret`, and `UserDirectorySecret` AppHost parameters for both
 Keycloak's service-account clients and the matching worker processes (the frontend for `UserDirectorySecret`). Configure
 these secret parameters to the same values when running AppHost.
 
@@ -1427,14 +1371,13 @@ with the API deployment: `velotime.api` is no longer accepted.
 Sign out and back in, and obtain fresh service-account tokens after the change.
 WebUI client IDs, ID-token validation, and administrator permissions are unchanged.
 
-The application, bootstrap, and users-migration Helm charts accept an optional
+The application chart accepts an optional
 `global.oidcAuthority` containing the full Keycloak base URL, such as
 `https://identity.example.com`. When configured, each VeloTime workload's ConfigMap
 sets `services__keycloak__https__0` to that exact URL and
 `ConnectionStrings__keycloak` to the URL followed by `/realms/velotime`, removing
 trailing slashes before appending the realm path. The default is empty and omits
-both settings. Configure the value separately for each installed chart; it does
-not replace the API audience setting.
+both settings. It does not replace the API audience setting.
 
 Build-time OpenAPI generation starts the API hosts and therefore also requires an
 explicit audience. CI and package/container build jobs configure `https://build.invalid`
@@ -1597,12 +1540,6 @@ Statistics, Timing and Displays schemas), or with an empty value a hook Secret
 rendered from `bootstrap.database` merged over `module-facilities-api.database`.
 `bootstrap.backoffLimit` and `bootstrap.activeDeadlineSeconds` default to `1` and
 `600`. A failed bootstrap Job fails the operation like a failed migration.
-
-The separate legacy users-migration release (`velotime-migration` chart) does
-not gate an application upgrade. Its users-migration Job is opt-in: set
-`velotime-users-migration.enabled: true` for a run, as it runs again on every
-upgrade while enabled. Do not run independent migration releases
-concurrently and assume application hook weights will coordinate them.
 
 Old application pods remain active during pre-upgrade migrations. Use
 backward-compatible expand/contract schema changes and test the previous

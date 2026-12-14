@@ -23,7 +23,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      APP_CHARTS: velotime-migration velotime
+      APP_CHARTS: velotime
     steps:
       # See publish.yml: push with the release bot app's token when it is configured.
       - name: Create release bot token
@@ -102,7 +102,7 @@ jobs:
       - name: Update dependencies
         run: |
           set -e
-          for chart in charts/velotime/charts/*/ charts/velotime-migration/charts/*/; do
+          for chart in charts/velotime/charts/*/; do
             helm dependency update "$chart"
           done
           for chart in velotime-library $APP_CHARTS; do

@@ -44,11 +44,8 @@ var k8s = builder.AddKubernetesEnvironment("k8s");
 var servicebusconnection = builder.AddConnectionString("MessageBus");
 var statisticsprocsecret = builder.AddParameter("StatisticsProcessorSecret", secret: true);
 var timingprocsecret = builder.AddParameter("TimingProcessorSecret", secret: true);
-var usermigrationsecret = builder.AddParameter("UserMigrationSecret", secret: true);
 var userdirectorysecret = builder.AddParameter("UserDirectorySecret", secret: true);
 
-var velotimerdb = builder.AddConnectionString("VeloTimerDb");
-var velotimeridentitydb = builder.AddConnectionString("VeloTimerIdentityDb");
 //var keycloakconnection = builder.AddConnectionString("keycloak", "https+http://keycloak/realms/velotime");
 
 var keycloakadminuser = builder.AddParameter("KeycloakAdminUser");
@@ -58,7 +55,6 @@ var keycloak = builder.AddKeycloak("keycloak", 8888, keycloakadminuser, keycloak
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
     .WithEnvironment("STATISTICS_PROCESSOR_SECRET", statisticsprocsecret)
     .WithEnvironment("TIMING_PROCESSOR_SECRET", timingprocsecret)
-    .WithEnvironment("USER_MIGRATION_SECRET", usermigrationsecret)
     .WithEnvironment("USER_DIRECTORY_SECRET", userdirectorysecret)
     .WithOtlpExporter();
 
@@ -165,19 +161,6 @@ foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profile
 {
     moduleapi.WithReference(accessapi);
 }
-
-var users = builder.AddProject<Projects.VeloTime_Users_Migration>("users-migration")
-    .WithReference(velotimerdb)
-    .WithReference(velotimeridentitydb)
-    .WithReference(velotimedb)
-    .WithReference(keycloak)
-    .WithReference(statisticsapi)
-    .WithReference(timingapi)
-    .WithEnvironment("CLIENT_SECRET", usermigrationsecret)
-    .WaitFor(velotimedb)
-    .WaitFor(keycloak)
-    .WaitFor(statisticsapi)
-    .WaitFor(timingapi);
 
 var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithExternalHttpEndpoints()
