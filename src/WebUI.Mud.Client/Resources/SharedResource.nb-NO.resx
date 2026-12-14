@@ -2423,4 +2423,10 @@
   <data name="LocationSaveFailed" xml:space="preserve">
     <value>Plasseringen kunne ikke lagres.</value>
   </data>
+  <data name="FacilitiesMapDescription" xml:space="preserve"><value>Her tar VeloTime tiden. Velg et anlegg for å se banen på kartet.</value></data>
+  <data name="FacilitiesMapEmpty" xml:space="preserve"><value>Ingen anlegg å vise ennå.</value></data>
+  <data name="FacilitiesMapLabel" xml:space="preserve"><value>Kart over anleggene</value></data>
+  <data name="FacilityLapLength" xml:space="preserve"><value>{0} runde</value></data>
+  <data name="FacilityNotOnMap" xml:space="preserve"><value>Ikke på kartet ennå.</value></data>
+  <data name="FacilityShowOnMap" xml:space="preserve"><value>Vis på kartet</value></data>
 </root>

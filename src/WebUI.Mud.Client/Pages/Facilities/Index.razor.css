@@ -1,0 +1,35 @@
+.vt-facility-map {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.vt-facility-cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+}
+
+.vt-facility-card {
+    margin: 0;
+}
+
+.vt-facility-card.selected {
+    outline: 2px solid var(--mud-palette-primary);
+}
+
+.vt-facility-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+@media (max-width: 960px) {
+    .vt-facility-map {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

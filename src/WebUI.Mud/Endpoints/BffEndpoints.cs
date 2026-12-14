@@ -87,6 +87,9 @@ internal static class BffEndpoints
         // The facilities rider-facing pickers list: Website in effect, or all of them for platform admins.
         api.MapGet("/facilities/visible", async (IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetVisibleFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
+        // The public facility map: visible facilities with their pins and active layout outlines.
+        api.MapGet("/facilities/map", async ([Microsoft.AspNetCore.Mvc.FromServices] VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok((await service.GetFacilityMapAsync(cancellationToken)).ToArray())).AllowAnonymous();
         api.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous();

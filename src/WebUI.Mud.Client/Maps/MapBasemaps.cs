@@ -68,6 +68,13 @@ public static class MapBasemaps
     }
 
     /// <summary>The first basemap whose bounds hold the point, else the first without bounds, else the first.</summary>
+    /// <summary>The first regional basemap covering every point, else a worldwide one (an overview across regions).</summary>
+    public static MapBasemap PickFor(IReadOnlyList<MapBasemap> basemaps, IReadOnlyCollection<double[]> points) =>
+        points.Count == 0 ? basemaps[0]
+        : basemaps.FirstOrDefault(basemap => basemap.Bounds is not null && points.All(point => basemap.Covers(point[0], point[1])))
+          ?? basemaps.FirstOrDefault(basemap => basemap.Bounds is null)
+          ?? basemaps[0];
+
     public static MapBasemap PickFor(IReadOnlyList<MapBasemap> basemaps, double longitude, double latitude) =>
         basemaps.FirstOrDefault(basemap => basemap.Bounds is not null && basemap.Covers(longitude, latitude))
         ?? basemaps.FirstOrDefault(basemap => basemap.Bounds is null)
