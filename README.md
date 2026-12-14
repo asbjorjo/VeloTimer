@@ -437,6 +437,14 @@ results are omitted. The Statistics API exposes the same best-results route and
 filters; the WebUI BFF resolves facility names without exposing backend services
 to the browser. The table distinguishes loading, empty data, and retryable errors.
 
+### Browser libraries
+
+Browser libraries that WebUI serves (today MapLibre GL JS for the track maps) are npm packages pinned in
+[package.json](src/WebUI.Mud.Client/package.json). Building `WebUI.Mud.Client` runs `npm ci` when
+`package-lock.json` changes and copies the served files into `wwwroot/lib/` (git-ignored), so every machine that
+builds WebUI, CI and release runners included, needs Node.js and npm. Dependabot opens weekly `build(deps)` PRs for
+them; to update by hand, run `npm install maplibre-gl@<version>` in that folder and commit both files.
+
 ### Design tokens
 
 Colours, fonts and the theme switcher live in the framework-free `VeloTime.Ui.Tokens` library

@@ -153,8 +153,9 @@ facilities in Norway, grey variant in dark theme) and OpenFreeMap (everywhere el
 sources are configuration (`Maps:Basemaps` in WebUI settings), so we can swap OpenFreeMap for VersaTiles or a
 self-hosted PMTiles extract without code changes. Attribution shows on every map.
 
-The library is vendored into `WebUI.Mud/wwwroot/lib/maplibre` (no npm build in WebUI today) and loaded only on pages
-with a map, through a small JS interop module (`trackmap.js`) with a `TrackMap` Razor component.
+The library comes from npm (`WebUI.Mud.Client/package.json`, updated by Dependabot): the client build runs `npm ci`
+when the lock file changes and copies the files it serves into `wwwroot/lib/maplibre-gl` (git-ignored), so building
+WebUI needs Node.js. It is loaded only on pages with a map, through a small JS interop module (`trackmap.js`) with a `TrackMap` Razor component.
 
 ## Showing the map (WebUI)
 
@@ -187,7 +188,7 @@ with a map, through a small JS interop module (`trackmap.js`) with a `TrackMap` 
 
 1. **Model and API**: PostGIS extension, outline and facility location columns, migration, PostGIS test image in CI,
    the test script and AppHost, `LayoutGeometry` helper with tests, outline PUT, DTOs, contract. No UI.
-2. **Admin map editor**: vendored MapLibre, `TrackMap` component, oval generator, drawing, import, facility pin.
+2. **Admin map editor**: MapLibre from npm, `TrackMap` component, oval generator, drawing, import, facility pin.
    Screenshots for review.
 3. **Public map**: facility card map and `/facilities` map page.
 4. **Export positions**: samples DTO fields, builder interpolation, FIT/TCX positions, Strava `trainer` switch,

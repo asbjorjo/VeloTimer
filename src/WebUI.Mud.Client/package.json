@@ -1,0 +1,9 @@
+{
+  "name": "velotime-webui-client-assets",
+  "private": true,
+  "description": "Browser libraries served from wwwroot/lib. The build runs npm ci and copies them there (VeloTime.WebUI.Mud.Client.csproj); Dependabot keeps them up to date.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "maplibre-gl": "6.22.0"
+  }
+}
