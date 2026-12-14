@@ -62,7 +62,9 @@ var keycloak = builder.AddKeycloak("keycloak", 8888, keycloakadminuser, keycloak
     .WithEnvironment("USER_DIRECTORY_SECRET", userdirectorysecret)
     .WithOtlpExporter();
 
+// Facilities stores track outlines as PostGIS geography (docs/track-map-plan.md).
 var postgres = builder.AddPostgres("postgres")
+    .WithImage("postgis/postgis", "18-3.7")
     .WithDataVolume(name: "velotime_postgres_data")
     .WithOtlpExporter();
 

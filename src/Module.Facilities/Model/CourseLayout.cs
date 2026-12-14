@@ -1,4 +1,6 @@
-﻿namespace VeloTime.Module.Facilities.Model;
+﻿using NetTopologySuite.Geometries;
+
+namespace VeloTime.Module.Facilities.Model;
 
 /// <summary>
 /// A course layout's identity. Its geometry lives in dated <see cref="Revisions"/>, and when the facility runs it
@@ -12,6 +14,15 @@ public class CourseLayout
     public Facility Facility { get; init; } = default!;
     public IList<CourseLayoutRevision> Revisions { get; set; } = new List<CourseLayoutRevision>();
     public IList<FacilityLayoutAssignment> Assignments { get; set; } = new List<FacilityLayoutAssignment>();
+    /// <summary>
+    /// The layout on the map (docs/track-map-plan.md): the measurement line in riding direction from the lap line, SRID
+    /// 4326 with X = longitude and Y = latitude. Not dated, and never part of distance resolution: points are placed on it
+    /// by scaling segment lengths to its drawn length. Null when no outline is set.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(LineStringJsonConverter))]
+    public LineString? Outline { get; set; }
+    /// <summary>How <see cref="Outline"/> was made, so the editor can reopen it.</summary>
+    public CourseLayoutOutlineSource? OutlineSource { get; set; }
 
     /// <summary>The revision in effect at <paramref name="at"/>, from the loaded revisions.</summary>
     public CourseLayoutRevision? RevisionAt(DateTimeOffset at) =>
@@ -122,4 +133,15 @@ public class CoursePoint
     public String? Name { get; set; }
     public ICollection<CoursePointTimingAssociation> TimingAssociations { get; set; } =
         new List<CoursePointTimingAssociation>();
+}
+
+/// <summary>How a layout outline was made (stored as JSON next to the outline).</summary>
+public sealed class CourseLayoutOutlineSource
+{
+    public string Kind { get; set; } = string.Empty;
+    public double? CentreLongitude { get; set; }
+    public double? CentreLatitude { get; set; }
+    public double? HeadingDegrees { get; set; }
+    public double? BendRadiusMetres { get; set; }
+    public double? LapLineOffsetMetres { get; set; }
 }

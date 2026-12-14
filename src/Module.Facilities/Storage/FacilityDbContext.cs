@@ -1,4 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using NetTopologySuite;
+using NetTopologySuite.Geometries;
+using NetTopologySuite.IO;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.Internal;
 using VeloTime.Module.Facilities.Interface;
 using Microsoft.EntityFrameworkCore.Design;
 using VeloTime.Module.Common;
@@ -10,6 +16,18 @@ public class FacilityDbContext : BaseDbContext
 {
     public FacilityDbContext(DbContextOptions<FacilityDbContext> options) : base(options)
     {
+    }
+
+    /// <summary>
+    /// Outlines and pins are PostGIS geography on PostgreSQL. Whoever configured the context (hosting, migrations, tests),
+    /// the NetTopologySuite plugin is added here so every Npgsql FacilityDbContext can read and write them.
+    /// </summary>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        if (optionsBuilder.Options.FindExtension<NpgsqlOptionsExtension>() is not null
+            && optionsBuilder.Options.FindExtension<NpgsqlNetTopologySuiteOptionsExtension>() is null)
+            optionsBuilder.UseNpgsql(options => options.UseNetTopologySuite());
+        base.OnConfiguring(optionsBuilder);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -40,9 +58,12 @@ public class FacilityDbContext : BaseDbContext
         subscriptionChange.HasOne<Facility>().WithMany().HasForeignKey(c => c.FacilityId).OnDelete(DeleteBehavior.Restrict);
         subscriptionChange.HasIndex(c => new { c.FacilityId, c.ChangedAtUtc });
 
-        modelBuilder.Entity<CourseLayout>()
-            .HasOne(l => l.Facility).WithMany(f => f.Layouts)
+        var layout = modelBuilder.Entity<CourseLayout>();
+        layout.HasOne(l => l.Facility).WithMany(f => f.Layouts)
             .HasForeignKey(l => l.FacilityId).OnDelete(DeleteBehavior.Restrict);
+        var outlineSource = layout.Property(l => l.OutlineSource).HasConversion(OutlineSourceConverter);
+        var outline = layout.Property(l => l.Outline);
+        var location = modelBuilder.Entity<Facility>().Property(f => f.Location);
 
         var revision = modelBuilder.Entity<CourseLayoutRevision>();
         revision.ToTable("course_layout_revision", table =>
@@ -102,7 +123,17 @@ public class FacilityDbContext : BaseDbContext
 
         if (Database.IsNpgsql())
         {
-            modelBuilder.HasPostgresExtension("public", "btree_gist");
+            // Map outlines and pins (docs/track-map-plan.md); geography measures in metres on the ellipsoid. The
+            // NetTopologySuite plugin declares postgis without a schema; btree_gist below has none either, because the
+            // snapshot writer drops a mixed schema and then reports a pending change.
+            outline.HasColumnType("geography (LineString, 4326)");
+            outlineSource.HasColumnType("jsonb");
+            location.HasColumnType("geography (Point, 4326)");
+            layout.ToTable("course_layout", table =>
+                table.HasCheckConstraint("ck_course_layout_outline",
+                    $"outline IS NULL OR (ST_NPoints(outline::geometry) BETWEEN {LayoutGeometryLimits.Minimum} AND {LayoutGeometryLimits.Maximum} " +
+                    "AND ST_IsValid(outline::geometry))"));
+            modelBuilder.HasPostgresExtension("btree_gist");
             // Npgsql uses timestamp with time zone. Do not accept PostgreSQL's explicit +/-infinity
             // timestamp values as finite bounds; only SQL NULL represents an unbounded endpoint.
             association.ToTable("course_point_timing_association", table =>
@@ -123,8 +154,30 @@ public class FacilityDbContext : BaseDbContext
                     "(valid_to_utc IS NULL OR isfinite(valid_to_utc))"));
         }
 
+        else
+        {
+            // SQLite test hosts have no spatial types: keep the same values as WKT text.
+            outline.HasConversion(new ValueConverter<LineString?, string?>(value => Wkt(value), text => Geometry<LineString>(text)));
+            location.HasConversion(new ValueConverter<Point?, string?>(value => Wkt(value), text => Geometry<Point>(text)));
+        }
+
         base.OnModelCreating(modelBuilder);
     }
+
+    private static readonly ValueConverter<CourseLayoutOutlineSource?, string?> OutlineSourceConverter = new(
+        value => value == null ? null : JsonSerializer.Serialize(value, JsonSerializerOptions.Web),
+        json => json == null ? null : JsonSerializer.Deserialize<CourseLayoutOutlineSource>(json, JsonSerializerOptions.Web));
+
+    private static string? Wkt(Geometry? geometry) => geometry?.AsText();
+
+    private static T? Geometry<T>(string? text) where T : Geometry =>
+        text is null ? null : (T)new WKTReader(new NtsGeometryServices(PrecisionModel.Floating.Value, 4326)).Read(text);
+}
+
+internal static class LayoutGeometryLimits
+{
+    public const int Minimum = VeloTime.Module.Facilities.Interface.Course.LayoutGeometry.MinimumVertices;
+    public const int Maximum = VeloTime.Module.Facilities.Interface.Course.LayoutGeometry.MaximumVertices;
 }
 
 public class FacilityDbContextFactory : IDesignTimeDbContextFactory<FacilityDbContext>

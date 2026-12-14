@@ -3,6 +3,7 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using NetTopologySuite.Geometries;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using VeloTime.Module.Facilities.Storage;
 
@@ -21,7 +22,8 @@ namespace VeloTime.Module.Facilities.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "public", "btree_gist");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("VeloTime.Module.Facilities.Model.CourseLayout", b =>
@@ -35,13 +37,24 @@ namespace VeloTime.Module.Facilities.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("facility_id");
 
+                    b.Property<LineString>("Outline")
+                        .HasColumnType("geography (LineString, 4326)")
+                        .HasColumnName("outline");
+
+                    b.Property<string>("OutlineSource")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("outline_source");
+
                     b.HasKey("Id")
                         .HasName("pk_course_layout");
 
                     b.HasIndex("FacilityId")
                         .HasDatabaseName("ix_course_layout_facility_id");
 
-                    b.ToTable("course_layout", "facility");
+                    b.ToTable("course_layout", "facility", t =>
+                        {
+                            t.HasCheckConstraint("ck_course_layout_outline", "outline IS NULL OR (ST_NPoints(outline::geometry) BETWEEN 3 AND 2000 AND ST_IsValid(outline::geometry))");
+                        });
                 });
 
             modelBuilder.Entity("VeloTime.Module.Facilities.Model.CourseLayoutRevision", b =>
@@ -186,6 +199,10 @@ namespace VeloTime.Module.Facilities.Migrations
                     b.Property<bool>("LiveTiming")
                         .HasColumnType("boolean")
                         .HasColumnName("live_timing");
+
+                    b.Property<Point>("Location")
+                        .HasColumnType("geography (Point, 4326)")
+                        .HasColumnName("location");
 
                     b.Property<string>("Name")
                         .IsRequired()

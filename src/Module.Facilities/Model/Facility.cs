@@ -1,4 +1,6 @@
-﻿namespace VeloTime.Module.Facilities.Model;
+﻿using NetTopologySuite.Geometries;
+
+namespace VeloTime.Module.Facilities.Model;
 
 public class Facility
 {
@@ -16,5 +18,8 @@ public class Facility
     /// the rider (sessions, personal bests, coach views) but stay out of public and official views. Null: always open.
     /// </summary>
     public DateOnly? OpeningDate { get; set; }
+    /// <summary>The facility's map pin, SRID 4326 (X = longitude, Y = latitude); null when not set.</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(PointJsonConverter))]
+    public Point? Location { get; set; }
     public ICollection<CourseLayout> Layouts { get; set; } = new List<CourseLayout>();
 }

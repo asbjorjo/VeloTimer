@@ -208,8 +208,8 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        # Matches the UpCloud managed PostgreSQL version (velotime-infra terraform/database).
-        image: postgres:18-alpine
+        # Matches the UpCloud managed PostgreSQL version (velotime-infra terraform/database), with PostGIS for Facilities.
+        image: postgis/postgis:18-3.7-alpine
         env:
           POSTGRES_PASSWORD: outbox-tests
         ports:
