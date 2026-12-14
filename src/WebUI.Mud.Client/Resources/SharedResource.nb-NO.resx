@@ -2438,4 +2438,22 @@
   <data name="FacilityLapLength" xml:space="preserve"><value>{0} runde</value></data>
   <data name="FacilityNotOnMap" xml:space="preserve"><value>Ikke på kartet ennå.</value></data>
   <data name="FacilityShowOnMap" xml:space="preserve"><value>Vis på kartet</value></data>
+  <data name="ExportAutoExport" xml:space="preserve">
+    <value>Send nye økter automatisk</value>
+  </data>
+  <data name="ExportAutoExportHelp" xml:space="preserve">
+    <value>Hver nye økt sendes omtrent ti minutter etter at den er avsluttet (en time etter siste passering). Økter fra før du slår dette på, sendes ikke.</value>
+  </data>
+  <data name="ExportAutoExportFailed" xml:space="preserve">
+    <value>Kunne ikke endre automatisk sending. Prøv igjen.</value>
+  </data>
+  <data name="ExportSentAutomatically" xml:space="preserve">
+    <value>Sendt automatisk</value>
+  </data>
+  <data name="ExportOutOfDate" xml:space="preserve">
+    <value>Utdatert på Strava</value>
+  </data>
+  <data name="ExportOutOfDateHint" xml:space="preserve">
+    <value>Økten er endret etter at den ble sendt. Strava kan ikke erstatte dataene i en aktivitet, så bare tittel og beskrivelse er oppdatert. Slett aktiviteten på Strava og send økten på nytt for å erstatte den.</value>
+  </data>
 </root>

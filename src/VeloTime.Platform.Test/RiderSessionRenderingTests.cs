@@ -124,6 +124,15 @@ public sealed class RiderSessionRenderingTests
         var deleted = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected, job: ExportJobStatus.Deleted));
         Assert.Contains("data-testid=\"export-send\"", deleted);
         Assert.DoesNotContain("export-send-again", deleted);
+
+        // Auto-export: the session says it went automatically, and that a recompute left Strava behind.
+        var automatic = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected,
+            job: ExportJobStatus.Done, automatic: true));
+        Assert.Contains("Sent automatically", automatic);
+        Assert.Contains("Out of date on Strava", automatic);
+        Assert.Contains("Delete the activity on Strava and send the session again", automatic);
+        Assert.DoesNotContain("Sent automatically", sent);
+        Assert.DoesNotContain("Out of date on Strava", sent);
     }
 
     [Fact]
@@ -135,7 +144,7 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain("On Strava", html);
     }
 
-    private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null)
+    private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -184,7 +193,7 @@ public sealed class RiderSessionRenderingTests
                 ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, status, Start, "42")]
                 : (IReadOnlyList<ExportConnectionDTO>)[],
             nameof(IExportService.GetSessionExportsAsync) => job is { } done
-                ? (IReadOnlyList<ExportJobDTO>)[new(Guid.NewGuid(), SessionId, ExportProviders.Strava, done, "https://www.strava.com/activities/77", null, Start, Start)]
+                ? (IReadOnlyList<ExportJobDTO>)[new(Guid.NewGuid(), SessionId, ExportProviders.Strava, done, "https://www.strava.com/activities/77", null, Start, Start, automatic, automatic)]
                 : (IReadOnlyList<ExportJobDTO>)[],
             _ => throw new NotSupportedException(method.Name)
         }));

@@ -52,7 +52,7 @@
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
                 @if (_rider is null)
                 {
-                    <SessionExport @key="session.Id" SessionId="session.Id" Name="@ExportName(session)" Description="@ExportDescription(session)" />
+                    <SessionExport @key="session.Id" SessionId="session.Id" Name="@ExportName(session)" Description="@ExportDescription(session)" Text="@ExportText.From(Display)" />
                 }
             </Actions>
         </PageHeader>

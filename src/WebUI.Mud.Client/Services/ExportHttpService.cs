@@ -28,6 +28,14 @@ public sealed class ExportHttpService(HttpClient httpClient) : IExportService
         await EnsureAsync(response, cancellationToken);
     }
 
+    public async Task<ExportConnectionDTO> SetAutoExportAsync(string provider, UpdateAutoExportRequest request, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync(ExportRoutes.AutoExport(provider), request, cancellationToken);
+        await EnsureAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<ExportConnectionDTO>(cancellationToken)
+            ?? throw new HttpRequestException("The auto-export response was empty.");
+    }
+
     public async Task<ExportJobDTO> SendSessionAsync(Guid sessionId, SendSessionRequest request, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsJsonAsync(ExportRoutes.SessionExports(sessionId), request, cancellationToken);

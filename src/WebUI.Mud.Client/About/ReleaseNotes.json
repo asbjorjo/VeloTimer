@@ -32,6 +32,11 @@
           "audience": "riders",
           "en": "Not connected to Strava yet? Sessions now offer Connect Strava to send, and bring you straight back to the session.",
           "nb": "Ikke koblet til Strava ennå? Øktene har nå Koble til Strava for å sende, og tar deg rett tilbake til økten."
+        },
+        {
+          "audience": "riders",
+          "en": "Send sessions to Strava automatically: turn on Send new sessions automatically under Account › Security, and each new session goes to Strava about an hour after your last lap. If a session changes later, its title and description on Strava are updated too. If Strava needs reconnecting, you get a notice.",
+          "nb": "Send økter til Strava automatisk: slå på Send nye økter automatisk under Konto › Sikkerhet, så sendes hver nye økt til Strava omtrent en time etter siste runde. Endres en økt senere, oppdateres også tittel og beskrivelse på Strava. Må Strava kobles til på nytt, får du et varsel."
         }
       ]
     },

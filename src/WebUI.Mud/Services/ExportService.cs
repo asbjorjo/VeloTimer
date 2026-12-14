@@ -23,6 +23,9 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
     public Task DisconnectAsync(string provider, CancellationToken cancellationToken = default) =>
         Call(async () => { await export.DeleteOwnExportConnectionAsync(provider, cancellationToken); return true; });
 
+    public Task<ExportConnectionDTO> SetAutoExportAsync(string provider, UpdateAutoExportRequest request, CancellationToken cancellationToken = default) =>
+        Call(() => export.SetOwnExportAutoExportAsync(provider, request, cancellationToken));
+
     /// <summary>Finishes a connection from the provider's redirect.</summary>
     public Task<ExportConnectionCompletedDTO> CompleteAsync(string provider, CompleteExportConnectionRequest request, CancellationToken cancellationToken = default) =>
         Call(() => export.CompleteOwnExportConnectionAsync(provider, request, cancellationToken));
@@ -41,7 +44,8 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);
         var description = request.Description is null ? null : Clip(request.Description, ExportLimits.MaximumDescriptionLength);
         return await Call(() => export.QueueOwnSessionExportAsync(sessionId,
-            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ContentHash(samples), activity.HasPositions, request.Again), cancellationToken));
+            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ContentHash(samples), activity.HasPositions, request.Again,
+                ExportTextOptions.IsValid(request.Text) ? request.Text : null), cancellationToken));
     }
 
     public Task<IReadOnlyList<ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
