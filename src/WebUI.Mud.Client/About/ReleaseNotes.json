@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-14",
+      "title": {
+        "en": "Put your track on the map",
+        "nb": "Plasser banen på kartet"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Place a track layout on a map from its edit page: build an oval from its size and direction, click the line point by point, or import a GPX or GeoJSON recording. Facilities also get a map pin under Location.",
+          "nb": "Plasser et baneoppsett på kartet fra redigeringssiden: lag en oval ut fra størrelse og retning, klikk linjen punkt for punkt, eller importer et GPX- eller GeoJSON-opptak. Anlegg får også en kartnål under Plassering."
+        }
+      ]
+    },
+    {
       "date": "2026-12-13",
       "title": {
         "en": "Send sessions to Strava",

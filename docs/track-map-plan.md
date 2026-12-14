@@ -4,7 +4,8 @@ Owner request (2026-12-13): a facility's track layouts can carry a geographic ou
 show on a map, and session exports (FIT/TCX downloads and Strava upload, [session-export-plan.md](session-export-plan.md))
 use the same coordinates to give the activity a GPS track along the layout.
 
-Status: plan approved 2026-12-13 (see Decisions); phase 1 (model and API) implemented, contract in
+Status: plan approved 2026-12-13 (see Decisions); phase 1 (model and API) and phase 2 (admin map editor: oval, drawing, GPX/GeoJSON
+import, facility pin) implemented, contract in
 [api/facility-layout-outline-contract.md](../api/facility-layout-outline-contract.md). Nothing here changes statistics: the outline is
 presentation and export data, and the layout's segment lengths stay the only source of distances.
 
