@@ -23,6 +23,23 @@ public class LayoutGeometryTests
     ];
 
     [Fact]
+    public void Centre_AcrossTheAntimeridian_StaysAtTheTrack()
+    {
+        IReadOnlyList<double[]> outline = [[179.9995, -17.0], [-179.9995, -17.0], [-179.9995, -16.999], [179.9995, -16.999]];
+        var (longitude, latitude) = LayoutGeometry.Centre(outline);
+        Assert.True(Math.Abs(longitude) > 179.99, $"Centre longitude {longitude} should be near ±180.");
+        Assert.Equal(-16.9995, latitude, 6);
+    }
+
+    [Fact]
+    public void PointAt_AcrossTheAntimeridian_InterpolatesTheShortWay()
+    {
+        IReadOnlyList<double[]> outline = [[179.9995, -17.0], [-179.9995, -17.0]];
+        var (longitude, _) = LayoutGeometry.PointAt(outline, closed: false, 0.25);
+        Assert.Equal(179.99975, longitude, 6);
+    }
+
+    [Fact]
     public void Length_OfACircle_IsItsCircumference()
     {
         Assert.Equal(250, LayoutGeometry.Length(Circle(250, 256), closed: true), 0);

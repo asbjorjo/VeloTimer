@@ -121,7 +121,7 @@ public static class LayoutGeometry
             if (travelled + edge >= target && edge > 0)
             {
                 var t = (target - travelled) / edge;
-                return (from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t);
+                return (NormalizeLongitude(from[0] + LongitudeDelta(from[0], to[0]) * t), from[1] + (to[1] - from[1]) * t);
             }
             travelled += edge;
         }
@@ -129,9 +129,23 @@ public static class LayoutGeometry
         return (last[0], last[1]);
     }
 
-    /// <summary>The mean of the outline's vertices, for a facility pin.</summary>
-    public static (double Longitude, double Latitude) Centre(IReadOnlyList<double[]> outline) =>
-        (outline.Average(point => point[0]), outline.Average(point => point[1]));
+    /// <summary>
+    /// The mean of the outline's vertices, for a facility pin. Longitudes are unwrapped around the first vertex, so an
+    /// outline across ±180° gets its centre there and not near 0°.
+    /// </summary>
+    public static (double Longitude, double Latitude) Centre(IReadOnlyList<double[]> outline)
+    {
+        var origin = outline[0][0];
+        return (NormalizeLongitude(origin + outline.Average(point => LongitudeDelta(origin, point[0]))),
+            outline.Average(point => point[1]));
+    }
+
+    /// <summary>The shortest signed longitude step from <paramref name="from"/> to <paramref name="to"/>, in [-180, 180).</summary>
+    private static double LongitudeDelta(double from, double to) => Modulo(to - from + 180, 360) - 180;
+
+    /// <summary>A longitude in [-180, 180]; keeps an exact 180 as given.</summary>
+    private static double NormalizeLongitude(double longitude) =>
+        longitude is >= -180 and <= 180 ? longitude : Modulo(longitude + 180, 360) - 180;
 
     /// <summary>Great-circle distance in metres between two <c>[longitude, latitude]</c> points (haversine).</summary>
     public static double Distance(double[] from, double[] to)
