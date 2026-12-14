@@ -109,6 +109,9 @@ export async function create(container, dotnet, options) {
     });
 
     const drawMarkers = () => {
+        // A focused place keeps its focus through the redraw (keyboard users pick pins with Enter).
+        const focused = document.activeElement && container.contains(document.activeElement)
+            ? document.activeElement.dataset.place : undefined;
         for (const marker of markers) marker.remove();
         markers = [];
         const add = (node, lngLat, settings = {}) => {
@@ -153,12 +156,14 @@ export async function create(container, dotnet, options) {
             node.type = 'button';
             node.className = 'vt-map-pin vt-map-place';
             node.setAttribute('aria-label', place.label);
+            node.dataset.place = place.id;
             node.appendChild(element('vt-map-pin-head'));
             node.appendChild(element('vt-map-place-label', place.label));
             node.addEventListener('click', () => {
                 if (!disposed) dotnet.invokeMethodAsync('PlaceClicked', place.id);
             });
             add(node, [place.longitude, place.latitude], { anchor: 'bottom' });
+            if (focused === place.id) node.focus();
         }
         if (overlay.pin) {
             // MapLibre positions a marker with its own transform, so the rotated pin head is a child.

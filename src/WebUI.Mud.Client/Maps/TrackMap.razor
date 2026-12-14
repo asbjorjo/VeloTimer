@@ -41,6 +41,11 @@
     [Parameter] public EventCallback<(string Id, double[] Point)> OnHandleMoved { get; set; }
     [Parameter] public EventCallback<double[]> OnPinMoved { get; set; }
     [Parameter] public EventCallback<string> OnPlaceClicked { get; set; }
+    /// <summary>
+    /// Where the automatic basemap is chosen for, when not the overlay's first point: a regional basemap only when it
+    /// covers all of them, else a worldwide one. A basemap someone picked stays.
+    /// </summary>
+    [Parameter] public IReadOnlyList<double[]>? BasemapFocus { get; set; }
 
     public const string ModulePath = "./trackmap.js";
 
@@ -55,6 +60,8 @@
     private int _fitted = -1;
     // Renders that land while the map is being created must not create a second map in the same container.
     private bool _creating, _disposed;
+    // A ShowAsync that came before the map existed; applied after its first overlay.
+    private IReadOnlyList<double[]>? _pendingShow;
 
     protected override async Task OnInitializedAsync()
     {
@@ -71,7 +78,9 @@
         if (!_basemapChosen) _basemap = PickBasemap();
     }
 
-    private MapBasemap PickBasemap() => Focus() is { } point ? MapBasemaps.PickFor(_basemaps, point[0], point[1]) : _basemaps[0];
+    private MapBasemap PickBasemap() =>
+        BasemapFocus is { Count: > 0 } focus ? MapBasemaps.PickFor(_basemaps, focus.ToList())
+        : Focus() is { } point ? MapBasemaps.PickFor(_basemaps, point[0], point[1]) : _basemaps[0];
 
     private string BasemapName(string? id) => _basemaps.FirstOrDefault(basemap => basemap.Id == id)?.Name ?? "";
 
@@ -112,6 +121,7 @@
                 _sent = Overlay; _fitted = FitVersion;
                 await _map.InvokeVoidAsync("setOverlay", Overlay, fit);
             }
+            if (_pendingShow is { } pending) { _pendingShow = null; await _map.InvokeVoidAsync("show", pending); }
         }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
     }
@@ -119,7 +129,8 @@
     /// <summary>Zooms the map to these <c>[longitude, latitude]</c> points (one point: street zoom).</summary>
     public async Task ShowAsync(IReadOnlyList<double[]> points)
     {
-        if (_map is null || points.Count == 0) return;
+        if (points.Count == 0) return;
+        if (_map is null) { _pendingShow = points; return; }
         try { await _map.InvokeVoidAsync("show", points); }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
     }

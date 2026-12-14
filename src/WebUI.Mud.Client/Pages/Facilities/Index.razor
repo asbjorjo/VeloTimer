@@ -28,7 +28,7 @@
             @if (_facilities.Any(facility => facility.Position is not null))
             {
                 <TrackMap @ref="_map" Overlay="_overlay" FitVersion="_fit" Height="460px" Zoom="5"
-                          Label="@L["FacilitiesMapLabel"]" OnPlaceClicked="PlaceClicked" Class="vt-facility-map-canvas" />
+                           Label="@L["FacilitiesMapLabel"]" OnPlaceClicked="PlaceClicked" BasemapFocus="BasemapFocus()" Class="vt-facility-map-canvas" />
             }
             <ul class="vt-facility-cards" aria-label="@L["Facilities"]">
                 @foreach (var facility in _facilities)
@@ -84,7 +84,8 @@
             _overlay = Overlay();
             _fit++;
         }
-        catch (Exception exception) when (!_lifetime.IsCancellationRequested && exception is not OperationCanceledException)
+        // Only leaving the page cancels quietly; an HTTP timeout (TaskCanceledException) is a load failure.
+        catch (Exception exception) when (!_lifetime.IsCancellationRequested)
         {
             Logger.LogWarning(exception, "The facility map could not be loaded.");
             _error = true;
@@ -108,6 +109,11 @@
                 .ToList()
         };
     }
+
+    /// <summary>The chosen facility, else every pin: the automatic background must cover them.</summary>
+    private IReadOnlyList<double[]> BasemapFocus() =>
+        _facilities?.FirstOrDefault(facility => facility.Id == _selected)?.Position is { } chosen ? [chosen]
+        : _facilities?.Select(facility => facility.Position).OfType<double[]>().ToList() ?? [];
 
     private Task PlaceClicked(string id) => Guid.TryParse(id, out var facility) ? SelectAsync(facility) : Task.CompletedTask;
 
