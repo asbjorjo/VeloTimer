@@ -138,7 +138,7 @@ builder.Services
         client.BaseAddress = new System.Uri("https+http://keycloak/realms/");
     })
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 
 // User directory reads (owner names, grant by email) use the frontend's own service account, so administrators need
 // no Keycloak roles: the BFF checks AccessPolicies before every lookup (api/access-contract.md "User directory").
@@ -152,25 +152,25 @@ builder.Services
 builder.Services
     .AddFacilitiesClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 builder.Services.AddFacilityVisibility();
 builder.Services
     .AddStatisticsClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 builder.Services
     .AddTimingClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 builder.Services
     .AddProfilesClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 
 builder.Services
     .AddExportClient()
     .AddDefaultAccessTokenResiliency()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 // Strava's webhook is anonymous: forwarded to the Export API without a token (it can only remove data there).
 // The URL carries the webhook key: no request logging for this client (traces redact it, see SecretPaths).
 builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Endpoints.ExportEndpoints.WebhookClient,
@@ -208,7 +208,7 @@ builder.Services
         client.Timeout = Timeout.InfiniteTimeSpan;
     })
     .RemoveAllResilienceHandlers()
-    .AddUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler();
 #pragma warning restore EXTEXP0001
 builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
