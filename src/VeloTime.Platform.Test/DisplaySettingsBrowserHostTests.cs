@@ -35,6 +35,32 @@ namespace VeloTime.Platform.Test;
 public sealed class DisplaySettingsBrowserHostTests
 {
     private static readonly DateTimeOffset HarnessSkatingFrom = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
+    private static readonly Guid HarnessLayoutId = Guid.Parse("1a700000-0000-4000-8000-000000000001");
+    /// <summary>A 250 m velodrome placed with the oval generator (docs/track-map-plan.md).</summary>
+    // Lazy: FacilityId is declared further down, so a field initializer here would read it before it is set.
+    private static readonly Lazy<VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO> HarnessLayoutValue = new(CreateHarnessLayout);
+    private static VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO HarnessLayout => HarnessLayoutValue.Value;
+
+    private static VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO CreateHarnessLayout()
+    {
+        VeloTime.Module.Facilities.Interface.Data.CoursePointDTO finish = new() { Id = Guid.Parse("1a700000-0000-4000-8000-0000000000a1"), Name = "Finish", TimingPointId = Guid.NewGuid() },
+            pursuit = new() { Id = Guid.Parse("1a700000-0000-4000-8000-0000000000a2"), Name = "Pursuit B" },
+            sprint = new() { Id = Guid.Parse("1a700000-0000-4000-8000-0000000000a3"), Name = "200 m", TimingPointId = Guid.NewGuid() };
+        var oval = VeloTime.Module.Facilities.Interface.Course.LayoutOutlineBuilder.Oval(10.7600, 59.9178, 35, 25, 250, 18);
+        return new()
+        {
+            Id = HarnessLayoutId, FacilityId = FacilityId,
+            Segments =
+            [
+                new() { Id = Guid.NewGuid(), Order = 1, Length = 125, Start = finish, End = pursuit },
+                new() { Id = Guid.NewGuid(), Order = 2, Length = 75, Start = pursuit, End = sprint },
+                new() { Id = Guid.NewGuid(), Order = 3, Length = 50, Start = sprint, End = finish }
+            ],
+            Outline = oval,
+            OutlineSource = new(VeloTime.Module.Facilities.Interface.Data.CourseLayoutOutlineSourceDTO.OvalKind, new(10.7600, 59.9178, 35, 25, 18))
+        };
+    }
+
     private static readonly VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO[] HarnessSports =
     [
         new() { Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling, ValidFromUtc = null, ValidToUtc = HarnessSkatingFrom },
@@ -212,12 +238,12 @@ public sealed class DisplaySettingsBrowserHostTests
         }
 
         // Admin reference pages: installations in each reachability state and a recompute backlog with one running job.
-        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, _) => method.Name switch
+        builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<IInfrastructureAdministrationService>((method, args) => method.Name switch
         {
             nameof(IInfrastructureAdministrationService.GetFacilitiesAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilityDTO>)
             [
                 new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = FacilityId, Name = "Harness Arena", LiveTiming = !LiveTimingOff,
-                    OpeningDate = new DateOnly(2025, 9, 1), Layouts = [Guid.NewGuid(), Guid.NewGuid()] },
+                    OpeningDate = new DateOnly(2025, 9, 1), Layouts = [HarnessLayoutId], Latitude = 59.9178, Longitude = 10.7600 },
                 new VeloTime.Module.Facilities.Interface.Data.FacilityDTO { Id = SecondFacilityId, Name = "Harness Ice Hall",
                     OpeningDate = new DateOnly(2027, 1, 15), CurrentSport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating }
             ],
@@ -255,7 +281,28 @@ public sealed class DisplaySettingsBrowserHostTests
                 new EnrollmentCodeDTO { AgentId = "p3-new-venue", Code = "VT-K7Q2M-XB4TD-9RZ3W-HN6PA", ExpiresAtUtc = DateTime.UtcNow.AddHours(48) },
             nameof(IInfrastructureAdministrationService.RevokeAgentAsync) => new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Revoked", TimingSystem = new() { Name = "MyLaps_P3" } },
             nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
-            nameof(IInfrastructureAdministrationService.GetLayoutsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO>)[],
+            nameof(IInfrastructureAdministrationService.GetLayoutsAsync) => (Guid)args![0]! == FacilityId
+                ? (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO>)[HarnessLayout]
+                : (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO>)[],
+            // Track map (docs/track-map-plan.md): saving echoes the request.
+            nameof(IInfrastructureAdministrationService.GetLayoutHistoryAsync) => new VeloTime.Module.Facilities.Interface.Data.CourseLayoutHistoryDTO
+            {
+                LayoutId = HarnessLayoutId, Assignments = [new() { ValidFromUtc = null, ValidToUtc = null }],
+                Revisions = [new() { RevisionId = Guid.NewGuid(), ValidFromUtc = null, ValidToUtc = null, Segments = HarnessLayout.Segments.Select(segment =>
+                    new VeloTime.Module.Facilities.Interface.Data.CourseSegmentHistoryDTO { Order = segment.Order, StartPointId = segment.Start.Id, EndPointId = segment.End.Id, Length = segment.Length }).ToArray() }]
+            },
+            nameof(IInfrastructureAdministrationService.SetLayoutOutlineAsync) => new VeloTime.Module.Facilities.Interface.Data.CourseLayoutDTO
+            {
+                Id = HarnessLayoutId, FacilityId = FacilityId, Segments = HarnessLayout.Segments,
+                Outline = ((VeloTime.Module.Facilities.Interface.Data.SetCourseLayoutOutlineRequest)args![2]!).Outline,
+                OutlineSource = ((VeloTime.Module.Facilities.Interface.Data.SetCourseLayoutOutlineRequest)args[2]!).Source
+            },
+            nameof(IInfrastructureAdministrationService.SetFacilityLocationAsync) => new VeloTime.Module.Facilities.Interface.Data.FacilityDTO
+            {
+                Id = FacilityId, Name = "Harness Arena", Layouts = [HarnessLayoutId],
+                Latitude = ((VeloTime.Module.Facilities.Interface.Data.SetFacilityLocationRequest)args![1]!).Latitude,
+                Longitude = ((VeloTime.Module.Facilities.Interface.Data.SetFacilityLocationRequest)args[1]!).Longitude
+            },
             // Facility sport (docs/multi-sport-plan.md): track cycling until a skating season set from the first of next month.
             nameof(IInfrastructureAdministrationService.GetFacilitySportsAsync) => (IReadOnlyList<VeloTime.Module.Facilities.Interface.Data.FacilitySportAssignmentDTO>)HarnessSports,
             nameof(IInfrastructureAdministrationService.SetFacilitySportAsync) => new VeloTime.Module.Facilities.Interface.Data.SetFacilitySportResponse(Guid.NewGuid(), HarnessSports),
