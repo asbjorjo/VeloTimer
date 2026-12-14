@@ -1,5 +1,6 @@
 @using VeloTime.Module.Export.Interface
 @inject IExportService Export
+@inject IDialogService Dialogs
 @implements IDisposable
 
 @* "Send to Strava" on the rider's own session (docs/session-export-plan.md). Shown only while Strava is connected or
@@ -18,6 +19,11 @@
 {
     <MudButton OnClick="SendAsync" StartIcon="@Icons.Material.Filled.CloudUpload" Variant="Variant.Text" Disabled="_busy"
                data-testid="export-send">@L["ExportSendStrava"]</MudButton>
+}
+@if (CanSendAgain)
+{
+    <MudButton OnClick="SendAgainAsync" StartIcon="@Icons.Material.Filled.Replay" Variant="Variant.Text" Disabled="_busy"
+               title="@L["ExportSendAgainHint"]" data-testid="export-send-again">@L["ExportSendAgain"]</MudButton>
 }
 @if (_failed is not null)
 {
@@ -42,7 +48,11 @@
     private Guid _loaded;
 
     /// <summary>A failed or deleted export can be sent again.</summary>
-    private bool CanSend => _connected && _job?.Status is null or ExportJobStatus.Failed or ExportJobStatus.Deleted;
+    private bool CanSend => _connected && _job?.Status is null or ExportJobStatus.Failed or ExportJobStatus.Deleted or ExportJobStatus.Replaced;
+
+    /// <summary>A sent session can be sent again once the rider has deleted the activity on Strava: Strava only says
+    /// so through its webhook, which can be missing or late.</summary>
+    private bool CanSendAgain => _connected && _job?.Status is ExportJobStatus.Done or ExportJobStatus.Duplicate;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -60,12 +70,21 @@
         catch (HttpRequestException) { _connected = false; } // The rest of the page works without it.
     }
 
-    private async Task SendAsync()
+    private async Task SendAgainAsync()
+    {
+        if (await Dialogs.ShowMessageBoxAsync(L["ExportSendAgainQuestion"], L["ExportSendAgainConfirm"],
+                yesText: L["ExportSendAgain"], cancelText: L["Cancel"]) != true) return;
+        await QueueAsync(again: true);
+    }
+
+    private Task SendAsync() => QueueAsync(again: false);
+
+    private async Task QueueAsync(bool again)
     {
         _busy = true; _failed = null;
         try
         {
-            _job = await Export.SendSessionAsync(SessionId, new SendSessionRequest(ExportProviders.Strava, Name, Description), _lifetime.Token);
+            _job = await Export.SendSessionAsync(SessionId, new SendSessionRequest(ExportProviders.Strava, Name, Description, again), _lifetime.Token);
             _ = PollAsync();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -109,6 +128,7 @@
         ExportJobStatus.Done => "ExportJobDone",
         ExportJobStatus.Duplicate => "ExportJobDuplicate",
         ExportJobStatus.Deleted => "ExportJobDeleted",
+        ExportJobStatus.Replaced => "ExportJobReplaced",
         _ => "ExportJobFailed",
     };
 

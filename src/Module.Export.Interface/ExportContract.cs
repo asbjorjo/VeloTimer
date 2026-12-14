@@ -38,6 +38,9 @@ public enum ExportJobStatus
     [JsonStringEnumMemberName("failed")] Failed,
     /// <summary>The rider deleted the activity on the service; the rider may send again.</summary>
     [JsonStringEnumMemberName("deleted")] Deleted,
+    /// <summary>The rider sent the session again (<see cref="QueueSessionExportRequest.Again"/>); a newer export
+    /// takes over. Kept for history only.</summary>
+    [JsonStringEnumMemberName("replaced")] Replaced,
 }
 
 /// <summary>A rider's connection to one service.</summary>
@@ -69,7 +72,12 @@ public sealed record ExportConnectionCompletedDTO(ExportConnectionDTO Connection
 /// <param name="Name">Activity title, at most 255 characters.</param>
 /// <param name="Description">Activity description, at most 2000 characters.</param>
 /// <param name="ContentHash">A hash of the session data the file was built from (for re-export after a recompute).</param>
-public sealed record QueueSessionExportRequest(string Provider, string Format, byte[] File, string Name, string? Description, string ContentHash);
+/// <param name="Again">Send again although an earlier export is done: the rider deleted the activity on the service
+/// and its delete event never reached VeloTime. The earlier export becomes <see cref="ExportJobStatus.Replaced"/>; one
+/// still queued or processing is never replaced. When the activity is still there the service usually reports a
+/// duplicate.</param>
+public sealed record QueueSessionExportRequest(string Provider, string Format, byte[] File, string Name, string? Description, string ContentHash,
+    bool Again = false);
 
 /// <summary>One export of a session to a service.</summary>
 public sealed record ExportJobDTO(

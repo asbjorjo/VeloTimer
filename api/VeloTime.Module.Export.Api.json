@@ -555,7 +555,8 @@
           "done",
           "duplicate",
           "failed",
-          "deleted"
+          "deleted",
+          "replaced"
         ],
         "type": "string"
       },
@@ -632,6 +633,10 @@
           },
           "contentHash": {
             "type": "string"
+          },
+          "again": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

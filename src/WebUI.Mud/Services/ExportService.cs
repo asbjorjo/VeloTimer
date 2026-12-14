@@ -43,7 +43,7 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);
         var description = request.Description is null ? null : Clip(request.Description, ExportLimits.MaximumDescriptionLength);
         return await Call(() => export.QueueOwnSessionExportAsync(sessionId,
-            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ContentHash(samples)), cancellationToken));
+            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ContentHash(samples), request.Again), cancellationToken));
     }
 
     public Task<IReadOnlyList<ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
