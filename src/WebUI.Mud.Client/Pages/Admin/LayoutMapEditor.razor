@@ -285,7 +285,7 @@
 
     private void VertexMoved((int Index, double[] Point) moved)
     {
-        if (moved.Index < 0 || moved.Index >= _outline.Count) return;
+        if (_busy || moved.Index < 0 || moved.Index >= _outline.Count) return;
         _outline[moved.Index] = moved.Point;
         _imported = null;
         Changed();
@@ -293,7 +293,7 @@
 
     private void HandleMoved((string Id, double[] Point) moved)
     {
-        if (_centre is not { } centre) return;
+        if (_busy || _centre is not { } centre) return;
         if (moved.Id == "centre") _centre = moved.Point;
         else if (moved.Id == "turn") _heading = Math.Round(LayoutOutlineBuilder.Bearing(centre, moved.Point), 1);
         else return;

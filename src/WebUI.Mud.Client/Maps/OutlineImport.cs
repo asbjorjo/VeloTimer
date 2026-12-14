@@ -28,7 +28,9 @@ public static class OutlineImport
             { error = "OutlineImportBadCoordinates"; return null; }
             return points;
         }
-        catch (Exception exception) when (exception is XmlException or JsonException or FormatException or InvalidOperationException)
+        // Missing GeoJSON members (KeyNotFoundException) and short coordinate arrays (IndexOutOfRangeException) are unreadable too.
+        catch (Exception exception) when (exception is XmlException or JsonException or FormatException or InvalidOperationException
+            or KeyNotFoundException or IndexOutOfRangeException)
         {
             error = "OutlineImportUnreadable";
             return null;

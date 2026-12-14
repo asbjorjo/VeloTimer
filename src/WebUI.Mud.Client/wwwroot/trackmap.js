@@ -123,8 +123,7 @@ export async function create(container, dotnet, options) {
                 { rotation: arrow.bearing - 90, rotationAlignment: 'map' });
         }
         if (overlay.lapLine) {
-            const bearing = (overlay.arrows && overlay.arrows[0]) ? overlay.arrows[0].bearing : 0;
-            add(element('vt-map-lapline'), overlay.lapLine, { rotation: bearing, rotationAlignment: 'map' });
+            add(element('vt-map-lapline'), overlay.lapLine, { rotation: overlay.lapLineBearing || 0, rotationAlignment: 'map' });
         }
         for (const point of overlay.points || []) {
             const node = element(point.timed ? 'vt-map-point timed' : 'vt-map-point');

@@ -238,7 +238,8 @@
         var start = _points.FirstOrDefault(point => point.Id == segment.StartId);
         var end = _points.FirstOrDefault(point => point.Id == segment.EndId);
         return new VeloTime.WebUI.Mud.Client.Maps.TrackMapSegment(PointLabel(start), PointLabel(end),
-            segment.Distance.IsValid ? Math.Max(segment.Distance.Metres, 0) : 0, start?.TimingPointId is not null, end?.TimingPointId is not null);
+            segment.Distance.IsValid ? Math.Max(segment.Distance.Metres, 0) : 0, start?.TimingPointId is not null, end?.TimingPointId is not null,
+            segment.StartId, segment.EndId);
     }).ToList();
     private bool MapClosed => _segments.Count > 0 && _segments[^1].EndId is { } last && last == _segments[0].StartId;
     private CourseLayoutDTO? _selectedLayout;

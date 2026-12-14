@@ -56,6 +56,8 @@ public sealed class TrackMapTests
     [InlineData("""{"type":"Point","coordinates":[1,2]}""", "OutlineImportNoTrack")]
     [InlineData("""{"type":"LineString","coordinates":[[1,2],[200,2]]}""", "OutlineImportBadCoordinates")]
     [InlineData("""<!DOCTYPE gpx [<!ENTITY x "y">]><gpx/>""", "OutlineImportUnreadable")]
+    [InlineData("""{"type":"LineString"}""", "OutlineImportUnreadable")]
+    [InlineData("""{"type":"LineString","coordinates":[[10.75],[10.751,59.91]]}""", "OutlineImportUnreadable")]
     public void Import_RejectsWhatIsNotATrack(string text, string expected)
     {
         Assert.Null(OutlineImport.Parse(text, out var error));
@@ -103,6 +105,40 @@ public sealed class TrackMapTests
             var point = overlay.Points.Single(candidate => candidate.Label == segments[i].EndLabel);
             Assert.True(LayoutGeometry.Distance(overlay.Lines[i].Coordinates[^1], [point.Longitude, point.Latitude]) < 0.2,
                 $"{point.Label} should sit where segment {i + 1} ends.");
+        }
+    }
+
+    [Fact]
+    public void Overlay_KeepsCoursePointsThatShareAName()
+    {
+        var oval = LayoutOutlineBuilder.Oval(10.75, 59.91, 0, 25, 250, 0);
+        Guid finish = Guid.NewGuid(), first = Guid.NewGuid(), second = Guid.NewGuid();
+        TrackMapSegment[] segments =
+        [
+            new("Finish", "Split", 100, true, false, finish, first),
+            new("Split", "Split", 50, false, true, first, second),
+            new("Split", "Finish", 100, true, true, second, finish)
+        ];
+
+        var overlay = TrackMapOverlays.ForLayout(oval, segments, closed: true);
+
+        Assert.Equal(["Finish", "Split", "Split"], overlay.Points.Select(point => point.Label));
+        Assert.True(overlay.Points[2].Timed);
+    }
+
+    [Fact]
+    public void Overlay_TurnsTheLapLineAcrossTheTrackWhereItStarts()
+    {
+        // Heading 0: the home straight runs north on the east side, so riders cross the lap line heading north.
+        var straight = LayoutOutlineBuilder.Oval(10.75, 59.91, 0, 25, 250, 0);
+        // A few metres before the home straight (46.5 m long) ends the track still runs north; the first segment's middle is in the bend.
+        var beforeBend = LayoutOutlineBuilder.Oval(10.75, 59.91, 0, 25, 250, 20);
+
+        foreach (var oval in new[] { straight, beforeBend })
+        {
+            var overlay = TrackMapOverlays.ForLayout(oval, [new("A", "B", 100, false, false), new("B", "A", 150, false, false)], closed: true);
+            var bearing = overlay.LapLineBearing;
+            Assert.True(Math.Min(bearing, 360 - bearing) < 2, $"Lap line bearing {bearing} should be about north.");
         }
     }
 

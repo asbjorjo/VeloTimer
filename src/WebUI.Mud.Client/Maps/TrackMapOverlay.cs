@@ -13,6 +13,8 @@ public sealed record TrackMapOverlay
     public IReadOnlyList<TrackMapPoint> Points { get; init; } = [];
     /// <summary>The lap line, drawn as a bar across the outline's first vertex.</summary>
     public double[]? LapLine { get; init; }
+    /// <summary>Riding direction at the lap line (compass degrees); the bar is drawn across it.</summary>
+    public double LapLineBearing { get; init; }
     public IReadOnlyList<TrackMapArrow> Arrows { get; init; } = [];
     /// <summary>Draggable outline vertices (drawing and imported outlines).</summary>
     public IReadOnlyList<double[]> Vertices { get; init; } = [];
@@ -28,8 +30,12 @@ public sealed record TrackMapPoint(double Longitude, double Latitude, string Lab
 public sealed record TrackMapArrow(double Longitude, double Latitude, double Bearing);
 public sealed record TrackMapHandle(string Id, double Longitude, double Latitude, string Label);
 
-/// <summary>A layout segment as the map needs it.</summary>
-public sealed record TrackMapSegment(string StartLabel, string EndLabel, double Length, bool StartTimed, bool EndTimed);
+/// <summary>
+/// A layout segment as the map needs it. Course points are told apart by <see cref="StartId"/>/<see cref="EndId"/> (names
+/// may repeat); without ids, by label.
+/// </summary>
+public sealed record TrackMapSegment(string StartLabel, string EndLabel, double Length, bool StartTimed, bool EndTimed,
+    Guid? StartId = null, Guid? EndId = null);
 
 public static class TrackMapOverlays
 {
@@ -42,8 +48,9 @@ public static class TrackMapOverlays
         if (outline.Count < 2) return TrackMapOverlay.Empty;
         var drawn = LayoutOutlineBuilder.PlanarLength(outline, closed);
         var lap = segments.Sum(segment => Math.Max(segment.Length, 0));
+        var lapBearing = LapBearing(outline, closed);
         if (segments.Count == 0 || lap <= 0)
-            return new() { Lines = [new(Closed(outline, closed), ChartColors.Palette[0])], LapLine = outline[0] };
+            return new() { Lines = [new(Closed(outline, closed), ChartColors.Palette[0])], LapLine = outline[0], LapLineBearing = lapBearing };
         var scale = drawn / lap;
         var lines = new List<TrackMapLine>();
         var points = new List<TrackMapPoint>();
@@ -62,19 +69,27 @@ public static class TrackMapOverlays
                 var middle = LayoutGeometry.PointAt(outline, closed, drawn > 0 ? (along + length / 2) / drawn : 0);
                 arrows.Add(new(middle.Longitude, middle.Latitude, LayoutOutlineBuilder.Bearing(start, end)));
             }
-            AddPoint(points, labelled, outline, closed, drawn, along, segment.StartLabel, segment.StartTimed);
+            AddPoint(points, labelled, outline, closed, drawn, along, segment.StartId?.ToString() ?? segment.StartLabel, segment.StartLabel, segment.StartTimed);
             along += length;
-            AddPoint(points, labelled, outline, closed, drawn, along, segment.EndLabel, segment.EndTimed);
+            AddPoint(points, labelled, outline, closed, drawn, along, segment.EndId?.ToString() ?? segment.EndLabel, segment.EndLabel, segment.EndTimed);
         }
-        return new() { Lines = lines, Points = points, Arrows = arrows, LapLine = outline[0] };
+        return new() { Lines = lines, Points = points, Arrows = arrows, LapLine = outline[0], LapLineBearing = lapBearing };
     }
 
     private static void AddPoint(List<TrackMapPoint> points, HashSet<string> labelled, IReadOnlyList<double[]> outline,
-        bool closed, double drawn, double along, string label, bool timed)
+        bool closed, double drawn, double along, string key, string label, bool timed)
     {
-        if (!labelled.Add(label)) return;
+        if (!labelled.Add(key)) return;
         var position = LayoutGeometry.PointAt(outline, closed, drawn > 0 ? along / drawn : 0);
         points.Add(new(position.Longitude, position.Latitude, label, timed));
+    }
+
+    /// <summary>The riding direction where the outline starts: across the closing edge for a loop.</summary>
+    private static double LapBearing(IReadOnlyList<double[]> outline, bool closed)
+    {
+        if (!closed) return LayoutOutlineBuilder.Bearing(outline[0], outline[1]);
+        var (before, after) = Around(outline, closed, 0);
+        return LayoutOutlineBuilder.Bearing(before, after);
     }
 
     /// <summary>Two points a metre either side of <paramref name="along"/>, for the riding direction there.</summary>

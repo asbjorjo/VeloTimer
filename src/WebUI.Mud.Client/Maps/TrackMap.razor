@@ -1,9 +1,8 @@
 @* A MapLibre map of a course layout (docs/track-map-plan.md). The parent owns the state and passes an Overlay; clicks
    and drags come back through the callbacks. Maps need the interactive renderer and WebGL; otherwise a note shows. *@
-@using Microsoft.Extensions.Configuration
 @using VeloTime.WebUI.Mud.Client.Theme
 @inject IJSRuntime JS
-@inject IConfiguration Configuration
+@inject IServiceProvider Services
 @inject ThemeState Theme
 @implements IAsyncDisposable
 
@@ -50,23 +49,28 @@
     private IReadOnlyList<MapBasemap> _basemaps = MapBasemaps.Defaults;
     private MapBasemap _basemap = MapBasemaps.Defaults[0];
     private bool _basemapChosen, _unsupported, _dark, _clickable;
+    private MapBasemap? _applied;
     private TrackMapOverlay? _sent;
     private int _fitted = -1;
     // Renders that land while the map is being created must not create a second map in the same container.
     private bool _creating;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        _basemaps = MapBasemaps.Load(Configuration);
         Theme.Changed += ThemeChanged;
+        // Hosts without the service (component tests) use the defaults.
+        if (Services.GetService(typeof(IMapBasemapService)) is IMapBasemapService basemaps)
+            _basemaps = await basemaps.GetBasemapsAsync();
+        if (_basemaps.Count == 0) _basemaps = MapBasemaps.Defaults;
+        if (!_basemapChosen) _basemap = PickBasemap();
     }
 
     protected override void OnParametersSet()
     {
-        if (_basemapChosen) return;
-        var focus = Focus();
-        _basemap = focus is { } point ? MapBasemaps.PickFor(_basemaps, point[0], point[1]) : _basemaps[0];
+        if (!_basemapChosen) _basemap = PickBasemap();
     }
+
+    private MapBasemap PickBasemap() => Focus() is { } point ? MapBasemaps.PickFor(_basemaps, point[0], point[1]) : _basemaps[0];
 
     private string BasemapName(string? id) => _basemaps.FirstOrDefault(basemap => basemap.Id == id)?.Name ?? "";
 
@@ -89,11 +93,14 @@
                 _dark = Theme.IsDark;
                 _clickable = Clickable;
                 var centre = Focus() ?? [10.75, 59.91];
+                _applied = _basemap;
                 _map = await _module.InvokeAsync<IJSObjectReference>("create", _container, _self,
                     new { basemap = _basemap, dark = _dark, centre, zoom = Focus() is null ? 4 : Zoom, clickable = Clickable });
                 _creating = false;
             }
             if (_map is null) return;
+            // The basemap follows the track until someone picks one (an import far away switches it).
+            if (!ReferenceEquals(_applied, _basemap)) await ApplyBasemap();
             if (_clickable != Clickable) { _clickable = Clickable; await _map.InvokeVoidAsync("setClickable", Clickable); }
             if (!ReferenceEquals(_sent, Overlay) || _fitted != FitVersion)
             {
@@ -115,6 +122,7 @@
     private async Task ApplyBasemap()
     {
         if (_map is null) return;
+        _applied = _basemap;
         try { await _map.InvokeVoidAsync("setBasemap", _basemap, _dark); }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
     }
