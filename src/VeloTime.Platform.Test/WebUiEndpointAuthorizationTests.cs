@@ -44,6 +44,7 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /language/state", "POST /language/select",
         // BFF reads for anonymous pages: antiforgery token, facility and layout pickers, public statistics.
         "GET /api/antiforgery",
+        "GET /api/maps/basemaps",
         "GET /api/facilities",
         "GET /api/facilities/visible",
         "GET /api/facilities/{facilityId:guid}/layouts",
