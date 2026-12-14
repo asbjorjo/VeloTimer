@@ -555,8 +555,7 @@
           "done",
           "duplicate",
           "failed",
-          "deleted",
-          "replaced"
+          "deleted"
         ],
         "type": "string"
       },

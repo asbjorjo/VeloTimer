@@ -48,7 +48,7 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
         if (request.Again)
             // Strava tells no client about a deleted activity without a webhook, so the rider's word frees the session.
             await earlier.Where(j => j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate)
-                .ExecuteUpdateAsync(set => set.SetProperty(j => j.Status, ExportJobStatus.Replaced).SetProperty(j => j.UpdatedAt, now),
+                .ExecuteUpdateAsync(set => set.SetProperty(j => j.Status, ExportJobStatus.Deleted).SetProperty(j => j.UpdatedAt, now),
                     cancellationToken);
 
         var id = Guid.CreateVersion7();

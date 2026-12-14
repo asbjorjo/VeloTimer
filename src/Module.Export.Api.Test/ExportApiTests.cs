@@ -201,7 +201,7 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
     }
 
     [PostgresFact]
-    public async Task A_sent_session_can_be_sent_again_on_purpose_and_the_earlier_export_is_replaced()
+    public async Task A_sent_session_can_be_sent_again_on_purpose_and_the_earlier_export_counts_as_deleted()
     {
         using var client = factory.Rider(RiderId);
         await ConnectAsync(client);
@@ -228,7 +228,7 @@ public sealed class ExportApiTests(PostgresFixture database) : IClassFixture<Pos
         factory.Strava.Reply(HttpStatusCode.Created, """{"id":8,"id_str":"8","activity_id":null,"error":"session.fit duplicate of activity 3030","status":"There was an error processing your activity."}""");
         Assert.True(await factory.RunWorkerAsync());
         var jobs = (await client.GetFromJsonAsync<List<ExportJobDTO>>($"/api/export/me/sessions/{SessionId}/exports", Json))!;
-        Assert.Equal([ExportJobStatus.Duplicate, ExportJobStatus.Replaced], jobs.Select(j => j.Status));
+        Assert.Equal([ExportJobStatus.Duplicate, ExportJobStatus.Deleted], jobs.Select(j => j.Status));
         Assert.Equal("https://www.strava.com/activities/3030", jobs[0].RemoteUrl);
         Assert.Null(jobs[1].RemoteUrl);
     }

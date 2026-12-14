@@ -48,7 +48,7 @@
     private Guid _loaded;
 
     /// <summary>A failed or deleted export can be sent again.</summary>
-    private bool CanSend => _connected && _job?.Status is null or ExportJobStatus.Failed or ExportJobStatus.Deleted or ExportJobStatus.Replaced;
+    private bool CanSend => _connected && _job?.Status is null or ExportJobStatus.Failed or ExportJobStatus.Deleted;
 
     /// <summary>A sent session can be sent again once the rider has deleted the activity on Strava: Strava only says
     /// so through its webhook, which can be missing or late.</summary>
@@ -128,7 +128,6 @@
         ExportJobStatus.Done => "ExportJobDone",
         ExportJobStatus.Duplicate => "ExportJobDuplicate",
         ExportJobStatus.Deleted => "ExportJobDeleted",
-        ExportJobStatus.Replaced => "ExportJobReplaced",
         _ => "ExportJobFailed",
     };
 

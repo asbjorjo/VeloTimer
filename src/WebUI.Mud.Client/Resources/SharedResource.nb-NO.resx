@@ -1788,9 +1788,6 @@
   <data name="ExportSendAgainConfirm" xml:space="preserve">
     <value>Gjør bare dette hvis du har slettet aktiviteten på Strava. Hvis den fortsatt finnes, melder Strava som regel at den er et duplikat, men du kan ende opp med to kopier.</value>
   </data>
-  <data name="ExportJobReplaced" xml:space="preserve">
-    <value>Sendt på nytt</value>
-  </data>
   <data name="ExportAlreadyExported" xml:space="preserve">
     <value>Denne økten er allerede på Strava.</value>
   </data>
