@@ -237,6 +237,9 @@ internal static class FacilityAdministrationEndpoints
                 return Invalid("The outline source kind must be Oval, Drawn or Imported.");
             if (request.Source is { Kind: CourseLayoutOutlineSourceDTO.OvalKind, Oval: null })
                 return Invalid("An oval outline source needs its oval parameters.");
+            if (request.Source is { Kind: CourseLayoutOutlineSourceDTO.OvalKind, Oval: { } oval } && !IsValidOval(oval))
+                return Invalid("The oval needs a centre within -90 to 90 latitude and -180 to 180 longitude, a positive bend radius "
+                    + "and finite heading and lap line offset.");
             // Check the drawn length against the geometry in effect now, or the latest one when none is.
             var history = FacilityCourseHistoryReader.ToHistory(layout).Revisions;
             var revision = history.FirstOrDefault(candidate =>
@@ -267,6 +270,12 @@ internal static class FacilityAdministrationEndpoints
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
         return TypedResults.Ok(await LayoutAtAsync(storage, layout.Id, now, cancellationToken));
     }
+
+    private static bool IsValidOval(CourseLayoutOvalDTO oval) =>
+        double.IsFinite(oval.CentreLatitude) && oval.CentreLatitude is >= -90 and <= 90
+        && double.IsFinite(oval.CentreLongitude) && oval.CentreLongitude is >= -180 and <= 180
+        && double.IsFinite(oval.BendRadiusMetres) && oval.BendRadiusMetres > 0
+        && double.IsFinite(oval.HeadingDegrees) && double.IsFinite(oval.LapLineOffsetMetres);
 
     private static async Task<Results<Ok<FacilityDTO>, NotFound, ProblemHttpResult>> SetFacilityLocation(Guid facilityId,
         SetFacilityLocationRequest request, FacilityDbContext storage, HybridCache cache, IOutputCacheStore output,

@@ -107,6 +107,12 @@ public sealed class LayoutOutlineEndpointTests(FacilitiesApiFactory factory) : I
             new SetCourseLayoutOutlineRequest(Circle(250), new CourseLayoutOutlineSourceDTO("Sketch")))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url,
             new SetCourseLayoutOutlineRequest(Circle(250), new CourseLayoutOutlineSourceDTO(CourseLayoutOutlineSourceDTO.OvalKind)))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url,
+            new SetCourseLayoutOutlineRequest(Circle(250), new CourseLayoutOutlineSourceDTO(CourseLayoutOutlineSourceDTO.OvalKind,
+                new CourseLayoutOvalDTO(CentreLongitude, 100, 30, 25, 0))))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url,
+            new SetCourseLayoutOutlineRequest(Circle(250), new CourseLayoutOutlineSourceDTO(CourseLayoutOutlineSourceDTO.OvalKind,
+                new CourseLayoutOvalDTO(CentreLongitude, CentreLatitude, 30, -1, 0))))).StatusCode);
     }
 
     [TimingAssociationPostgresFact]

@@ -32,7 +32,7 @@ Outline rules:
 
 - `outline: null` clears the outline and its source.
 - 400 for a malformed outline (point count, a pair that is not `[longitude, latitude]`, out-of-range or non-finite
-  coordinates, repeated consecutive points), an unknown source kind, or an `Oval` source without its parameters.
+  coordinates, repeated consecutive points), an unknown source kind, an `Oval` source without its parameters, or oval parameters with an out-of-range centre, a bend radius that is not positive, or a non-finite heading or lap line offset.
 - 400 when the drawn length (great-circle, including the closing edge of a closed layout) differs from the layout's lap
   length by more than 25%. The lap length is the sum of segment lengths of the revision in effect now, or the latest
   revision when none is. Editors should warn above 5%.
