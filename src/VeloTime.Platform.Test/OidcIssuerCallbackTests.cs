@@ -239,7 +239,7 @@ public sealed partial class WebUiBffTests
                 return Task.FromResult(Json(new ActiveNotificationsDTO(now, null, [])));
             });
             builder.Services.AddNotificationsClient().AddDefaultAccessTokenResiliency()
-                .AddUserAccessTokenHandler()
+                .AddSignedInUserAccessTokenHandler()
                 .ConfigurePrimaryHttpMessageHandler(NotificationsApi);
             builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Notifications.NotificationListReader.AnonymousClientName,
                     client => client.BaseAddress = new("https://notifications.invalid"))
