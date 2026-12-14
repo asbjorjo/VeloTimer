@@ -17,23 +17,25 @@ public sealed class RidingSessionChangedHandler(ExportDbContext storage, IOption
 {
     public async Task OnHandle(RidingSessionChangedV1 message, CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow().UtcDateTime;
+        var sent = storage.Jobs.Where(j => j.SessionId == message.SessionId && j.UserId == message.RiderId
+            && (j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate
+                || j.Status == ExportJobStatus.Queued || j.Status == ExportJobStatus.Processing));
         if (message.Change == RidingSessionChange.Removed)
         {
-            // Nothing left to read: what was sent no longer matches any session (docs/session-export-plan.md, phase 3).
-            var at = time.GetUtcNow().UtcDateTime;
-            await storage.Jobs.Where(j => j.SessionId == message.SessionId && j.UserId == message.RiderId && j.OutOfDateAt == null
-                    && (j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate))
-                .ExecuteUpdateAsync(set => set.SetProperty(j => j.OutOfDateAt, at).SetProperty(j => j.UpdatedAt, at), cancellationToken);
+            // Merged away: look now rather than flag from the event, so the worker reads the current state (a late event
+            // for a session that came back changes nothing) under the watch's lock (no race with a look in progress).
+            if (await sent.AnyAsync(cancellationToken))
+                await WatchAsync(storage, message.SessionId, message.RiderId, message.OccurredAtUtc.UtcDateTime, now, now,
+                    cancellationToken);
             return;
         }
         var relevant = await storage.Connections.AnyAsync(c => c.UserId == message.RiderId && c.AutoExport
                 && c.Status == ExportConnectionStatus.Connected, cancellationToken)
-            || await storage.Jobs.AnyAsync(j => j.SessionId == message.SessionId && j.UserId == message.RiderId
-                && (j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate
-                    || j.Status == ExportJobStatus.Queued || j.Status == ExportJobStatus.Processing), cancellationToken);
+            || await sent.AnyAsync(cancellationToken);
         if (!relevant) return;
         await WatchAsync(storage, message.SessionId, message.RiderId, message.OccurredAtUtc.UtcDateTime,
-            message.ClosesAtUtc.UtcDateTime + options.Value.SettleDelay, time.GetUtcNow().UtcDateTime, cancellationToken);
+            message.ClosesAtUtc.UtcDateTime + options.Value.SettleDelay, now, cancellationToken);
     }
 
     /// <summary>Upserts the session's watch: the latest due time and the owner from the latest event win.</summary>

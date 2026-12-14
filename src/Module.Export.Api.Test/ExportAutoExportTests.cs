@@ -390,11 +390,53 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         Assert.True(await factory.RunAutoExportAsync());
         Assert.True(Assert.Single(await ExportsAsync(client)).OutOfDate);
 
-        // Merged into another session: gone, flagged without a read.
+        // Merged into another session: gone, flagged by the look the event makes due at once.
         await using (var db = factory.Db())
             await db.Jobs.ExecuteUpdateAsync(set => set.SetProperty(j => j.OutOfDateAt, (DateTime?)null));
         factory.Sessions.Sessions.Clear();
         await factory.HandleAsync(Changed(data, RidingSessionChange.Removed));
+        Assert.False(Assert.Single(await ExportsAsync(client)).OutOfDate);
+        Assert.True(await factory.RunAutoExportAsync());
         Assert.True(Assert.Single(await ExportsAsync(client)).OutOfDate);
+        Assert.False(await factory.RunAutoExportAsync());
+    }
+
+    [PostgresFact]
+    public async Task A_late_removal_of_a_session_that_came_back_changes_nothing()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        var data = await SendByHandAsync(client, Session(TimeSpan.FromHours(-3), 18, 18));
+        while (await factory.RunAutoExportAsync()) { }
+
+        // The session was merged away and split back out under the same id before the Removed event arrived.
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Removed));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.False(Assert.Single(await ExportsAsync(client)).OutOfDate);
+    }
+
+    [PostgresFact]
+    public async Task A_session_removed_while_its_export_is_being_sent_is_flagged_once_it_is_done()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        var data = Session(TimeSpan.FromHours(-3), 18, 18);
+        using (var queued = await client.PostAsJsonAsync($"/api/export/me/sessions/{SessionId}/exports",
+                   new QueueSessionExportRequest(ExportProviders.Strava, "fit", [0x0E, 0x10], "Track session", "By hand",
+                       ExportContentHash.Of(data.Detail.Session, data.Samples))))
+            Assert.Equal(HttpStatusCode.Accepted, queued.StatusCode);
+
+        factory.Sessions.Sessions.Clear();
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Removed));
+        Assert.True(await factory.RunAutoExportAsync());
+        Assert.Equal(ExportJobStatus.Queued, Assert.Single(await ExportsAsync(client)).Status);
+
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+        factory.Time.Advance(AutoExportWorker.BusyDelay);
+        Assert.True(await factory.RunAutoExportAsync());
+        var job = Assert.Single(await ExportsAsync(client));
+        Assert.Equal(ExportJobStatus.Done, job.Status);
+        Assert.True(job.OutOfDate);
     }
 }

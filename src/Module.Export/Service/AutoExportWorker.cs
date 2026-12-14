@@ -85,9 +85,12 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
             return true;
         }
 
-        if (data is not null && await LookAsync(storage, jobs, watch, data, now, cancellationToken) is { } later)
+        var later = data is null
+            ? await GoneAsync(storage, watch, now, cancellationToken)
+            : await LookAsync(storage, jobs, watch, data, now, cancellationToken);
+        if (later is not null)
         {
-            watch.DueAt = later;
+            watch.DueAt = later.Value;
             watch.UpdatedAt = now;
         }
         else storage.SessionWatches.Remove(watch);
@@ -108,8 +111,12 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
         if (data.Samples.Truncated) return null;
 
         var provider = ExportProviders.Strava;
-        var connection = await storage.Connections.AsNoTracking()
-            .SingleOrDefaultAsync(c => c.UserId == watch.UserId && c.Provider == provider, cancellationToken);
+        // Shared lock, taken after the watch and before any job (the order manual sends use too): turning auto-export
+        // off waits for this look, and a look after it sees the setting off.
+        var connection = await storage.Connections
+            .FromSql($"SELECT * FROM export.connection WHERE user_id = {watch.UserId} AND provider = {provider} FOR SHARE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
         var earlier = await storage.Jobs.Where(j => j.UserId == watch.UserId && j.SessionId == watch.SessionId && j.Provider == provider)
             .ToListAsync(cancellationToken);
         if (earlier.Any(j => j.Status is ExportJobStatus.Queued or ExportJobStatus.Processing)) return now + BusyDelay;
@@ -159,6 +166,26 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
         if (await jobService.QueueAutomaticAsync(watch.UserId, watch.SessionId, provider, file, description, hash, activity.HasPositions,
                 cancellationToken))
             logger.LogInformation("Queued automatic export of session {SessionId}", watch.SessionId);
+        return null;
+    }
+
+    /// <summary>
+    /// The session no longer exists for the rider (merged away by a recompute, or moved to another rider): what was sent
+    /// matches no session, so its exports are out of date. Reads the current state rather than trusting the Removed event,
+    /// so a late event for a session that came back changes nothing; waits while an export is still being sent.
+    /// </summary>
+    private async Task<DateTime?> GoneAsync(ExportDbContext storage, ExportSessionWatch watch, DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var earlier = await storage.Jobs.Where(j => j.UserId == watch.UserId && j.SessionId == watch.SessionId)
+            .ToListAsync(cancellationToken);
+        if (earlier.Any(j => j.Status is ExportJobStatus.Queued or ExportJobStatus.Processing)) return now + BusyDelay;
+        foreach (var job in earlier.Where(j => j.Status is ExportJobStatus.Done or ExportJobStatus.Duplicate && j.OutOfDateAt is null))
+        {
+            job.OutOfDateAt = now;
+            job.UpdatedAt = now;
+            logger.LogInformation("Export {JobId} is out of date: session {SessionId} is gone", job.Id, watch.SessionId);
+        }
         return null;
     }
 

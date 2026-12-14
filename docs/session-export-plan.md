@@ -116,7 +116,7 @@ Phase 3 notes:
   Statistics outbox (`statistics` schema) in the same transaction as the recompute chunk that changed the session:
   `Created` when an owned session is first stored, `Updated` when a session that had already closed changes (a
   recompute, including sample-only changes), `OwnerChanged` when its rider changes, `Removed` when it is merged away
-  (exports of it are flagged out of date without a read). A session still open grows without events; its close time
+  (its watch becomes due at once; a 404 then flags its exports out of date, once none is still being sent). A session still open grows without events; its close time
   (`ClosesAt`, last passing plus the sport's session gap, one hour by default) is in the event and on the session DTO.
 - Export keeps a watch row per session (`export.session_watch`) for riders with auto-export on, for sessions sent by
   hand (so one sent while still open is checked once it closes), and for sessions sent

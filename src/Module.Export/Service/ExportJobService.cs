@@ -42,6 +42,11 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
             throw new QueueExportException(QueueExportError.NotConnected, "Connect the service on your account page first.");
         var now = time.GetUtcNow().UtcDateTime;
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        // A session sent by hand may still be open, and growing sends no event: look at it again once it closes, so the
+        // export is checked against the final session (the worker reschedules while it is open). First, so this takes the
+        // watch, the connection and the jobs in the order the auto-export worker does (no deadlock between them).
+        if (autoExport?.Value.Available == true)
+            await RidingSessionChangedHandler.WatchAsync(storage, sessionId, userId, now, now, now, cancellationToken);
         // The rider's language and units, so titles Export writes later (updates after a recompute) read the same way.
         if (ExportTextOptions.IsValid(request.Text))
             await storage.Connections.Where(c => c.UserId == userId && c.Provider == request.Provider)
@@ -72,10 +77,6 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
         try
         {
             await storage.SaveChangesAsync(cancellationToken);
-            // A session sent by hand may still be open, and growing sends no event: look at it again once it closes, so
-            // the export is checked against the final session (the worker reschedules while it is open).
-            if (autoExport?.Value.Available == true)
-                await RidingSessionChangedHandler.WatchAsync(storage, sessionId, userId, now, now, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException
