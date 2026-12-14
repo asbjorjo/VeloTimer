@@ -206,4 +206,29 @@ public class ExportPositionTests
         Assert.True(Metres(resumed.Position!.Value, finish) < 0.01);
         Assert.True(Metres(activity.PositionAt(activity.Laps[^1].Start)!.Value, finish) < 0.01);
     }
+
+    [Fact]
+    public void Build_rides_open_layouts_backwards_and_skips_layouts_not_run_then()
+    {
+        var open = new CourseSegmentHistoryDTO[] { new() { Order = 0, StartPointId = Finish, EndPointId = Back, Length = 150 } };
+        var track = Outline.Take(30).ToList();
+        // The same points on a retired layout do not make the guess ambiguous.
+        var course = new ExportCourse([
+            new ExportCourseLayout(LayoutId, track, [new ExportCourseRevision(null, null, open)], [new ExportCourseAssignment(Start.AddDays(-1), null)]),
+            new ExportCourseLayout(Guid.NewGuid(), track, [new ExportCourseRevision(null, null, open)], [new ExportCourseAssignment(null, Start.AddDays(-1))])]);
+        var samples = new List<RiderSessionSampleDTO>
+        {
+            new(Start, Start.AddSeconds(10), TimeSpan.FromSeconds(10), 150, 15, null, null, Back, Finish),
+        };
+        var session = new RiderSessionSummaryDTO(SessionId, Guid.NewGuid(), Start, Start.AddSeconds(10), TimeSpan.FromSeconds(10),
+            TimeSpan.FromSeconds(10), 150, null, null, 0, []);
+
+        var activity = ExportActivityBuilder.Build(session, new RiderSessionSamplesDTO(samples, false), course);
+
+        Assert.True(activity.HasPositions);
+        // Halfway the rider is 75 m back from Back, towards Finish; the distance still grows.
+        var halfway = activity.Records.Single(record => record.Time == Start.AddSeconds(5));
+        Assert.Equal(75, halfway.DistanceMetres, 6);
+        Assert.True(Metres(halfway.Position!.Value, LayoutGeometry.Locate(track, open, Back, -75)!.Value) < 0.01);
+    }
 }

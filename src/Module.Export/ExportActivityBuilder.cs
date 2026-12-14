@@ -78,6 +78,10 @@ public static class ExportActivityBuilder
                 // Riding starts at the sample's start point: give an unplaced pause end its position, or add a start
                 // record after a gap, so the lap and the track begin where the rider set off.
                 var startPosition = Place(sample, sample.CoursePointStartId, 0);
+                // Open courses can be ridden backwards: positions then run from the start point towards the lap line,
+                // while the exported distance keeps growing.
+                var direction = LayoutOf(sample, course!) is { } layoutId && sample.CoursePointStartId is { } from && sample.CoursePointEndId is { } to
+                    ? course!.Direction(layoutId, sample.TimeStart, from, to) : 1;
                 if (records[^1].Time == sampleStart && records[^1].Position is null)
                     records[^1] = records[^1] with { Position = startPosition };
                 else if (records[^1].Time < sampleStart)
@@ -85,7 +89,7 @@ public static class ExportActivityBuilder
                 for (var at = sampleStart + PositionInterval; at < sampleEnd; at += PositionInterval)
                 {
                     var along = sample.DistanceMetres * ((at - sampleStart) / sample.Duration);
-                    records.Add(new ExportRecord(at, before + along, sample.Speed, Place(sample, sample.CoursePointStartId, along)));
+                    records.Add(new ExportRecord(at, before + along, sample.Speed, Place(sample, sample.CoursePointStartId, along * direction)));
                 }
             }
             records.Add(new ExportRecord(sampleEnd, distance, sample.Speed, Place(sample, sample.CoursePointEndId, 0)));

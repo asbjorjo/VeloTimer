@@ -26,7 +26,8 @@ public sealed class FacilitiesExportCourseSource(IFacilitiesClient facilities, I
                         revision.Segments.Select(segment => new CourseSegmentHistoryDTO
                         {
                             Order = segment.Order, StartPointId = segment.StartPointId, EndPointId = segment.EndPointId, Length = segment.Length
-                        }).ToList())).ToList())));
+                        }).ToList())).ToList(),
+                    layout.Assignments.Select(assignment => new ExportCourseAssignment(assignment.ValidFromUtc, assignment.ValidToUtc)).ToList())));
         }
         // Any failure reading the course (API errors, resilience timeouts and open circuits included) exports without
         // positions; only the caller's own cancellation propagates.

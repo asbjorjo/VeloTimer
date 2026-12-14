@@ -22,7 +22,8 @@ public sealed class ExportCourse
     /// <summary>
     /// The layout to place a sample from <paramref name="startPointId"/> to <paramref name="endPointId"/> on: its own
     /// layout when that has an outline, else (Statistics only names the layout of closed loops) the one layout with an
-    /// outline whose revision at <paramref name="at"/> holds both points. Null when none, or several, fit.
+    /// outline that the facility ran at <paramref name="at"/> and whose revision then holds both points. Null when none,
+    /// or several, fit.
     /// </summary>
     public Guid? Resolve(Guid? layoutId, DateTimeOffset at, Guid startPointId, Guid endPointId)
     {
@@ -30,7 +31,7 @@ public sealed class ExportCourse
         Guid? found = null;
         foreach (var (id, layout) in _layouts)
         {
-            if (layout.RevisionAt(at) is not { } revision
+            if (!layout.RunAt(at) || layout.RevisionAt(at) is not { } revision
                 || !revision.Offsets.ContainsKey(startPointId) || !revision.Offsets.ContainsKey(endPointId)) continue;
             if (found is not null) return null;
             found = id;
@@ -52,6 +53,15 @@ public sealed class ExportCourse
         return layout.PointAt(revision.Closed, along / revision.Lap);
     }
 
+    /// <summary>
+    /// +1 when a sample from <paramref name="startPointId"/> to <paramref name="endPointId"/> rides the layout forward,
+    /// -1 when it rides an open layout backwards (open courses can be ridden either way).
+    /// </summary>
+    public int Direction(Guid layoutId, DateTimeOffset at, Guid startPointId, Guid endPointId) =>
+        _layouts.TryGetValue(layoutId, out var layout) && layout.RevisionAt(at) is { Closed: false } revision
+        && revision.Offsets.TryGetValue(startPointId, out var from) && revision.Offsets.TryGetValue(endPointId, out var to)
+        && to < from ? -1 : 1;
+
     private static double Modulo(double value, double modulus) => ((value % modulus) + modulus) % modulus;
 
     /// <summary>
@@ -63,10 +73,12 @@ public sealed class ExportCourse
         private readonly IReadOnlyList<double[]> _outline;
         private readonly double[] _cumulative; // _cumulative[i] = length up to vertex i; last entry closes the loop
         private readonly (DateTimeOffset? From, DateTimeOffset? To, PlacedRevision Revision)[] _revisions;
+        private readonly IReadOnlyList<ExportCourseAssignment>? _assignments;
 
         public PlacedLayout(ExportCourseLayout layout)
         {
             _outline = layout.Outline;
+            _assignments = layout.Assignments;
             _cumulative = new double[_outline.Count + 1];
             for (var i = 1; i <= _outline.Count; i++)
                 _cumulative[i] = _cumulative[i - 1] + LayoutGeometry.Distance(_outline[i - 1], _outline[i % _outline.Count]);
@@ -76,6 +88,10 @@ public sealed class ExportCourse
                     LayoutGeometry.IsClosed(revision.Segments))))
                 .ToArray();
         }
+
+        /// <summary>The facility ran the layout then (always, when no assignments are known).</summary>
+        public bool RunAt(DateTimeOffset at) => _assignments is null || _assignments.Any(assignment =>
+            (assignment.ValidFromUtc is not { } start || start <= at) && (assignment.ValidToUtc is not { } end || at < end));
 
         public PlacedRevision? RevisionAt(DateTimeOffset at)
         {
@@ -112,7 +128,11 @@ public sealed class ExportCourse
 }
 
 /// <summary>A layout's outline (<c>[longitude, latitude]</c> pairs from the lap line) and its geometry revisions.</summary>
-public sealed record ExportCourseLayout(Guid LayoutId, IReadOnlyList<double[]> Outline, IReadOnlyList<ExportCourseRevision> Revisions);
+public sealed record ExportCourseLayout(Guid LayoutId, IReadOnlyList<double[]> Outline, IReadOnlyList<ExportCourseRevision> Revisions,
+    IReadOnlyList<ExportCourseAssignment>? Assignments = null);
+
+/// <summary>When the facility ran the layout, over [<see cref="ValidFromUtc"/>, <see cref="ValidToUtc"/>); null bounds are open.</summary>
+public sealed record ExportCourseAssignment(DateTimeOffset? ValidFromUtc, DateTimeOffset? ValidToUtc);
 
 /// <summary>A layout revision's segments over [<see cref="ValidFromUtc"/>, <see cref="ValidToUtc"/>); null bounds are open.</summary>
 public sealed record ExportCourseRevision(DateTimeOffset? ValidFromUtc, DateTimeOffset? ValidToUtc, IReadOnlyList<CourseSegmentHistoryDTO> Segments);
