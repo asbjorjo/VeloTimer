@@ -5,6 +5,11 @@ metadata:
 data:
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}
+  # Auto-export reads closed sessions from Statistics, the facility name from Facilities, and tells riders through
+  # Notifications when Strava needs reconnecting.
+  services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
+  services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  services__module-notifications-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "notifications")}}
   Export__Strava__ClientId: {{ .Values.strava.clientId | quote }}
   Export__Strava__RedirectUri: {{ .Values.strava.redirectUri | quote }}
   Export__Strava__ManageWebhookSubscription: {{ .Values.strava.manageWebhookSubscription | default false | quote }}
