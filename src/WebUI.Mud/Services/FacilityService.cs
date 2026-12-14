@@ -149,18 +149,34 @@ namespace VeloTime.WebUI.Mud.Services
             foreach (var facility in visible)
             {
                 snapshots.TryGetValue(facility.Id, out var snapshot);
-                LayoutLookupSnapshot? layout = null;
+                var tracks = new List<VeloTime.WebUI.Mud.Client.Maps.FacilityMapTrack>();
                 try
                 {
-                    var assignments = await LayoutAssignmentsAsync(facility.Id, cancellationToken);
-                    if (FacilityLookupSnapshots.ActiveLayout(assignments, now) is { } active)
-                        layout = (await GeometryLayoutsAsync(facility.Id, cancellationToken)).FirstOrDefault(candidate => candidate.Id == active);
+                    var course = await CourseMapAsync(facility.Id, cancellationToken);
+                    var active = FacilityLookupSnapshots.ActiveLayouts(course.Layouts, now);
+                    if (active.Count > 0)
+                    {
+                        var timed = course.TimedPoints.Where(point => point.Covers(now)).Select(point => point.Id).ToHashSet();
+                        var layouts = await GeometryLayoutsAsync(facility.Id, cancellationToken);
+                        foreach (var id in active)
+                        {
+                            if (layouts.FirstOrDefault(candidate => candidate.Id == id) is not { } layout) continue;
+                            var segments = layout.Segments.OrderBy(segment => segment.Order).ToArray();
+                            tracks.Add(new()
+                            {
+                                Outline = layout.Outline,
+                                Closed = segments.Length > 0 && segments[^1].End.Id == segments[0].Start.Id,
+                                Segments = segments.Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
+                                    segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length,
+                                    timed.Contains(segment.Start.Id), timed.Contains(segment.End.Id))).ToArray(),
+                            });
+                        }
+                    }
                 }
                 catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
                     logger?.LogWarning(exception, "The layouts of facility {FacilityId} could not be read for the map.", facility.Id);
                 }
-                var segments = layout?.Segments.OrderBy(segment => segment.Order).ToArray() ?? [];
                 maps.Add(new()
                 {
                     Id = facility.Id,
@@ -169,21 +185,18 @@ namespace VeloTime.WebUI.Mud.Services
                     WebsiteOff = facility.WebsiteOff,
                     Latitude = snapshot?.Latitude,
                     Longitude = snapshot?.Longitude,
-                    Outline = layout?.Outline,
-                    Closed = segments.Length > 0 && segments[^1].End.Id == segments[0].Start.Id,
-                    Segments = layout?.Outline is null ? [] : segments.Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
-                        segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length)).ToArray(),
+                    Tracks = tracks,
                 });
             }
             return maps;
         }
 
-        /// <summary>When the facility runs each layout, from its course history (cached; the active one is picked per request).</summary>
-        private Task<LayoutAssignmentSnapshot[]> LayoutAssignmentsAsync(Guid id, CancellationToken token) =>
+        /// <summary>When the facility runs each layout and which course points are timed (cached; "now" is applied per request).</summary>
+        private Task<FacilityCourseMapSnapshot> CourseMapAsync(Guid id, CancellationToken token) =>
             cache.GetPublicAsync(
-                "facility-layout-assignments", "layout-assignments-v1", id.ToString("N"),
+                "facility-course-map", "course-map-v1", id.ToString("N"),
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
-                    FacilityLookupSnapshots.Assignments(await factoryClient.GetFacilityCourseHistoryAsync(id, factoryToken), id),
+                    FacilityLookupSnapshots.CourseMap(await factoryClient.GetFacilityCourseHistoryAsync(id, factoryToken), id),
                 [FacilitiesCacheTags.Relationships], token);
 
         public async Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid id, CancellationToken token)

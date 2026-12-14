@@ -1300,17 +1300,25 @@ public sealed class DisplaySettingsBrowserHostTests
             [
                 new()
                 {
-                    Id = FacilityId, Name = "Harness Arena", Latitude = 59.9178, Longitude = 10.7600, Closed = true,
-                    Outline = layout.Outline!.ToArray(),
-                    Segments = layout.Segments.OrderBy(segment => segment.Order).Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
-                        segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length)).ToList()
+                    Id = FacilityId, Name = "Harness Arena", Latitude = 59.9178, Longitude = 10.7600,
+                    Tracks = [new()
+                    {
+                        Closed = true, Outline = layout.Outline!.ToArray(),
+                        Segments = layout.Segments.OrderBy(segment => segment.Order).Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
+                            segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length,
+                            segment.Start.TimingPointId is not null, segment.End.TimingPointId is not null)).ToList()
+                    }]
                 },
                 new()
                 {
                     Id = Guid.Parse("1ce00000-0000-4000-8000-0000000000f1"), Name = "Harness Ice Oval",
                     Sport = VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating,
-                    Latitude = 60.7929, Longitude = 11.0866, Closed = true, Outline = ice.ToArray(),
-                    Segments = [new(lane, "Finish", back, "200 m", 200), new(back, "200 m", lane, "Finish", 200)]
+                    Latitude = 60.7929, Longitude = 11.0866,
+                    Tracks = [new()
+                    {
+                        Closed = true, Outline = ice.ToArray(),
+                        Segments = [new(lane, "Finish", back, "200 m", 200, true, true), new(back, "200 m", lane, "Finish", 200, true, true)]
+                    }]
                 },
                 new() { Id = Guid.Parse("1ce00000-0000-4000-8000-0000000000f2"), Name = "Harness Hall", WebsiteOff = true },
             ];

@@ -37,7 +37,7 @@
                     <li class="vt-section vt-facility-card @(selected ? "selected" : null)" data-testid="facility-card" data-facility="@facility.Id.ToString("D")">
                         <MudText Typo="Typo.h6" HtmlTag="h2">@facility.Name</MudText>
                         <MudText Typo="Typo.body2" Class="vt-muted">
-                            @L[$"SportType_{facility.Sport}"]@if (LapLength(facility) is { } lap) {<text> · @L["FacilityLapLength", Display.Distance(lap, "N0")]</text>}
+                            @L[$"SportType_{facility.Sport}"]@if (facility.LapLengths.Count > 0) {<text> · @L["FacilityLapLength", string.Join(" / ", facility.LapLengths.Select(lap => Display.Distance(lap, "N0")))]</text>}
                             @if (facility.WebsiteOff) {<text> · @L["FacilityDisabledMarker"]</text>}
                         </MudText>
                         @if (facility.Position is null)
@@ -109,9 +109,6 @@
         };
     }
 
-    private static double? LapLength(FacilityMapView facility) =>
-        facility.Closed && facility.Segments.Count > 0 ? facility.Segments.Sum(segment => segment.Length) : null;
-
     private Task PlaceClicked(string id) => Guid.TryParse(id, out var facility) ? SelectAsync(facility) : Task.CompletedTask;
 
     private async Task SelectAsync(Guid id)
@@ -120,7 +117,7 @@
         _selected = id;
         _overlay = Overlay();
         StateHasChanged();
-        IReadOnlyList<double[]> points = facility.Outline is { Length: >= 2 } outline ? outline : facility.Position is { } position ? [position] : [];
+        IReadOnlyList<double[]> points = facility.OutlinePoints.Count >= 2 ? facility.OutlinePoints : facility.Position is { } position ? [position] : [];
         if (_map is not null) await _map.ShowAsync(points);
     }
 
