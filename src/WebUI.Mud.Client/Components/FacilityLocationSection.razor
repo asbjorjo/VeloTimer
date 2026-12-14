@@ -81,6 +81,8 @@
     private void Typed()
     {
         _dirty = true;
+        // Show a typed pin even when it lies outside the current view.
+        if (Pin is not null) _fitVersion++;
         Refresh();
     }
 

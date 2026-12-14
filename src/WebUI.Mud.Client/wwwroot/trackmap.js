@@ -18,11 +18,11 @@ function loadLibrary() {
     return library;
 }
 
-/** Whether this browser can draw the map (MapLibre needs WebGL). */
+/** Whether this browser can draw the map (MapLibre 6 needs WebGL2). */
 export function supported() {
     try {
         const canvas = document.createElement('canvas');
-        return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+        return !!canvas.getContext('webgl2');
     } catch {
         return false;
     }

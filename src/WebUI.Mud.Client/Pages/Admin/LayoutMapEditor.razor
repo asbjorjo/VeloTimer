@@ -279,7 +279,8 @@
             Changed();
             return;
         }
-        _outline = LayoutOutlineBuilder.StartAt(_outline, Closed, LayoutOutlineBuilder.Project(_outline, Closed, point)).ToList();
+        // Starting inside an edge adds a vertex; Simplify keeps the new start and the vertex cap.
+        _outline = LayoutOutlineBuilder.Simplify(LayoutOutlineBuilder.StartAt(_outline, Closed, LayoutOutlineBuilder.Project(_outline, Closed, point)), Closed).ToList();
         Changed();
     }
 

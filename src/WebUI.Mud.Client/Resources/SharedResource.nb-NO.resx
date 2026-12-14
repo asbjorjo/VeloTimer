@@ -2289,7 +2289,7 @@
     <value>Lagre banen før du plasserer den i kartet.</value>
   </data>
   <data name="LayoutMapUnsavedSegments" xml:space="preserve">
-    <value>Lagre endringene i segmentene først: kartet kontrolleres mot den lagrede rundelengden.</value>
+    <value>Kartet bruker segmentene som gjelder nå. Lagre endringene i segmentene for å se dem her.</value>
   </data>
   <data name="OutlineModeOval" xml:space="preserve">
     <value>Oval</value>

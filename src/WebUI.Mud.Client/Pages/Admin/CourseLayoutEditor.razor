@@ -34,7 +34,7 @@
                     </div>
                 </ChildContent>
             </PageSection>
-            <LayoutMapEditor FacilityId="FacilityId" LayoutId="_savedId" Layout="_selectedLayout" Segments="MapSegments" Closed="MapClosed"
+            <LayoutMapEditor FacilityId="FacilityId" LayoutId="_savedId" Layout="_selectedLayout" Segments="_mapSegments" Closed="_mapClosed"
                              LayoutDirty="_dirty" FacilityPin="_facilityPin" DirtyChanged="MapDirtyChanged" />
             <PageSection Title="@L["Coursepoints"]" TestId="layout-points">
                 <Actions>
@@ -233,15 +233,18 @@
         return new TrackDiagram.Segment(PointLabel(start), PointLabel(end), Math.Max(segment.Length, 0),
             start?.TimingPointId is not null, end?.TimingPointId is not null);
     }).ToList();
-    private IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.TrackMapSegment> MapSegments => _segments.Select(segment =>
+    // The map follows the revision in effect now (what the outline endpoint checks against), not the edited or a
+    // future-dated revision; LayoutMapEditor says so while the segment form has unsaved changes.
+    private IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.TrackMapSegment> _mapSegments = [];
+    private bool _mapClosed;
+    private void SetMapGeometry(CourseLayoutDTO? layout)
     {
-        var start = _points.FirstOrDefault(point => point.Id == segment.StartId);
-        var end = _points.FirstOrDefault(point => point.Id == segment.EndId);
-        return new VeloTime.WebUI.Mud.Client.Maps.TrackMapSegment(PointLabel(start), PointLabel(end),
-            segment.Distance.IsValid ? Math.Max(segment.Distance.Metres, 0) : 0, start?.TimingPointId is not null, end?.TimingPointId is not null,
-            segment.StartId, segment.EndId);
-    }).ToList();
-    private bool MapClosed => _segments.Count > 0 && _segments[^1].EndId is { } last && last == _segments[0].StartId;
+        var ordered = layout?.Segments.OrderBy(segment => segment.Order).ToList() ?? [];
+        string Label(string? name) => string.IsNullOrWhiteSpace(name) ? L["UnnamedCoursePoint"].Value : name;
+        _mapSegments = ordered.Select(segment => new VeloTime.WebUI.Mud.Client.Maps.TrackMapSegment(Label(segment.Start.Name), Label(segment.End.Name),
+            Math.Max(segment.Length, 0), segment.Start.TimingPointId is not null, segment.End.TimingPointId is not null, segment.Start.Id, segment.End.Id)).ToList();
+        _mapClosed = ordered.Count > 0 && ordered[^1].End.Id == ordered[0].Start.Id;
+    }
     private CourseLayoutDTO? _selectedLayout;
     private double[]? _facilityPin;
     private bool _mapDirty;
@@ -321,6 +324,7 @@
             var selected = LayoutId.HasValue ? layouts.FirstOrDefault(layout => layout.Id == LayoutId) : null;
             if (LayoutId.HasValue && selected is null) { _error = L["CourseLayoutNotFound"]; return; }
             _selectedLayout = selected; _mapDirty = false;
+            SetMapGeometry(selected);
             _points = selected?.Segments.SelectMany(segment => new[] { segment.Start, segment.End }).DistinctBy(point => point.Id)
                 .Select(point => new EditablePoint { Id = point.Id, Name = point.Name, TimingPointId = point.TimingPointId }).ToList() ?? [];
             _segments = selected?.Segments.OrderBy(segment => segment.Order).Select(segment => new EditableSegment { Id = segment.Id, StartId = segment.Start.Id, EndId = segment.End.Id, Distance = new(segment.Length, _editorSettings) }).ToList() ?? [];
@@ -402,6 +406,12 @@
         catch (Exception) { _error = L["LayoutSaveFailed"]; }
         finally { _busy = false; }
     }
+    private async Task RefreshMapGeometry(Guid layoutId)
+    {
+        try { SetMapGeometry((await Service.GetLayoutsAsync(FacilityId, _lifetime.Token)).FirstOrDefault(layout => layout.Id == layoutId)); }
+        catch (HttpRequestException) { }
+    }
+
     private async Task SubmitRevision(Guid layoutId, SetCourseLayoutRevisionRequest request)
     {
         _busy = true; _error = null;
@@ -410,6 +420,7 @@
             await Service.SetLayoutRevisionAsync(FacilityId, layoutId, request, _lifetime.Token);
             _revisionPreview = null; _pendingRevisionRequest = null;
             _dirty = false; Snackbar.Add(L["LayoutSaved"], Severity.Success);
+            await RefreshMapGeometry(layoutId);
             await RefreshCurrentMappings();
             await LoadHistory();
         }

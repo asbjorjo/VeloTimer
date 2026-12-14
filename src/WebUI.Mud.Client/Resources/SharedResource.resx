@@ -2289,7 +2289,7 @@
     <value>Save the layout before placing it on the map.</value>
   </data>
   <data name="LayoutMapUnsavedSegments" xml:space="preserve">
-    <value>Save the segment changes first: the map is checked against the saved lap length.</value>
+    <value>The map uses the segments in effect now. Save the segment changes to see them here.</value>
   </data>
   <data name="OutlineModeOval" xml:space="preserve">
     <value>Oval</value>
