@@ -105,13 +105,25 @@ public sealed class BootstrapWorkerTests
     {
         await using var database = await BootstrapDatabase.CreateAsync();
         await database.SeedExistingFacilityAsync(legacyLapExists: false, renamedLap: "Runde");
+        await using (var scope = database.Services.CreateAsyncScope())
+        {
+            // An unrelated course-layout item with a lower ID and no Sola configuration must not replace Sola's lap.
+            var statistics = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            statistics.Add(new StatisticsItem { Id = Guid.Parse("00000000-0000-0000-0000-000000000001"), Name = "Other lap",
+                DistanceMode = StatisticsDistanceMode.CourseLayout });
+            await statistics.SaveChangesAsync();
+        }
         await RunWorkerAsync(database.Services);
 
         var items = (await database.ReadStatisticsItemsAsync())
             .Where(item => item.Sport != VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating).ToList();
-        Assert.Equal(7, items.Count);
+        Assert.Equal(8, items.Count);
         Assert.DoesNotContain(items, item => item.Name == "Lap");
-        Assert.Equal("Runde", Assert.Single(items, item => item.DistanceMode == StatisticsDistanceMode.CourseLayout).Name);
+        Assert.Equal(["Other lap", "Runde"], items.Where(item => item.DistanceMode == StatisticsDistanceMode.CourseLayout)
+            .Select(item => item.Name).Order().ToArray());
+        await using var read = database.Services.CreateAsyncScope();
+        Assert.False(await read.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<StatisticsItemConfig>()
+            .AnyAsync(config => config.StatisticsItem.Name == "Other lap"));
     }
 
     [Fact]
