@@ -33,6 +33,11 @@ public static class ExportEndpoints
         me.MapDelete("/connections/{provider}", Disconnect).WithName("DeleteOwnExportConnection")
             .WithSummary("Disconnect a service: revokes the grant there, deletes the stored tokens and ends waiting exports")
             .Produces(StatusCodes.Status401Unauthorized);
+        me.MapPut("/connections/{provider}/auto-export", SetAutoExport).WithName("SetOwnExportAutoExport")
+            .WithSummary("Turn sending new sessions automatically once they close on or off (sessions that started earlier are not sent)")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status401Unauthorized);
         me.MapPost("/sessions/{sessionId:guid}/exports", Queue).WithName("QueueOwnSessionExport")
             .WithSummary("Send an activity file of one of the signed-in rider's sessions to their connected service")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -94,6 +99,28 @@ public static class ExportEndpoints
     {
         if (AdministrationAuthorization.UserId(user) is not { } rider) return TypedResults.Forbid();
         return await connections.DisconnectAsync(rider, provider, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<ExportConnectionDTO>, ProblemHttpResult, NotFound, ForbidHttpResult>> SetAutoExport(
+        string provider, UpdateAutoExportRequest request, ClaimsPrincipal user, ExportConnectionService connections,
+        CancellationToken cancellationToken)
+    {
+        if (AdministrationAuthorization.UserId(user) is not { } rider) return TypedResults.Forbid();
+        if (!connections.Configured(provider)) return TypedResults.NotFound();
+        try
+        {
+            return await connections.SetAutoExportAsync(rider, provider, request, cancellationToken) is { } connection
+                ? TypedResults.Ok(connection)
+                : Problem(StatusCodes.Status409Conflict, "not_connected", "Connect the service on your account page first.");
+        }
+        catch (ExportConnectionException exception)
+        {
+            return Problem(StatusCodes.Status409Conflict, Code(exception.Error), exception.Message);
+        }
+        catch (ArgumentException exception)
+        {
+            return Problem(StatusCodes.Status400BadRequest, "invalid", exception.Message);
+        }
     }
 
     private static async Task<Results<Accepted<ExportJobDTO>, ProblemHttpResult, ForbidHttpResult>> Queue(

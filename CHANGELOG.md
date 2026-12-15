@@ -21,6 +21,27 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.10.0-alpha.2"></a>
+## [2.10.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.0-alpha.2) (2026-12-15)
+
+### Features
+
+* **timing:** pull-only agent image logins per installation ([#461](https://www.github.com/asbjorjo/VeloTimer/issues/461)) ([bef9ad2](https://www.github.com/asbjorjo/VeloTimer/commit/bef9ad2a0501b200d1a49a30086f5158fed96ead))
+
+<a name="2.10.0-alpha.1"></a>
+## [2.10.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.0-alpha.1) (2026-12-15)
+
+### Bug Fixes
+
+* **statistics:** find the lap item by distance mode, not by its name ([#460](https://www.github.com/asbjorjo/VeloTimer/issues/460)) ([6f2ec88](https://www.github.com/asbjorjo/VeloTimer/commit/6f2ec881ecb1cab575e870f69b55c417d3128881))
+
+<a name="2.10.0-alpha.0"></a>
+## [2.10.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.0-alpha.0) (2026-12-14)
+
+### Features
+
+* **export:** send sessions to Strava automatically when they close ([#459](https://www.github.com/asbjorjo/VeloTimer/issues/459)) ([074fee1](https://www.github.com/asbjorjo/VeloTimer/commit/074fee1433646e2a85b12d6afc3286c2557b20d8))
+
 <a name="2.9.1"></a>
 ## [2.9.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.9.1) (2026-12-14)
 

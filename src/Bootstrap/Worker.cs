@@ -107,12 +107,27 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         IEnumerable<CoursePoint> coursepoints = facility.Layouts.First().Revisions.SelectMany(r => r.Segments).Select(s => s.Start)
             .DistinctBy(p => p.Id);
 
-        var lap = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "Lap");
-        if (lap is null)
+        // The lap item is the one measured by the course layout, so a renamed lap is found rather than seeded again:
+        // first the one configured Finish to Finish at Sola, then any other. A database from before course-layout laps
+        // may still hold a fixed-distance item named "Lap".
+        var finish = coursepoints.Single(c => c.Name == "Finish").Id;
+        var lap = await statisticsContext.Set<SimpleStatisticsItemConfig>()
+                      .Where(c => c.CoursePointStart == finish && c.CoursePointEnd == finish &&
+                                  c.StatisticsItem.Sport != SportType.LongTrackSkating &&
+                                  c.StatisticsItem.DistanceMode == StatisticsDistanceMode.CourseLayout)
+                      .Select(c => c.StatisticsItem)
+                      .OrderBy(s => s.Id)
+                      .FirstOrDefaultAsync()
+                  ?? await statisticsContext.Set<StatisticsItem>()
+                      .Where(s => s.Sport != SportType.LongTrackSkating && s.DistanceMode == StatisticsDistanceMode.CourseLayout)
+                      .OrderBy(s => s.Id)
+                      .FirstOrDefaultAsync()
+                  ?? await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "Lap");
+        lap ??= new() { Name = "Lap", Description = "Lap",  Distance = 0, DistanceMode = StatisticsDistanceMode.CourseLayout};
+        if (lap.Id == Guid.Empty || !await statisticsContext.Set<SimpleStatisticsItemConfig>()
+                .AnyAsync(c => c.StatisticsItem.Id == lap.Id && c.CoursePointStart == finish && c.CoursePointEnd == finish))
         {
-            lap = new() { Name = "Lap", Description = "Lap",  Distance = 0, DistanceMode = StatisticsDistanceMode.CourseLayout};
-            SimpleStatisticsItemConfig lapsola = new() { StatisticsItem = lap, CoursePointStart = coursepoints.Single(c => c.Name == "Finish").Id , CoursePointEnd = coursepoints.Single(c => c.Name == "Finish").Id };
-            statisticsContext.Add(lapsola);
+            statisticsContext.Add(new SimpleStatisticsItemConfig { StatisticsItem = lap, CoursePointStart = finish, CoursePointEnd = finish });
             await statisticsContext.SaveChangesAsync();
         }
 

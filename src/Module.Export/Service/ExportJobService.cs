@@ -20,7 +20,8 @@ public sealed class QueueExportException(QueueExportError error, string message)
 /// <summary>Queues and lists a rider's session exports. One live export per session and service: a new one is
 /// refused while one is queued, processing or done, and allowed after it failed or the activity was deleted. A done one
 /// gives way when the rider sends again on purpose (<see cref="QueueSessionExportRequest.Again"/>).</summary>
-public sealed class ExportJobService(ExportDbContext storage, ExportConnectionService connections, TimeProvider time)
+public sealed class ExportJobService(ExportDbContext storage, ExportConnectionService connections, TimeProvider time,
+    Microsoft.Extensions.Options.IOptions<AutoExportOptions>? autoExport = null)
 {
     public static readonly IReadOnlyList<string> Formats = ["fit"];
 
@@ -41,6 +42,19 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
             throw new QueueExportException(QueueExportError.NotConnected, "Connect the service on your account page first.");
         var now = time.GetUtcNow().UtcDateTime;
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        // A session sent by hand may still be open, and growing sends no event: look at it again once it closes, so the
+        // export is checked against the final session (the worker reschedules while it is open). First, so this takes the
+        // watch, the connection and the jobs in the order the auto-export worker does (no deadlock between them).
+        if (autoExport?.Value.Available == true)
+            await RidingSessionChangedHandler.WatchAsync(storage, sessionId, userId, now, now, now, cancellationToken);
+        // The rider's language and units, so titles Export writes later (updates after a recompute) read the same way.
+        if (ExportTextOptions.IsValid(request.Text))
+            await storage.Connections.Where(c => c.UserId == userId && c.Provider == request.Provider)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(c => c.TextLanguage, request.Text!.Language)
+                    .SetProperty(c => c.TextNumberLocale, request.Text.NumberLocale)
+                    .SetProperty(c => c.TextDistanceUnit, request.Text.DistanceUnit)
+                    .SetProperty(c => c.TextSpeedUnit, request.Text.SpeedUnit), cancellationToken);
         var earlier = storage.Jobs.Where(j => j.UserId == userId && j.SessionId == sessionId && j.Provider == request.Provider);
         if (await earlier.AnyAsync(j => j.Status == ExportJobStatus.Queued || j.Status == ExportJobStatus.Processing, cancellationToken)
             || (!request.Again && await earlier.AnyAsync(j => j.Status == ExportJobStatus.Done || j.Status == ExportJobStatus.Duplicate, cancellationToken)))
@@ -74,12 +88,45 @@ public sealed class ExportJobService(ExportDbContext storage, ExportConnectionSe
         return ToDto(job);
     }
 
+    /// <summary>
+    /// Queues an automatic export of a closed session (docs/session-export-plan.md, phase 3), in the caller's transaction.
+    /// Returns false when a live export of the session already exists (a concurrent manual send won).
+    /// </summary>
+    public async Task<bool> QueueAutomaticAsync(Guid userId, Guid sessionId, string provider, byte[] file, ExportActivityTexts texts,
+        string contentHash, bool hasPositions, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        var id = Guid.CreateVersion7();
+        var job = new ExportJob
+        {
+            Id = id, UserId = userId, SessionId = sessionId, Provider = provider, Format = "fit", File = file,
+            Name = texts.Name, Description = texts.Description, ContentHash = contentHash, HasPositions = hasPositions,
+            ExternalId = $"velotime-{sessionId:N}-{id.ToString("N")[^8..]}", Automatic = true,
+            CreatedAt = now, UpdatedAt = now, NextAttemptAt = now,
+        };
+        storage.Jobs.Add(job);
+        await storage.Database.ExecuteSqlRawAsync("SAVEPOINT export_automatic", cancellationToken);
+        try
+        {
+            await storage.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException
+            { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: ExportDbContext.LiveJobIndex })
+        {
+            await storage.Database.ExecuteSqlRawAsync("ROLLBACK TO SAVEPOINT export_automatic", cancellationToken);
+            storage.Entry(job).State = EntityState.Detached;
+            return false;
+        }
+    }
+
     public async Task<IReadOnlyList<ExportJobDTO>> ListAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken) =>
         (await storage.Jobs.AsNoTracking().Where(j => j.UserId == userId && j.SessionId == sessionId)
             .OrderByDescending(j => j.CreatedAt).ThenByDescending(j => j.Id).Take(20).ToListAsync(cancellationToken)).Select(ToDto).ToList();
 
     public static ExportJobDTO ToDto(ExportJob job) => new(job.Id, job.SessionId, job.Provider, job.Status,
-        RemoteUrl(job), job.Error, Utc(job.CreatedAt), Utc(job.UpdatedAt));
+        RemoteUrl(job), job.Error, Utc(job.CreatedAt), Utc(job.UpdatedAt), job.Automatic,
+        job.OutOfDateAt is not null && job.Status is ExportJobStatus.Done or ExportJobStatus.Duplicate);
 
     private static string? RemoteUrl(ExportJob job) =>
         job.Provider == ExportProviders.Strava && !string.IsNullOrEmpty(job.RemoteActivityId)

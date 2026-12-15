@@ -15,6 +15,10 @@ public interface IExportService
 
     Task DisconnectAsync(string provider, CancellationToken cancellationToken = default);
 
+    /// <summary>Turns sending each new session once it closes on or off; <see cref="UpdateAutoExportRequest.Text"/> carries
+    /// the rider's language and units for the titles Export writes.</summary>
+    Task<ExportConnectionDTO> SetAutoExportAsync(string provider, UpdateAutoExportRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Queues the session's FIT file for the service, with the title and description the page composed.</summary>
     Task<ExportJobDTO> SendSessionAsync(Guid sessionId, SendSessionRequest request, CancellationToken cancellationToken = default);
 
@@ -23,8 +27,19 @@ public interface IExportService
 
 /// <summary>What the session page sends: the service and the activity's title and description in the rider's
 /// language and units. The BFF builds the file from the session itself. <see cref="Again"/> sends a session that was
-/// already sent, after the rider deleted the activity on the service.</summary>
-public sealed record SendSessionRequest(string Provider, string Name, string? Description, bool Again = false);
+/// already sent, after the rider deleted the activity on the service. <see cref="Text"/> is the same language and units,
+/// kept so Export can rewrite the title and description after a recompute.</summary>
+public sealed record SendSessionRequest(string Provider, string Name, string? Description, bool Again = false, ExportTextSettings? Text = null);
+
+/// <summary>The rider's language and units as Export needs them to write activity titles (docs/session-export-plan.md, phase 3).</summary>
+public static class ExportText
+{
+    public static ExportTextSettings From(EffectiveDisplaySettings display) => new(
+        System.Globalization.CultureInfo.CurrentUICulture.Name == "nb-NO" ? "nb-NO" : "en",
+        string.IsNullOrEmpty(display.NumberCulture.Name) ? "en" : display.NumberCulture.Name,
+        display.DistanceUnit,
+        display.SpeedUnit);
+}
 
 /// <summary>An export call failed; <see cref="Code"/> is the Export API's problem code (for example
 /// <c>not_connected</c>, <c>already_exported</c>, <c>scope_missing</c>) when it gave one.</summary>
@@ -49,5 +64,6 @@ public static class ExportRoutes
 
     public static string Authorize(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}/authorize";
     public static string Connection(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}";
+    public static string AutoExport(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}/auto-export";
     public static string SessionExports(Guid sessionId) => $"api/me/sessions/{sessionId:D}/exports";
 }

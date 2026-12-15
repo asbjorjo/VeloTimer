@@ -5,6 +5,31 @@
     "existingSecret": { "type": "string" },
     "replicaCount": { "type": "integer", "minimum": 1 },
     "keyRingKey": { "type": "string" },
+    "secrets": {
+      "type": "object",
+      "properties": {
+        "MessageBus": { "type": "string" },
+        "clientSecret": { "type": "string" }
+      }
+    },
+    "keycloakIdentity": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "scope": { "type": "string" }
+      }
+    },
+    "azureIdentity": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "keycloakClientId": { "type": "string" },
+        "keycloakScope": { "type": "string" },
+        "serviceBusNamespace": { "type": "string" },
+        "clientId": { "type": "string" },
+        "tenantId": { "type": "string" }
+      }
+    },
     "strava": {
       "type": "object",
       "properties": {

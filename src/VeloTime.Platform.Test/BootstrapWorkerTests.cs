@@ -101,6 +101,32 @@ public sealed class BootstrapWorkerTests
     }
 
     [Fact]
+    public async Task BootstrapWorker_FindsARenamedLapByItsDistanceMode()
+    {
+        await using var database = await BootstrapDatabase.CreateAsync();
+        await database.SeedExistingFacilityAsync(legacyLapExists: false, renamedLap: "Runde");
+        await using (var scope = database.Services.CreateAsyncScope())
+        {
+            // An unrelated course-layout item with a lower ID and no Sola configuration must not replace Sola's lap.
+            var statistics = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            statistics.Add(new StatisticsItem { Id = Guid.Parse("00000000-0000-0000-0000-000000000001"), Name = "Other lap",
+                DistanceMode = StatisticsDistanceMode.CourseLayout });
+            await statistics.SaveChangesAsync();
+        }
+        await RunWorkerAsync(database.Services);
+
+        var items = (await database.ReadStatisticsItemsAsync())
+            .Where(item => item.Sport != VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating).ToList();
+        Assert.Equal(8, items.Count);
+        Assert.DoesNotContain(items, item => item.Name == "Lap");
+        Assert.Equal(["Other lap", "Runde"], items.Where(item => item.DistanceMode == StatisticsDistanceMode.CourseLayout)
+            .Select(item => item.Name).Order().ToArray());
+        await using var read = database.Services.CreateAsyncScope();
+        Assert.False(await read.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<StatisticsItemConfig>()
+            .AnyAsync(config => config.StatisticsItem.Name == "Other lap"));
+    }
+
+    [Fact]
     public async Task BootstrapWorker_SeedsSeparateDatabasesConcurrently()
     {
         // The worker used to add shared static entities, so seedings in the same process shared ids, relations and
@@ -189,7 +215,7 @@ public sealed class BootstrapWorkerTests
                 serviceCollection.BuildServiceProvider());
         }
 
-        public async Task SeedExistingFacilityAsync(bool legacyLapExists)
+        public async Task SeedExistingFacilityAsync(bool legacyLapExists, string? renamedLap = null)
         {
             await using var scope = services.CreateAsyncScope();
             var facilities = scope.ServiceProvider.GetRequiredService<FacilityDbContext>();
@@ -219,6 +245,16 @@ public sealed class BootstrapWorkerTests
                 statistics.Add(new SimpleStatisticsItemConfig
                 {
                     StatisticsItem = new StatisticsItem { Name = "Lap", Distance = 333 },
+                    CoursePointStart = points[0].Id, CoursePointEnd = points[0].Id
+                });
+                await statistics.SaveChangesAsync();
+            }
+            if (renamedLap is not null)
+            {
+                var statistics = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+                statistics.Add(new SimpleStatisticsItemConfig
+                {
+                    StatisticsItem = new StatisticsItem { Name = renamedLap, DistanceMode = StatisticsDistanceMode.CourseLayout },
                     CoursePointStart = points[0].Id, CoursePointEnd = points[0].Id
                 });
                 await statistics.SaveChangesAsync();

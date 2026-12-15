@@ -189,12 +189,14 @@ public sealed class PlatformServiceTests
     private const string AllPolicies = AccessPolicies.Facilities + "," + AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," +
         AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
         AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
-        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview;
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview + "," + AccessPolicies.SessionsExport;
 
     [Theory]
     [InlineData("velotime-admin", true, "", AllPolicies)]
     [InlineData("statistics-processor", false, AccessPermissions.TimingOwnershipRead + "," + AccessPermissions.NotificationsSend,
         AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
+    [InlineData("export-api", false, AccessPermissions.SessionsExport + "," + AccessPermissions.NotificationsSend,
+        AccessPolicies.NotificationsSend + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.References)]
     [InlineData("facilities-admin", false, "", "")]
     [InlineData("timing-admin", false, "", "")]
     [InlineData("statistics-admin", false, "", "")]

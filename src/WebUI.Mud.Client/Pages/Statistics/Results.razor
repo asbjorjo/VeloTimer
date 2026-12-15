@@ -435,8 +435,11 @@
     {
         // The first facility of the site's sport, else any.
         facilityId = (_facilities.FirstOrDefault(f => f.Sport == Site.Sport) ?? _facilities.FirstOrDefault())?.Id ?? Guid.Empty;
-        itemId = _discovery!.Items
-            .Where(item => string.Equals(item.Name, "Lap", StringComparison.Ordinal))
+        // The lap item (measured by the course layout, whatever its name) configured at that facility.
+        var facility = facilityId;
+        var configured = _discovery!.Configurations.Where(c => c.FacilityId == facility).Select(c => c.StatisticsItemId).ToHashSet();
+        itemId = _discovery.Items
+            .Where(item => item.DistanceMode == StatisticsDistanceMode.CourseLayout && configured.Contains(item.Id))
             .OrderBy(item => item.Id.ToString("D"), StringComparer.Ordinal)
             .Select(item => item.Id)
             .FirstOrDefault();

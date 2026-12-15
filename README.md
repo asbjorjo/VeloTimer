@@ -494,6 +494,22 @@ losing it means riders connect Strava again. The Export API can run several repl
 (`export.rate_limit`), so every replica honours a pause another one hit. Locally, put the `Export:Strava:*` values in the
 AppHost's user secrets.
 
+Auto-export (riders turn on "Send new sessions automatically" on Account › Security; phase 3 of the plan) needs, on
+top of the above:
+
+1. The `velotime-statistics` topic with subscription `export` (rule `RidingSessionChangedV1`), created by the
+   topology job from [topology.json](src/MessageBus.Topology/topology.json). The Statistics processor publishes to it
+   through its outbox (`statistics` schema).
+2. The Keycloak service client `velotime.export.api` with realm role `export-api` (permissions
+   `statistics.sessions.export` and `notifications.send`) and Full scope allowed, like the other service clients;
+   its secret is `CLIENT_SECRET` on the Export API (`module-export-api.secrets.clientSecret` or the existing Secret),
+   or `keycloakIdentity` with a federated client.
+3. A Service Bus connection on the Export API with Listen on `velotime-statistics`
+   (`ConnectionStrings__MessageBus`, `module-export-api.secrets.MessageBus`) or `azureIdentity`.
+4. The Export migration (`export.session_watch` and the new columns) before the new Export API, as usual.
+
+Without a bus connection the switch is hidden and riders send sessions by hand.
+
 ### Info screens
 
 `/d/{slug}` renders a facility info screen as one static HTML document (no Blazor circuit, app shell,
@@ -1164,6 +1180,17 @@ gauge `velotime.agent.token.expired` is 1. Publishing and the control consumer u
 and no agent provisions topology (the Timing processor creates each control subscription). With
 `ConnectionStrings__MessageBus` and no enrollment settings the agent runs in static mode on that connection string and
 `VELOTIME_AGENT`, as AppHost and the tests do.
+
+#### Agent image registry
+
+Operators pull agent images with their installation's own login to the agent image registry, an Azure Container
+Registry shared by all environments (development pulls `alpha` tags, production `latest`) and created by velotime-infra `terraform/agent-registry`
+([agent-registry-access-plan.md](docs/agent-registry-access-plan.md)). Admins with `timing.manage` issue, renew and
+revoke it on **Agent access** → **Agent images**; the Timing API calls Azure Resource Manager with its
+Keycloak-brokered identity, which holds a custom role on that registry only. It needs `AgentRegistry__ResourceId`,
+`AgentRegistry__LoginServer`, `AgentRegistry__TokenPrefix` (`agent-` on production, `agent-dev-` on development) and
+optionally `AgentRegistry__Repositories` (vault `velotime-agent-registry-*`) plus
+`AzureIdentity`; without them the tab says no registry is set up and issuing answers 503.
 
 #### Agent configuration
 

@@ -39,13 +39,23 @@ public sealed class ExportConnectionsRenderingTests
     }
 
     [Fact]
+    public async Task OffersAutoExportOnlyWhereTheDeploymentSupportsIt()
+    {
+        var html = await Render(ExportConnectionStatus.Connected, "/me/account?tab=security", autoExport: true);
+        Assert.Contains("data-testid=\"export-auto-switch\"", html);
+        Assert.Contains("Send new sessions automatically", System.Net.WebUtility.HtmlDecode(html));
+
+        Assert.DoesNotContain("export-auto-switch", await Render(ExportConnectionStatus.Connected, "/me/account?tab=security"));
+    }
+
+    [Fact]
     public async Task RendersNothingWhenNoServiceIsSetUp()
     {
         var html = await Render(null, "/me/account?tab=security");
         Assert.DoesNotContain("export-connections", html);
     }
 
-    private static async Task<string> Render(ExportConnectionStatus? status, string path)
+    private static async Task<string> Render(ExportConnectionStatus? status, string path, bool autoExport = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -57,7 +67,7 @@ public sealed class ExportConnectionsRenderingTests
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IExportService>((method, _) => method.Name switch
         {
             nameof(IExportService.GetConnectionsAsync) => status is { } value
-                ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, value, DateTimeOffset.UnixEpoch, "42")]
+                ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, value, DateTimeOffset.UnixEpoch, "42", autoExport, autoExport)]
                 : (IReadOnlyList<ExportConnectionDTO>)[],
             _ => throw new NotSupportedException(method.Name)
         }));

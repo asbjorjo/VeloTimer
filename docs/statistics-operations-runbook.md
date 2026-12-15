@@ -11,6 +11,9 @@ Facilities.Api ─facility.smb_outbox─▶ velotime-facilities ─────�
 Statistics.Api (definition edits, admin recompute jobs) ───────────────────────────▶│
                                                                                     ▼
                                                      recompute worker: samples, entries, unresolved passings
+                                                                                    │ statistics.smb_outbox
+                                                                                    ▼
+                                              velotime-statistics (RidingSessionChangedV1) ─▶ Export.Api (auto-export)
 ```
 
 Work can pile up in four places:
@@ -32,7 +35,7 @@ All gauges are sampled from the database by a background monitor, so every repli
 | `velotime.module.statistics.recompute.failures` (counter) | Failed recompute attempts. | Rate above 0 for 10 min. |
 | `velotime.module.statistics.unresolved_passings.backlog` | Passing facts without a facility or course point at their time. | Warn when it grows for 1 h. |
 | `velotime.module.statistics.manual_decision_reviews.backlog` and `.oldest_age` (s) | Manual invalidations a recompute could not keep (plan §5.4). | Warn when the oldest is more than 7 days old. |
-| `velotime.messaging.outbox.oldest_age` `{outbox=timing\|facility}` (s) (VeloTime.Messaging) | Age of the oldest undelivered outbox message. | Warn above 5 min, page above 30 min. |
+| `velotime.messaging.outbox.oldest_age` `{outbox=timing\|facility\|statistics}` (s) (VeloTime.Messaging) | Age of the oldest undelivered outbox message. | Warn above 5 min, page above 30 min. |
 | `velotime.messaging.outbox.pending` and `.aborted` `{outbox}` | Undelivered and aborted outbox messages. | Any aborted message. |
 | `velotime.messaging.outbox.sent` and `.send_failures` (counters) `{outbox=timing\|agent}` | Messages delivered, and messages left pending by a failed send. | `send_failures` rate above 0 for 10 min. |
 | `velotime.messaging.outbox.dispatch.size` and `.dispatch.duration` (s) `{outbox, outcome}` | Messages per outbox poll (up to the poll batch size, default 100) and time from lock to outcome. | Informational. Polls that stay full mean the outbox is catching up. |
@@ -45,7 +48,8 @@ Which host reports what:
 
 | Host | Reports |
 |---|---|
-| Statistics.Processor | Statistics backlog gauges; DLQs `velotime-timing/statistics` and `velotime-facilities/statistics` |
+| Statistics.Processor | Statistics backlog gauges; outbox `statistics` (written by both lanes); DLQs `velotime-timing/statistics` and `velotime-facilities/statistics` |
+| Export.Api | DLQ `velotime-statistics/export` (when the message bus is configured) |
 | Timing.Processor | Outbox `timing` (shared with Timing.Api); DLQs `velotime-agent/timing` and `velotime-agent/infrastructure`; loop health gauges (see [timing-loop-health-runbook.md](timing-loop-health-runbook.md)) |
 | Facilities.Api | Outbox `facility` |
 | Agents (meter VeloTime.Agent) | Outbox `agent`: the gauges above plus `velotime.messaging.outbox.enqueued` `{message_type}`; one series per agent host |

@@ -52,7 +52,7 @@
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
                 @if (_rider is null)
                 {
-                    <SessionExport @key="session.Id" SessionId="session.Id" Name="@ExportName(session)" Description="@ExportDescription(session)" />
+                    <SessionExport @key="session.Id" SessionId="session.Id" Name="@ExportName(session)" Description="@ExportDescription(session)" Text="@ExportText.From(Display)" />
                 }
             </Actions>
         </PageHeader>
@@ -426,7 +426,7 @@
         {
             _detail = await Sessions.GetAsync(_rider, Id, _lifetime.Token);
             if (_detail is null) { _notFound = true; return; }
-            _detail = _detail with { Bests = StatisticsItemOrder.Sort(_detail.Bests, b => b.Name, b => b.ItemDistanceMetres).ToList() };
+            _detail = _detail with { Bests = StatisticsItemOrder.Sort(_detail.Bests, b => b.Name, b => b.ItemDistanceMetres, b => b.IsLap).ToList() };
             try { _saved = await Sessions.GetSelectedItemsAsync(_rider, _lifetime.Token); }
             catch (HttpRequestException) { _saved = []; } // Fall back to every item ridden.
             _shown = RiderSessionFormat.Shown(_saved, _detail.Bests.Select(b => b.StatisticsItemId)).ToList();

@@ -36,7 +36,7 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                     new Contracts.RiderSessionItemBestDTO(best.StatisticsItemId, best.Name, best.ItemDistanceMetres, best.BestEntryId,
                         OptionalDuration(best.BestDuration), best.BestSpeed, best.BestTimeEnd, best.ValidCount, best.TotalCount,
                         best.IsPersonalBest, best.PreviousSessionId, best.PreviousSessionStart, OptionalDuration(best.PreviousBestDuration),
-                        best.BestDernyPaced)).ToList());
+                        best.BestDernyPaced, best.IsLap)).ToList());
             });
         }
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -147,8 +147,8 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
     private static Contracts.RiderSessionSummaryDTO Map(RiderSessionSummaryDTO session) => new(
         session.Id, session.FacilityId, session.TimeStart, session.TimeEnd, Duration(session.TimeOnTrack), Duration(session.MovingTime),
         session.DistanceMetres, session.AverageSpeed, session.MaxSpeed, session.ValidEntryCount,
-        session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList(),
-        string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport);
+        session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name, item.IsLap)).ToList(),
+        string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport, session.ClosesAt);
 
     // NSwag carries TimeSpan as the invariant "c" string; zero is valid here (a session of one passing).
     internal static TimeSpan Duration(string? value) =>

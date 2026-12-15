@@ -13,8 +13,9 @@ public class ExportJob
     /// <summary>The file to upload; cleared once the service has it.</summary>
     public byte[]? File { get; set; }
     public string Format { get; init; } = "fit";
-    public string Name { get; init; } = "";
-    public string? Description { get; init; }
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    /// <summary>A hash of the samples the uploaded file was built from (<see cref="ExportContentHash"/>).</summary>
     public string ContentHash { get; init; } = "";
     /// <summary>The file has map positions: uploaded without the trainer flag, which would hide the map.</summary>
     public bool HasPositions { get; init; }
@@ -30,4 +31,12 @@ public class ExportJob
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; set; }
     public DateTime NextAttemptAt { get; set; }
+    /// <summary>Sent by auto-export rather than by the rider.</summary>
+    public bool Automatic { get; init; }
+    /// <summary>When a recompute changed the session after it was sent (its samples no longer match
+    /// <see cref="ContentHash"/>); null while they match.</summary>
+    public DateTime? OutOfDateAt { get; set; }
+    /// <summary>A done activity's <see cref="Name"/> and <see cref="Description"/> changed and wait to be written to the
+    /// service from this time (the only change Strava allows).</summary>
+    public DateTime? UpdateDueAt { get; set; }
 }

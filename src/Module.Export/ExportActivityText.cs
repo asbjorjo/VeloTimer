@@ -1,0 +1,127 @@
+using System.Globalization;
+using VeloTime.Module.Export.Interface;
+using VeloTime.Module.Facilities.Interface.Sports;
+using VeloTime.Module.Statistics.Interface.Data;
+
+namespace VeloTime.Module.Export;
+
+/// <summary>An activity's title and description.</summary>
+public sealed record ExportActivityTexts(string Name, string Description);
+
+/// <summary>
+/// Writes the activity title and description when Export sends or updates an activity itself (docs/session-export-plan.md,
+/// phase 3), in the rider's language and units. It matches what the session page writes for a manual send
+/// (WebUI.Mud.Client Sessions/Detail.razor ExportName and ExportDescription): the same strings, distance and speed
+/// formats, and fastest flying 500 m and 1 km.
+/// </summary>
+public static class ExportActivityText
+{
+    public static readonly IReadOnlyList<double> FlyingDistances = [500, 1000];
+    private static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
+
+    public static ExportActivityTexts Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, string? facilityName,
+        ExportTextSettings text)
+    {
+        var strings = text.Language.StartsWith("nb", StringComparison.OrdinalIgnoreCase) ? Norwegian : English;
+        var culture = Culture(text.NumberLocale);
+        var feet = text.DistanceUnit == "ft";
+        var skating = Enum.TryParse<SportType>(session.Sport, out var sport)
+            && sport is SportType.LongTrackSkating or SportType.ShortTrackSkating or SportType.InlineSkating;
+        var name = string.IsNullOrWhiteSpace(facilityName)
+            ? (skating ? strings.NameNoFacilitySkating : strings.NameNoFacility)
+            : string.Format(culture, skating ? strings.NameSkating : strings.Name, facilityName.Trim());
+
+        var lines = new List<string>
+        {
+            $"{strings.Distance}: {Distance(session.DistanceMetres, feet, culture)}",
+            $"{strings.MovingTime}: {Span(session.MovingTime)}",
+            $"{strings.AverageSpeed}: {Speed(session.AverageSpeed, text.SpeedUnit, culture)}",
+            $"{strings.TopSpeed}: {Speed(session.MaxSpeed, text.SpeedUnit, culture)}",
+        };
+        foreach (var metres in FlyingDistances)
+            if (FastestFlying(samples.Samples, metres) is { } flying)
+                lines.Add($"{string.Format(culture, strings.FastestFlying, Distance(metres, feet, culture))}: {Result(flying.Time)} ({Speed(flying.Speed, text.SpeedUnit, culture)})");
+        lines.Add("");
+        lines.Add(strings.TimedBy);
+        return new(Clip(name, ExportLimits.MaximumNameLength), Clip(string.Join("\n", lines), ExportLimits.MaximumDescriptionLength));
+    }
+
+    /// <summary>A result time: "m:ss.fff" below an hour, "h:mm:ss.fff" above (WebUI RiderSessionFormat.Result).</summary>
+    public static string Result(TimeSpan value) =>
+        value.ToString(value.TotalHours >= 1 ? @"h\:mm\:ss\.fff" : @"m\:ss\.fff", CultureInfo.InvariantCulture);
+
+    /// <summary>A span of riding: "h:mm:ss" (WebUI RiderSessionFormat.Span).</summary>
+    public static string Span(TimeSpan value) => $"{(int)value.TotalHours}:{value.Minutes:00}:{value.Seconds:00}";
+
+    /// <summary>Speed in the rider's unit with three decimals (WebUI EffectiveDisplaySettings.StatisticsSpeed).</summary>
+    public static string Speed(double? metresPerSecond, string unit, CultureInfo culture)
+    {
+        if (metresPerSecond is not { } speed || !double.IsFinite(speed)) return "-";
+        var value = unit switch { "mph" => speed * 3600 / 1609.344, "m/s" => speed, _ => speed * 3.6 };
+        return $"{value.ToString("N3", culture)} {unit}";
+    }
+
+    /// <summary>Metres or feet, switching to km or miles above 10 (WebUI DistanceFormat.Parts with format N0).</summary>
+    public static string Distance(double metres, bool feet, CultureInfo culture)
+    {
+        var (large, largeUnit) = feet ? (metres / 1609.344, "mi") : (metres / 1000, "km");
+        var rounded = double.IsFinite(large) ? Math.Abs(Math.Round(large, 1)) : 0;
+        if (rounded > 100) return $"{Math.Round(large, MidpointRounding.AwayFromZero).ToString("N0", culture)} {largeUnit}";
+        if (rounded > 10) return $"{large.ToString("N1", culture)} {largeUnit}";
+        return $"{(feet ? metres / 0.3048 : metres).ToString("N0", culture)} {(feet ? "ft" : "m")}";
+    }
+
+    /// <summary>
+    /// The fastest run of consecutive moving samples covering at least <paramref name="metres"/> without crossing a pause
+    /// (WebUI RiderSessionExtras.FastestFlying): its average speed over exactly the target distance.
+    /// </summary>
+    public static (TimeSpan Time, double Speed)? FastestFlying(IEnumerable<RiderSessionSampleDTO> samples, double metres)
+    {
+        (TimeSpan Time, double Speed)? best = null;
+        var window = new Queue<RiderSessionSampleDTO>();
+        double distance = 0, seconds = 0;
+        DateTimeOffset? previousEnd = null;
+        foreach (var sample in samples.OrderBy(s => s.TimeStart))
+        {
+            var moving = sample.Duration > TimeSpan.Zero && sample.Duration < MovingPause
+                && sample.DistanceMetres > 0 && double.IsFinite(sample.DistanceMetres);
+            if (!moving || (previousEnd is { } end && sample.TimeStart != end))
+            {
+                window.Clear();
+                distance = seconds = 0;
+            }
+            previousEnd = sample.TimeEnd;
+            if (!moving) continue;
+            window.Enqueue(sample);
+            distance += sample.DistanceMetres;
+            seconds += sample.Duration.TotalSeconds;
+            while (window.Count > 1 && distance - window.Peek().DistanceMetres >= metres)
+            {
+                var first = window.Dequeue();
+                distance -= first.DistanceMetres;
+                seconds -= first.Duration.TotalSeconds;
+            }
+            if (distance < metres) continue;
+            var speed = distance / seconds;
+            if (best is null || speed > best.Value.Speed) best = (TimeSpan.FromSeconds(metres / speed), speed);
+        }
+        return best;
+    }
+
+    private static CultureInfo Culture(string locale)
+    {
+        try { return CultureInfo.GetCultureInfo(locale); }
+        catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
+    }
+
+    private static string Clip(string value, int length) => value.Length <= length ? value : value[..length];
+
+    private sealed record Strings(string Name, string NameNoFacility, string NameSkating, string NameNoFacilitySkating, string Distance,
+        string MovingTime, string AverageSpeed, string TopSpeed, string FastestFlying, string TimedBy);
+
+    // The WebUI's SharedResource strings for the same keys (ExportActivityName*, Distance, Session*, ExportTimedBy).
+    private static readonly Strings English = new("Track session at {0}", "Track session", "Skating session at {0}", "Skating session",
+        "Distance", "Moving time", "Average speed", "Top speed", "Fastest flying {0}", "Timed by VeloTime");
+    private static readonly Strings Norwegian = new("Baneøkt på {0}", "Baneøkt", "Skøyteøkt på {0}", "Skøyteøkt",
+        "Distanse", "Tid i bevegelse", "Snittfart", "Toppfart", "Raskeste flygende {0}", "Tidtatt av VeloTime");
+}

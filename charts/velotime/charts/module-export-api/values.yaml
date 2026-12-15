@@ -1,6 +1,29 @@
 # When set, this Secret replaces the chart-managed Secret. It must include
-# ConnectionStrings__velotimedb, Export__Strava__ClientSecret, Export__Strava__WebhookVerifyToken and Export__KeyRingKey.
+# ConnectionStrings__velotimedb, Export__Strava__ClientSecret, Export__Strava__WebhookVerifyToken and Export__KeyRingKey,
+# and for auto-export ConnectionStrings__MessageBus (unless azureIdentity is on) and CLIENT_SECRET (unless
+# keycloakIdentity is on).
 existingSecret: ""
+# Auto-export (docs/session-export-plan.md, phase 3): with a message bus the service consumes RidingSessionChangedV1
+# (topic velotime-statistics, subscription export) and reads closed sessions from Statistics as the Keycloak service
+# client velotime.export.api (realm role export-api). Without one, riders send sessions by hand only.
+secrets:
+  # Listen rights on velotime-statistics are enough.
+  MessageBus: ""
+  # The velotime.export.api client secret.
+  clientSecret: ""
+# The pod's service account token replaces the Keycloak client secret (docs/azure-workload-identity-plan.md).
+keycloakIdentity:
+  enabled: false
+  scope: ""
+# Service Bus through a Keycloak-brokered Azure managed identity instead of the connection string
+# (docs/azure-workload-identity-plan.md); same settings as module-statistics-processor.
+azureIdentity:
+  enabled: false
+  keycloakClientId: ""
+  keycloakScope: ""
+  serviceBusNamespace: ""
+  clientId: ""
+  tenantId: ""
 # Encrypts the Data Protection key ring that protects riders' Strava tokens: 32 random bytes in base64
 # (openssl rand -base64 32). Required; used only by the chart-managed Secret.
 keyRingKey: ""

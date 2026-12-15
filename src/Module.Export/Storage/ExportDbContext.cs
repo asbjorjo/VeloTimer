@@ -14,6 +14,7 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
     public DbSet<ExportJob> Jobs => Set<ExportJob>();
     public const string LiveJobIndex = "ux_job_live";
     public DbSet<ExportRateLimit> RateLimits => Set<ExportRateLimit>();
+    public DbSet<ExportSessionWatch> SessionWatches => Set<ExportSessionWatch>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -29,6 +30,11 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
             entity.HasIndex(c => new { c.Provider, c.RemoteAccountId });
             entity.Property(c => c.Scopes).HasMaxLength(200);
             entity.Property(c => c.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(c => c.TextLanguage).HasMaxLength(16);
+            entity.Property(c => c.TextNumberLocale).HasMaxLength(35);
+            entity.Property(c => c.TextDistanceUnit).HasMaxLength(8);
+            entity.Property(c => c.TextSpeedUnit).HasMaxLength(8);
+            entity.HasIndex(c => c.ReconnectNoticeDueAt).HasFilter("reconnect_notice_id IS NOT NULL");
         });
 
         modelBuilder.Entity<ExportJob>(entity =>
@@ -54,6 +60,18 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
                 .HasFilter("status IN ('Queued', 'Processing', 'Done', 'Duplicate')");
             entity.HasIndex(j => new { j.Status, j.NextAttemptAt });
             entity.HasIndex(j => new { j.Provider, j.RemoteActivityId });
+            // Title and description updates waiting for the upload worker.
+            entity.HasIndex(j => j.UpdateDueAt).HasFilter("update_due_at IS NOT NULL");
+        });
+
+        modelBuilder.Entity<ExportSessionWatch>(entity =>
+        {
+            entity.ToTable("session_watch");
+            entity.HasKey(w => w.SessionId);
+            entity.Property(w => w.SessionId).ValueGeneratedNever();
+            entity.Property(w => w.LastError).HasMaxLength(500);
+            entity.HasIndex(w => w.DueAt);
+            entity.HasIndex(w => w.UserId);
         });
 
         modelBuilder.Entity<ExportRateLimit>(entity =>

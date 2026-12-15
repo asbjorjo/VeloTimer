@@ -125,9 +125,12 @@ internal static class InstallationEndpoints
         return TypedResults.Ok();
     }
 
-    static async Task<Results<NoContent, NotFound>> DeleteInstallation(Guid id, TimingAdministrationService administration, CancellationToken cancellationToken)
+    /// <summary>Deletes the installation, then its agent registry login (see TimingAdministrationEndpoints).</summary>
+    static async Task<Results<NoContent, NotFound>> DeleteInstallation(Guid id, TimingAdministrationService administration,
+        AgentRegistryAccessService registry, ILoggerFactory loggers, CancellationToken cancellationToken)
     {
         await administration.DeleteInstallationAsync(id, cancellationToken);
+        await registry.DeleteLoginOfDeletedInstallationAsync(id, loggers.CreateLogger(TimingAdministrationEndpoints.AgentRegistryLogCategory));
         return TypedResults.NoContent();
     }
 }

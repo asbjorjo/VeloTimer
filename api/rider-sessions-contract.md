@@ -24,7 +24,8 @@ Sessions with at least one valid entry (warm-ups with samples only are left out)
 
 The summary plus one `RiderSessionItemBestDTO` per statistics item the rider has an entry for in the session:
 the best valid entry (shortest duration, then earliest end, then ID), and valid and total counts. Best fields are
-null when every attempt was invalid. Items sort by item distance, then name.
+null when every attempt was invalid. Items sort by item distance, then name. `IsLap` (on each best and each summary
+item) marks the lap item, the one measured by the course layout, so clients can put it first whatever it is named.
 
 `IsPersonalBest` is true when the session best is also the rider's all-time best valid result for the item (same
 ordering, so the first time a time was reached keeps the PB). `PreviousSessionId`, `PreviousSessionStart` and
@@ -123,6 +124,30 @@ selection is read only (no PUT).
 A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
 caller without access gets 403 whether or not the session exists.
 
+## Export reads (service only)
+
+Phase 3 of [docs/session-export-plan.md](../docs/session-export-plan.md): the Export service sends a closed session to the
+rider's connected service without the rider present, so it reads the session with its own service client
+(`velotime.export.api`, realm role `export-api`).
+
+| Route | Operation | Same as |
+| --- | --- | --- |
+| `GET /export/riders/{riderId}/riding-sessions/{id}` | `GetRidingSessionForExport` | `GetOwnRidingSession` for `riderId` |
+| `GET /export/riders/{riderId}/riding-sessions/{id}/samples` | `ListRidingSessionSamplesForExport` | `ListOwnRidingSessionSamples` for `riderId` |
+
+Both need the `Statistics.Sessions.Export` policy (`statistics.sessions.export`) and a service account token, so a
+platform admin's own token gets 403. The facility gate applies as for any non-admin caller (402 for a hidden facility).
+
+## Session change events
+
+The recompute worker enqueues `RidingSessionChangedV1` (`VeloTime.Module.Statistics.Interface.Messages`) through
+`statistics.smb_outbox` in the recompute transaction, on topic `velotime-statistics` (subscription `export`, no
+sessions). Only sessions with an owner: `Created` for a new session, `Updated` when a session changes after it closed
+(`ClosesAtUtc` had passed) or its samples alone changed, `OwnerChanged` when it gets a new owner, `Removed` (with the
+owner it had) when it is gone, merged into another by a late passing. A session growing while open sends nothing more,
+so a live passing costs no event; consumers read the session again when it closes. Consumers must accept repeats and
+any order.
+
 ## Live
 
 Phases 1 and 3 of [docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md). The **live session** is the rider's
@@ -188,7 +213,8 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
 | `AverageSpeed` | Distance over moving time; null when moving time is zero |
 | `MaxSpeed` | Fastest sample; null when the session has no samples |
 | `ValidEntryCount` | Valid Simple and Multi entries in the session (all owners) |
-| `Items` | Items the rider has entries for, by item distance then name |
+| `Items` | Items the rider has entries for, by item distance then name; `IsLap` marks the course-layout lap item |
 | `Sport` | The facility's sport when the session started (Facilities `SportType` name, `TrackCycling` by default); the live page and exports follow it |
+| `ClosesAt` | Last passing plus the sport's session gap: the session can still grow until then (Export sends automatic exports once it has passed) |
 
 Contracts are in `VeloTime.Module.Statistics.Interface.Data/RiderSessionDTO.cs` and `RiderLiveDTO.cs`.
