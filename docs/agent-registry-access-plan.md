@@ -18,19 +18,22 @@ page"). The owner chose Azure Container Registry so the registry is also managed
 
 ## Design
 
-- **Registry.** One Basic-tier registry per environment that holds only agent images, under `agents/`
-  (velotime-infra `terraform/agent-registry`). Nothing the cluster runs comes from it.
+- **Registry.** One Basic-tier registry, `velotimeagents`, for all environments (owner, 2026-12-15): development runs
+  the `alpha` tags, production `latest`. It holds only agent images, under `agents/`; nothing the cluster runs comes
+  from it. Production's Terraform owns it (velotime-infra `terraform/agent-registry`); development finds it by name.
 - **Scope map.** Terraform creates `agents-pull` with `content/read` and `metadata/read` on the agent repositories.
   Every installation login uses it.
-- **Logins.** One registry token per installation, named `agent-<installation id without dashes>`, so it survives agent
-  ID edits. The token holds up to two passwords (`password1`, `password2`) that expire after
+- **Logins.** One registry token per installation, named `<prefix><installation id without dashes>`, so it survives
+  agent ID edits. The prefix (`AgentRegistry:TokenPrefix`: `agent-` on production, `agent-dev-` on development) keeps
+  the environments' logins apart in the shared registry. The token holds up to two passwords (`password1`, `password2`) that expire after
   `AgentRegistry:PasswordLifetimeDays` (default 365).
 - **Who may manage.** `timing.manage` on the installation's facility, like enrollment codes, so facility admins can
   serve their own operators.
-- **Azure permissions.** The Timing API's managed identity (`timing-api` in terraform/identity) gets the custom role
-  "VeloTime agent registry login manager" on the registry only: read the registry and scope maps, create, update and
-  delete tokens, and generate token passwords. It cannot push or pull images, read any other Azure resource, or change
-  the scope maps.
+- **Azure permissions.** Each environment's Timing API managed identity (`timing-api` in terraform/identity) gets the
+  custom role "VeloTime agent registry login manager (<environment>)" on the registry only: read the registry and scope
+  maps, create, update and delete tokens, and generate token passwords. It cannot push or pull images, read any other
+  Azure resource, or change the scope maps. Azure cannot limit token permissions by name, so development's Timing API
+  could also manage production's logins; logins only pull agent images, so the shared registry accepts that.
 - **No VeloTime storage.** Azure holds the tokens; the Timing API reads them on each request. Passwords are shown once.
 
 ## API
@@ -55,8 +58,9 @@ the installation:
 | Setting | Meaning |
 | --- | --- |
 | `AgentRegistry:ResourceId` | ARM ID of the registry (vault `velotime-agent-registry-id`) |
-| `AgentRegistry:LoginServer` | e.g. `velotimeproductionagents.azurecr.io` (vault `velotime-agent-registry-login-server`) |
-| `AgentRegistry:Repositories` | Comma-separated image repositories shown to admins, e.g. `agents/velotime-agent-x2` (vault `velotime-agent-registry-repositories`) |
+| `AgentRegistry:LoginServer` | `velotimeagents.azurecr.io` (vault `velotime-agent-registry-login-server`) |
+| `AgentRegistry:Repositories` | Comma-separated images shown to admins, with the tag to run, e.g. `agents/velotime-agent-x2:latest` (vault `velotime-agent-registry-repositories`) |
+| `AgentRegistry:TokenPrefix` | Login name prefix, default `agent-`; 2 to 18 lowercase letters, digits and dashes ending in a dash (vault `velotime-agent-registry-token-prefix`) |
 | `AgentRegistry:ScopeMap` | Scope map name, default `agents-pull` |
 | `AgentRegistry:PasswordLifetimeDays` | 1 to 730, default 365 |
 
@@ -66,8 +70,8 @@ is set up.
 ## Publishing images
 
 The concrete agents are built outside this repository. Terraform creates a push token `ci-push` on a scope map limited
-to `agents/*` and puts its password in the vault (`velotime-agent-registry-push-password`); the agent repository stores
-it as an Actions secret and pushes with `docker login <login server> -u ci-push`. Rotate it by tainting
+to `agents/*` and puts its password in production's vault (`velotime-agent-registry-push-password`); the agent repository stores
+it as an Actions secret and pushes with `docker login velotimeagents.azurecr.io -u ci-push`: `agents/velotime-agent-x2` and `agents/velotime-agent-p3`, tagged `alpha` for development and `latest` for production. Rotate it by tainting
 `azurerm_container_registry_token_password.push` and applying.
 
 ## Not done

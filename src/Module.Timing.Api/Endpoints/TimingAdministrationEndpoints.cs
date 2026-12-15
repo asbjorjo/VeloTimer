@@ -159,7 +159,7 @@ internal static class TimingAdministrationEndpoints
         {
             loggers.CreateLogger("VeloTime.Module.Timing.AgentRegistry").LogWarning(exception,
                 "Installation {InstallationId} was deleted but its registry login {TokenName} could not be; delete it by hand.",
-                id, AgentRegistryAccessService.TokenName(id));
+                id, registry.TokenName(id));
         }
         return Results.NoContent();
     }

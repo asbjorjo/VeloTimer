@@ -15,7 +15,7 @@ public sealed class RegistryTimingApiFactory : TimingApiFactory
     public FakeRegistry Registry { get; } = new();
 
     public static AgentRegistrySettings Settings { get; } = new(ResourceId, "velotimetestagents.azurecr.io", AgentRegistrySettings.DefaultScopeMap,
-        TimeSpan.FromDays(365), ["agents/velotime-agent-x2"]);
+        TimeSpan.FromDays(365), ["agents/velotime-agent-x2:latest"], "agent-test-");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -110,13 +110,13 @@ public sealed class AgentRegistryAccessEndpointTests(RegistryTimingApiFactory fa
         using var admin = factory.CreateClient();
         var installation = await CreateInstallationAsync(admin, "registry-agent");
         var path = $"/api/timing/admin/installations/{installation.Id}/registry-access";
-        var username = $"agent-{installation.Id:N}";
+        var username = $"agent-test-{installation.Id:N}";
 
         var before = await admin.GetFromJsonAsync<AgentRegistryAccessDTO>(path);
         Assert.True(before!.Configured);
         Assert.False(before.Issued);
         Assert.Equal(username, before.Username);
-        Assert.Equal(["velotimetestagents.azurecr.io/agents/velotime-agent-x2"], before.Images);
+        Assert.Equal(["velotimetestagents.azurecr.io/agents/velotime-agent-x2:latest"], before.Images);
 
         factory.Clock.UtcNow = new DateTimeOffset(2026, 12, 15, 12, 0, 0, 500, TimeSpan.Zero);
         var first = await IssueAsync(admin, path);
@@ -156,7 +156,7 @@ public sealed class AgentRegistryAccessEndpointTests(RegistryTimingApiFactory fa
         Assert.False((await admin.GetFromJsonAsync<AgentRegistryAccessDTO>(path))!.Issued);
 
         // A token moved to a push scope map by hand goes back to the pull-only one when a password is issued.
-        var username = $"agent-{installation.Id:N}";
+        var username = $"agent-test-{installation.Id:N}";
         factory.Registry.Set(username, $"{RegistryTimingApiFactory.ResourceId}/scopeMaps/_repositories_push", enabled: true);
         await IssueAsync(admin, path);
         var token = await factory.Registry.GetTokenAsync(username, CancellationToken.None);

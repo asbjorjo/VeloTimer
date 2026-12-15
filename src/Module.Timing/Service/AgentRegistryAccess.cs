@@ -16,11 +16,14 @@ public sealed class AgentRegistryUnavailableException(string message, Exception?
 /// agent images, and the pull-only scope map every installation login uses. Terraform (velotime-infra
 /// terraform/agent-registry) creates both and writes the IDs to the vault.
 /// </summary>
-public sealed record AgentRegistrySettings(string ResourceId, string LoginServer, string ScopeMapName, TimeSpan PasswordLifetime, IReadOnlyList<string> Repositories)
+public sealed record AgentRegistrySettings(string ResourceId, string LoginServer, string ScopeMapName, TimeSpan PasswordLifetime,
+    IReadOnlyList<string> Repositories, string TokenPrefix = AgentRegistrySettings.DefaultTokenPrefix)
 {
     public const string Section = "AgentRegistry";
     public const string DefaultScopeMap = "agents-pull";
     public const int DefaultPasswordLifetimeDays = 365;
+    /// <summary>Login names are the prefix plus the installation ID; environments sharing the registry use different prefixes.</summary>
+    public const string DefaultTokenPrefix = "agent-";
 
     /// <summary>The scope map's ARM ID, which a token names.</summary>
     public string ScopeMapId => $"{ResourceId}/scopeMaps/{ScopeMapName}";
@@ -39,11 +42,15 @@ public sealed record AgentRegistrySettings(string ResourceId, string LoginServer
         var days = int.TryParse(section["PasswordLifetimeDays"], out var parsed) ? parsed : DefaultPasswordLifetimeDays;
         if (days is < 1 or > 730) throw new InvalidOperationException($"{Section}:PasswordLifetimeDays must be between 1 and 730.");
         var scopeMap = section["ScopeMap"];
+        var prefix = string.IsNullOrWhiteSpace(section["TokenPrefix"]) ? DefaultTokenPrefix : section["TokenPrefix"]!.Trim();
+        // ACR token names are 5-50 of [A-Za-z0-9-]; the installation ID adds 32.
+        if (!System.Text.RegularExpressions.Regex.IsMatch(prefix, "^[a-z][a-z0-9-]{0,16}-$"))
+            throw new InvalidOperationException($"{Section}:TokenPrefix must be 2 to 18 lowercase letters, digits and dashes, starting with a letter and ending with a dash.");
         // Repositories as a comma-separated string (one vault value) or a configuration array.
         var repositories = (section["Repositories"] ?? string.Join(',', section.GetSection("Repositories").GetChildren().Select(child => child.Value)))
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         return new AgentRegistrySettings(resourceId, loginServer, string.IsNullOrWhiteSpace(scopeMap) ? DefaultScopeMap : scopeMap.Trim(),
-            TimeSpan.FromDays(days), repositories);
+            TimeSpan.FromDays(days), repositories, prefix);
     }
 }
 
@@ -76,8 +83,13 @@ public sealed class AgentRegistryAccessService(TimingDbContext storage, IAgentRe
 
     public bool IsConfigured => client is not null && settings is not null;
 
-    /// <summary>The token name for an installation: stable when the agent ID is edited, and valid for ACR (5-50 of [A-Za-z0-9-]).</summary>
-    public static string TokenName(Guid installationId) => $"agent-{installationId:N}";
+    /// <summary>
+    /// The token name for an installation: the environment's prefix and the installation ID, so it is stable when the
+    /// agent ID is edited and the environments sharing the registry never collide.
+    /// </summary>
+    public string TokenName(Guid installationId) => TokenName(settings?.TokenPrefix ?? AgentRegistrySettings.DefaultTokenPrefix, installationId);
+
+    public static string TokenName(string prefix, Guid installationId) => $"{prefix}{installationId:N}";
 
     public async Task<AgentRegistryAccessDTO> GetAsync(Guid installationId, CancellationToken cancellationToken)
     {
