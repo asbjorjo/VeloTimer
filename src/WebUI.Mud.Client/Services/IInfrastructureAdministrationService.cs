@@ -42,6 +42,12 @@ public interface IInfrastructureAdministrationService
     Task<Timing.InstallationDTO> RevokeAgentAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Brings a revoked agent back as pending, with a fresh enrollment code.</summary>
     Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>The installation's pull-only agent registry login, without passwords (docs/agent-registry-access-plan.md).</summary>
+    Task<Timing.AgentRegistryAccessDTO> GetAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Creates the login if needed and generates a password, shown once. Throws status 503 when no registry is configured or it cannot be reached.</summary>
+    Task<Timing.AgentRegistryPasswordDTO> IssueAgentRegistryPasswordAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Deletes the installation's registry login; all its passwords stop working.</summary>
+    Task RevokeAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>Asks the installation's agent for a fresh capability report; it arrives asynchronously.</summary>
     Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>The installation's remote agent configuration and the agent's status (platform admins only; secrets are never included).</summary>

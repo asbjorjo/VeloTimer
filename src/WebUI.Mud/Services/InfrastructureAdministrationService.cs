@@ -390,6 +390,24 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
         return ToDto(await timing.ReactivateAgentAsync(id, cancellationToken));
     });
+    // Registry access answers carry no free-form JSON, but reading them with System.Text.Json keeps the shared DTOs as they are.
+    public Task<Timing.AgentRegistryAccessDTO> GetAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return await timing.SendSystemTextJsonAsync<Timing.AgentRegistryAccessDTO>(HttpMethod.Get, RegistryAccessPath(id), null, cancellationToken);
+    });
+    public Task<Timing.AgentRegistryPasswordDTO> IssueAgentRegistryPasswordAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        return await timing.SendSystemTextJsonAsync<Timing.AgentRegistryPasswordDTO>(HttpMethod.Post, RegistryAccessPath(id) + "/password", null, cancellationToken);
+    });
+    public Task RevokeAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        await ExecuteNoContent(() => timing.RevokeAgentRegistryAccessAsync(id, cancellationToken));
+        return true;
+    });
+    private static string RegistryAccessPath(Guid id) => $"api/timing/admin/installations/{id}/registry-access";
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.RefreshInstallationCapabilitiesAsync(id, cancellationToken)); return true; });
     public Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {

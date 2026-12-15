@@ -2456,4 +2456,26 @@
   <data name="ExportOutOfDateHint" xml:space="preserve">
     <value>Økten er endret etter at den ble sendt. Strava kan ikke erstatte dataene i en aktivitet, så bare tittel og beskrivelse er oppdatert. Slett aktiviteten på Strava og send økten på nytt for å erstatte den.</value>
   </data>
+  <data name="AgentRegistry" xml:space="preserve"><value>Agentbilder</value></data>
+  <data name="AgentRegistryIssued" xml:space="preserve"><value>Innlogging utstedt</value></data>
+  <data name="AgentRegistryNone" xml:space="preserve"><value>Ingen innlogging</value></data>
+  <data name="AgentRegistryCreate" xml:space="preserve"><value>Opprett registerinnlogging</value></data>
+  <data name="AgentRegistryNewPassword" xml:space="preserve"><value>Nytt passord</value></data>
+  <data name="AgentRegistryRevoke" xml:space="preserve"><value>Trekk tilbake registerinnlogging</value></data>
+  <data name="AgentRegistryNotConfigured" xml:space="preserve"><value>Det er ikke satt opp noe register for agentbilder i dette VeloTime-miljøet.</value></data>
+  <data name="AgentRegistryHelp" xml:space="preserve"><value>En innlogging som bare kan laste ned, som operatøren bruker for å hente agentens containerbilde. Den kan ikke endre noe bilde.</value></data>
+  <data name="AgentRegistryImages" xml:space="preserve"><value>Bilder denne innloggingen kan laste ned:</value></data>
+  <data name="AgentRegistryUser" xml:space="preserve"><value>Register {0}, brukernavn {1}.</value></data>
+  <data name="AgentRegistryPasswordExpires" xml:space="preserve"><value>Passord {0} virker til {1}.</value></data>
+  <data name="AgentRegistryPasswordNoExpiry" xml:space="preserve"><value>Passord {0} har ingen utløpsdato.</value></data>
+  <data name="AgentRegistryPasswordIssued" xml:space="preserve"><value>Gi operatøren denne innloggingen. Kjør kommandoen på agentmaskinen og lim inn passordet når det blir spurt etter:</value></data>
+  <data name="AgentRegistryPassword" xml:space="preserve"><value>Passord:</value></data>
+  <data name="AgentRegistryCopyLogin" xml:space="preserve"><value>Kopier innloggingskommando</value></data>
+  <data name="AgentRegistryCopyPassword" xml:space="preserve"><value>Kopier passord</value></data>
+  <data name="AgentRegistryCopied" xml:space="preserve"><value>Kopiert.</value></data>
+  <data name="AgentRegistryShownOnce" xml:space="preserve"><value>Kopier det nå: passordet vises bare én gang. Det virker til {0}; et eldre passord virker til det utløper.</value></data>
+  <data name="AgentRegistryReplaceOldest" xml:space="preserve"><value>Denne innloggingen har allerede to passord. Det som utløper først, slutter å virke nå. Fortsette?</value></data>
+  <data name="AgentRegistryRevokeConfirm" xml:space="preserve"><value>Alle passordene til denne innloggingen slutter å virke med en gang, og agentmaskinen kan ikke lenger laste ned bilder. Fortsette?</value></data>
+  <data name="AgentRegistryRevoked" xml:space="preserve"><value>Registerinnloggingen er trukket tilbake.</value></data>
+  <data name="AgentRegistryUnavailable" xml:space="preserve"><value>Registeret for agentbilder kan ikke nås nå. Prøv igjen senere.</value></data>
 </root>

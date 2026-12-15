@@ -90,6 +90,10 @@
             </MudTabPanel>
             <MudTabPanel Text="@L["AgentAccess"]" ID="@("access")">
                 <PageSection><AgentEnrollmentPanel Installation="_installation" CanManage="CanManageInstallation" Disabled="@(_busy || _pointEditing)" OnChanged="() => Load(false)" /></PageSection>
+                @if (CanManageInstallation)
+                {
+                    <PageSection><AgentRegistryPanel InstallationId="_installation.Id" CanManage="CanManageInstallation" Disabled="@(_busy || _pointEditing)" /></PageSection>
+                }
             </MudTabPanel>
             @if (_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage))
             {

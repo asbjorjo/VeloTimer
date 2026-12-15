@@ -19,7 +19,12 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
 3. **Set the agent's settings.** Give the installation its expected **Agent type** on the installation form (until the
    agent reports, its type's settings come from another agent of the type), then fill in the **Configuration** tab.
    This can also wait until the agent has started: it enrolls and then waits for a saved version.
-4. **Configure the agent.** Admin shows the two lines to paste (environment variables, or the same keys in
+4. **Give the operator the agent image.** Under **Agent images** on the same tab, **Create registry login** issues a
+   pull-only login to the agent image registry (shown once, valid for a year). The operator runs the
+   `docker login <registry> --username agent-… --password-stdin` line shown there and pastes the password, then pulls
+   the image. **New password** adds a second password and leaves the older one working until it expires;
+   **Revoke registry login** stops every password at once. See [agent-registry-access-plan.md](agent-registry-access-plan.md).
+5. **Configure the agent.** Admin shows the two lines to paste (environment variables, or the same keys in
    `appsettings.json`); nothing else is local apart from the agent's own database:
 
    ```text
@@ -28,7 +33,7 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
    ```
 
    Leave `ConnectionStrings__MessageBus` unset. The agent checks that the code belongs to its agent ID.
-5. **Start the agent.** It enrolls, stores its identity, secret and the API address in its own database
+6. **Start the agent.** It enrolls, stores its identity, secret and the API address in its own database
    (`agent.identity`, next to the outbox), fetches one-hour Service Bus tokens and its configuration. The installation turns **Enrolled**, and within 30 seconds the
    Timing processor creates its control subscription. The Agent access tab shows when the agent last fetched tokens;
    the installation page shows its capability report once it has sent one.
