@@ -93,6 +93,30 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     }
 
     [Fact]
+    public async Task IsLap_FollowsTheCourseLayoutDistanceModeNotTheName()
+    {
+        // A renamed course-layout lap is the lap; a fixed-distance item named "Lap" is not.
+        var runde = new StatisticsItem { Id = Guid.NewGuid(), Name = "Runde", Distance = 250, DistanceMode = StatisticsDistanceMode.CourseLayout };
+        var session = Session(Rider, Now.AddHours(-5), 2);
+        var rider = new StatsProfile { UserId = Rider, ProfileName = "Me", IsPublic = false };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(session);
+            storage.AddRange(Entry(session, runde, Config(runde), rider, session.TimeStart.AddMinutes(1), 20),
+                Entry(session, lap, Config(lap), rider, session.TimeStart.AddMinutes(2), 21));
+            await storage.SaveChangesAsync();
+        }
+        using var client = RiderClient();
+
+        var listed = Assert.Single((await client.GetFromJsonAsync<RiderSessionsPageDTO>(Root))!.Sessions, s => s.Id == session.Id);
+        Assert.Equal([("Lap", false), ("Runde", true)], listed.Items.Select(i => (i.Name, i.IsLap)).OrderBy(i => i.Name));
+        var detail = (await client.GetFromJsonAsync<RiderSessionDetailDTO>($"{Root}/{session.Id}"))!;
+        Assert.Equal([("Lap", false), ("Runde", true)], detail.Bests.Select(b => (b.Name, b.IsLap)).OrderBy(b => b.Name));
+        Assert.Equal([("Lap", false), ("Runde", true)], detail.Session.Items.Select(i => (i.Name, i.IsLap)).OrderBy(i => i.Name));
+    }
+
+    [Fact]
     public async Task Entries_AreOwnInTimeOrderAndFilterByItem()
     {
         await SeedAsync();

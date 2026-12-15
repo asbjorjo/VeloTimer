@@ -38,8 +38,8 @@ public sealed record RiderSessionSummaryDTO(
     string Sport = "TrackCycling",
     DateTimeOffset? ClosesAt = null);
 
-/// <summary>A statistics item ridden in a session.</summary>
-public sealed record RiderSessionItemDTO(Guid StatisticsItemId, string Name);
+/// <summary>A statistics item ridden in a session. IsLap: the facility's lap item (distance from the course layout).</summary>
+public sealed record RiderSessionItemDTO(Guid StatisticsItemId, string Name, bool IsLap = false);
 
 /// <summary>A session with the rider's best valid result for each statistics item ridden in it.</summary>
 public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IReadOnlyList<RiderSessionItemBestDTO> Bests);
@@ -53,6 +53,7 @@ public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IRead
 /// <param name="PreviousSessionStart">Start of that session.</param>
 /// <param name="PreviousBestDuration">The rider's best valid result for the item in that session.</param>
 /// <param name="BestDernyPaced">The session best was ridden while a derny was on track.</param>
+/// <param name="IsLap">The facility's lap item (distance from the course layout), whatever its name.</param>
 public sealed record RiderSessionItemBestDTO(
     Guid StatisticsItemId,
     string Name,
@@ -67,7 +68,8 @@ public sealed record RiderSessionItemBestDTO(
     Guid? PreviousSessionId,
     DateTimeOffset? PreviousSessionStart,
     TimeSpan? PreviousBestDuration,
-    bool BestDernyPaced = false);
+    bool BestDernyPaced = false,
+    bool IsLap = false);
 
 /// <summary>
 /// One result of the rider in a session. Speed is metres per second; distance is metres when known. DernyPaced: ridden

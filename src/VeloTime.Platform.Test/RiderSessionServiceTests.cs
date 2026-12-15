@@ -27,7 +27,7 @@ public sealed class RiderSessionServiceTests
                     {
                         Id = Guid.NewGuid(), FacilityId = facility, TimeStart = Start, TimeEnd = Start.AddMinutes(40),
                         TimeOnTrack = "00:40:00", MovingTime = "00:31:12.5000000", DistanceMetres = 12000, AverageSpeed = 6.4,
-                        MaxSpeed = 15.2, ValidEntryCount = 12, Items = [new() { StatisticsItemId = item, Name = "Lap" }]
+                        MaxSpeed = 15.2, ValidEntryCount = 12, Items = [new() { StatisticsItemId = item, Name = "Runde", IsLap = true }]
                     }
                 ]
             };
@@ -38,7 +38,9 @@ public sealed class RiderSessionServiceTests
         var session = Assert.Single(page.Sessions);
         Assert.Equal(TimeSpan.FromMinutes(40), session.TimeOnTrack);
         Assert.Equal(new TimeSpan(0, 0, 31, 12, 500), session.MovingTime);
-        Assert.Equal("Lap", Assert.Single(session.Items).Name);
+        var lap = Assert.Single(session.Items);
+        Assert.Equal("Runde", lap.Name);
+        Assert.True(lap.IsLap);
         Assert.Equal(40, page.NextOffset);
     }
 
@@ -50,7 +52,7 @@ public sealed class RiderSessionServiceTests
             ? new RiderSessionDetailDTO
             {
                 Session = new() { Id = mine, TimeStart = Start, TimeEnd = Start, TimeOnTrack = "00:00:00", MovingTime = "00:00:00" },
-                Bests = [new() { StatisticsItemId = Guid.NewGuid(), Name = "Lap", BestDuration = "00:00:18.2000000", BestSpeed = 13.7, ValidCount = 2, TotalCount = 3 },
+                Bests = [new() { StatisticsItemId = Guid.NewGuid(), Name = "Lap", BestDuration = "00:00:18.2000000", BestSpeed = 13.7, ValidCount = 2, TotalCount = 3, IsLap = true },
                          new() { StatisticsItemId = Guid.NewGuid(), Name = "Flying 200 m", BestDuration = null, ValidCount = 0, TotalCount = 1 }]
             }
             : throw new ApiException("Not found", 404, "", new Dictionary<string, IEnumerable<string>>(), null));
@@ -60,6 +62,7 @@ public sealed class RiderSessionServiceTests
         var detail = (await service.GetAsync(null, mine))!;
         Assert.Equal(TimeSpan.Zero, detail.Session.TimeOnTrack);
         Assert.Equal([TimeSpan.FromSeconds(18.2), null], detail.Bests.Select(b => b.BestDuration));
+        Assert.Equal([true, false], detail.Bests.Select(b => b.IsLap));
     }
 
     [Fact]

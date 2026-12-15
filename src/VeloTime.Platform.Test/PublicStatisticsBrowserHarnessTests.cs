@@ -245,8 +245,11 @@ public sealed class PublicStatisticsBrowserHarnessTests
                 Id(10), "Sprint start", Id(11), "Sprint finish", null, null)
         };
         var discovery = new Contracts.PublicStatisticsDiscoveryDTO(
-            [new(Id(6), "Lap", "duplicate", 250), new(Id(7), "Sprint", "100m", 100),
-                new(Id(3), "Lap", "250m", 250)], configs.Reverse().ToArray(), []);
+            // The default is the configured course-layout item, whatever its name: not the unconfigured one with a lower ID.
+            [new(Guid.Parse("00000000-0000-0000-0000-0000000000aa"), "Lap", "unconfigured", 250) { DistanceMode = Contracts.StatisticsDistanceMode.CourseLayout },
+                new(Id(7), "Sprint", "100m", 100),
+                new(Id(3), "Runde", "250m", 250) { DistanceMode = Contracts.StatisticsDistanceMode.CourseLayout }],
+            configs.Reverse().ToArray(), []);
         var completion = new DateTimeOffset(2026, 10, 31, 8, 47, 54, TimeSpan.Zero).AddTicks(1_234_560);
         var rows = configs.SelectMany(config => Enumerable.Range(1, 60).Select(index =>
             new Contracts.PublicStatisticsResultDTO(Id(100 + index), $"Rider {index:00} Group {(index % 2 == 0 ? "A" : "B")}",
@@ -261,7 +264,7 @@ public sealed class PublicStatisticsBrowserHarnessTests
                 if (state.Mode == "discovery-error") throw new HttpRequestException("secret discovery failure");
                 return state.Mode switch
                 {
-                    "no-lap" => discovery with { Items = discovery.Items.Where(item => item.Name != "Lap").ToArray() },
+                    "no-lap" => discovery with { Items = discovery.Items.Where(item => item.DistanceMode != Contracts.StatisticsDistanceMode.CourseLayout).ToArray() },
                     "no-configurations" => discovery with { Configurations = [] },
                     _ => discovery
                 };

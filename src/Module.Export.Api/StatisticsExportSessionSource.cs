@@ -51,7 +51,7 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
         var session = detail.Session;
         return new(new Contracts.RiderSessionSummaryDTO(session.Id, session.FacilityId, session.TimeStart, session.TimeEnd,
             Duration(session.TimeOnTrack), Duration(session.MovingTime), session.DistanceMetres, session.AverageSpeed, session.MaxSpeed,
-            session.ValidEntryCount, session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name)).ToList(),
+            session.ValidEntryCount, session.Items.Select(item => new Contracts.RiderSessionItemDTO(item.StatisticsItemId, item.Name, item.IsLap)).ToList(),
             string.IsNullOrEmpty(session.Sport) ? "TrackCycling" : session.Sport, session.ClosesAt), []);
     }
 
