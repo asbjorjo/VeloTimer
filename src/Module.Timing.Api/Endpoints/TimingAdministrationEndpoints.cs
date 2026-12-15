@@ -24,11 +24,8 @@ internal static class TimingAdministrationEndpoints
             .Produces(StatusCodes.Status403Forbidden);
         admin.MapPut("/{id:guid}", UpdateInstallation).WithName("UpdateManagedInstallation").Produces<InstallationDTO>()
             .Produces(StatusCodes.Status403Forbidden);
-        admin.MapDelete("/{id:guid}", async (Guid id, TimingAdministrationService service, CancellationToken cancellationToken) =>
-        {
-            await service.DeleteInstallationAsync(id, cancellationToken);
-            return Results.NoContent();
-        }).WithName("DeleteManagedInstallation").Produces(StatusCodes.Status204NoContent).RequireInstallationManage();
+        admin.MapDelete("/{id:guid}", DeleteInstallation).WithName("DeleteManagedInstallation").Produces(StatusCodes.Status204NoContent)
+            .RequireInstallationManage();
         admin.MapPost("/{id:guid}/capabilities/refresh", async (Guid id, TimingAdministrationService service, CancellationToken cancellationToken) =>
             Results.Accepted(value: new CapabilityReportRequestedDTO { RequestId = await service.RequestCapabilityReportAsync(id, cancellationToken) }))
             .WithName("RefreshInstallationCapabilities").Produces<CapabilityReportRequestedDTO>(StatusCodes.Status202Accepted)
@@ -47,6 +44,27 @@ internal static class TimingAdministrationEndpoints
                 Results.Ok((await registrations.ReactivateAsync(id, cancellationToken)).ToDto()))
             .WithName("ReactivateAgent").WithSummary("Brings a revoked agent back as pending with a fresh enrollment code")
             .Produces<EnrollmentCodeDTO>().Produces(StatusCodes.Status404NotFound).Produces(StatusCodes.Status409Conflict)
+            .RequireInstallationManage();
+        // Pull-only login to the agent container registry for the installation's operator (docs/agent-registry-access-plan.md).
+        admin.MapGet("/{id:guid}/registry-access", (Guid id, AgentRegistryAccessService registry, CancellationToken cancellationToken) =>
+                RegistryAsync(async () => Results.Ok(await registry.GetAsync(id, cancellationToken))))
+            .WithName("GetAgentRegistryAccess").WithSummary("The installation's agent registry login and its password expiry dates; never the passwords")
+            .Produces<AgentRegistryAccessDTO>().Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireInstallationManage();
+        admin.MapPost("/{id:guid}/registry-access/password", (Guid id, AgentRegistryAccessService registry, CancellationToken cancellationToken) =>
+                RegistryAsync(async () => Results.Ok(await registry.IssuePasswordAsync(id, cancellationToken))))
+            .WithName("IssueAgentRegistryPassword")
+            .WithSummary("Creates the installation's pull-only registry login if needed and generates a password, shown once; an older password keeps working until it expires")
+            .Produces<AgentRegistryPasswordDTO>().Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireInstallationManage();
+        admin.MapDelete("/{id:guid}/registry-access", (Guid id, AgentRegistryAccessService registry, CancellationToken cancellationToken) =>
+                RegistryAsync(async () =>
+                {
+                    await registry.RevokeAsync(id, cancellationToken);
+                    return Results.NoContent();
+                }))
+            .WithName("RevokeAgentRegistryAccess").WithSummary("Deletes the installation's registry login: all its passwords stop working")
+            .Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireInstallationManage();
         admin.MapPost("/{id:guid}/passing-replays", CreatePassingReplay)
             .WithName("CreatePassingReplay").Produces<PassingReplayRequestDTO>(StatusCodes.Status201Created)
@@ -122,6 +140,44 @@ internal static class TimingAdministrationEndpoints
             return Results.Forbid();
         var installation = await service.SaveInstallationAsync(null, request, cancellationToken);
         return Results.Created($"/api/timing/installations/{installation.Id}", installation.ToDto());
+    }
+
+    /// <summary>
+    /// Deletes the installation, then its registry login, so no login outlives its installation. A registry that cannot
+    /// be reached does not undo the delete: the login is logged for removal by hand.
+    /// </summary>
+    private static async Task<IResult> DeleteInstallation(Guid id, TimingAdministrationService service, AgentRegistryAccessService registry,
+        ILoggerFactory loggers, CancellationToken cancellationToken)
+    {
+        await service.DeleteInstallationAsync(id, cancellationToken);
+        if (!registry.IsConfigured) return Results.NoContent();
+        try
+        {
+            await registry.DeleteLoginAsync(id, cancellationToken);
+        }
+        catch (AgentRegistryUnavailableException exception)
+        {
+            loggers.CreateLogger("VeloTime.Module.Timing.AgentRegistry").LogWarning(exception,
+                "Installation {InstallationId} was deleted but its registry login {TokenName} could not be; delete it by hand.",
+                id, AgentRegistryAccessService.TokenName(id));
+        }
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> RegistryAsync(Func<Task<IResult>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound();
+        }
+        catch (AgentRegistryUnavailableException exception)
+        {
+            return Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
     }
 
     /// <summary>Needs timing.manage on the current and the new facility (unassigned is the platform).</summary>

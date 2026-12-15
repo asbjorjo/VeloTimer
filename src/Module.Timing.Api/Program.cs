@@ -27,6 +27,9 @@ builder.Services.AddScoped<VeloTime.Module.Timing.Service.RejectedPassingService
 // Agent enrollment and Service Bus tokens (docs/agent-onboarding-plan.md, section 3).
 builder.Services.AddSingleton<VeloTime.Module.Timing.Service.AgentTokenIssuer>();
 builder.Services.AddAgentEndpointRateLimits(builder.Configuration);
+// Pull-only agent registry logins (docs/agent-registry-access-plan.md): ARM calls with the API's Keycloak-brokered
+// Azure identity. Without AgentRegistry settings or that identity the feature reports itself as not configured.
+builder.AddAgentRegistryAccess();
 
 var app = builder.Build();
 
