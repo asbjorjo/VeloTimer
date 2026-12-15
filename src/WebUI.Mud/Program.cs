@@ -211,6 +211,18 @@ builder.Services
     .AddSignedInUserAccessTokenHandler();
 #pragma warning restore EXTEXP0001
 builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
+#pragma warning disable EXTEXP0001 // See AgentRegistryTimingClient: registry calls outlast the standard handler's timeouts.
+builder.Services
+    .AddHttpClient(AgentRegistryTimingClient.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-timing-api");
+        client.Timeout = AgentRegistryTimingClient.Timeout;
+    })
+    .RemoveAllResilienceHandlers()
+    .AddSignedInUserAccessTokenHandler();
+#pragma warning restore EXTEXP0001
+builder.Services.AddScoped(services => new AgentRegistryTimingClient(new VeloTime.Module.Timing.Client.TimingClient(
+    services.GetRequiredService<IHttpClientFactory>().CreateClient(AgentRegistryTimingClient.HttpClientName))));
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
 builder.Services.AddScoped<ITransponderManagementService, TransponderManagementService>();
 builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();

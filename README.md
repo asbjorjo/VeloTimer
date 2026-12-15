@@ -1181,6 +1181,17 @@ and no agent provisions topology (the Timing processor creates each control subs
 `ConnectionStrings__MessageBus` and no enrollment settings the agent runs in static mode on that connection string and
 `VELOTIME_AGENT`, as AppHost and the tests do.
 
+#### Agent image registry
+
+Operators pull agent images with their installation's own login to the agent image registry, an Azure Container
+Registry shared by all environments (development pulls `alpha` tags, production `latest`) and created by velotime-infra `terraform/agent-registry`
+([agent-registry-access-plan.md](docs/agent-registry-access-plan.md)). Admins with `timing.manage` issue, renew and
+revoke it on **Agent access** → **Agent images**; the Timing API calls Azure Resource Manager with its
+Keycloak-brokered identity, which holds a custom role on that registry only. It needs `AgentRegistry__ResourceId`,
+`AgentRegistry__LoginServer`, `AgentRegistry__TokenPrefix` (`agent-` on production, `agent-dev-` on development) and
+optionally `AgentRegistry__Repositories` (vault `velotime-agent-registry-*`) plus
+`AzureIdentity`; without them the tab says no registry is set up and issuing answers 503.
+
 #### Agent configuration
 
 Agents describe their settings and fetch them from Timing instead of reading local files

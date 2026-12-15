@@ -67,6 +67,12 @@ public sealed class InfrastructureAdministrationHttpService(HttpClient httpClien
         await client.SendAsync<Timing.InstallationDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/revoke", null, cancellationToken) ?? throw new HttpRequestException("Missing installation response.");
     public async Task<Timing.EnrollmentCodeDTO> ReactivateAgentAsync(Guid id, CancellationToken cancellationToken = default) =>
         await client.SendAsync<Timing.EnrollmentCodeDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/reactivate", null, cancellationToken) ?? throw new HttpRequestException("Missing enrollment code response.");
+    public async Task<Timing.AgentRegistryAccessDTO> GetAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.AgentRegistryAccessDTO>(HttpMethod.Get, $"api/admin/timing/installations/{id}/registry-access", null, cancellationToken) ?? throw new HttpRequestException("Missing registry access response.");
+    public async Task<Timing.AgentRegistryPasswordDTO> IssueAgentRegistryPasswordAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<Timing.AgentRegistryPasswordDTO>(HttpMethod.Post, $"api/admin/timing/installations/{id}/registry-access/password", null, cancellationToken) ?? throw new HttpRequestException("Missing registry password response.");
+    public Task RevokeAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default) =>
+        client.SendAsync<object>(HttpMethod.Delete, $"api/admin/timing/installations/{id}/registry-access", null, cancellationToken);
     public Task RefreshInstallationCapabilitiesAsync(Guid id, CancellationToken cancellationToken = default) =>
         client.SendAsync<object>(HttpMethod.Post, $"api/admin/timing/installations/{id}/capabilities/refresh", null, cancellationToken);
     public async Task<Timing.AgentConfigurationDTO> GetAgentConfigurationAsync(Guid id, CancellationToken cancellationToken = default) =>
