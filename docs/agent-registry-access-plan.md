@@ -48,8 +48,13 @@ the installation:
   and generates a password into an empty slot, else into the slot that expires first, so the newer password keeps
   working while the operator switches. Returns `AgentRegistryPasswordDTO` with the password, once.
 - `DELETE /registry-access`: deletes the token; every password stops working at once.
-- Deleting an installation also deletes its token. If the registry cannot be reached then, the delete still succeeds
-  and a warning names the token to delete by hand.
+- Deleting an installation (through either delete route) also deletes its token, even if the caller disconnects. If the
+  registry cannot be reached then, the delete still succeeds and a warning names the token to delete by hand.
+- Issuing, revoking and the post-delete cleanup take a PostgreSQL transaction advisory lock per installation, so two
+  requests never write the same password slot and a password request racing a delete cannot leave a login behind.
+- Registry calls skip the standard resilience handler (its retries would repeat password POSTs and its 30 s total
+  timeout is shorter than provisioning polls): the Timing API's ARM client has a 30 s per-request timeout, and the
+  WebUI BFF reaches these routes through its own Timing client with a 3 minute timeout. Timeouts answer 503.
 
 404 for an unknown installation, 503 when no registry is configured or Azure refuses or fails the call.
 

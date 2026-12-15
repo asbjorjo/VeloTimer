@@ -80,7 +80,7 @@ public sealed class AgentRegistryPanelTests
             LoginServer = "velotimeagents.azurecr.io", Username = "agent-0123", Password = password, PasswordName = "password1"
         });
 
-        Assert.Equal("docker login velotimeagents.azurecr.io --username agent-0123 --password-stdin", command);
+        Assert.Equal("docker login velotimeagents.azurecr.io --username agent-0123", command);
         Assert.DoesNotContain(password, command);
     }
 

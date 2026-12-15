@@ -21,7 +21,7 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
    This can also wait until the agent has started: it enrolls and then waits for a saved version.
 4. **Give the operator the agent image.** Under **Agent images** on the same tab, **Create registry login** issues a
    pull-only login to the agent image registry (shown once, valid for a year). The operator runs the
-   `docker login <registry> --username agent-… --password-stdin` line shown there and pastes the password, then pulls
+   `docker login <registry> --username agent-…` line shown there and pastes the password at its prompt, then pulls
    the image. **New password** adds a second password and leaves the older one working until it expires;
    **Revoke registry login** stops every password at once. See [agent-registry-access-plan.md](agent-registry-access-plan.md).
 5. **Configure the agent.** Admin shows the two lines to paste (environment variables, or the same keys in

@@ -175,6 +175,17 @@ public sealed class AgentRegistryAccessEndpointTests(RegistryTimingApiFactory fa
     }
 
     [Fact]
+    public async Task DeletingTheInstallationThroughTheInstallationsRouteAlsoDeletesItsLogin()
+    {
+        using var admin = factory.CreateClient();
+        var installation = await CreateInstallationAsync(admin, "deleted-route-registry-agent");
+        await IssueAsync(admin, $"/api/timing/admin/installations/{installation.Id}/registry-access");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/timing/installations/{installation.Id}")).StatusCode);
+        Assert.Empty(factory.Registry.TokenNames);
+    }
+
+    [Fact]
     public async Task UnknownInstallationsAre404AndAnUnreachableRegistryIs503()
     {
         using var admin = factory.CreateClient();

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Azure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
 using VeloTime.Module.Timing.Storage;
@@ -95,7 +96,7 @@ public sealed class AgentRegistryAccessService(TimingDbContext storage, IAgentRe
     {
         await RequireInstallationAsync(installationId, cancellationToken);
         if (client is null || settings is null) return new AgentRegistryAccessDTO { Configured = false };
-        var token = await CallAsync(() => client.GetTokenAsync(TokenName(installationId), cancellationToken));
+        var token = await CallAsync(() => client.GetTokenAsync(TokenName(installationId), cancellationToken), cancellationToken);
         return new AgentRegistryAccessDTO
         {
             Configured = true,
@@ -113,23 +114,25 @@ public sealed class AgentRegistryAccessService(TimingDbContext storage, IAgentRe
 
     /// <summary>
     /// Creates the installation's login if needed and generates a password. A login with two passwords replaces the one
-    /// that expires first, so the newer one keeps working while the operator switches.
+    /// that expires first, so the newer one keeps working while the operator switches. Runs under the installation's
+    /// lock, so two requests never pick the same slot and a deleted installation gets no new login.
     /// </summary>
     public async Task<AgentRegistryPasswordDTO> IssuePasswordAsync(Guid installationId, CancellationToken cancellationToken)
     {
-        await RequireInstallationAsync(installationId, cancellationToken);
         var (registry, configured) = Require();
+        await using var registryLock = await LockAsync(installationId, cancellationToken);
+        await RequireInstallationAsync(installationId, cancellationToken);
         var name = TokenName(installationId);
-        var token = await CallAsync(() => registry.GetTokenAsync(name, cancellationToken));
+        var token = await CallAsync(() => registry.GetTokenAsync(name, cancellationToken), cancellationToken);
         // A token on another scope map (edited by hand) or a disabled one is put back on the pull-only map.
         if (token is null || !token.Enabled || !string.Equals(token.ScopeMapId, configured.ScopeMapId, StringComparison.OrdinalIgnoreCase))
-            token = await CallAsync(() => registry.PutTokenAsync(name, configured.ScopeMapId, cancellationToken));
+            token = await CallAsync(() => registry.PutTokenAsync(name, configured.ScopeMapId, cancellationToken), cancellationToken);
 
         var slot = NextSlot(token.Passwords);
         // Azure keeps whole seconds; trimming keeps the returned expiry equal to what the list shows later.
         var now = _time.GetUtcNow().UtcDateTime;
         var expires = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)).Add(configured.PasswordLifetime);
-        var password = await CallAsync(() => registry.GeneratePasswordAsync(token.Id, slot, expires, cancellationToken));
+        var password = await CallAsync(() => registry.GeneratePasswordAsync(token.Id, slot, expires, cancellationToken), cancellationToken);
         if (string.IsNullOrEmpty(password.Value))
             throw new AgentRegistryUnavailableException("The registry returned no password.");
         return new AgentRegistryPasswordDTO
@@ -145,28 +148,71 @@ public sealed class AgentRegistryAccessService(TimingDbContext storage, IAgentRe
     /// <summary>Deletes the installation's login: every password stops working at once.</summary>
     public async Task RevokeAsync(Guid installationId, CancellationToken cancellationToken)
     {
+        var (registry, _) = Require();
+        await using var registryLock = await LockAsync(installationId, cancellationToken);
         await RequireInstallationAsync(installationId, cancellationToken);
-        await DeleteLoginAsync(installationId, cancellationToken);
+        await DeleteTokenAsync(registry, installationId, cancellationToken);
     }
 
-    /// <summary>Deletes the login without checking the installation, for an installation that was just deleted.</summary>
-    public async Task DeleteLoginAsync(Guid installationId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Deletes the login of an installation that was just deleted. It waits for a password request still running for
+    /// it (that request saw the installation and may create the login), then deletes the login whatever happens to the
+    /// caller's request: the installation is gone, so a retry could not reach the login. A registry that cannot be
+    /// reached is logged with the login's name for removal by hand.
+    /// </summary>
+    public async Task DeleteLoginOfDeletedInstallationAsync(Guid installationId, ILogger logger)
     {
-        var (registry, _) = Require();
+        if (client is null || settings is null) return;
+        try
+        {
+            await using var registryLock = await LockAsync(installationId, CancellationToken.None);
+            await DeleteTokenAsync(client, installationId, CancellationToken.None);
+        }
+        catch (AgentRegistryUnavailableException exception)
+        {
+            logger.LogWarning(exception,
+                "Installation {InstallationId} was deleted but its registry login {TokenName} could not be; delete it by hand.",
+                installationId, TokenName(installationId));
+        }
+    }
+
+    private async Task DeleteTokenAsync(IAgentRegistryClient registry, Guid installationId, CancellationToken cancellationToken) =>
         await CallAsync(async () =>
         {
             await registry.DeleteTokenAsync(TokenName(installationId), cancellationToken);
             return true;
-        });
+        }, cancellationToken);
+
+    /// <summary>
+    /// Serializes registry changes per installation across API replicas with a PostgreSQL transaction advisory lock
+    /// (released when the returned transaction ends; works through PgBouncer's transaction pooling).
+    /// </summary>
+    private async Task<IAsyncDisposable> LockAsync(Guid installationId, CancellationToken cancellationToken)
+    {
+        var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            if (storage.Database.IsNpgsql())
+            {
+                var key = $"agent-registry:{installationId:N}";
+                await storage.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+            }
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
-    /// <summary>An empty slot first, else the one that expires first.</summary>
-    internal static string NextSlot(IReadOnlyList<AgentRegistryTokenPassword> passwords)
+    /// <summary>An empty slot first, else the one that expires first (a password without expiry last).</summary>
+    public static string NextSlot(IReadOnlyList<AgentRegistryTokenPassword> passwords)
     {
         var empty = Slots.FirstOrDefault(slot => passwords.All(password => password.Name != slot));
         if (empty is not null) return empty;
         return passwords.Where(password => Slots.Contains(password.Name))
-            .OrderBy(password => password.ExpiresAtUtc ?? DateTime.MinValue).ThenBy(password => password.Name)
+            .OrderBy(password => password.ExpiresAtUtc ?? DateTime.MaxValue).ThenBy(password => password.Name)
             .First().Name;
     }
 
@@ -181,14 +227,16 @@ public sealed class AgentRegistryAccessService(TimingDbContext storage, IAgentRe
             throw new KeyNotFoundException($"Installation {installationId} was not found.");
     }
 
-    private static async Task<T> CallAsync<T>(Func<Task<T>> call)
+    private static async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
     {
         try
         {
             return await call();
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or TimeoutException
-                                              or AuthenticationFailedException or CredentialUnavailableException)
+                                              or AuthenticationFailedException or CredentialUnavailableException
+                                          // An HTTP client timeout, not the caller giving up.
+                                          || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             throw new AgentRegistryUnavailableException("The agent registry could not be reached or refused the request.", exception);
         }

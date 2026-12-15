@@ -6,6 +6,7 @@ namespace VeloTime.Module.Timing.Api;
 internal static class AgentRegistryExtensions
 {
     public const string HttpClientName = "agent-registry";
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Registers <see cref="AgentRegistryAccessService"/>. It reaches Azure only when both <c>AgentRegistry</c> and
@@ -18,7 +19,12 @@ internal static class AgentRegistryExtensions
         if (settings is not null && credential is not null)
         {
             builder.Services.AddSingleton(settings);
-            builder.Services.AddHttpClient(HttpClientName);
+            // No standard resilience handler: its retries would repeat POSTs that generate passwords and its 30 s total
+            // timeout is shorter than the client's own provisioning polls. Each request gets its own bound instead.
+#pragma warning disable EXTEXP0001 // The supported way to drop the handler ConfigureHttpClientDefaults adds.
+            builder.Services.AddHttpClient(HttpClientName, client => client.Timeout = RequestTimeout)
+                .RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
             builder.Services.AddSingleton<IAgentRegistryClient>(services => new AzureContainerRegistryClient(
                 services.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName), credential, settings,
                 services.GetService<TimeProvider>()));

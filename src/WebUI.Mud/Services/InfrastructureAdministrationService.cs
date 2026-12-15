@@ -10,8 +10,11 @@ using static VeloTime.WebUI.Mud.Services.AdministrationClientCall;
 
 namespace VeloTime.WebUI.Mud.Services;
 
-public sealed class InfrastructureAdministrationService(IFacilitiesClient facilities, ITimingClient timing, WebUiCache cache) : IInfrastructureAdministrationService
+public sealed class InfrastructureAdministrationService(IFacilitiesClient facilities, ITimingClient timing, WebUiCache cache,
+    AgentRegistryTimingClient? registryTiming = null) : IInfrastructureAdministrationService
 {
+    private ITimingClient RegistryTiming => registryTiming?.Client ?? timing;
+
     public async Task<IReadOnlyList<Facilities.FacilityDTO>> GetFacilitiesAsync(CancellationToken cancellationToken = default)
     {
         var snapshots = await cache.GetAdminAsync(
@@ -374,7 +377,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             throw new InvalidDataException("The saved installation has unexpected entity IDs.");
         return ToDto(response);
     });
-    public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => timing.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
+    public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => RegistryTiming.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
     public Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
@@ -394,17 +397,17 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public Task<Timing.AgentRegistryAccessDTO> GetAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
-        return await timing.SendSystemTextJsonAsync<Timing.AgentRegistryAccessDTO>(HttpMethod.Get, RegistryAccessPath(id), null, cancellationToken);
+        return await RegistryTiming.SendSystemTextJsonAsync<Timing.AgentRegistryAccessDTO>(HttpMethod.Get, RegistryAccessPath(id), null, cancellationToken);
     });
     public Task<Timing.AgentRegistryPasswordDTO> IssueAgentRegistryPasswordAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
-        return await timing.SendSystemTextJsonAsync<Timing.AgentRegistryPasswordDTO>(HttpMethod.Post, RegistryAccessPath(id) + "/password", null, cancellationToken);
+        return await RegistryTiming.SendSystemTextJsonAsync<Timing.AgentRegistryPasswordDTO>(HttpMethod.Post, RegistryAccessPath(id) + "/password", null, cancellationToken);
     });
     public Task RevokeAgentRegistryAccessAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
-        await ExecuteNoContent(() => timing.RevokeAgentRegistryAccessAsync(id, cancellationToken));
+        await ExecuteNoContent(() => RegistryTiming.RevokeAgentRegistryAccessAsync(id, cancellationToken));
         return true;
     });
     private static string RegistryAccessPath(Guid id) => $"api/timing/admin/installations/{id}/registry-access";

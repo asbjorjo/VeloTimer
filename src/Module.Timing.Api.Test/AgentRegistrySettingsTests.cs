@@ -52,6 +52,17 @@ public sealed class AgentRegistrySettingsTests
         }
     }
 
+    [Fact]
+    public void NextSlotReplacesAnExpiringPasswordBeforeOneThatNeverExpires()
+    {
+        var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Equal("password2", AgentRegistryAccessService.NextSlot([new("password1", created, null)]));
+        Assert.Equal("password2", AgentRegistryAccessService.NextSlot(
+            [new("password1", created, null), new("password2", created, created.AddDays(1))]));
+        Assert.Equal("password1", AgentRegistryAccessService.NextSlot(
+            [new("password1", created, created.AddDays(1)), new("password2", created, created.AddDays(2))]));
+    }
+
     private static IConfiguration Configuration(Dictionary<string, string?> values) =>
         new ConfigurationBuilder().AddInMemoryCollection(values).Build();
 }

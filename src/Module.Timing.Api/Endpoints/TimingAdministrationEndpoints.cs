@@ -150,19 +150,11 @@ internal static class TimingAdministrationEndpoints
         ILoggerFactory loggers, CancellationToken cancellationToken)
     {
         await service.DeleteInstallationAsync(id, cancellationToken);
-        if (!registry.IsConfigured) return Results.NoContent();
-        try
-        {
-            await registry.DeleteLoginAsync(id, cancellationToken);
-        }
-        catch (AgentRegistryUnavailableException exception)
-        {
-            loggers.CreateLogger("VeloTime.Module.Timing.AgentRegistry").LogWarning(exception,
-                "Installation {InstallationId} was deleted but its registry login {TokenName} could not be; delete it by hand.",
-                id, registry.TokenName(id));
-        }
+        await registry.DeleteLoginOfDeletedInstallationAsync(id, loggers.CreateLogger(AgentRegistryLogCategory));
         return Results.NoContent();
     }
+
+    internal const string AgentRegistryLogCategory = "VeloTime.Module.Timing.AgentRegistry";
 
     private static async Task<IResult> RegistryAsync(Func<Task<IResult>> action)
     {

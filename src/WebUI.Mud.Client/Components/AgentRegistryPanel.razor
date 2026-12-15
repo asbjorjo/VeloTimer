@@ -97,7 +97,7 @@
 
     /// <summary>What the operator runs on the agent machine; the password goes in on standard input, not the command line.</summary>
     public static string LoginCommand(AgentRegistryPasswordDTO issued) =>
-        $"docker login {issued.LoginServer} --username {issued.Username} --password-stdin";
+        $"docker login {issued.LoginServer} --username {issued.Username}";
 
     private async Task Load()
     {
