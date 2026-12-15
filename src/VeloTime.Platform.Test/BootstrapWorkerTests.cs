@@ -101,6 +101,20 @@ public sealed class BootstrapWorkerTests
     }
 
     [Fact]
+    public async Task BootstrapWorker_FindsARenamedLapByItsDistanceMode()
+    {
+        await using var database = await BootstrapDatabase.CreateAsync();
+        await database.SeedExistingFacilityAsync(legacyLapExists: false, renamedLap: "Runde");
+        await RunWorkerAsync(database.Services);
+
+        var items = (await database.ReadStatisticsItemsAsync())
+            .Where(item => item.Sport != VeloTime.Module.Facilities.Interface.Sports.SportType.LongTrackSkating).ToList();
+        Assert.Equal(7, items.Count);
+        Assert.DoesNotContain(items, item => item.Name == "Lap");
+        Assert.Equal("Runde", Assert.Single(items, item => item.DistanceMode == StatisticsDistanceMode.CourseLayout).Name);
+    }
+
+    [Fact]
     public async Task BootstrapWorker_SeedsSeparateDatabasesConcurrently()
     {
         // The worker used to add shared static entities, so seedings in the same process shared ids, relations and
@@ -189,7 +203,7 @@ public sealed class BootstrapWorkerTests
                 serviceCollection.BuildServiceProvider());
         }
 
-        public async Task SeedExistingFacilityAsync(bool legacyLapExists)
+        public async Task SeedExistingFacilityAsync(bool legacyLapExists, string? renamedLap = null)
         {
             await using var scope = services.CreateAsyncScope();
             var facilities = scope.ServiceProvider.GetRequiredService<FacilityDbContext>();
@@ -219,6 +233,16 @@ public sealed class BootstrapWorkerTests
                 statistics.Add(new SimpleStatisticsItemConfig
                 {
                     StatisticsItem = new StatisticsItem { Name = "Lap", Distance = 333 },
+                    CoursePointStart = points[0].Id, CoursePointEnd = points[0].Id
+                });
+                await statistics.SaveChangesAsync();
+            }
+            if (renamedLap is not null)
+            {
+                var statistics = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+                statistics.Add(new SimpleStatisticsItemConfig
+                {
+                    StatisticsItem = new StatisticsItem { Name = renamedLap, DistanceMode = StatisticsDistanceMode.CourseLayout },
                     CoursePointStart = points[0].Id, CoursePointEnd = points[0].Id
                 });
                 await statistics.SaveChangesAsync();

@@ -436,7 +436,7 @@
         // The first facility of the site's sport, else any.
         facilityId = (_facilities.FirstOrDefault(f => f.Sport == Site.Sport) ?? _facilities.FirstOrDefault())?.Id ?? Guid.Empty;
         itemId = _discovery!.Items
-            .Where(item => string.Equals(item.Name, "Lap", StringComparison.Ordinal))
+            .Where(item => item.DistanceMode == StatisticsDistanceMode.CourseLayout)
             .OrderBy(item => item.Id.ToString("D"), StringComparer.Ordinal)
             .Select(item => item.Id)
             .FirstOrDefault();

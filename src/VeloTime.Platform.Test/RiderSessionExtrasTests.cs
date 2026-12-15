@@ -84,6 +84,15 @@ public sealed class RiderSessionExtrasTests
     }
 
     [Fact]
+    public void TrendItems_PutTheLapItemFirstWhateverItsName()
+    {
+        var lap = new RiderSessionItemDTO(Guid.NewGuid(), "Runde", IsLap: true);
+        var kilo = new RiderSessionItemDTO(Guid.NewGuid(), "1000m");
+        var flying = new RiderSessionItemDTO(Guid.NewGuid(), "200m");
+        Assert.Equal(["Runde", "200m", "1000m"], RiderSessionExtras.TrendItems([Summary([kilo, flying, lap])], []).Select(i => i.Name));
+    }
+
+    [Fact]
     public void Csv_WritesUtcSiRowsInTimeOrderAndEscapesNames()
     {
         var best = Guid.NewGuid();

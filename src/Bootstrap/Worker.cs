@@ -107,7 +107,13 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         IEnumerable<CoursePoint> coursepoints = facility.Layouts.First().Revisions.SelectMany(r => r.Segments).Select(s => s.Start)
             .DistinctBy(p => p.Id);
 
-        var lap = await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "Lap");
+        // The lap item is the one measured by the course layout, so a renamed lap is found rather than seeded again.
+        // A database from before course-layout laps may still hold a fixed-distance item named "Lap".
+        var lap = await statisticsContext.Set<StatisticsItem>()
+                      .Where(s => s.Sport != SportType.LongTrackSkating && s.DistanceMode == StatisticsDistanceMode.CourseLayout)
+                      .OrderBy(s => s.Id)
+                      .FirstOrDefaultAsync()
+                  ?? await statisticsContext.Set<StatisticsItem>().SingleOrDefaultAsync(s => s.Sport != SportType.LongTrackSkating && s.Name == "Lap");
         if (lap is null)
         {
             lap = new() { Name = "Lap", Description = "Lap",  Distance = 0, DistanceMode = StatisticsDistanceMode.CourseLayout};

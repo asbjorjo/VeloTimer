@@ -99,6 +99,6 @@ public static class RiderSessionExtras
     {
         var seen = sessions.SelectMany(s => s.Items).DistinctBy(i => i.StatisticsItemId).ToList();
         // Saved items first, then the rest; each group in the standard item order (lap first, then by distance).
-        return StatisticsItemOrder.Sort(seen, i => i.Name).OrderBy(i => saved.Contains(i.StatisticsItemId) ? 0 : 1).ToList();
+        return StatisticsItemOrder.Sort(seen, i => i.Name, isLap: i => i.IsLap).OrderBy(i => saved.Contains(i.StatisticsItemId) ? 0 : 1).ToList();
     }
 }

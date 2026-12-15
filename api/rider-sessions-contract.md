@@ -24,7 +24,8 @@ Sessions with at least one valid entry (warm-ups with samples only are left out)
 
 The summary plus one `RiderSessionItemBestDTO` per statistics item the rider has an entry for in the session:
 the best valid entry (shortest duration, then earliest end, then ID), and valid and total counts. Best fields are
-null when every attempt was invalid. Items sort by item distance, then name.
+null when every attempt was invalid. Items sort by item distance, then name. `IsLap` (on each best and each summary
+item) marks the lap item, the one measured by the course layout, so clients can put it first whatever it is named.
 
 `IsPersonalBest` is true when the session best is also the rider's all-time best valid result for the item (same
 ordering, so the first time a time was reached keeps the PB). `PreviousSessionId`, `PreviousSessionStart` and
@@ -212,7 +213,7 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
 | `AverageSpeed` | Distance over moving time; null when moving time is zero |
 | `MaxSpeed` | Fastest sample; null when the session has no samples |
 | `ValidEntryCount` | Valid Simple and Multi entries in the session (all owners) |
-| `Items` | Items the rider has entries for, by item distance then name |
+| `Items` | Items the rider has entries for, by item distance then name; `IsLap` marks the course-layout lap item |
 | `Sport` | The facility's sport when the session started (Facilities `SportType` name, `TrackCycling` by default); the live page and exports follow it |
 | `ClosesAt` | Last passing plus the sport's session gap: the session can still grow until then (Export sends automatic exports once it has passed) |
 

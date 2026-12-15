@@ -328,6 +328,7 @@ internal static class RiderSessionEndpoints
             .Select(e => new
             {
                 e.Id, StatisticsItemId = e.StatisticsItem.Id, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
+                IsLap = e.StatisticsItem.DistanceMode == StatisticsDistanceMode.CourseLayout,
                 e.TimeEnd, e.Duration, e.Speed, e.IsValid, e.DernyPaced
             })
             .ToListAsync(cancellationToken);
@@ -349,11 +350,11 @@ internal static class RiderSessionEndpoints
                 return new RiderSessionItemBestDTO(group.Key, first.Name, first.ItemDistance, best?.Id, best?.Duration, best?.Speed,
                     best is null ? null : Utc(best.TimeEnd), group.Count(e => e.IsValid), group.Count(),
                     best is not null && allTime.GetValueOrDefault(group.Key) == best.Id,
-                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration, best?.DernyPaced == true);
+                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration, best?.DernyPaced == true, first.IsLap);
             })
             .OrderBy(b => b.ItemDistanceMetres).ThenBy(b => b.Name, StringComparer.Ordinal).ThenBy(b => b.StatisticsItemId)
             .ToList();
-        var items = bests.Select(b => new RiderSessionItemDTO(b.StatisticsItemId, b.Name)).ToList();
+        var items = bests.Select(b => new RiderSessionItemDTO(b.StatisticsItemId, b.Name, b.IsLap)).ToList();
         return TypedResults.Ok(new RiderSessionDetailDTO(Summary(session, items), bests));
     }
 
@@ -466,12 +467,16 @@ internal static class RiderSessionEndpoints
         if (sessionIds.Count == 0) return [];
         var rows = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(e => sessionIds.Contains(e.SessionId) && e.StatsProfileUserId == rider)
-            .Select(e => new { e.SessionId, StatisticsItemId = e.StatisticsItem.Id, e.StatisticsItem.Name, e.StatisticsItem.Distance })
+            .Select(e => new
+            {
+                e.SessionId, StatisticsItemId = e.StatisticsItem.Id, e.StatisticsItem.Name, e.StatisticsItem.Distance,
+                IsLap = e.StatisticsItem.DistanceMode == StatisticsDistanceMode.CourseLayout
+            })
             .Distinct()
             .ToListAsync(cancellationToken);
         return rows.GroupBy(r => r.SessionId).ToDictionary(g => g.Key, g => g
             .OrderBy(r => r.Distance).ThenBy(r => r.Name, StringComparer.Ordinal).ThenBy(r => r.StatisticsItemId)
-            .Select(r => new RiderSessionItemDTO(r.StatisticsItemId, r.Name)).ToList());
+            .Select(r => new RiderSessionItemDTO(r.StatisticsItemId, r.Name, r.IsLap)).ToList());
     }
 
     internal static RiderSessionSummaryDTO Summary(RidingSession s, IReadOnlyList<RiderSessionItemDTO> items) => new(
