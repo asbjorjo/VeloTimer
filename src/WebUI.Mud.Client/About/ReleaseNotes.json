@@ -12,6 +12,11 @@
           "audience": "admins",
           "en": "When you issue a new enrollment code under Agent access, choose Download compose files to give the operator everything to run the agent: the docker compose file and a settings file with the agent type, the agent ID, the code and a new database password.",
           "nb": "Når du lager en ny innrulleringskode under Agenttilgang, velger du Last ned compose-filer for å gi operatøren alt som trengs for å kjøre agenten: docker compose-filen og en innstillingsfil med agenttype, agent-ID, koden og et nytt databasepassord."
+        },
+        {
+          "audience": "riders",
+          "en": "A transponder is now marked with low signal strength only when at least 5% of its passings in the last 7 days were read with a weak signal. A few weak reads no longer raise the warning.",
+          "nb": "En transponder merkes nå med svak signalstyrke bare når minst 5 % av passeringene de siste 7 dagene ble lest med svakt signal. Noen få svake avlesninger gir ikke lenger varsel."
         }
       ]
     },
