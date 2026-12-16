@@ -34,13 +34,15 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
 
    Leave `ConnectionStrings__MessageBus` unset. The agent checks that the code belongs to its agent ID.
 
-   For a docker compose deployment (`deploy/docker-compose.yml` in the X2 and P3 agent repositories), **Download
-   .env** next to the code saves `<agent-id>.env` with `AGENT_ID`, `ENROLLMENT_CODE` and a new random
-   `POSTGRES_PASSWORD` for the agent's database, commented like the agents' `deploy/.env.example`. The password is
-   generated in the browser and VeloTime does not keep it. The operator saves the file as `.env` next to the compose
-   file, runs `docker login` with the registry login from step 4 and starts the stack. The optional settings in
-   `.env.example` (image tag, telemetry, automatic updates) have working defaults: latest image, automatic updates
-   on, no telemetry. Keep the file with the database volume: the database is created with that password.
+   For a docker compose deployment, **Download compose files** next to the code saves
+   `velotime-agent-<agent-id>.zip`: a `velotime-agent-<agent-id>/` folder with the shared
+   [agent/deploy/docker-compose.yml](../agent/deploy/docker-compose.yml), its collector config and a filled-in `.env`
+   (`AGENT_TYPE` from the installation's agent type, `AGENT_ID`, `ENROLLMENT_CODE` and a new random
+   `POSTGRES_PASSWORD`; the optional settings commented out at their defaults). **Download .env only** gives the same
+   `.env` for an operator who already has the compose file. The password is generated in the browser and VeloTime does
+   not keep it. The operator unzips the folder, runs `docker login velotimeagents.azurecr.io` with the registry login
+   from step 4 and `docker compose up -d`. Keep the folder with the database volume: the database is created with
+   that password.
 6. **Start the agent.** It enrolls, stores its identity, secret and the API address in its own database
    (`agent.identity`, next to the outbox), fetches one-hour Service Bus tokens and its configuration. The installation turns **Enrolled**, and within 30 seconds the
    Timing processor creates its control subscription. The Agent access tab shows when the agent last fetched tokens;

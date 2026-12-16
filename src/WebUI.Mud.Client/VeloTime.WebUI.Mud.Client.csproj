@@ -24,6 +24,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="About\ReleaseNotes.json" LogicalName="VeloTime.WebUI.Mud.Client.About.ReleaseNotes.json" />
+    <!-- The agent docker compose deployment (agent/deploy), offered as a download next to a new enrollment code. -->
+    <EmbeddedResource Include="..\..\agent\deploy\docker-compose.yml" LogicalName="VeloTime.WebUI.Mud.Client.AgentDeploy.docker-compose.yml" Link="AgentDeploy\docker-compose.yml" />
+    <EmbeddedResource Include="..\..\agent\deploy\otel-collector.yaml" LogicalName="VeloTime.WebUI.Mud.Client.AgentDeploy.otel-collector.yaml" Link="AgentDeploy\otel-collector.yaml" />
   </ItemGroup>
 
   <!--
