@@ -145,7 +145,12 @@ jobs:
           # (= last stable release) and master's CHANGELOG section come across.
           is_hotfix() {
             local develop_version develop_core
-            develop_version=$(grep -oP '(?<=<Version>)[^<]+' "$(git ls-files '*.csproj' | head -n 1)" | head -n 1)
+            # Read a platform project: the agent projects under agent/ (listed first) have no <Version>.
+            develop_version=$(git ls-files '*.csproj' ':!:agent/**' | xargs grep -h -oP '(?<=<Version>)[^<]+' | head -n 1 || true)
+            if [ -z "$develop_version" ]; then
+              echo "::error ::No <Version> found in develop's platform projects."
+              exit 1
+            fi
             develop_core="${develop_version%%-*}"
             [ "$develop_core" != "$APP_VERSION" ] &&
               [ "$(printf '%s\n%s\n' "$develop_core" "$APP_VERSION" | sort -V | tail -n 1)" = "$develop_core" ]
