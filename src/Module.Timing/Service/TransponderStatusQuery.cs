@@ -7,6 +7,12 @@ namespace VeloTime.Module.Timing.Service;
 
 public static class TransponderStatusQuery
 {
+    /// <summary>
+    /// The share of the visible passings in the warning window that must carry the decoder's low signal flag
+    /// before the indicator shows, so a few weak reads do not mark a healthy transponder.
+    /// </summary>
+    public const int LowSignalMinimumPercent = 5;
+
     public static async Task<TransponderStatus?> GetAsync(TimingDbContext storage, Guid id, Guid? ownerId,
         DateTimeOffset now, int ownershipPage, int warningPage, int pageSize, CancellationToken cancellationToken)
     {
@@ -38,7 +44,7 @@ public static class TransponderStatusQuery
             (passing.LowBattery || passing.LowStrength || passing.LowHits));
         var count = await warnings.CountAsync(cancellationToken);
         var lowBattery = await warnings.AnyAsync(passing => passing.LowBattery, cancellationToken);
-        var lowStrength = await warnings.AnyAsync(passing => passing.LowStrength, cancellationToken);
+        var lowStrength = await HasLowSignalAsync(passings.Where(passing => passing.Time >= cutoff), cancellationToken);
         var lowHits = await warnings.AnyAsync(passing => passing.LowHits, cancellationToken);
         var warningPageItems = await Sightings(warnings.OrderByDescending(passing => passing.Time).ThenBy(passing => passing.Id)
             .Skip(warningPage * pageSize).Take(pageSize)).ToListAsync(cancellationToken);
@@ -48,6 +54,14 @@ public static class TransponderStatusQuery
             new DateTimeOffset(cutoff, TimeSpan.Zero), now.ToUniversalTime(),
             lowBattery, lowStrength, lowHits, owners.Select(TransponderOwnershipService.ToDto).ToList(),
             ownershipCount, warningPageItems, count);
+    }
+
+    private static async Task<bool> HasLowSignalAsync(IQueryable<Passing> passings, CancellationToken cancellationToken)
+    {
+        var low = await passings.CountAsync(passing => passing.LowStrength, cancellationToken);
+        if (low == 0) return false;
+        var total = await passings.CountAsync(cancellationToken);
+        return low * 100 >= LowSignalMinimumPercent * total;
     }
 
     private static IQueryable<TransponderSighting> Sightings(IQueryable<Passing> query) =>

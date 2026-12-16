@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Timing.Interface.Data;
 using VeloTime.Module.Timing.Model;
+using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
 
 namespace VeloTime.Module.Timing.Api.Test;
@@ -218,6 +219,41 @@ public sealed class TransponderStatusTests(TimingApiFactory factory) : IClassFix
         client.DefaultRequestHeaders.Add("X-Test-Role", role);
         factory.Clock.UtcNow = Now;
         return client;
+    }
+
+    [Theory]
+    [InlineData(0, 49, false)]
+    [InlineData(0, 50, true)]
+    [InlineData(200, 49, false)]
+    public async Task Status_LowSignalNeedsFivePercentOfThePassingsInTheWarningWindow(int olderLowPassings, int recentLowPassings, bool expected)
+    {
+        var id = await SeedPassings(olderLowPassings, recentLowPassings);
+        using var client = Client("timing-admin");
+        var status = await Get(client, id);
+        Assert.Equal(expected, status.LowStrength);
+        Assert.Equal(recentLowPassings, status.WarningCount);
+    }
+
+    // 1000 passings within the 7-day warning window, recentLowPassings of them flagged low signal;
+    // olderLowPassings flagged passings come before the window.
+    private async Task<Guid> SeedPassings(int olderLowPassings, int recentLowPassings)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<TimingDbContext>();
+        var transponder = new MylapsProChipTransponder { Id = Guid.NewGuid(), SystemId = Random.Shared.Next(106_000_000, 107_000_000).ToString() };
+        var installation = new Installation { Id = Guid.NewGuid(), AgentId = $"signal-{Guid.NewGuid():N}", Description = "Track installation" };
+        installation.FacilityAssignments.Add(new() { Id = Guid.NewGuid(), FacilityId = Guid.NewGuid() });
+        var point = new TimingPoint { Id = Guid.NewGuid(), Installation = installation, Description = "Finish", SystemId = "finish" };
+        storage.AddRange(transponder, point);
+        for (var index = 0; index < olderLowPassings; index++)
+            storage.Add(new Passing { Id = Guid.NewGuid(), Time = Now.UtcDateTime.AddDays(-8).AddMinutes(-index),
+                Transponder = transponder, TimingPoint = point, Installation = installation, SourcePassingId = Guid.NewGuid(), LowStrength = true });
+        for (var index = 0; index < 1000; index++)
+            storage.Add(new Passing { Id = Guid.NewGuid(), Time = Now.UtcDateTime.AddMinutes(-index),
+                Transponder = transponder, TimingPoint = point, Installation = installation, SourcePassingId = Guid.NewGuid(),
+                LowStrength = index < recentLowPassings });
+        await storage.SaveChangesAsync();
+        return transponder.Id;
     }
 
     private static string Path(Guid id) => $"/api/timing/transponder-status/{id}";
