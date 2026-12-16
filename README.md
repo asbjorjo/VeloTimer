@@ -941,7 +941,10 @@ The authenticated Timing endpoint is
 `GET /api/transponder-status/{id}`. Both accept zero-based `ownershipPage`,
 `warningPage`, and `pageSize` (default 10, maximum 100). The Timing response includes
 identity, the latest visible sighting, the warning window, three warning indicators,
-`ownerships`/`ownershipCount`, and `warnings`/`warningCount`. The BFF additionally
+`ownerships`/`ownershipCount`, and `warnings`/`warningCount`. Low battery and low
+hits show when any visible passing in the warning window carries the flag. Low
+signal strength shows only when at least 5% of the visible passings in the warning
+window carry the flag, so a few weak reads do not mark a healthy transponder. The BFF additionally
 resolves facility names. Private responses are not cached. Missing or inaccessible
 transponders return 404 for signed-in non-admins; invalid user subjects return 403.
 Name lookup failures are explicitly retryable and do not hide already loaded status.
