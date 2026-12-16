@@ -67,7 +67,7 @@ services:
 
   # Opt-in telemetry export: COMPOSE_PROFILES=telemetry and OTLP_EXPORT_ENDPOINT.
   otel-collector:
-    image: otel/opentelemetry-collector:${OTEL_COLLECTOR_VERSION:-0.166.0}
+    image: otel/opentelemetry-collector:0.166.0
     profiles: [telemetry]
     restart: unless-stopped
     command: ["--config=/etc/otelcol/config.yaml"]
@@ -81,7 +81,7 @@ services:
   # containrrr/watchtower) pulls the agent's image tag on an interval and recreates the agent when
   # the tag points to a new image. It only helps with a moving tag (latest or alpha).
   watchtower:
-    image: nickfedor/watchtower:${WATCHTOWER_VERSION:-1.24.2}
+    image: nickfedor/watchtower:1.24.2
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE}}

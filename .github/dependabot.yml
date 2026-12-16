@@ -29,6 +29,22 @@ updates:
       prefix: "build"
       include: "scope"
 
+  # Images in the shared agent compose file (agent/deploy/docker-compose.yml). Dependabot
+  # only reads plain `image: name:tag` lines, so pin versions there rather than behind
+  # ${VAR:-default}. A new PostgreSQL major needs a data upgrade, so only minor bumps.
+  # The agent repositories carry copies of this file: copy the update over.
+  - package-ecosystem: "docker-compose"
+    directory: "/agent/deploy"
+    target-branch: "develop"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+
   # Security updates only. Dependabot opens security PRs against master (the
   # default branch, target-branch is ignored for them) and takes their commit
   # message from the block for the same ecosystem. Without these blocks the PRs
