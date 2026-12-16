@@ -1,0 +1,99 @@
+# Deployment of a VeloTime timing agent (X2, P3, ...) with its PostgreSQL agent database, Watchtower for
+# automatic agent updates and an opt-in OpenTelemetry collector. Every agent type uses this same file:
+# AGENT_TYPE in .env picks the image. Admin > Timing installations > Agent access downloads it with a
+# filled-in .env; the agent repositories ship it in deploy/ with a .env.example. From this directory:
+#   docker login velotimeagents.azurecr.io   # the installation's registry login (Agent access > Agent images)
+#   docker compose up -d
+#
+# The source of this file is agent/deploy/docker-compose.yml in the VeloTimer repository; deploy/docker-compose.yml
+# in the agent repositories is a copy of it. Change it there and copy it over.
+name: ${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE:?set AGENT_TYPE, for example x2 or p3}}
+
+services:
+  agent:
+    image: ${AGENT_IMAGE:-velotimeagents.azurecr.io/agents/velotime-agent-${AGENT_TYPE}}:${AGENT_VERSION:-latest}
+    restart: unless-stopped
+    labels:
+      # Lets the watchtower service update this container, and only this one. AGENT_AUTOUPDATE=false
+      # turns automatic updates off.
+      com.centurylinklabs.watchtower.enable: ${AGENT_AUTOUPDATE:-true}
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE}}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+        # The collector only runs with the telemetry profile.
+        required: false
+    environment:
+      DOTNET_ENVIRONMENT: ${DOTNET_ENVIRONMENT:-Production}
+
+      # Only the agent ID and the enrollment code are local. The code carries the VeloTime API address;
+      # on first start the agent trades it for its own secret and keeps both in the agent database.
+      # Everything else (decoders or timing server, replay, outbox, log levels) is set on the agent's
+      # Configuration tab in Admin. Environment variables still override those settings, so set others
+      # here only to force a value locally; Admin shows them as overridden.
+      VELOTIME_Agent__AgentId: ${AGENT_ID:?set AGENT_ID}
+      VELOTIME_Agent__EnrollmentCode: ${ENROLLMENT_CODE:-}
+
+      # Agent database. Npgsql reads the password from PGPASSWORD, so it stays out of the connection string.
+      ConnectionStrings__AgentDb: Host=postgres;Port=5432;Database=${POSTGRES_DB:-velotime_agent};Username=${POSTGRES_USER:-velotime}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+
+      # Telemetry export is opt-in: with OTLP_EXPORT_ENDPOINT set (and the telemetry profile on), the agent
+      # sends to the collector in this stack. Left empty, the agent exports no telemetry.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTLP_EXPORT_ENDPOINT:+http://otel-collector:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-velotime-agent-${AGENT_TYPE}}
+      OTEL_RESOURCE_ATTRIBUTES: service.instance.id=${AGENT_ID},deployment.environment.name=${DEPLOYMENT_ENVIRONMENT:-production}
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-velotime_agent}
+      - POSTGRES_USER=${POSTGRES_USER:-velotime}
+      # Taken from .env as is; PostgreSQL refuses to initialise without it.
+      - POSTGRES_PASSWORD
+    volumes:
+      # PostgreSQL 18 images keep their data in a versioned directory under /var/lib/postgresql.
+      - agent-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Opt-in telemetry export: COMPOSE_PROFILES=telemetry and OTLP_EXPORT_ENDPOINT.
+  otel-collector:
+    image: otel/opentelemetry-collector:${OTEL_COLLECTOR_VERSION:-0.166.0}
+    profiles: [telemetry]
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    environment:
+      OTLP_EXPORT_ENDPOINT: ${OTLP_EXPORT_ENDPOINT:-}
+      OTLP_EXPORT_INSECURE: ${OTLP_EXPORT_INSECURE:-false}
+
+  # Automatic agent updates, on by default. Watchtower (maintained fork of the archived
+  # containrrr/watchtower) pulls the agent's image tag on an interval and recreates the agent when
+  # the tag points to a new image. It only helps with a moving tag (latest or alpha).
+  watchtower:
+    image: nickfedor/watchtower:${WATCHTOWER_VERSION:-1.24.2}
+    restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE}}
+    command:
+      - --label-enable
+      - --scope=${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE}}
+      - --interval=${WATCHTOWER_INTERVAL:-300}
+      - --cleanup
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Registry credentials for the private agent image, from `docker login velotimeagents.azurecr.io`.
+      - ${WATCHTOWER_DOCKER_CONFIG:-~/.docker/config.json}:/config.json:ro
+
+volumes:
+  agent-db-data:

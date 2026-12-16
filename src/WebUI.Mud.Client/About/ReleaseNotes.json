@@ -4,14 +4,14 @@
     {
       "date": "2026-12-16",
       "title": {
-        "en": "Ready-made agent settings file",
-        "nb": "Ferdig innstillingsfil for agenter"
+        "en": "Ready-made agent deployment",
+        "nb": "Ferdig agentoppsett"
       },
       "items": [
         {
           "audience": "admins",
-          "en": "When you issue a new enrollment code under Agent access, choose Download .env to give the operator a settings file with the agent ID, the code and a new database password, ready to put next to the agent's docker compose file.",
-          "nb": "Når du lager en ny innrulleringskode under Agenttilgang, velger du Last ned .env for å gi operatøren en innstillingsfil med agent-ID, koden og et nytt databasepassord, klar til å legges ved siden av agentens docker compose-fil."
+          "en": "When you issue a new enrollment code under Agent access, choose Download compose files to give the operator everything to run the agent: the docker compose file and a settings file with the agent type, the agent ID, the code and a new database password.",
+          "nb": "Når du lager en ny innrulleringskode under Agenttilgang, velger du Last ned compose-filer for å gi operatøren alt som trengs for å kjøre agenten: docker compose-filen og en innstillingsfil med agenttype, agent-ID, koden og et nytt databasepassord."
         }
       ]
     },
