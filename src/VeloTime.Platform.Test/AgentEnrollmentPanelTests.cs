@@ -58,7 +58,7 @@ public sealed class AgentEnrollmentPanelTests
         Assert.Equal(
             ["AGENT_ID=x2-new-venue", "ENROLLMENT_CODE=VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2", $"POSTGRES_PASSWORD={databasePassword}"],
             settings);
-        Assert.Contains("valid until 2026-12-18 11:30 UTC", file);
+        Assert.Contains("until 2026-12-18 11:30 UTC", file);
         Assert.EndsWith("\n", file);
         Assert.Equal("x2-new-venue.env", AgentEnrollmentPanel.EnvFileName(code));
     }

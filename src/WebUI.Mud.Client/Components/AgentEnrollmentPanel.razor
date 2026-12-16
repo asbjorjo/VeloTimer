@@ -160,24 +160,36 @@
     public static string EnvFileName(EnrollmentCodeDTO code) => $"{code.AgentId}.env";
 
     /// <summary>
-    /// The .env for the agent's docker compose deployment: the same required variables for every agent type. The rest
-    /// (image tag, telemetry endpoint) is type or site specific and stays in the agent's deploy/.env.example.
+    /// The .env for the agent's docker compose deployment (deploy/ in the X2 and P3 agent repositories): the variables
+    /// every agent type requires, with comments following the agents' deploy/.env.example. Everything optional there
+    /// (image tag, telemetry, automatic updates) has a working default and stays out.
     /// </summary>
     public static string EnvFile(EnrollmentCodeDTO code, string databasePassword) =>
         string.Join('\n',
             $"# VeloTime agent {code.AgentId}, from Admin > Timing installations > Agent access.",
-            "# Save as .env next to the agent's docker-compose.yml. It holds secrets: keep it out of source control.",
-            "# Other settings (image tag, OTLP_EXPORT_ENDPOINT) are listed in the agent's deploy/.env.example.",
+            "# Save as .env next to the agent's docker-compose.yml (its deploy folder). .env holds secrets:",
+            "# keep it out of source control. The optional settings (image tag, telemetry, automatic updates) are listed",
+            "# in the agent's .env.example; without them the agent runs the latest image, updates itself and",
+            "# exports no telemetry. P3 has no latest image before its first stable release: add",
+            "# P3_AGENT_VERSION=alpha until then. Before docker compose up -d, run",
+            "# docker login velotimeagents.azurecr.io with the installation's registry login (Agent access >",
+            "# Agent images); automatic updates pull with it too.",
             "",
-            "# The installation's agent ID.",
+            "# ---------------------------------------------------------------------------------------------",
+            "# Required",
+            "# ---------------------------------------------------------------------------------------------",
+            "",
+            "# The installation's agent ID and the one-time enrollment code. The code carries the VeloTime API",
+            $"# address, works once and until {code.ExpiresAtUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC, and is needed only",
+            "# for the first start: later starts reuse the identity stored in the agent database. A new code",
+            "# makes the agent enroll again (and revokes the previous credential). Decoders, replay limits and",
+            "# log levels are set on the installation's Configuration tab in Admin.",
             $"AGENT_ID={code.AgentId}",
-            "",
-            $"# One-time enrollment code, valid until {code.ExpiresAtUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC. Only the first start",
-            "# needs it: later starts reuse the identity stored in the agent database.",
             $"ENROLLMENT_CODE={code.Code}",
             "",
-            "# Agent database password, generated in the browser and not stored by VeloTime. The database is",
-            "# created with it on the first start, so keep it with the database volume.",
+            "# Password for the agent database. Used both to create the database and by the agent. Generated",
+            "# in the browser and not stored by VeloTime: the database is created with it on the first start,",
+            "# so keep this file with the database volume.",
             $"POSTGRES_PASSWORD={databasePassword}",
             "");
 
