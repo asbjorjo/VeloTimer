@@ -1,0 +1,33 @@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Timing.Interface.Data
+
+@* Docker compose deployment (agent/deploy): the shared compose file and collector config with a filled-in .env,
+   as a zip, or the .env alone for an operator who already has the compose file. The database password is
+   made in the browser and never sent. MudButton takes extra attributes through UserAttributes only, so data-testid
+   goes there too: a separate attribute next to UserAttributes throws when the button renders. *@
+<div class="d-flex align-center flex-wrap gap-2 mt-2">
+    <MudButton Href="@BundleHref" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Outlined" Size="Size.Small"
+               UserAttributes="@DownloadAttributes(AgentDeployment.ZipFileName(Code), "agent-bundle-download")">@L["AgentBundleDownload"]</MudButton>
+    <MudButton Href="@EnvFileHref" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text" Size="Size.Small"
+               UserAttributes="@DownloadAttributes(AgentDeployment.EnvFileName(Code), "agent-env-download")">@L["AgentEnvDownload"]</MudButton>
+</div>
+<div class="vt-muted" data-testid="agent-bundle-help">@L["AgentBundleDownloadHelp"]</div>
+@if (string.IsNullOrWhiteSpace(AgentType))
+{
+    <div class="vt-muted" data-testid="agent-bundle-no-type">@L["AgentBundleNoType"]</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public EnrollmentCodeDTO Code { get; set; } = default!;
+    [Parameter] public string? AgentType { get; set; }
+    [Parameter, EditorRequired] public string DatabasePassword { get; set; } = "";
+
+    private string BundleHref =>
+        "data:application/zip;base64," + Convert.ToBase64String(AgentDeployment.Bundle(Code, AgentType, DatabasePassword));
+
+    private string EnvFileHref =>
+        "data:text/plain;charset=utf-8," + Uri.EscapeDataString(AgentDeployment.EnvFile(Code, AgentType, DatabasePassword));
+
+    private static Dictionary<string, object> DownloadAttributes(string fileName, string testId) =>
+        new() { ["download"] = fileName, ["data-testid"] = testId };
+}

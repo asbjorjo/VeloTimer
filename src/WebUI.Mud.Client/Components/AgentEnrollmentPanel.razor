@@ -50,20 +50,7 @@
                 <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="() => Copy(OperatorLines(issued))"
                                aria-label="@L["AgentCodeCopyLines"]" title="@L["AgentCodeCopyLines"]" data-testid="agent-code-lines-copy" />
             </div>
-            @* Docker compose deployment (agent/deploy): the shared compose file and collector config with a filled-in .env,
-               as a zip, or the .env alone for an operator who already has the compose file. The database password is
-               made here, in the browser, and never sent. *@
-            <div class="d-flex align-center flex-wrap gap-2 mt-2">
-                <MudButton Href="@BundleHref(issued)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Outlined" Size="Size.Small"
-                           UserAttributes="@(new Dictionary<string, object> { ["download"] = AgentDeployment.ZipFileName(issued) })" data-testid="agent-bundle-download">@L["AgentBundleDownload"]</MudButton>
-                <MudButton Href="@EnvFileHref(issued)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text" Size="Size.Small"
-                           UserAttributes="@(new Dictionary<string, object> { ["download"] = AgentDeployment.EnvFileName(issued) })" data-testid="agent-env-download">@L["AgentEnvDownload"]</MudButton>
-            </div>
-            <div class="vt-muted" data-testid="agent-bundle-help">@L["AgentBundleDownloadHelp"]</div>
-            @if (string.IsNullOrWhiteSpace(Installation.AgentType))
-            {
-                <div class="vt-muted" data-testid="agent-bundle-no-type">@L["AgentBundleNoType"]</div>
-            }
+            <AgentDeploymentDownloads Code="issued" AgentType="@Installation.AgentType" DatabasePassword="@_databasePassword" />
             @if (issued.ApiUrl is null)
             {
                 <div class="vt-muted" data-testid="agent-code-no-address">@L["AgentCodeNoAddress"]</div>
@@ -156,12 +143,6 @@
 
     public static string OperatorLines(EnrollmentCodeDTO code) =>
         $"VELOTIME_Agent__AgentId={code.AgentId}\nVELOTIME_Agent__EnrollmentCode={code.Code}";
-
-    private string BundleHref(EnrollmentCodeDTO code) =>
-        "data:application/zip;base64," + Convert.ToBase64String(AgentDeployment.Bundle(code, Installation.AgentType, _databasePassword));
-
-    private string EnvFileHref(EnrollmentCodeDTO code) =>
-        "data:text/plain;charset=utf-8," + Uri.EscapeDataString(AgentDeployment.EnvFile(code, Installation.AgentType, _databasePassword));
 
     private async Task Copy(string value)
     {

@@ -62,13 +62,47 @@ public sealed class AgentEnrollmentPanelTests
         Assert.DoesNotContain("data-testid=\"agent-code-pending\"", html);
     }
 
+    [Theory]
+    [InlineData("X2")]
+    [InlineData(null)]
+    public async Task Downloads_RenderBothButtonsWithFileNames(string? agentType)
+    {
+        var code = new EnrollmentCodeDTO
+        {
+            AgentId = "x2-new-venue", Code = "VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2",
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(24)
+        };
+
+        var html = await Render<AgentDeploymentDownloads>(new Dictionary<string, object?>
+        {
+            [nameof(AgentDeploymentDownloads.Code)] = code,
+            [nameof(AgentDeploymentDownloads.AgentType)] = agentType,
+            [nameof(AgentDeploymentDownloads.DatabasePassword)] = AgentDeployment.GenerateDatabasePassword()
+        });
+
+        Assert.Contains("data-testid=\"agent-bundle-download\"", html);
+        Assert.Contains($"download=\"{AgentDeployment.ZipFileName(code)}\"", html);
+        Assert.Contains("href=\"data:application/zip;base64,", html);
+        Assert.Contains("data-testid=\"agent-env-download\"", html);
+        Assert.Contains($"download=\"{AgentDeployment.EnvFileName(code)}\"", html);
+        Assert.Contains("href=\"data:text/plain;charset=utf-8,", html);
+        Assert.Equal(agentType is null, html.Contains("data-testid=\"agent-bundle-no-type\""));
+    }
+
     private static InstallationDTO Installation(string status, DateTime? codeExpires) => new()
     {
         AgentId = "x2-new-venue", AgentStatus = status, EnrollmentCodeExpiresAtUtc = codeExpires,
         TimingSystem = new TimingSystemDTO { Name = "MyLaps_X2" }
     };
 
-    private static async Task<string> Render(InstallationDTO installation, bool canManage)
+    private static Task<string> Render(InstallationDTO installation, bool canManage) =>
+        Render<AgentEnrollmentPanel>(new Dictionary<string, object?>
+        {
+            [nameof(AgentEnrollmentPanel.Installation)] = installation,
+            [nameof(AgentEnrollmentPanel.CanManage)] = canManage
+        });
+
+    private static async Task<string> Render<TComponent>(Dictionary<string, object?> parameters) where TComponent : IComponent
     {
         var previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
@@ -86,12 +120,7 @@ public sealed class AgentEnrollmentPanelTests
             await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
             return await renderer.Dispatcher.InvokeAsync(async () =>
             {
-                var output = await renderer.RenderComponentAsync<AgentEnrollmentPanel>(ParameterView.FromDictionary(
-                    new Dictionary<string, object?>
-                    {
-                        [nameof(AgentEnrollmentPanel.Installation)] = installation,
-                        [nameof(AgentEnrollmentPanel.CanManage)] = canManage
-                    }));
+                var output = await renderer.RenderComponentAsync<TComponent>(ParameterView.FromDictionary(parameters));
                 return output.ToHtmlString();
             });
         }
