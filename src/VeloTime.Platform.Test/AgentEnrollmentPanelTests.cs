@@ -39,6 +39,40 @@ public sealed class AgentEnrollmentPanelTests
     }
 
     [Fact]
+    public void EnvFile_HoldsTheComposeVariablesEveryAgentNeeds()
+    {
+        var code = new EnrollmentCodeDTO
+        {
+            AgentId = "x2-new-venue",
+            Code = "VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2",
+            ExpiresAtUtc = new DateTime(2026, 12, 18, 11, 30, 0, DateTimeKind.Utc)
+        };
+
+        var file = AgentEnrollmentPanel.EnvFile(code, "pw123");
+        var settings = file.Split('\n')
+            .Where(line => line.Length > 0 && !line.StartsWith('#'))
+            .ToList();
+
+        Assert.Equal(
+            ["AGENT_ID=x2-new-venue", "ENROLLMENT_CODE=VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2", "POSTGRES_PASSWORD=pw123"],
+            settings);
+        Assert.Contains("valid until 2026-12-18 11:30 UTC", file);
+        Assert.EndsWith("\n", file);
+        Assert.Equal("x2-new-venue.env", AgentEnrollmentPanel.EnvFileName(code));
+    }
+
+    [Fact]
+    public void GeneratedDatabasePassword_IsLongAlphanumericAndNew()
+    {
+        var first = AgentEnrollmentPanel.GenerateDatabasePassword();
+        var second = AgentEnrollmentPanel.GenerateDatabasePassword();
+
+        Assert.Equal(32, first.Length);
+        Assert.All(first, c => Assert.True(char.IsAsciiLetterOrDigit(c), $"'{c}' needs quoting in .env"));
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
     public async Task Panel_OffersOnlyReactivationForARevokedAgent()
     {
         var html = await Render(Installation("Revoked", null), canManage: true);

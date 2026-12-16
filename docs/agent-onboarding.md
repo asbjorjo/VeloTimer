@@ -33,6 +33,12 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
    ```
 
    Leave `ConnectionStrings__MessageBus` unset. The agent checks that the code belongs to its agent ID.
+
+   For a docker compose deployment (the X2 agent's `deploy/docker-compose.yml`), **Download .env** next to the code
+   saves `<agent-id>.env` with `AGENT_ID`, `ENROLLMENT_CODE` and a new random `POSTGRES_PASSWORD` for the agent's
+   database. The password is generated in the browser and VeloTime does not keep it. The operator saves the file as
+   `.env` next to the compose file and adds the type-specific values from the agent's `deploy/.env.example` (image
+   tag, `OTLP_EXPORT_ENDPOINT`). Keep the file with the database volume: the database is created with that password.
 6. **Start the agent.** It enrolls, stores its identity, secret and the API address in its own database
    (`agent.identity`, next to the outbox), fetches one-hour Service Bus tokens and its configuration. The installation turns **Enrolled**, and within 30 seconds the
    Timing processor creates its control subscription. The Agent access tab shows when the agent last fetched tokens;
