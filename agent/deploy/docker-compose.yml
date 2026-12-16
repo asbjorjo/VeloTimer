@@ -38,7 +38,7 @@ services:
 
       # Agent database. Npgsql reads the password from PGPASSWORD, so it stays out of the connection string.
       ConnectionStrings__AgentDb: Host=postgres;Port=5432;Database=${POSTGRES_DB:-velotime_agent};Username=${POSTGRES_USER:-velotime}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
 
       # Telemetry export is opt-in: with OTLP_EXPORT_ENDPOINT set (and the telemetry profile on), the agent
       # sends to the collector in this stack. Left empty, the agent exports no telemetry.

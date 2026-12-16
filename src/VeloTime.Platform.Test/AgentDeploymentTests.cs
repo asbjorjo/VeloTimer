@@ -46,8 +46,9 @@ public sealed partial class AgentDeploymentTests
         var required = RequiredVariable().Matches(compose).Select(match => match.Groups[1].Value).ToHashSet();
         var settings = Settings(AgentDeployment.EnvFile(Code, "P3", AgentDeployment.GenerateDatabasePassword()));
 
-        Assert.Equal(["AGENT_ID", "AGENT_TYPE", "POSTGRES_PASSWORD"], required.Order());
-        Assert.All(required, name => Assert.False(string.IsNullOrEmpty(settings.GetValueOrDefault(name)), name));
+        Assert.Equal(["AGENT_ID", "AGENT_TYPE"], required.Order());
+        // POSTGRES_PASSWORD has no ":?" (secret scanners flag it); the postgres service refuses to start without it.
+        Assert.All(required.Append("POSTGRES_PASSWORD"), name => Assert.False(string.IsNullOrEmpty(settings.GetValueOrDefault(name)), name));
         // Optional settings are commented out at their defaults, and every one of them is a variable the compose file reads.
         foreach (var line in AgentDeployment.EnvFile(Code, "P3", "x").Split('\n').Where(line => line.StartsWith("#") && line.Contains('=')))
         {
