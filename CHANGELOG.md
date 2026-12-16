@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.0-alpha.2"></a>
+## [2.11.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.2) (2026-12-16)
+
+### Bug Fixes
+
+* **timing:** require 5% low strength passings in the week for the low signal flag ([#470](https://www.github.com/asbjorjo/VeloTimer/issues/470)) ([93c4a2c](https://www.github.com/asbjorjo/VeloTimer/commit/93c4a2c810ecf9f4e8d554e8c3b1e043c528e8c8))
+
 <a name="2.11.0-alpha.1"></a>
 ## [2.11.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.1) (2026-12-16)
 
