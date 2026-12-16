@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.0-alpha.4"></a>
+## [2.11.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.4) (2026-12-16)
+
+### Bug Fixes
+
+* **deps:** pinned Microsoft.Bcl.Cryptography at 10.0.16 ([#477](https://www.github.com/asbjorjo/VeloTimer/issues/477)) ([f6a3416](https://www.github.com/asbjorjo/VeloTimer/commit/f6a3416bb11d6ae9052f895108945d45837d788c))
+
 <a name="2.11.0-alpha.3"></a>
 ## [2.11.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.3) (2026-12-16)
 
