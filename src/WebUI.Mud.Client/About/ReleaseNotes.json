@@ -15,8 +15,8 @@
         },
         {
           "audience": "riders",
-          "en": "A transponder is now marked with low signal strength only when at least 5% of its last 1,000 passings were read with a weak signal. A few weak reads no longer raise the warning.",
-          "nb": "En transponder merkes nå med svak signalstyrke bare når minst 5 % av de siste 1 000 passeringene ble lest med svakt signal. Noen få svake avlesninger gir ikke lenger varsel."
+          "en": "A transponder is now marked with low signal strength only when at least 5% of its passings in the last 7 days were read with a weak signal. A few weak reads no longer raise the warning.",
+          "nb": "En transponder merkes nå med svak signalstyrke bare når minst 5 % av passeringene de siste 7 dagene ble lest med svakt signal. Noen få svake avlesninger gir ikke lenger varsel."
         }
       ]
     },

@@ -943,9 +943,8 @@ The authenticated Timing endpoint is
 identity, the latest visible sighting, the warning window, three warning indicators,
 `ownerships`/`ownershipCount`, and `warnings`/`warningCount`. Low battery and low
 hits show when any visible passing in the warning window carries the flag. Low
-signal strength looks instead at the latest 1,000 visible passings (or all of them
-when there are fewer) and shows only when at least 5% of them carry the flag, so a
-few weak reads do not mark a healthy transponder. The BFF additionally
+signal strength shows only when at least 5% of the visible passings in the warning
+window carry the flag, so a few weak reads do not mark a healthy transponder. The BFF additionally
 resolves facility names. Private responses are not cached. Missing or inaccessible
 transponders return 404 for signed-in non-admins; invalid user subjects return 403.
 Name lookup failures are explicitly retryable and do not hide already loaded status.

@@ -7,12 +7,9 @@ namespace VeloTime.Module.Timing.Service;
 
 public static class TransponderStatusQuery
 {
-    /// <summary>How many of the latest visible passings the low signal indicator looks at.</summary>
-    public const int LowSignalSampleSize = 1000;
-
     /// <summary>
-    /// The share of those passings that must carry the decoder's low signal flag before the indicator shows,
-    /// so a few weak reads do not mark a healthy transponder.
+    /// The share of the visible passings in the warning window that must carry the decoder's low signal flag
+    /// before the indicator shows, so a few weak reads do not mark a healthy transponder.
     /// </summary>
     public const int LowSignalMinimumPercent = 5;
 
@@ -47,7 +44,7 @@ public static class TransponderStatusQuery
             (passing.LowBattery || passing.LowStrength || passing.LowHits));
         var count = await warnings.CountAsync(cancellationToken);
         var lowBattery = await warnings.AnyAsync(passing => passing.LowBattery, cancellationToken);
-        var lowStrength = await HasLowSignalAsync(passings, cancellationToken);
+        var lowStrength = await HasLowSignalAsync(passings.Where(passing => passing.Time >= cutoff), cancellationToken);
         var lowHits = await warnings.AnyAsync(passing => passing.LowHits, cancellationToken);
         var warningPageItems = await Sightings(warnings.OrderByDescending(passing => passing.Time).ThenBy(passing => passing.Id)
             .Skip(warningPage * pageSize).Take(pageSize)).ToListAsync(cancellationToken);
@@ -61,11 +58,9 @@ public static class TransponderStatusQuery
 
     private static async Task<bool> HasLowSignalAsync(IQueryable<Passing> passings, CancellationToken cancellationToken)
     {
-        var recent = passings.OrderByDescending(passing => passing.Time).ThenBy(passing => passing.Id)
-            .Take(LowSignalSampleSize);
-        var low = await recent.CountAsync(passing => passing.LowStrength, cancellationToken);
+        var low = await passings.CountAsync(passing => passing.LowStrength, cancellationToken);
         if (low == 0) return false;
-        var total = await recent.CountAsync(cancellationToken);
+        var total = await passings.CountAsync(cancellationToken);
         return low * 100 >= LowSignalMinimumPercent * total;
     }
 
