@@ -21,6 +21,25 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.0-alpha.1"></a>
+## [2.11.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.1) (2026-12-16)
+
+### Features
+
+* **webui:** download the agent's compose files with a filled-in .env ([#465](https://www.github.com/asbjorjo/VeloTimer/issues/465)) ([91cda7e](https://www.github.com/asbjorjo/VeloTimer/commit/91cda7e6949477c9b99e22a00a6fecf0fbf0cf82))
+
+### Bug Fixes
+
+* **ci:** keep develop prerelease versions on hotfix back-merges ([#467](https://www.github.com/asbjorjo/VeloTimer/issues/467)) ([1e5ef44](https://www.github.com/asbjorjo/VeloTimer/commit/1e5ef44994c982914cf1a1801dcdd6e2ea178871))
+* **ci:** read develop's version from a platform project in the back-merge ([7d13dfc](https://www.github.com/asbjorjo/VeloTimer/commit/7d13dfc1b72bf29fe4b4931ee70d16d8b8cf7586))
+* **webui:** download a prefilled agent .env with the enrollment code ([681fe19](https://www.github.com/asbjorjo/VeloTimer/commit/681fe196402829d644757f6676a340c75ed833d5))
+* **webui:** download a prefilled agent .env with the enrollment code ([#464](https://www.github.com/asbjorjo/VeloTimer/issues/464)) ([72d80b1](https://www.github.com/asbjorjo/VeloTimer/commit/72d80b1a6314b7ad84cc100dec7dc3dbb7b014b3))
+* **webui:** download the agent's compose files with a filled-in .env ([fc91f60](https://www.github.com/asbjorjo/VeloTimer/commit/fc91f60ab3e630a1cd9bb5b52bcbc660f1f5d98f))
+* **webui:** download the agent's compose files with a filled-in .env ([#466](https://www.github.com/asbjorjo/VeloTimer/issues/466)) ([ea100e4](https://www.github.com/asbjorjo/VeloTimer/commit/ea100e4a34dc9f29975634b91d34273aad944964))
+* **webui:** render the agent download buttons without crashing ([63eb6d3](https://www.github.com/asbjorjo/VeloTimer/commit/63eb6d3af19387a6f07d83bb42f703424b0df6ea))
+* **webui:** render the agent download buttons without crashing ([#468](https://www.github.com/asbjorjo/VeloTimer/issues/468)) ([d08ca8d](https://www.github.com/asbjorjo/VeloTimer/commit/d08ca8dc6346d7e8d36a112bfa9cf3f712330b90))
+* **webui:** render the agent download buttons without crashing ([#469](https://www.github.com/asbjorjo/VeloTimer/issues/469)) ([3d40ed0](https://www.github.com/asbjorjo/VeloTimer/commit/3d40ed08b1d30eefae857486c1fad2fdb4bffa22))
+
 <a name="2.11.0-alpha.0"></a>
 ## [2.11.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.0) (2026-12-16)
 
