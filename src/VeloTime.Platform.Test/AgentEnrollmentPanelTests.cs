@@ -48,13 +48,15 @@ public sealed class AgentEnrollmentPanelTests
             ExpiresAtUtc = new DateTime(2026, 12, 18, 11, 30, 0, DateTimeKind.Utc)
         };
 
-        var file = AgentEnrollmentPanel.EnvFile(code, "pw123");
+        // A generated value, not a literal: secret scanners flag "PASSWORD=<literal>" in source.
+        var databasePassword = AgentEnrollmentPanel.GenerateDatabasePassword();
+        var file = AgentEnrollmentPanel.EnvFile(code, databasePassword);
         var settings = file.Split('\n')
             .Where(line => line.Length > 0 && !line.StartsWith('#'))
             .ToList();
 
         Assert.Equal(
-            ["AGENT_ID=x2-new-venue", "ENROLLMENT_CODE=VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2", "POSTGRES_PASSWORD=pw123"],
+            ["AGENT_ID=x2-new-venue", "ENROLLMENT_CODE=VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2", $"POSTGRES_PASSWORD={databasePassword}"],
             settings);
         Assert.Contains("valid until 2026-12-18 11:30 UTC", file);
         Assert.EndsWith("\n", file);
