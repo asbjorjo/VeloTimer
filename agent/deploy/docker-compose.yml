@@ -67,7 +67,7 @@ services:
 
   # Opt-in telemetry export: COMPOSE_PROFILES=telemetry and OTLP_EXPORT_ENDPOINT.
   otel-collector:
-    image: otel/opentelemetry-collector:0.166.0
+    image: otel/opentelemetry-collector:0.167.0
     profiles: [telemetry]
     restart: unless-stopped
     command: ["--config=/etc/otelcol/config.yaml"]
