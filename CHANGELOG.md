@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.10.2"></a>
+## [2.10.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.2) (2026-12-16)
+
+### Bug Fixes
+
+* **webui:** download the agent's compose files with a filled-in .env ([fc91f60](https://www.github.com/asbjorjo/VeloTimer/commit/fc91f60ab3e630a1cd9bb5b52bcbc660f1f5d98f))
+* **webui:** download the agent's compose files with a filled-in .env ([#466](https://www.github.com/asbjorjo/VeloTimer/issues/466)) ([ea100e4](https://www.github.com/asbjorjo/VeloTimer/commit/ea100e4a34dc9f29975634b91d34273aad944964))
+
 <a name="2.10.1"></a>
 ## [2.10.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.1) (2026-12-16)
 
