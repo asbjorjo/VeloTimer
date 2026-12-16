@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-16",
+      "title": {
+        "en": "Ready-made agent settings file",
+        "nb": "Ferdig innstillingsfil for agenter"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "When you issue a new enrollment code under Agent access, choose Download .env to give the operator a settings file with the agent ID, the code and a new database password, ready to put next to the agent's docker compose file.",
+          "nb": "Når du lager en ny innrulleringskode under Agenttilgang, velger du Last ned .env for å gi operatøren en innstillingsfil med agent-ID, koden og et nytt databasepassord, klar til å legges ved siden av agentens docker compose-fil."
+        }
+      ]
+    },
+    {
       "date": "2026-12-15",
       "title": {
         "en": "Agent images for operators",
