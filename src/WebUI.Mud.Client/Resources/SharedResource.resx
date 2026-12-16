@@ -2288,11 +2288,17 @@
   <data name="AgentCodeCopyLines" xml:space="preserve">
     <value>Copy both lines</value>
   </data>
-  <data name="AgentEnvDownload" xml:space="preserve">
-    <value>Download .env</value>
+  <data name="AgentBundleDownload" xml:space="preserve">
+    <value>Download compose files</value>
   </data>
-  <data name="AgentEnvDownloadHelp" xml:space="preserve">
-    <value>A ready .env for the agent's docker compose: agent ID, this code and a new database password made in your browser.</value>
+  <data name="AgentBundleDownloadHelp" xml:space="preserve">
+    <value>A zip with docker-compose.yml and a ready .env (agent type, agent ID, this code and a new database password made in your browser). The operator unzips it, runs docker login with the registry login from Agent images, then docker compose up -d.</value>
+  </data>
+  <data name="AgentBundleNoType" xml:space="preserve">
+    <value>The installation has no agent type yet: set Agent type on the installation form, or fill in AGENT_TYPE (x2 or p3) in the .env.</value>
+  </data>
+  <data name="AgentEnvDownload" xml:space="preserve">
+    <value>Download .env only</value>
   </data>
   <data name="AgentCodeNoAddress" xml:space="preserve">
     <value>This code carries no API address (the Timing API has no enrollment address configured), so the agent also needs VELOTIME_Agent__ApiUrl.</value>

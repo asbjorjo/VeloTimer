@@ -8,6 +8,11 @@ own later:
 | [src/Agent](src/Agent) | `VeloTime.Agent`, the library concrete timing agents (X2, P3, ...) build on: `ConfigureAgent()`, enrollment, outbox, control commands, replays | NuGet package `VeloTime.Agent` (GitHub Packages) |
 | [src/Agent.Dummy](src/Agent.Dummy) | Local agent simulator for development and tests | Image `ghcr.io/asbjorjo/velotime-agent-dummy` |
 
+[deploy/](deploy) holds the docker compose deployment every agent type shares (`AGENT_TYPE` picks the
+image). Admin offers it, with a filled-in `.env`, next to a new enrollment code (embedded in
+`WebUI.Mud.Client`), and the agent repositories' `deploy/docker-compose.yml` is a copy of it: change it
+here and copy it over.
+
 They are still projects in `VeloTimer.sln`, built and tested with it (agent tests are in
 `src/VeloTime.Workers.Test`). They use the platform's contracts through project references:
 `VeloTime.Agent.Interface`, `VeloTime.Module.Timing.Interface` and `VeloTime.ServiceDefaults`, which
