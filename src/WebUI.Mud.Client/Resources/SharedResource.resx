@@ -2288,6 +2288,12 @@
   <data name="AgentCodeCopyLines" xml:space="preserve">
     <value>Copy both lines</value>
   </data>
+  <data name="AgentEnvDownload" xml:space="preserve">
+    <value>Download .env</value>
+  </data>
+  <data name="AgentEnvDownloadHelp" xml:space="preserve">
+    <value>A ready .env for the agent's docker compose: agent ID, this code and a new database password made in your browser.</value>
+  </data>
   <data name="AgentCodeNoAddress" xml:space="preserve">
     <value>This code carries no API address (the Timing API has no enrollment address configured), so the agent also needs VELOTIME_Agent__ApiUrl.</value>
   </data>
