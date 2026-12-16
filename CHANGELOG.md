@@ -54,6 +54,14 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **webui:** download a prefilled agent .env with the enrollment code ([#463](https://www.github.com/asbjorjo/VeloTimer/issues/463)) ([d035cf6](https://www.github.com/asbjorjo/VeloTimer/commit/d035cf690aff5f64ddd350b97e19c2b359a02bf1))
 
+<a name="2.10.4"></a>
+## [2.10.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.4) (2026-12-16)
+
+### Bug Fixes
+
+* **timing:** require 5% low strength passings in the week for the low signal flag ([6bd15bf](https://www.github.com/asbjorjo/VeloTimer/commit/6bd15bf7d486be1ea9810caa68d61772be170049))
+* **timing:** require 5% low strength passings in the week for the low signal flag ([#471](https://www.github.com/asbjorjo/VeloTimer/issues/471)) ([669e694](https://www.github.com/asbjorjo/VeloTimer/commit/669e694143cb4643fc37afe154da9416e9eefa54))
+
 <a name="2.10.3"></a>
 ## [2.10.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.3) (2026-12-16)
 
