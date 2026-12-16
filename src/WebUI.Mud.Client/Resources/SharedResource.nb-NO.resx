@@ -2288,11 +2288,17 @@
   <data name="AgentCodeCopyLines" xml:space="preserve">
     <value>Kopier begge linjene</value>
   </data>
-  <data name="AgentEnvDownload" xml:space="preserve">
-    <value>Last ned .env</value>
+  <data name="AgentBundleDownload" xml:space="preserve">
+    <value>Last ned compose-filer</value>
   </data>
-  <data name="AgentEnvDownloadHelp" xml:space="preserve">
-    <value>En ferdig .env for agentens docker compose: agent-ID, denne koden og et nytt databasepassord laget i nettleseren din.</value>
+  <data name="AgentBundleDownloadHelp" xml:space="preserve">
+    <value>En zip med docker-compose.yml og en ferdig .env (agenttype, agent-ID, denne koden og et nytt databasepassord laget i nettleseren din). Operatøren pakker den ut, kjører docker login med registerinnloggingen fra Agentbilder og deretter docker compose up -d.</value>
+  </data>
+  <data name="AgentBundleNoType" xml:space="preserve">
+    <value>Installasjonen har ingen agenttype ennå: velg Agenttype i installasjonsskjemaet, eller fyll inn AGENT_TYPE (x2 eller p3) i .env.</value>
+  </data>
+  <data name="AgentEnvDownload" xml:space="preserve">
+    <value>Last ned bare .env</value>
   </data>
   <data name="AgentCodeNoAddress" xml:space="preserve">
     <value>Denne koden har ingen API-adresse (Timing-APIet har ingen registreringsadresse satt opp), så agenten trenger også VELOTIME_Agent__ApiUrl.</value>
