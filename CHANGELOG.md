@@ -62,6 +62,13 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **webui:** download a prefilled agent .env with the enrollment code ([#463](https://www.github.com/asbjorjo/VeloTimer/issues/463)) ([d035cf6](https://www.github.com/asbjorjo/VeloTimer/commit/d035cf690aff5f64ddd350b97e19c2b359a02bf1))
 
+<a name="2.10.5"></a>
+## [2.10.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.5) (2026-12-16)
+
+### Bug Fixes
+
+* **deps:** pinned Microsoft.Bcl.Cryptography at 10.0.16 ([#477](https://www.github.com/asbjorjo/VeloTimer/issues/477)) ([f6a3416](https://www.github.com/asbjorjo/VeloTimer/commit/f6a3416bb11d6ae9052f895108945d45837d788c))
+
 <a name="2.10.4"></a>
 ## [2.10.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.4) (2026-12-16)
 
