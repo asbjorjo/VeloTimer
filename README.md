@@ -437,6 +437,33 @@ results are omitted. The Statistics API exposes the same best-results route and
 filters; the WebUI BFF resolves facility names without exposing backend services
 to the browser. The table distinguishes loading, empty data, and retryable errors.
 
+### Output caching
+
+The busy public reads are output cached in WebUI (`src/WebUI.Mud/Caching/PublicOutputCache.cs`). The store is
+FusionCache's output cache store on a FusionCache instance of its own (`WebUiOutputCache`: memory, the shared Valkey
+`cache` connection and the Redis backplane, keys under `velotime:webui:output:`), the same HybridCache stack the
+modules use, so every replica reuses a response and the middleware runs concurrent misses for one key once. Each key holds the scheme, host, path, every query value and the
+WebUI build, so the old and new release never serve each other's markup during a rollout.
+
+| Policy | Routes | Lifetime | Signed-in requests |
+| --- | --- | --- | --- |
+| `public-displays` | `/d/{slug}`, `/d/{slug}/b[/{page}]`, `/bff/displays/{slug}/content`, `/bff/displays/{slug}/frame` | 10 s | cached (screens never use the viewer's grants) |
+| `public-display-assets` | `/bff/displays/assets/{id}` | 10 min | cached |
+| `public-live-statistics` | `/api/statistics/public/results`, `/lap-totals`, `/best-results`, `/activity` | 15 s | not cached |
+| `public-statistics` | `/api/statistics/hall-of-fame`, `/hall-of-fame/categories`, `/public/discovery` | 60 s | not cached |
+| `public-facilities` | `/api/facilities`, `/facilities/visible`, `/facilities/map`, layouts, `/api/maps/basemaps` | 60 s | not cached |
+
+Only GET or HEAD 200 responses without `Set-Cookie` and without an `Authorization` header are stored. Signed-in
+visitors bypass the statistics and facility policies because their grants can show facilities anonymous visitors do
+not see. Blazor pages are never cached: they vary by the theme, language and sport cookies.
+
+When a display route stores its response it asks Displays for the full content instead of forwarding
+`If-None-Match` (a 304 is never stored, and kiosks all send one); the middleware then answers matching kiosks with 304
+from the cache. Admin edits and new results therefore reach screens and public pages up to one lifetime later, and
+Displays' per-display "last seen" is refreshed at least once per lifetime while any screen polls. Valkey reads and
+writes time out after a second, writes run in the background, and after a Valkey or backplane failure FusionCache's
+circuit breakers keep the cache on its memory level for 30 s.
+
 ### Browser libraries
 
 Browser libraries that WebUI serves (today MapLibre GL JS for the track maps) are npm packages pinned in

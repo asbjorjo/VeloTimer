@@ -944,8 +944,9 @@ public sealed class DisplayScreenTests
     }
 
     /// <summary>The screen routes in a pipeline like production's: cookie auth, antiforgery and localization.</summary>
-    private static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null,
-        bool staticAssets = false)
+    internal static async Task<(WebApplication App, DisplaySamples.FakeDisplaysApi Api)> App(DisplaySamples.FakeDisplaysApi? api = null,
+        bool staticAssets = false, bool outputCache = false,
+        Action<IServiceCollection>? configure = null)
     {
         api ??= new DisplaySamples.FakeDisplaysApi(slug => slug switch
         {
@@ -974,8 +975,12 @@ public sealed class DisplayScreenTests
         builder.Services.AddScoped<DisplayContentReader>();
         builder.Services.AddSingleton<TimeProvider>(new FixedTime(Now.AddMinutes(5)));
         builder.Services.AddSingleton<DisplayLastGoodContent>();
+        // configure replaces the in-memory output cache (e.g. with the Valkey store).
+        if (configure is not null) configure(builder.Services);
+        else if (outputCache) builder.Services.AddOutputCache(VeloTime.WebUI.Mud.Caching.PublicOutputCache.AddPolicies);
         var app = builder.Build();
         app.UseAuthentication(); app.UseAuthorization(); app.UseAntiforgery();
+        if (outputCache) app.UseOutputCache();
         if (staticAssets)
         {
             app.MapStaticAssets();

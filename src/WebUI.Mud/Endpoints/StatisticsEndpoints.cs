@@ -1,3 +1,4 @@
+using VeloTime.WebUI.Mud.Caching;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.Module.Statistics.Interface.Data;
 
@@ -7,11 +8,11 @@ internal static class StatisticsEndpoints
 {
     internal static void MapStatisticsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/statistics/public/discovery", GetPublicDiscovery).AllowAnonymous();
-        endpoints.MapGet("/statistics/public/results", GetPublicResults).AllowAnonymous();
-        endpoints.MapGet("/statistics/hall-of-fame", GetHallOfFame).AllowAnonymous();
-        endpoints.MapGet("/statistics/hall-of-fame/categories", GetHallOfFameCategories).AllowAnonymous();
-        endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous();
+        endpoints.MapGet("/statistics/public/discovery", GetPublicDiscovery).AllowAnonymous().CacheOutput(PublicOutputCache.Statistics);
+        endpoints.MapGet("/statistics/public/results", GetPublicResults).AllowAnonymous().CacheOutput(PublicOutputCache.LiveStatistics);
+        endpoints.MapGet("/statistics/hall-of-fame", GetHallOfFame).AllowAnonymous().CacheOutput(PublicOutputCache.Statistics);
+        endpoints.MapGet("/statistics/hall-of-fame/categories", GetHallOfFameCategories).AllowAnonymous().CacheOutput(PublicOutputCache.Statistics);
+        endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous().CacheOutput(PublicOutputCache.LiveStatistics);
 
         endpoints.MapGet("/statistics/best-results", async (IStatisticsService statistics, CancellationToken cancellationToken,
             Guid? facilityId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? sport = null) =>
@@ -22,7 +23,7 @@ internal static class StatisticsEndpoints
                 return Results.Problem(detail: "Select a sport such as TrackCycling.", statusCode: 400);
 
             return Results.Ok(await statistics.GetBestResultsAsync(facilityId, from, to, cancellationToken, sport));
-        }).AllowAnonymous();
+        }).AllowAnonymous().CacheOutput(PublicOutputCache.LiveStatistics);
 
         endpoints.MapGet("/statistics/activity", async (HttpContext http, IStatisticsService statistics, CancellationToken cancellationToken,
             DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? facilityId = null, string? sport = null) =>
@@ -34,7 +35,7 @@ internal static class StatisticsEndpoints
                 return Results.Problem(detail: "Select a sport such as TrackCycling.", statusCode: 400);
 
             return Results.Ok(await statistics.GetActivityAsync(start, to, facilityId, cancellationToken, sport));
-        }).AllowAnonymous();
+        }).AllowAnonymous().CacheOutput(PublicOutputCache.LiveStatistics);
     }
 
     private static async Task<IResult> GetHallOfFame(HttpContext http, IStatisticsService statistics,

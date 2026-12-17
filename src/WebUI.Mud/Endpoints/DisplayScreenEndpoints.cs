@@ -7,6 +7,7 @@ using Microsoft.Extensions.Primitives;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using VeloTime.WebUI.Mud.Access;
+using VeloTime.WebUI.Mud.Caching;
 using VeloTime.WebUI.Mud.Client.Components.Displays;
 using VeloTime.WebUI.Mud.Components.Displays;
 using VeloTime.WebUI.Mud.Displays;
@@ -57,10 +58,14 @@ internal static class DisplayScreenEndpoints
     internal static void MapDisplayScreenEndpoints(this IEndpointRouteBuilder endpoints)
     {
         // Public screens never use the viewer's grants: a signed-in browser must not make them wait on Access.
-        endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
-        endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
+        // Screens, frames and content are the same for every viewer: shared through the output cache
+        // (PublicOutputCache.Displays), so many kiosks on one screen cost one Displays read and one render per window.
+        endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance)
+            .CacheOutput(PublicOutputCache.Displays);
+        endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance)
+            .CacheOutput(PublicOutputCache.Displays);
         endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription()
-            .WithMetadata(SkipAccessClaimsMetadata.Instance);
+            .WithMetadata(SkipAccessClaimsMetadata.Instance).CacheOutput(PublicOutputCache.Displays);
         endpoints.MapGet(LegacyScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Screen(slug)))
             .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         endpoints.MapGet(LegacyBasicScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug)))
@@ -68,9 +73,9 @@ internal static class DisplayScreenEndpoints
         endpoints.MapGet(LegacyBasicScreenPageRoute, (string slug, int page, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug, Math.Max(0, page))))
             .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
-        bff.MapGet("/{slug}/content", Content);
-        bff.MapGet("/{slug}/frame", Frame);
-        bff.MapGet("/assets/{id:guid}", Asset);
+        bff.MapGet("/{slug}/content", Content).CacheOutput(PublicOutputCache.Displays);
+        bff.MapGet("/{slug}/frame", Frame).CacheOutput(PublicOutputCache.Displays);
+        bff.MapGet("/assets/{id:guid}", Asset).CacheOutput(PublicOutputCache.DisplayAssets);
     }
 
     /// <summary>
@@ -180,7 +185,7 @@ internal static class DisplayScreenEndpoints
         NoSniff(http);
         http.Response.Headers.CacheControl = "no-cache";
         DisplayContentReader.ContentResult result;
-        try { result = await reader.ReadContentAsync(slug, http.Request.Headers.IfNoneMatch, ct); }
+        try { result = await reader.ReadContentAsync(slug, UpstreamIfNoneMatch(http, http.Request.Headers.IfNoneMatch), ct); }
         catch (Exception e) when (Dependency(e, http)) { return Problem(503, DisplayErrorCodes.DependencyUnavailable); }
         if (result.ETag is not null) http.Response.Headers.ETag = result.ETag;
         return result.Outcome switch
@@ -198,7 +203,7 @@ internal static class DisplayScreenEndpoints
         var index = page ?? 0;
         if (index is < 0 or >= DisplayLimits.MaximumPages) return Problem(400, DisplayErrorCodes.Invalid);
         // Our tag embeds the content tag: ask upstream conditionally only for the same page and build.
-        var upstreamTag = ContentTagFor(http.Request.Headers.IfNoneMatch, index);
+        var upstreamTag = UpstreamIfNoneMatch(http, ContentTagFor(http.Request.Headers.IfNoneMatch, index));
         DisplayContentReader.ContentResult result;
         try { result = await reader.ReadContentAsync(slug, upstreamTag, ct); }
         catch (Exception e) when (Dependency(e, http)) { return Problem(503, DisplayErrorCodes.DependencyUnavailable); }
@@ -225,7 +230,7 @@ internal static class DisplayScreenEndpoints
         NoSniff(http);
         http.Response.Headers.ContentSecurityPolicy = AssetSecurityPolicy;
         DisplayContentReader.AssetResult result;
-        try { result = await reader.ReadAssetAsync(id, http.Request.Headers.IfNoneMatch, ct); }
+        try { result = await reader.ReadAssetAsync(id, UpstreamIfNoneMatch(http, http.Request.Headers.IfNoneMatch), ct); }
         catch (Exception e) when (Dependency(e, http))
         {
             http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
@@ -328,6 +333,13 @@ internal static class DisplayScreenEndpoints
         // ExecutionRejectedException: the client's resilience timeout (TimeoutRejectedException).
         e is HttpRequestException or TimeoutException or System.Text.Json.JsonException or Polly.ExecutionRejectedException ||
         (e is OperationCanceledException && !http.RequestAborted.IsCancellationRequested);
+
+    /// <summary>
+    /// The conditional tag to send upstream: none when the output cache stores this response, since it keeps only
+    /// 200s and kiosks all send If-None-Match. The output cache answers their later requests with 304 itself.
+    /// </summary>
+    private static string? UpstreamIfNoneMatch(HttpContext http, string? tag) =>
+        PublicOutputCache.StoresResponse(http) ? null : tag;
 
     private static void NoSniff(HttpContext http) => http.Response.Headers.XContentTypeOptions = "nosniff";
 
