@@ -32,6 +32,10 @@ public sealed class PublicStatisticsBrowserHarnessTests
         RunBrowserAsync("PublicStatistics.browser.test.mjs");
 
     [PublicStatisticsBrowserFact]
+    public Task Results_PicksConfiguredDefaultAndSurvivesIncompletePickerChanges() =>
+        RunBrowserAsync("ResultsSelection.browser.test.mjs");
+
+    [PublicStatisticsBrowserFact]
     public Task HallOfFame_RestoresUrlAndKeepsSkeletonLayoutStable() =>
         RunBrowserAsync("HallOfFame.browser.test.mjs");
 
@@ -154,16 +158,22 @@ public sealed class PublicStatisticsBrowserHarnessTests
                     System.Net.HttpStatusCode.ServiceUnavailable);
             if (state.Mode == "hof-facility-invalid-data")
                 throw new InvalidDataException("secret invalid facility snapshot");
-            return state.Mode == "no-facilities" ? Array.Empty<FacilityView>()
-                : new[] { new FacilityView { Id = Id(2), Name = "Zulu" },
-                    new FacilityView { Id = Id(14), Name = "Arena" }, new FacilityView { Id = Id(1), Name = "Arena" } };
+            var facilities = new[] { new FacilityView { Id = Id(2), Name = "Zulu" },
+                new FacilityView { Id = Id(14), Name = "Arena" }, new FacilityView { Id = Id(1), Name = "Arena" } };
+            return state.Mode switch
+            {
+                "no-facilities" => Array.Empty<FacilityView>(),
+                // What a signed-in administrator sees: a facility without statistics sorts first.
+                "unconfigured-first" => facilities.Prepend(new FacilityView { Id = Id(20), Name = "Aaa new track" }).ToArray(),
+                _ => facilities
+            };
         }));
         var app = builder.Build();
         app.UseRequestLocalization();
         app.UseAntiforgery();
         app.MapPost("/__test/scenario/{mode}", (string mode) =>
         {
-            if (!new[] { "normal", "no-facilities", "no-lap", "no-configurations", "discovery-error",
+            if (!new[] { "normal", "no-facilities", "unconfigured-first", "no-lap", "no-configurations", "discovery-error",
                 "results-error", "denied", "delayed", "hof-delayed", "hof-empty", "hof-partial-error", "hof-facility-api-error", "hof-facility-invalid-data" }.Contains(mode)) return Results.BadRequest();
             state.Mode = mode;
             return Results.Ok();
@@ -174,6 +184,8 @@ public sealed class PublicStatisticsBrowserHarnessTests
         }));
         app.MapGet("/registrationDates.js", () => Results.File(
             Path.Combine(repository, "src", "WebUI.Mud.Client", "wwwroot", "registrationDates.js"), "text/javascript"));
+        app.MapGet("/visibility.js", () => Results.File(
+            Path.Combine(repository, "src", "WebUI.Mud.Client", "wwwroot", "visibility.js"), "text/javascript"));
         app.MapGet("/hall-of-fame.css", () => Results.File(
             Path.Combine(repository, "src", "WebUI.Mud.Client", "obj", "Debug", "net10.0", "scopedcss", "bundle",
                 "VeloTime.WebUI.Mud.Client.styles.css"), "text/css"));

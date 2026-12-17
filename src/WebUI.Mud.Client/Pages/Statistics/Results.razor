@@ -433,21 +433,62 @@
 
     private bool TryResolveDefaults(out Guid facilityId, out Guid itemId)
     {
-        // The first facility of the site's sport, else any.
-        facilityId = (_facilities.FirstOrDefault(f => f.Sport == Site.Sport) ?? _facilities.FirstOrDefault())?.Id ?? Guid.Empty;
-        // The lap item (measured by the course layout, whatever its name) configured at that facility.
-        var facility = facilityId;
-        var configured = _discovery!.Configurations.Where(c => c.FacilityId == facility).Select(c => c.StatisticsItemId).ToHashSet();
-        itemId = _discovery.Items
-            .Where(item => item.DistanceMode == StatisticsDistanceMode.CourseLayout && configured.Contains(item.Id))
-            .OrderBy(item => item.Id.ToString("D"), StringComparer.Ordinal)
-            .Select(item => item.Id)
-            .FirstOrDefault();
+        // The first facility of the site's sport with the lap item configured, else any facility with it. A signed-in
+        // administrator also sees facilities that have no statistics yet; those are never the default.
+        var candidates = _facilities.Where(f => f.Sport == Site.Sport).Concat(_facilities.Where(f => f.Sport != Site.Sport));
+        var withLap = candidates.FirstOrDefault(f => LapItemAt(f.Id) != Guid.Empty);
+        facilityId = withLap?.Id ?? (_facilities.FirstOrDefault(f => f.Sport == Site.Sport) ?? _facilities.FirstOrDefault())?.Id ?? Guid.Empty;
+        itemId = LapItemAt(facilityId);
 
         _selectedFacilityId = facilityId;
         _selectedItemId = itemId;
         _selectedConfigurationId = null;
         return facilityId != Guid.Empty && itemId != Guid.Empty && CurrentConfigurations.Count > 0;
+    }
+
+    /// <summary>The known items with a configuration at the facility.</summary>
+    private IEnumerable<StatisticsItemDTO> ItemsAt(Guid facilityId)
+    {
+        var configured = _discovery!.Configurations.Where(c => c.FacilityId == facilityId).Select(c => c.StatisticsItemId).ToHashSet();
+        return _discovery.Items.Where(item => configured.Contains(item.Id)).OrderBy(item => item.Id.ToString("D"), StringComparer.Ordinal);
+    }
+
+    /// <summary>The lap item (measured by the course layout, whatever its name) configured at the facility.</summary>
+    private Guid LapItemAt(Guid facilityId) =>
+        facilityId == Guid.Empty ? Guid.Empty
+            : ItemsAt(facilityId).Where(item => item.DistanceMode == StatisticsDistanceMode.CourseLayout).Select(item => item.Id).FirstOrDefault();
+
+    /// <summary>
+    /// The item to show after a facility change: the current one when the facility has it, else the facility's lap
+    /// item, else its first configured item. Empty when the facility has no statistics.
+    /// </summary>
+    private Guid ItemForFacility(Guid facilityId, Guid currentItemId)
+    {
+        var items = ItemsAt(facilityId).Select(item => item.Id).ToArray();
+        if (currentItemId != Guid.Empty && (items.Contains(currentItemId) || items.Length == 0)) return currentItemId;
+        var lap = LapItemAt(facilityId);
+        return lap != Guid.Empty ? lap : items.FirstOrDefault();
+    }
+
+    /// <summary>The facility to show after an item change: the current one when it has the item, else the first
+    /// listed facility that does. Empty when no facility has it.</summary>
+    private Guid FacilityForItem(Guid itemId, Guid currentFacilityId)
+    {
+        bool Has(Guid facility) => _discovery!.Configurations.Any(c => c.FacilityId == facility && c.StatisticsItemId == itemId);
+        if (currentFacilityId != Guid.Empty) return currentFacilityId;
+        return _facilities.Where(f => f.Sport == Site.Sport).Select(f => f.Id).FirstOrDefault(Has);
+    }
+
+    /// <summary>A picker change that leaves no complete selection: show it, and why, without navigating.</summary>
+    private void ShowIncompleteSelection(Guid facilityId, Guid itemId)
+    {
+        CancelResults();
+        _activeRequest = null;
+        _defaultUnavailable = false;
+        _selectedFacilityId = facilityId;
+        _selectedItemId = itemId;
+        _selectedConfigurationId = null;
+        _selectionError = L["PublicStatisticsNoConfigurations"].Value;
     }
 
     private bool TrySelectionIsAvailable(Guid facilityId, Guid itemId, Guid? configurationId) =>
@@ -617,14 +658,26 @@
     {
         if (facilityId == Guid.Empty || facilityId == _selectedFacilityId)
             return;
-        await NavigateToSelectionAsync(facilityId, _selectedItemId, null);
+        var itemId = ItemForFacility(facilityId, _selectedItemId);
+        if (itemId == Guid.Empty)
+        {
+            ShowIncompleteSelection(facilityId, itemId);
+            return;
+        }
+        await NavigateToSelectionAsync(facilityId, itemId, null);
     }
 
     private async Task ItemChangedAsync(Guid itemId)
     {
         if (itemId == Guid.Empty || itemId == _selectedItemId)
             return;
-        await NavigateToSelectionAsync(_selectedFacilityId, itemId, null);
+        var facilityId = FacilityForItem(itemId, _selectedFacilityId);
+        if (facilityId == Guid.Empty)
+        {
+            ShowIncompleteSelection(facilityId, itemId);
+            return;
+        }
+        await NavigateToSelectionAsync(facilityId, itemId, null);
     }
 
     private async Task ConfigurationChangedAsync(Guid option)
