@@ -439,9 +439,10 @@ to the browser. The table distinguishes loading, empty data, and retryable error
 
 ### Output caching
 
-The busy public reads are output cached in WebUI (`src/WebUI.Mud/Caching/PublicOutputCache.cs`), stored in the
-shared Valkey (`cache` connection, keys under `velotime:webui:output:`), so every replica reuses a response and the
-middleware runs concurrent misses for one key once. Each key holds the scheme, host, path, every query value and the
+The busy public reads are output cached in WebUI (`src/WebUI.Mud/Caching/PublicOutputCache.cs`). The store is
+FusionCache's output cache store on a FusionCache instance of its own (`WebUiOutputCache`: memory, the shared Valkey
+`cache` connection and the Redis backplane, keys under `velotime:webui:output:`), the same HybridCache stack the
+modules use, so every replica reuses a response and the middleware runs concurrent misses for one key once. Each key holds the scheme, host, path, every query value and the
 WebUI build, so the old and new release never serve each other's markup during a rollout.
 
 | Policy | Routes | Lifetime | Signed-in requests |
@@ -459,8 +460,9 @@ not see. Blazor pages are never cached: they vary by the theme, language and spo
 When a display route stores its response it asks Displays for the full content instead of forwarding
 `If-None-Match` (a 304 is never stored, and kiosks all send one); the middleware then answers matching kiosks with 304
 from the cache. Admin edits and new results therefore reach screens and public pages up to one lifetime later, and
-Displays' per-display "last seen" is refreshed at least once per lifetime while any screen polls. If Valkey fails or
-a read takes over a second, the store is skipped for 30 s and requests run uncached, as before.
+Displays' per-display "last seen" is refreshed at least once per lifetime while any screen polls. Valkey reads and
+writes time out after a second, writes run in the background, and after a Valkey or backplane failure FusionCache's
+circuit breakers keep the cache on its memory level for 30 s.
 
 ### Browser libraries
 

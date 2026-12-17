@@ -3,7 +3,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using VeloTime.TestSupport;
@@ -135,6 +134,7 @@ public sealed class PublicOutputCacheTests
         void Valkey(IServiceCollection services)
         {
             services.AddSingleton<IConnectionMultiplexer>(redis);
+            services.AddStackExchangeRedisCache(options => options.ConnectionMultiplexerFactory = () => Task.FromResult<IConnectionMultiplexer>(redis));
             services.AddPublicOutputCache();
         }
         var (first, firstApi) = await DisplayScreenTests.App(Api(), outputCache: true, configure: Valkey);
@@ -150,7 +150,7 @@ public sealed class PublicOutputCacheTests
         Assert.Equal(await filled.Content.ReadAsStringAsync(), await shared.Content.ReadAsStringAsync());
         Assert.Equal(1, ContentReads(firstApi));
         Assert.Equal(0, ContentReads(secondApi));
-        var keys = redis.GetServers()[0].Keys(pattern: PublicOutputCache.KeyPrefix + "*" + slug.ToUpperInvariant() + "*").ToArray();
+        var keys = redis.GetServers()[0].Keys(pattern: "*" + PublicOutputCache.KeyPrefix + "*" + slug.ToUpperInvariant() + "*").ToArray();
         Assert.NotEmpty(keys);
     }
 
@@ -213,57 +213,5 @@ public sealed class PublicOutputCacheTests
         await ((IOutputCachePolicy)policy).ServeResponseAsync(context, default);
 
         Assert.Equal(stored, context.AllowCacheStorage);
-    }
-
-    [Fact]
-    public async Task A_failing_store_is_skipped_for_a_while_then_tried_again()
-    {
-        var clock = new Clock(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
-        var inner = new FailingStore();
-        var store = new ResilientOutputCacheStore(inner, clock, NullLogger<ResilientOutputCacheStore>.Instance);
-
-        Assert.Null(await store.GetAsync("key", default));
-        Assert.True(store.Paused);
-        Assert.Null(await store.GetAsync("key", default));
-        await store.SetAsync("key", [1], null, TimeSpan.FromSeconds(10), default);
-        Assert.Equal(1, inner.Calls);
-
-        clock.Now += ResilientOutputCacheStore.Pause;
-        inner.Fail = false;
-        await store.SetAsync("key", [1], null, TimeSpan.FromSeconds(10), default);
-
-        Assert.False(store.Paused);
-        Assert.Equal([1], await store.GetAsync("key", default));
-        Assert.Equal(3, inner.Calls);
-    }
-
-    private sealed class Clock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private sealed class FailingStore : IOutputCacheStore
-    {
-        private readonly Dictionary<string, byte[]> values = [];
-        public bool Fail { get; set; } = true;
-        public int Calls { get; private set; }
-
-        public ValueTask EvictByTagAsync(string tag, CancellationToken cancellationToken) => ValueTask.CompletedTask;
-
-        public ValueTask<byte[]?> GetAsync(string key, CancellationToken cancellationToken)
-        {
-            Calls++;
-            if (Fail) throw new InvalidOperationException("Valkey is down.");
-            return ValueTask.FromResult(values.GetValueOrDefault(key));
-        }
-
-        public ValueTask SetAsync(string key, byte[] value, string[]? tags, TimeSpan validFor, CancellationToken cancellationToken)
-        {
-            Calls++;
-            if (Fail) throw new InvalidOperationException("Valkey is down.");
-            values[key] = value;
-            return ValueTask.CompletedTask;
-        }
     }
 }

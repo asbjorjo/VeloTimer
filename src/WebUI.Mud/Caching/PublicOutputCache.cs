@@ -1,16 +1,18 @@
 using System.Reflection;
 using Microsoft.AspNetCore.OutputCaching;
-using Microsoft.AspNetCore.OutputCaching.StackExchangeRedis;
 using Microsoft.Extensions.Primitives;
 using StackExchange.Redis;
+using ZiggyCreatures.Caching.Fusion;
+using ZiggyCreatures.Caching.Fusion.Backplane.StackExchangeRedis;
 
 namespace VeloTime.WebUI.Mud.Caching;
 
 /// <summary>
 /// Output caching for the busy public reads (README "WebUI Backend for Frontend", "Output caching"): info screens and
-/// the anonymous BFF statistics and facility reads. Responses live in the shared Valkey cache, so every WebUI replica
-/// reuses them, and the middleware runs concurrent misses for one key once. Only whole responses that are the same for
-/// every anonymous visitor are cached; Blazor pages vary by cookies and are never cached.
+/// the anonymous BFF statistics and facility reads. Responses live in FusionCache (memory plus the shared Valkey, the
+/// HybridCache stack the modules use), so every WebUI replica reuses them, and the middleware runs concurrent misses
+/// for one key once. Only whole responses that are the same for every anonymous visitor are cached; Blazor pages vary
+/// by cookies and are never cached.
 /// </summary>
 public static class PublicOutputCache
 {
@@ -43,24 +45,43 @@ public static class PublicOutputCache
         typeof(PublicOutputCache).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? typeof(PublicOutputCache).Assembly.ManifestModule.ModuleVersionId.ToString();
 
-    /// <summary>Registers the policies and the Valkey store (the <c>cache</c> connection that
-    /// <see cref="Microsoft.Extensions.Hosting.HostingExtensions.AddModuleCache"/> opens).</summary>
+    /// <summary>The FusionCache instance (HybridCache stack: memory, Valkey, backplane) that stores responses.</summary>
+    internal const string CacheName = "WebUiOutputCache";
+    /// <summary>Longest wait on Valkey for one read or write before the response runs uncached.</summary>
+    internal static readonly TimeSpan ValkeyTimeout = TimeSpan.FromSeconds(1);
+    /// <summary>After a Valkey failure, how long the cache uses only its memory level.</summary>
+    internal static readonly TimeSpan ValkeyPause = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Registers the policies and the store: a FusionCache instance of its own on the same Valkey and backplane as
+    /// <see cref="Microsoft.Extensions.Hosting.HostingExtensions.AddModuleCache"/>, so it does not take the module
+    /// cache's one-minute memory default, and a slow or failing Valkey costs at most one timeout before the circuit
+    /// breaker keeps requests on the memory level.
+    /// </summary>
     public static IServiceCollection AddPublicOutputCache(this IServiceCollection services)
     {
+        services.AddFusionCache(CacheName)
+            .WithOptions(options =>
+            {
+                options.CacheKeyPrefix = KeyPrefix;
+                options.DistributedCacheCircuitBreakerDuration = ValkeyPause;
+                options.BackplaneCircuitBreakerDuration = ValkeyPause;
+            })
+            .WithDefaultEntryOptions(new FusionCacheEntryOptions
+            {
+                DistributedCacheSoftTimeout = ValkeyTimeout,
+                DistributedCacheHardTimeout = ValkeyTimeout,
+                // The response is already on its way: storing it never holds the request.
+                AllowBackgroundDistributedCacheOperations = true,
+                AllowBackgroundBackplaneOperations = true,
+            })
+            .WithSerializer(Microsoft.Extensions.Hosting.HostingExtensions.CreateModuleCacheSerializer())
+            .WithRegisteredDistributedCache()
+            .WithBackplane(provider => new RedisBackplane(
+                new RedisBackplaneOptions { Configuration = provider.GetRequiredService<IConnectionMultiplexer>().Configuration },
+                provider.GetRequiredService<ILogger<RedisBackplane>>()));
+        services.AddFusionOutputCache(options => options.CacheName = CacheName);
         services.AddOutputCache(AddPolicies);
-        services.AddStackExchangeRedisOutputCache(options => options.InstanceName = KeyPrefix);
-        services.AddOptions<RedisOutputCacheOptions>()
-            .Configure<IServiceProvider>((options, provider) => options.ConnectionMultiplexerFactory =
-                () => Task.FromResult(provider.GetRequiredService<IConnectionMultiplexer>()));
-
-        // Wrap whichever store was registered last (the Valkey one) so an outage costs a cache miss, not a wait.
-        var registered = services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(IOutputCacheStore))
-            ?? throw new InvalidOperationException("No output cache store is registered.");
-        services.RemoveAll<IOutputCacheStore>();
-        services.AddSingleton<IOutputCacheStore>(provider => new ResilientOutputCacheStore(
-            Create(provider, registered),
-            provider.GetService<TimeProvider>() ?? TimeProvider.System,
-            provider.GetRequiredService<ILogger<ResilientOutputCacheStore>>()));
         return services;
     }
 
@@ -81,20 +102,6 @@ public static class PublicOutputCache
     /// </summary>
     internal static bool StoresResponse(HttpContext http) =>
         http.Features.Get<IOutputCacheFeature>()?.Context is { EnableOutputCaching: true, AllowCacheStorage: true };
-
-    private static IOutputCacheStore Create(IServiceProvider provider, ServiceDescriptor descriptor) => descriptor switch
-    {
-        { ImplementationInstance: IOutputCacheStore instance } => instance,
-        { ImplementationFactory: { } factory } => (IOutputCacheStore)factory(provider),
-        { ImplementationType: { } type } => (IOutputCacheStore)ActivatorUtilities.CreateInstance(provider, type),
-        _ => throw new InvalidOperationException("The output cache store registration cannot be wrapped.")
-    };
-
-    private static void RemoveAll<T>(this IServiceCollection services)
-    {
-        for (var i = services.Count - 1; i >= 0; i--)
-            if (services[i].ServiceType == typeof(T)) services.RemoveAt(i);
-    }
 }
 
 /// <summary>
@@ -131,52 +138,5 @@ internal sealed class PublicOutputCachePolicy(TimeSpan duration, bool sharedWith
         if (response.StatusCode != StatusCodes.Status200OK || !StringValues.IsNullOrEmpty(response.Headers.SetCookie))
             context.AllowCacheStorage = false;
         return ValueTask.CompletedTask;
-    }
-}
-
-/// <summary>
-/// Keeps public pages fast when Valkey is slow or down: a read waits at most <see cref="ReadTimeout"/>, and after a
-/// failure the store is skipped for <see cref="Pause"/> (every request then runs uncached, as before output caching).
-/// </summary>
-internal sealed class ResilientOutputCacheStore(IOutputCacheStore inner, TimeProvider time, ILogger<ResilientOutputCacheStore> logger)
-    : IOutputCacheStore
-{
-    internal static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(1);
-    internal static readonly TimeSpan Pause = TimeSpan.FromSeconds(30);
-    private long pausedUntilTicks;
-
-    internal bool Paused => time.GetUtcNow().UtcTicks < Interlocked.Read(ref pausedUntilTicks);
-
-    public async ValueTask<byte[]?> GetAsync(string key, CancellationToken cancellationToken)
-    {
-        if (Paused) return null;
-        try { return await inner.GetAsync(key, cancellationToken).AsTask().WaitAsync(ReadTimeout, time, cancellationToken); }
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
-        {
-            Fail(e);
-            return null;
-        }
-    }
-
-    public async ValueTask SetAsync(string key, byte[] value, string[]? tags, TimeSpan validFor, CancellationToken cancellationToken)
-    {
-        if (Paused) return;
-        try { await inner.SetAsync(key, value, tags, validFor, cancellationToken); }
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested) { Fail(e); }
-    }
-
-    public async ValueTask EvictByTagAsync(string tag, CancellationToken cancellationToken)
-    {
-        try { await inner.EvictByTagAsync(tag, cancellationToken); }
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested) { Fail(e); }
-    }
-
-    private void Fail(Exception e)
-    {
-        var until = time.GetUtcNow().Add(Pause).UtcTicks;
-        var previous = Interlocked.Exchange(ref pausedUntilTicks, until);
-        // Log once per pause, not once per request.
-        if (previous < time.GetUtcNow().UtcTicks)
-            logger.LogWarning(e, "Output cache store failed; serving public pages uncached for {Pause}.", Pause);
     }
 }
