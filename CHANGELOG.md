@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.0-alpha.5"></a>
+## [2.11.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.5) (2026-12-17)
+
+### Features
+
+* **webui:** output cache busy public pages in Valkey ([#480](https://www.github.com/asbjorjo/VeloTimer/issues/480)) ([1c885b8](https://www.github.com/asbjorjo/VeloTimer/commit/1c885b84fe9beff4dc13e6b6fa9d4c8b0011b164))
+
 <a name="2.11.0-alpha.4"></a>
 ## [2.11.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.4) (2026-12-16)
 
