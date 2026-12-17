@@ -25,6 +25,7 @@ using VeloTime.WebUI.Mud.Notifications;
 using VeloTime.WebUI.Mud.Privacy;
 using VeloTime.WebUI.Mud.Displays;
 using VeloTime.WebUI.Mud.Access;
+using VeloTime.WebUI.Mud.Caching;
 
 const string VELOTIME_OIDC_SCHEME = "VeloTimeOIDC";
 
@@ -90,6 +91,8 @@ builder.AddVeloTimeCookiePolicy();
 
 //builder.Services.AddMemoryCache();
 builder.AddModuleCache();
+// Busy public reads (info screens, anonymous statistics and facilities) share responses through Valkey.
+builder.Services.AddPublicOutputCache();
 
 builder.Services.AddDataProtection()
     .SetApplicationName("VeloTime.WebUI");
@@ -268,6 +271,8 @@ app.UseAuthentication();
 app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
+// After authentication: signed-in visitors skip the anonymous-only policies (PublicOutputCachePolicy).
+app.UseOutputCache();
 
 // Kubernetes readiness and liveness probes (docs/production-cluster-plan.md Part 2).
 app.MapDefaultEndpoints();

@@ -95,7 +95,7 @@ Screens are static server-rendered pages with a small polling script, not intera
 
 1. The screen opens `/d/{slug}` in WebUI (short for TV on-screen keyboards; the earlier `/display/{slug}` redirects there). The page is excluded from interactive routing and has no app shell, notification bell or cookie banner; it uses `velotime.css`, the display's theme and language.
 2. `display.js` fetches the current page's HTML fragment from a WebUI BFF route every `RefreshSeconds`, with an ETag, and swaps it in only when it changed. It advances pages on their durations.
-3. WebUI asks the Displays API for the composed snapshot; Displays reads the cache or calls Statistics and Facilities.
+3. WebUI asks the Displays API for the composed snapshot; Displays reads the cache or calls Statistics and Facilities. WebUI output caches the screen, frame and content responses for 10 s in Valkey (README "Output caching"), so many screens on one display cost one Displays read and one render per window.
 4. If a fetch fails, the screen keeps the last content and shows a small "offline since hh:mm" marker in the footer. It retries with backoff up to 60 s.
 5. The page reloads itself when the display's Version changes (an admin saved) and once a night, to pick up new releases. It also reloads on the frame route's own 404 (`displays.not_found`), never on another 404. Before any reload it probes `/d/{slug}` and reloads only on a 200 or a 404 carrying `X-VeloTime-Display: 1`, so a proxy or ingress error cannot leave a script-less error page on the screen; otherwise it keeps the content, shows offline and tries again later.
 
