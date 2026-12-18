@@ -128,7 +128,7 @@ Confirmed 2026-12-18:
 1. **API**: config switch (additive migration, no recompute), `SprintBreakdown`, `Breakdown` on session entries,
    admin editor switch, OpenAPI/client, tests on PostgreSQL 18. Done.
 2. **Session page**: breakdown rows, localization, What's new. Done.
-3. **Trend**: drop-off endpoints and the Sessions page chart for sprints. Completes the sprint part.
+3. **Trend**: drop-off endpoints and the Sessions page chart for sprints. Completes the sprint part. Done.
 
 Continuation, after the owner has reviewed and tested the sprint part (owner 2026-12-18):
 
