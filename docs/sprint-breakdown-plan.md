@@ -91,7 +91,7 @@ breakdown per entry at recompute.
 - Admin → Statistics configuration editor: the switch, with a hint that drop-off uses the last intermediate point.
 - Strings in both `SharedResource` files; a What's new item.
 
-### Longer efforts (owner ask 2026-12-18)
+### Longer efforts (owner ask 2026-12-18, continuation)
 
 The switch is also allowed on Multi configurations (1000 m, 3000 m, 4000 m as lap repetitions). Their breakdown adds:
 
@@ -103,7 +103,7 @@ The switch is also allowed on Multi configurations (1000 m, 3000 m, 4000 m as la
 - Lead-in lap and entry as for sprints; both are empty for a standing start.
 - `Segments` stay available, but the WebUI shows laps instead of the segment strip when there are more than two laps.
 
-### Drill-down to passings (owner ask 2026-12-18)
+### Drill-down to passings (owner ask 2026-12-18, continuation)
 
 Every result on the session page, with or without the switch, opens to its passing pairs (the samples inside it): from
 and to point, time, distance, speed. The page already loads the session's samples (with course point ids), so this is
@@ -128,9 +128,12 @@ Confirmed 2026-12-18:
 1. **API**: config switch (additive migration, no recompute), `SprintBreakdown`, `Breakdown` on session entries,
    admin editor switch, OpenAPI/client, tests on PostgreSQL 18. Done.
 2. **Session page**: breakdown rows, localization, What's new. Done.
-3. **Drill-down to passings** for every result (WebUI only).
-4. **Longer efforts**: switch on Multi configurations, laps, half-distance split, fade, lap-time chart.
-5. **Trend**: drop-off endpoints and the Sessions page chart.
+3. **Trend**: drop-off endpoints and the Sessions page chart for sprints. Completes the sprint part.
+
+Continuation, after the owner has reviewed and tested the sprint part (owner 2026-12-18):
+
+4. **Drill-down to passings** for every result (WebUI only).
+5. **Longer efforts**: switch on Multi configurations, laps, half-distance split, fade, lap-time chart.
 
 Deploy: Statistics migration before the API (additive column). No recompute.
 
