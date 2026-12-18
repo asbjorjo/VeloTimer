@@ -1,0 +1,50 @@
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@* The sprint breakdown of one result (docs/sprint-breakdown-plan.md): lead-in lap, entry segment, first and final part
+   with the drop-off, and a strip of every segment inside the result, each as wide as its distance. *@
+<div class="vt-sprint" data-testid="sprint-breakdown">
+    <dl class="vt-sprint-facts">
+        @Fact(L["SprintLeadIn"], Breakdown.LeadIn, "lead-in")
+        @Fact(L["SprintEntry"], Breakdown.Entry, "entry")
+        @Fact(L["SprintFirstPart"], Breakdown.FirstPart, "first")
+        @Fact(L["SprintFinalPart"], Breakdown.FinalPart, "final")
+        <div class="vt-sprint-fact" data-part="drop-off">
+            <dt>@L["SprintDropOff"]</dt>
+            <dd>@RiderSessionFormat.DropOff(Display, Breakdown.DropOff, Breakdown.DropOffTime)</dd>
+        </div>
+    </dl>
+    @if (Breakdown.Segments.Count > 0)
+    {
+        var average = Average(Breakdown.Segments);
+        <div class="vt-sprint-strip" role="list" aria-label="@L["SprintSegments"]">
+            @foreach (var segment in Breakdown.Segments)
+            {
+                var faster = segment.Speed >= average;
+                <div role="listitem" class="vt-sprint-seg @(faster ? "fast" : "slow")" style="flex-grow: @(Math.Max(1, (int)Math.Round(segment.DistanceMetres)))"
+                     title="@L[faster ? "SprintSegmentFaster" : "SprintSegmentSlower"]">
+                    <span class="vt-sprint-seg-distance">@RiderSessionFormat.Distance(Display, segment.DistanceMetres)</span>
+                    <span class="vt-sprint-seg-time">@RiderSessionFormat.Result(segment.Duration)</span>
+                    <span class="vt-sprint-seg-speed">@RiderSessionFormat.Speed(Display, segment.Speed)</span>
+                </div>
+            }
+        </div>
+        <p class="vt-sprint-note vt-muted">@L["SprintSegmentsNote"]</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public StatisticsSprintBreakdownDTO Breakdown { get; set; } = default!;
+
+    private RenderFragment Fact(string label, StatisticsSprintSegmentDTO? part, string key) =>
+        @<div class="vt-sprint-fact" data-part="@key">
+            <dt>@label</dt>
+            <dd>@(part is null ? "-" : $"{RiderSessionFormat.Distance(Display, part.DistanceMetres)} · {RiderSessionFormat.Result(part.Duration)} · {RiderSessionFormat.Speed(Display, part.Speed)}")</dd>
+        </div>;
+
+    // The effort's average speed over its segments: faster segments are marked against it.
+    private static double Average(IReadOnlyList<StatisticsSprintSegmentDTO> segments)
+    {
+        var seconds = segments.Sum(segment => segment.Duration.TotalSeconds);
+        return seconds > 0 ? segments.Sum(segment => segment.DistanceMetres) / seconds : 0;
+    }
+}

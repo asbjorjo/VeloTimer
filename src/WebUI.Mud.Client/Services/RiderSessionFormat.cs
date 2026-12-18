@@ -26,6 +26,17 @@ public static class RiderSessionFormat
                 ? $"{Distance(display, metres)} {Result(intermediate.Elapsed)}"
                 : Result(intermediate.Elapsed)));
 
+    /// <summary>A sprint drop-off: speed lost as a percentage ("2.9 %", negative when faster at the end), with the time
+    /// difference when known ("2.9 % (+0.200 s)").</summary>
+    public static string DropOff(EffectiveDisplaySettings display, double? dropOff, TimeSpan? difference)
+    {
+        if (dropOff is not { } fraction || !double.IsFinite(fraction)) return "-";
+        var percent = fraction.ToString("P1", display.NumberCulture);
+        if (difference is not { } time) return percent;
+        var sign = time < TimeSpan.Zero ? "-" : "+";
+        return $"{percent} ({sign}{Math.Abs(time.TotalSeconds).ToString("N3", display.NumberCulture)} s)";
+    }
+
     public static string Day(EffectiveDisplaySettings display, DateTimeOffset instant) =>
         display.Local(instant).ToString("D", display.DateTimeCulture);
 

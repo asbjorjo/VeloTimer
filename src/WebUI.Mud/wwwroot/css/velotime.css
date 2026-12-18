@@ -202,6 +202,22 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-session-table td.wrap { white-space: normal; min-width: 9rem; }
 .vt-session-table td.set-bests { min-width: 16rem; }
 .vt-session-table td.vt-intermediates span { white-space: nowrap; }
+/* Sprint breakdown under a session result (docs/sprint-breakdown-plan.md). */
+.vt-session-table td.vt-sprint-cell { white-space: nowrap; }
+.vt-session-table td.vt-sprint-cell .mud-icon-button { margin: -6px -6px -6px 2px; }
+.vt-session-table tr.vt-sprint-row > td { overflow: visible; white-space: normal; text-align: left; background: color-mix(in srgb, var(--vt-line) 25%, transparent); }
+/* Stays in view while a wide table scrolls sideways on phones. */
+.vt-sprint { position: sticky; left: 10px; max-width: calc(100vw - 100px); }
+.vt-sprint-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 8px 16px; margin: 0 0 12px; }
+.vt-sprint-fact dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--vt-text-muted); }
+.vt-sprint-fact dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; font-size: 0.875rem; }
+.vt-sprint-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+.vt-sprint-seg { flex-basis: 0; min-width: 6.5rem; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--vt-seg); background: color-mix(in srgb, var(--vt-seg) 14%, transparent); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.vt-sprint-seg.fast { --vt-seg: var(--vt-track-blue); }
+.vt-sprint-seg.slow { --vt-seg: var(--vt-timber); }
+.vt-sprint-seg-distance { font-weight: 600; }
+.vt-sprint-note { font-size: 0.75rem; margin: 6px 0 0; }
 /* Below desktop width, tighten cells and let values break between number and unit so most tables fit without scrolling. */
 @media (max-width: 959.98px) {
     .vt-session-table th, .vt-session-table td { padding: 8px 10px; }
