@@ -166,6 +166,13 @@ internal static class RiderSessionEndpoints
             if (limit is < 1 or > 100) return Results.Problem(statusCode: 400, detail: "Use a limit of 1-100.");
             return Results.Ok(await sessions.GetTrendAsync(Rider(http), statisticsItemId, limit, cancellationToken));
         });
+        group.MapGet("/items/{statisticsItemId:guid}/drop-off", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (limit is < 1 or > 100) return Results.Problem(statusCode: 400, detail: "Use a limit of 1-100.");
+            return Results.Ok(await sessions.GetDropOffTrendAsync(Rider(http), statisticsItemId, limit, cancellationToken));
+        });
         group.MapGet("/sessions/{id:guid}/samples", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";

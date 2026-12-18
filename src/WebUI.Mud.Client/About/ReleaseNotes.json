@@ -14,6 +14,11 @@
           "nb": "Åpne et 200 m-resultat på en økt for å se runden inn mot draget, innkjøringsfarten fra mållinjen til 200 m-merket, hver etappe av draget og hvor mye fart du mistet på de siste 100 m sammenlignet med de første. Trenerne dine ser det samme."
         },
         {
+          "audience": "riders",
+          "en": "My sessions shows a drop-off trend under the trend across sessions for 200 m items: the median drop-off of each session's efforts and the drop-off of its fastest effort.",
+          "nb": "Mine økter viser utviklingen i fall under trenden for 200 m-øvelser: medianfallet for dragene i hver økt og fallet på det raskeste draget."
+        },
+        {
           "audience": "admins",
           "en": "Statistics configurations have a Show sprint breakdown switch. The drop-off splits the result at its last intermediate point, such as the 100 m line.",
           "nb": "Statistikkonfigurasjoner har en bryter for Vis sprintanalyse. Fallet deler resultatet ved siste mellomtidspunkt, for eksempel 100 m-streken."

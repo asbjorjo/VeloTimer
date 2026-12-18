@@ -1154,8 +1154,25 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.RiderSessionSamplesDTO(Samples(), false));
 
-        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, []));
+        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default)
+        {
+            if (Items.FirstOrDefault(i => i.Id == statisticsItemId) is not { Metres: 200 }) return Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, []));
+            return Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, Enumerable.Range(0, 8).Select(i =>
+            {
+                var seconds = 12.2 - i * 0.08 + Math.Sin(i) * 0.12;
+                return new Stats.RiderSessionBestPointDTO(Guid.NewGuid(), _start.AddDays(-3.5 * (7 - i)), TimeSpan.FromSeconds(seconds), 200 / seconds);
+            }).ToList()));
+        }
+
+        /// <summary>A 200 m drop-off trend that falls as the season goes on, so the chart has something to show.</summary>
+        public Task<Stats.RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default)
+        {
+            if (Items.FirstOrDefault(i => i.Id == statisticsItemId) is not { Metres: 200 }) return Task.FromResult(new Stats.RiderDropOffTrendDTO(statisticsItemId, []));
+            return Task.FromResult(new Stats.RiderDropOffTrendDTO(statisticsItemId, Enumerable.Range(0, 8).Select(i =>
+                new Stats.RiderSessionDropOffPointDTO(Guid.NewGuid(), _start.AddDays(-3.5 * (7 - i)), 4 + i % 3,
+                    0.062 - i * 0.004 + Math.Sin(i) * 0.006, 0.045 - i * 0.003 + Math.Cos(i) * 0.008,
+                    TimeSpan.FromSeconds(12.0 - i * 0.08), 16.2 + i * 0.05)).ToList()));
+        }
 
         public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());

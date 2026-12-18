@@ -79,6 +79,18 @@
                                     Options="@RiderSessionExtras.TrendOptions(_trend)"
                                     Series="@(_trend.Sessions.Count > 1 ? [RiderSessionExtras.Trend(_trend, Display, _trendItems.FirstOrDefault(i => i.StatisticsItemId == _trendItem)?.Name ?? "")] : [])" />
                     }
+                    @if (_dropOffError)
+                    {
+                        <ErrorState Message="@L["SprintDropOffTrendFailed"]" OnRetry="@(() => TrendItemChanged(_trendItem))" />
+                    }
+                    else if (RiderSessionExtras.HasDropOff(_dropOff))
+                    {
+                        <div data-testid="drop-off-trend" class="mt-4">
+                            <TrendChart Key="drop-off" Height="220px" Title="@L["SprintDropOffTrend"]" Note="@L["SprintDropOffTrendNote"]"
+                                        EmptyText="@L["SessionTrendTooFew"]" Options="@RiderSessionExtras.TrendOptions(_dropOff!)"
+                                        Series="@(_dropOff!.Sessions.Count > 1 ? RiderSessionExtras.DropOff(_dropOff, Display, L["SprintDropOffMedian"], L["SprintDropOffFastest"]) : [])" />
+                        </div>
+                    }
                 </ChildContent>
             </PageSection>
         }
@@ -130,6 +142,8 @@
     private Guid _trendItem;
     private RiderItemTrendDTO? _trend;
     private bool _trendError;
+    private RiderDropOffTrendDTO? _dropOff;
+    private bool _dropOffError;
 
     private string Title => _rider is null ? L["MySessions"] : L["CoachRiderSessions", RiderName];
 
@@ -157,6 +171,8 @@
         _trendItems = [];
         _trendItem = default;
         _trend = null;
+        _dropOff = null;
+        _dropOffError = false;
         try { _saved = await Sessions.GetSelectedItemsAsync(_rider, _lifetime.Token); }
         catch (HttpRequestException) { _saved = []; } // A coach without access sees the forbidden state from the list below.
         await ReloadAsync();
@@ -216,8 +232,23 @@
         _trendItem = item;
         _trend = null;
         _trendError = false;
+        _dropOff = null;
+        _dropOffError = false;
+        var dropOff = LoadDropOffAsync(item);
         try { _trend = await Sessions.GetTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
         catch (HttpRequestException) { _trendError = true; }
+        await dropOff;
+    }
+
+    /// <summary>The drop-off trend; empty unless the item has a configuration with the sprint breakdown on.</summary>
+    private async Task LoadDropOffAsync(Guid item)
+    {
+        try
+        {
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _lifetime.Token);
+            if (_trendItem == item) _dropOff = trend;
+        }
+        catch (HttpRequestException) { if (_trendItem == item) _dropOffError = true; }
     }
 
     private IReadOnlyList<ActiveFilter> ActiveFilters => _facilityId is { } id

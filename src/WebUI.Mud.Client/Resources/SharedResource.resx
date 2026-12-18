@@ -2234,6 +2234,11 @@
   <data name="SprintSegmentsNote" xml:space="preserve"><value>Each segment is as wide as its distance. Blue segments are faster than the effort's average speed, brown ones slower.</value></data>
   <data name="SprintBreakdownShow" xml:space="preserve"><value>Show sprint breakdown</value></data>
   <data name="SprintBreakdownHide" xml:space="preserve"><value>Hide sprint breakdown</value></data>
+  <data name="SprintDropOffTrend" xml:space="preserve"><value>Drop-off trend</value></data>
+  <data name="SprintDropOffTrendNote" xml:space="preserve"><value>Speed lost in the final part against the first part, in percent per session. Higher means a bigger fade.</value></data>
+  <data name="SprintDropOffMedian" xml:space="preserve"><value>Median of efforts</value></data>
+  <data name="SprintDropOffFastest" xml:space="preserve"><value>Fastest effort</value></data>
+  <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>The drop-off trend could not be loaded.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Configuration</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>The agent has not reported its settings yet. Start it once, enrolled, to load them.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>settings reported {0}</value></data>

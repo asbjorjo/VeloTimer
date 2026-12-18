@@ -53,6 +53,11 @@ public sealed partial class WebUiBffTests
                 },
                 nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync) => new Wire.RiderSessionSamplesDTO { Samples = [], Truncated = false },
                 nameof(Wire.IStatisticsClient.GetRiderItemSessionTrendAsync) => new Wire.RiderItemTrendDTO { StatisticsItemId = (Guid)args[1]!, Sessions = [] },
+                nameof(Wire.IStatisticsClient.GetRiderItemDropOffTrendAsync) => new Wire.RiderDropOffTrendDTO
+                {
+                    StatisticsItemId = (Guid)args[1]!,
+                    Sessions = [new() { SessionId = CoachSession, TimeStart = CoachStart, Efforts = 2, MedianDropOff = 0.03, FastestDropOff = 0.02, FastestDuration = "00:00:11.5", MedianEntrySpeed = 15 }]
+                },
                 nameof(Wire.IStatisticsClient.GetRiderSessionItemsAsync) => new Wire.RiderSessionItemsDTO { StatisticsItemIds = [CoachSession] },
                 nameof(Wire.IStatisticsClient.GetRiderPersonalBestsAsync) or nameof(Wire.IStatisticsClient.GetOwnPersonalBestsAsync) =>
                     new Wire.RiderPersonalBestsDTO { Bests = [new() { StatisticsItemId = CoachSession, Name = "Lap", ValidCount = 3, Best = WireResult() }], LapCount = 3, LapDistanceMetres = 750 },
@@ -75,6 +80,9 @@ public sealed partial class WebUiBffTests
         Assert.Single(await sessions.GetEntriesAsync(CoachRider, CoachSession, null));
         Assert.False((await sessions.GetSamplesAsync(CoachRider, CoachSession)).Truncated);
         Assert.Equal(item, (await sessions.GetTrendAsync(CoachRider, item, 30)).StatisticsItemId);
+        var dropOff = Assert.Single((await sessions.GetDropOffTrendAsync(CoachRider, item, 30)).Sessions);
+        Assert.Equal((CoachSession, 2, 0.03, 0.02, TimeSpan.FromSeconds(11.5), 15d),
+            (dropOff.SessionId, dropOff.Efforts, dropOff.MedianDropOff, dropOff.FastestDropOff, dropOff.FastestDuration, dropOff.MedianEntrySpeed));
         Assert.Equal([CoachSession], await sessions.GetSelectedItemsAsync(CoachRider));
         Assert.Equal("Kari Rider", (await sessions.GetRiderProfileAsync(CoachRider))!.ProfileName);
         Assert.Null(await sessions.GetRiderProfileAsync(CoachNoProfile)); // 404 → no name; the switcher shows "Rider"
@@ -103,13 +111,13 @@ public sealed partial class WebUiBffTests
         [
             nameof(Wire.IStatisticsClient.ListRiderRidingSessionsAsync), nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync),
             nameof(Wire.IStatisticsClient.ListRiderRidingSessionEntriesAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync),
-            nameof(Wire.IStatisticsClient.GetRiderItemSessionTrendAsync), nameof(Wire.IStatisticsClient.GetRiderSessionItemsAsync),
-            nameof(Wire.IStatisticsClient.GetRiderProfileAsync), nameof(Wire.IStatisticsClient.GetRiderProfileAsync),
+            nameof(Wire.IStatisticsClient.GetRiderItemSessionTrendAsync), nameof(Wire.IStatisticsClient.GetRiderItemDropOffTrendAsync),
+            nameof(Wire.IStatisticsClient.GetRiderSessionItemsAsync), nameof(Wire.IStatisticsClient.GetRiderProfileAsync), nameof(Wire.IStatisticsClient.GetRiderProfileAsync),
             nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionEntriesAsync),
             nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync),
             nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync), nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync)
         ], calls.Select(call => call.Method.Name));
-        Assert.All(calls.Take(7).Concat(calls.Skip(8)), call => Assert.Equal(CoachRider, call.Arguments[0]));
+        Assert.All(calls.Take(8).Concat(calls.Skip(9)), call => Assert.Equal(CoachRider, call.Arguments[0]));
         Assert.Equal(CoachSession, calls[1].Arguments[1]);
 
         // Statistics refuses a rider the caller does not coach: the BFF forwards 403.

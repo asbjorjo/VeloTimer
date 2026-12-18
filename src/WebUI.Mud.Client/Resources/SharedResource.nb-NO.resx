@@ -2234,6 +2234,11 @@
   <data name="SprintSegmentsNote" xml:space="preserve"><value>Hver etappe er like bred som distansen sin. Blå etapper er raskere enn snittfarten for draget, brune saktere.</value></data>
   <data name="SprintBreakdownShow" xml:space="preserve"><value>Vis sprintanalyse</value></data>
   <data name="SprintBreakdownHide" xml:space="preserve"><value>Skjul sprintanalyse</value></data>
+  <data name="SprintDropOffTrend" xml:space="preserve"><value>Utvikling i fall</value></data>
+  <data name="SprintDropOffTrendNote" xml:space="preserve"><value>Fart tapt i siste del mot første del, i prosent per økt. Høyere betyr større fall.</value></data>
+  <data name="SprintDropOffMedian" xml:space="preserve"><value>Median av dragene</value></data>
+  <data name="SprintDropOffFastest" xml:space="preserve"><value>Raskeste drag</value></data>
+  <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>Utviklingen i fall kunne ikke lastes.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Konfigurasjon</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>Agenten har ikke rapportert innstillingene sine ennå. Start den én gang, innrullert, for å hente dem.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>innstillinger rapportert {0}</value></data>
