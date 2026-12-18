@@ -91,10 +91,27 @@ breakdown per entry at recompute.
 - Admin → Statistics configuration editor: the switch, with a hint that drop-off uses the last intermediate point.
 - Strings in both `SharedResource` files; a What's new item.
 
+### Longer efforts (owner ask 2026-12-18)
+
+The switch is also allowed on Multi configurations (1000 m, 3000 m, 4000 m as lap repetitions). Their breakdown adds:
+
+- `Laps`: every closed loop of the effort from its start point (time, speed), for a lap-time chart.
+- `FirstPart` / `FinalPart`: split at the lap boundary nearest half the distance when the configuration (or its Simple
+  parent) has no intermediate points; with intermediate points the last one still splits.
+- `Fade`: the slowest lap after the first against the fastest lap after the first (a standing start's first lap is
+  always slow), and the spread of lap times.
+- Lead-in lap and entry as for sprints; both are empty for a standing start.
+- `Segments` stay available, but the WebUI shows laps instead of the segment strip when there are more than two laps.
+
+### Drill-down to passings (owner ask 2026-12-18)
+
+Every result on the session page, with or without the switch, opens to its passing pairs (the samples inside it): from
+and to point, time, distance, speed. The page already loads the session's samples (with course point ids), so this is
+WebUI only; point names come from the facility's course layout detail.
+
 ### Not in scope
 
-Live page and info screens (could show the breakdown later), Multi configurations (lap splits already), personal
-bests page, exports.
+Live page and info screens (could show the breakdown later), personal bests page, exports.
 
 ## Owner decisions
 
@@ -109,9 +126,11 @@ Confirmed 2026-12-18:
 ## Phases
 
 1. **API**: config switch (additive migration, no recompute), `SprintBreakdown`, `Breakdown` on session entries,
-   admin editor switch, OpenAPI/client, tests on PostgreSQL 18.
-2. **Session page**: breakdown rows, localization, What's new.
-3. **Trend**: drop-off endpoints and the Sessions page chart.
+   admin editor switch, OpenAPI/client, tests on PostgreSQL 18. Done.
+2. **Session page**: breakdown rows, localization, What's new. Done.
+3. **Drill-down to passings** for every result (WebUI only).
+4. **Longer efforts**: switch on Multi configurations, laps, half-distance split, fade, lap-time chart.
+5. **Trend**: drop-off endpoints and the Sessions page chart.
 
 Deploy: Statistics migration before the API (additive column). No recompute.
 
