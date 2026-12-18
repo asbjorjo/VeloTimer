@@ -2,8 +2,8 @@
 
 ## Status
 
-Plan, 2026-12-18. Owner questions in [Open questions](#open-questions); the recommended answers are what the rest of
-the plan assumes.
+Plan, 2026-12-18. Owner answered the [questions](#owner-decisions) the same day; the plan follows the answers.
+Mirrored as a Claude Doc for review.
 
 ## Ask
 
@@ -49,7 +49,7 @@ result's riding session samples:
 
 | Field | Definition (200 m at Sola) |
 | --- | --- |
-| `LeadIn` | The lap ending at the result's start: the samples back from the start until their distance reaches the layout's closed-loop distance (200m → 200m, 250 m). Duration and speed. |
+| `LeadIn` | The finish-to-finish lap before the entry segment: the samples back from where `Entry` begins to the previous passing of that point, one closed loop of the layout (Finish → Finish, 250 m). Duration and speed. |
 | `Entry` | The sample ending at the result's start (Finish → 200m, 50 m). Duration and speed. |
 | `Segments` | Every sample inside the result in order (200m → Green, Green → 100m, 100m → Red, Red → Finish): points, distance, duration, speed. |
 | `FirstPart` | Start → the drop-off point (200m → 100m). Elapsed time and average speed. |
@@ -61,7 +61,7 @@ Cumulative times at each intermediate point stay as today (`Intermediates`), so 
 Green.
 
 Each part is null when its samples are missing, do not join end to start, or include a pause of
-`SessionBuilder.MovingPause` (2 min) or longer; a lead-in that starts before the session is null too.
+`SessionBuilder.MovingPause` (2 min) or longer; a lead-in without an entry segment or that starts before the session is null too.
 
 Units follow the repository rule: durations as `TimeSpan`, distances in metres, speeds in m/s, drop-off as a
 fraction. The WebUI formats them by the viewer's settings.
@@ -96,17 +96,15 @@ breakdown per entry at recompute.
 Live page and info screens (could show the breakdown later), Multi configurations (lap splits already), personal
 bests page, exports.
 
-## Open questions
+## Owner decisions
 
-1. **Lead-in lap.** Recommended: the lap ending at the 200 m mark (the wind-up lap the rider rides into the effort).
-   Alternative: the finish-to-finish lap before the entry segment.
-2. **Drop-off measure.** Recommended: speed lost in the final 100 m as a percentage of the first 100 m, plus the time
-   difference in seconds. Alternative: the time difference only.
-3. **Trend points.** Recommended: per session, the median drop-off of all efforts plus the fastest effort's drop-off.
-   Alternative: one point per effort.
-4. **Who sees it.** Recommended: the rider and their coaches (as sessions today), no public view.
-5. **Switch.** Recommended: opt-in per Simple configuration (on for the 200 m at Sola). Alternative: every Simple
-   configuration with intermediate points.
+Confirmed 2026-12-18:
+
+1. **Lead-in lap**: the finish-to-finish lap before the entry segment (not the lap ending at the 200 m mark).
+2. **Drop-off measure**: speed lost in the final 100 m as a percentage of the first 100 m, plus the time difference.
+3. **Trend points**: per session, the median drop-off of all efforts plus the fastest effort's drop-off.
+4. **Who sees it**: the rider and their coaches (as sessions today), no public view.
+5. **Switch**: opt-in per Simple configuration (on for the 200 m at Sola).
 
 ## Phases
 
