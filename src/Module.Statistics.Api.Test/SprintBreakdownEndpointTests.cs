@@ -57,6 +57,36 @@ public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) :
         }
     }
 
+    [Fact]
+    public async Task DropOffTrend_GivesMedianFastestAndEntrySpeedPerSession()
+    {
+        var (session, full, _, _) = await SeedAsync();
+
+        foreach (var root in new[] { "/api/statistics/me", $"/api/statistics/riders/{Rider}" })
+        {
+            using var client = root.EndsWith("/me") ? RiderClient() : CoachClient();
+            var trend = (await client.GetFromJsonAsync<RiderDropOffTrendDTO>($"{root}/items/{full.StatisticsItem.Id}/drop-off?limit=10"))!;
+
+            Assert.Equal(full.StatisticsItem.Id, trend.StatisticsItemId);
+            Assert.Equal(trend.Sessions.OrderBy(point => point.TimeStart).Select(point => point.SessionId), trend.Sessions.Select(point => point.SessionId));
+            var point = trend.Sessions.Single(p => p.SessionId == session.Id);
+            // Only the full effort has a drop-off; the fastest effort (13.5 s) missed its 100 m passing.
+            Assert.Equal(1, point.Efforts);
+            Assert.Equal(1 - 6.7 / 6.9, point.MedianDropOff!.Value, 6);
+            Assert.Null(point.FastestDropOff);
+            Assert.Equal(TimeSpan.FromSeconds(13.5), point.FastestDuration);
+            Assert.Equal(50 / 3.5, point.MedianEntrySpeed!.Value, 6);
+
+            using var bad = await client.GetAsync($"{root}/items/{full.StatisticsItem.Id}/drop-off?limit=0");
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, bad.StatusCode);
+        }
+
+        using var stranger = factory.CreateClient();
+        stranger.DefaultRequestHeaders.Add("X-Test-Subject", "9fce7242-5061-4293-adef-4a5b6c7d8e9f");
+        using var forbidden = await stranger.GetAsync($"/api/statistics/riders/{Rider}/items/{full.StatisticsItem.Id}/drop-off");
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
     private async Task<(RidingSession Session, StatisticsEntry Full, StatisticsEntry Missed, StatisticsEntry Plain)> SeedAsync()
     {
         var item = new StatisticsItem { Id = Guid.NewGuid(), Name = "200m", Distance = 200 };

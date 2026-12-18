@@ -46,6 +46,12 @@ internal static class RiderSessionEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
+        me.MapGet("/items/{statisticsItemId:guid}/drop-off", DropOffTrend).WithName("GetOwnItemDropOffTrend")
+            .WithSummary($"Get the signed-in rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first")
+            .Produces<RiderDropOffTrendDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
         me.MapGet("/recent-facilities", RecentFacilities).WithName("GetOwnRecentFacilities")
             .WithSummary($"List the facilities where the signed-in rider rode in the last {RecentFacilityDays} days, most recent first (at most {MaxRecentFacilities})")
             .Produces<RiderRecentFacilitiesDTO>(StatusCodes.Status200OK)
@@ -97,6 +103,12 @@ internal static class RiderSessionEndpoints
         rider.MapGet("/items/{statisticsItemId:guid}/session-bests", RiderTrend).WithName("GetRiderItemSessionTrend")
             .WithSummary($"Get a rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first (the rider themself or their coach)")
             .Produces<RiderItemTrendDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        rider.MapGet("/items/{statisticsItemId:guid}/drop-off", RiderDropOffTrend).WithName("GetRiderItemDropOffTrend")
+            .WithSummary($"Get a rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first (the rider themself or their coach)")
+            .Produces<RiderDropOffTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
@@ -200,6 +212,13 @@ internal static class RiderSessionEndpoints
         StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
             ? await TrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> RiderDropOffTrend(
+        Guid riderId, Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access,
+        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await DropOffTrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> RiderList(
@@ -452,6 +471,63 @@ internal static class RiderSessionEndpoints
         return TypedResults.Ok(new RiderItemTrendDTO(statisticsItemId, points
             .OrderByDescending(p => p.TimeStart).ThenByDescending(p => p.SessionId).Take(limit).Reverse()
             .Select(p => new RiderSessionBestPointDTO(p.SessionId, Utc(p.TimeStart), p.Duration, p.Speed)).ToList()));
+    }
+
+    private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrend(
+        Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
+        int limit = 30) =>
+        Rider(user) is { } rider ? await DropOffTrendOf(rider, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit) : TypedResults.Forbid();
+
+    /// <summary>
+    /// Drop-off per session (docs/sprint-breakdown-plan.md): the latest <paramref name="limit"/> sessions with valid results
+    /// of the item from configurations with the sprint breakdown on, and at most <see cref="SprintBreakdown.MaxEntries"/>
+    /// of their most recent results, each broken down at read time.
+    /// </summary>
+    private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrendOf(
+        Guid rider, FacilityScope scope, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        int limit)
+    {
+        if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                detail: $"Use a nonempty statistics item ID and a limit of 1-{MaxTrendSessions}.");
+        http.Response.Headers.CacheControl = "no-store";
+        var efforts =
+            from entry in storage.Set<StatisticsEntry>().AsNoTracking()
+            where entry.StatsProfileUserId == rider && entry.IsValid && entry.StatisticsItem.Id == statisticsItemId
+            join config in storage.Set<SimpleStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
+            where config.SprintBreakdown
+            join session in Owned(storage, rider, scope) on entry.SessionId equals session.Id
+            select new { entry.Id, entry.SessionId, SessionStart = session.TimeStart, entry.Duration, entry.TimeEnd };
+        var sessions = await efforts.Select(e => new { e.SessionId, e.SessionStart }).Distinct()
+            .OrderByDescending(e => e.SessionStart).ThenByDescending(e => e.SessionId).Take(limit)
+            .ToListAsync(cancellationToken);
+        if (sessions.Count == 0) return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, []));
+        var sessionIds = sessions.Select(e => e.SessionId).ToArray();
+        var results = await efforts.Where(e => sessionIds.Contains(e.SessionId))
+            .OrderByDescending(e => e.TimeEnd).ThenByDescending(e => e.Id).Take(SprintBreakdown.MaxEntries)
+            .Select(e => new { e.Id, e.SessionId, e.Duration, e.TimeEnd })
+            .ToListAsync(cancellationToken);
+        var breakdowns = await SprintBreakdown.ForEntriesAsync(storage, results.Select(e => e.Id).ToArray(), cancellationToken);
+        var bySession = results.ToLookup(e => e.SessionId);
+        var points = sessions.OrderBy(e => e.SessionStart).ThenBy(e => e.SessionId).Select(session =>
+        {
+            var mine = bySession[session.SessionId].ToList();
+            var withDropOff = mine.Where(e => breakdowns.GetValueOrDefault(e.Id)?.DropOff is not null).ToList();
+            var fastest = mine.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
+            return new RiderSessionDropOffPointDTO(session.SessionId, Utc(session.SessionStart), withDropOff.Count,
+                Median(withDropOff.Select(e => breakdowns[e.Id].DropOff!.Value)),
+                fastest is null ? null : breakdowns.GetValueOrDefault(fastest.Id)?.DropOff, fastest?.Duration,
+                Median(mine.Select(e => breakdowns.GetValueOrDefault(e.Id)?.Entry?.Speed).OfType<double>()));
+        }).ToList();
+        return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, points));
+    }
+
+    private static double? Median(IEnumerable<double> values)
+    {
+        var sorted = values.Order().ToArray();
+        if (sorted.Length == 0) return null;
+        var middle = sorted.Length / 2;
+        return sorted.Length % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
     }
 
     /// <summary>The facility of one of the rider's sessions, or null when the rider has no such session.</summary>

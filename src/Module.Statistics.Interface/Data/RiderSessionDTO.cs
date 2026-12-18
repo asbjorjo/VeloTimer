@@ -123,6 +123,21 @@ public sealed record RiderSessionItemsDTO(IReadOnlyList<Guid> StatisticsItemIds)
 /// <summary>The rider's best valid result for one statistics item in each of their latest sessions, oldest first.</summary>
 public sealed record RiderItemTrendDTO(Guid StatisticsItemId, IReadOnlyList<RiderSessionBestPointDTO> Sessions);
 
+/// <summary>Sprint drop-off per session for an item, oldest session first (docs/sprint-breakdown-plan.md).</summary>
+public sealed record RiderDropOffTrendDTO(Guid StatisticsItemId, IReadOnlyList<RiderSessionDropOffPointDTO> Sessions);
+
+/// <summary>
+/// One session's sprint drop-off for an item. Drop-offs are fractions (positive is slower at the end); speeds are metres
+/// per second.
+/// </summary>
+/// <param name="Efforts">Valid efforts in the session that have a drop-off.</param>
+/// <param name="MedianDropOff">Median drop-off of those efforts; null when none has one.</param>
+/// <param name="FastestDropOff">Drop-off of the session's fastest valid effort; null when it has none.</param>
+/// <param name="FastestDuration">Time of the session's fastest valid effort.</param>
+/// <param name="MedianEntrySpeed">Median entry speed (the passing pair ending at the start) of the session's efforts.</param>
+public sealed record RiderSessionDropOffPointDTO(Guid SessionId, DateTimeOffset TimeStart, int Efforts, double? MedianDropOff,
+    double? FastestDropOff, TimeSpan? FastestDuration, double? MedianEntrySpeed);
+
 /// <summary>One session's best result for an item. Speed is metres per second.</summary>
 public sealed record RiderSessionBestPointDTO(Guid SessionId, DateTimeOffset TimeStart, TimeSpan BestDuration, double BestSpeed);
 
