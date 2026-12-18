@@ -1,0 +1,130 @@
+using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Storage;
+
+namespace VeloTime.Module.Statistics.Api.Test;
+
+/// <summary>Sprint breakdown on rider and coach session entries (docs/sprint-breakdown-plan.md), on Sola's loops.</summary>
+public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) : IClassFixture<StatisticsApiFactory>, IAsyncLifetime
+{
+    private static readonly DateTime T0 = new(2026, 12, 18, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid Rider = Guid.Parse("7d0c5a2a-3e4f-4a71-8cbd-2e3f4a5b6c7d");
+    private static readonly Guid Finish = Guid.NewGuid(), Line200 = Guid.NewGuid(), Green = Guid.NewGuid(), Line100 = Guid.NewGuid(), Red = Guid.NewGuid();
+
+    /// <summary>Whole ticks, so sums of passing times compare exactly.</summary>
+    private static DateTime At(double seconds) => T0.AddTicks((long)Math.Round(seconds * TimeSpan.TicksPerSecond));
+
+    public Task InitializeAsync() => factory.InitializeDatabaseAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Entries_CarryLeadInEntrySegmentsAndDropOff_ForSwitchedOnConfigurationsOnly()
+    {
+        var (session, full, missed, plain) = await SeedAsync();
+
+        foreach (var root in new[] { "/api/statistics/me/sessions", $"/api/statistics/riders/{Rider}/riding-sessions" })
+        {
+            using var client = root.StartsWith("/api/statistics/me") ? RiderClient() : CoachClient();
+            var entries = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{root}/{session.Id}/entries"))!;
+
+            var breakdown = entries.Single(entry => entry.Id == full.Id).Breakdown!;
+            // Lead-in: the finish-to-finish lap before the entry segment, 250 m in 20 s.
+            Assert.Equal((Finish, Finish, 250d, TimeSpan.FromSeconds(20)),
+                (breakdown.LeadIn!.FromCoursePointId, breakdown.LeadIn.ToCoursePointId, breakdown.LeadIn.DistanceMetres, breakdown.LeadIn.Duration));
+            Assert.Equal((Finish, Line200, 50d, TimeSpan.FromSeconds(3.5)),
+                (breakdown.Entry!.FromCoursePointId, breakdown.Entry.ToCoursePointId, breakdown.Entry.DistanceMetres, breakdown.Entry.Duration));
+            Assert.Equal(50 / 3.5, breakdown.Entry.Speed, 6);
+            Assert.Equal([(Line200, Green), (Green, Line100), (Line100, Red), (Red, Finish)],
+                breakdown.Segments.Select(segment => (segment.FromCoursePointId, segment.ToCoursePointId)));
+            Assert.Equal((Line200, Line100, 100d, TimeSpan.FromSeconds(6.7)),
+                (breakdown.FirstPart!.FromCoursePointId, breakdown.FirstPart.ToCoursePointId, breakdown.FirstPart.DistanceMetres, breakdown.FirstPart.Duration));
+            Assert.Equal((Line100, Finish, 100d, TimeSpan.FromSeconds(6.9)),
+                (breakdown.FinalPart!.FromCoursePointId, breakdown.FinalPart.ToCoursePointId, breakdown.FinalPart.DistanceMetres, breakdown.FinalPart.Duration));
+            Assert.Equal(1 - 6.7 / 6.9, breakdown.DropOff!.Value, 6);
+            Assert.Equal(TimeSpan.FromSeconds(0.2), breakdown.DropOffTime);
+
+            // A missed 100 m passing leaves no drop-off; the effort right after a stop has no entry or lead-in.
+            var gap = entries.Single(entry => entry.Id == missed.Id).Breakdown!;
+            Assert.Null(gap.LeadIn);
+            Assert.Null(gap.Entry);
+            Assert.Equal(3, gap.Segments.Count);
+            Assert.Null(gap.FirstPart);
+            Assert.Null(gap.DropOff);
+
+            Assert.Null(entries.Single(entry => entry.Id == plain.Id).Breakdown);
+        }
+    }
+
+    private async Task<(RidingSession Session, StatisticsEntry Full, StatisticsEntry Missed, StatisticsEntry Plain)> SeedAsync()
+    {
+        var item = new StatisticsItem { Id = Guid.NewGuid(), Name = "200m", Distance = 200 };
+        var config = new SimpleStatisticsItemConfig
+        {
+            Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Line200, CoursePointEnd = Finish,
+            IntermediateCoursePointIds = [Green, Line100], SprintBreakdown = true
+        };
+        var plainConfig = new SimpleStatisticsItemConfig { Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Green, CoursePointEnd = Finish };
+        var facility = new StatisticsFacility { Id = Guid.NewGuid() };
+        var profile = new StatsProfile { UserId = Rider, ProfileName = "Sprinter", IsPublic = false };
+        var session = new RidingSession
+        {
+            Id = Guid.NewGuid(), TransponderId = Guid.NewGuid(), FacilityId = facility.Id, StartPassingId = Guid.NewGuid(),
+            EndPassingId = Guid.NewGuid(), TimeStart = T0, TimeEnd = T0.AddMinutes(10), PassingCount = 20, SampleCount = 19,
+            DistanceMetres = 1000, MovingTime = TimeSpan.FromMinutes(2), MaxSpeed = 16, ValidEntryCount = 3, StatsProfileUserId = Rider
+        };
+        StatisticsEntry Entry(StatisticsItemConfig with, double start, double end) => new()
+        {
+            Id = Guid.NewGuid(), StatisticsItem = item, StatisticsItemConfig = with, StatsProfile = profile,
+            TransponderId = session.TransponderId, Facility = facility, SessionId = session.Id,
+            TimeStart = At(start), TimeEnd = At(end), Duration = At(end) - At(start),
+            Speed = 200 / (end - start), DistanceMetres = 200
+        };
+        var full = Entry(config, 23.5, 37.1);
+        var missed = Entry(config, 300, 313.5);
+        var plain = Entry(plainConfig, 27.5, 37.1);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        storage.Add(session);
+        storage.AddRange(full, missed, plain);
+        await storage.SaveChangesAsync();
+
+        Sample Sample(Guid from, Guid to, double start, double end, double metres) => new()
+        {
+            Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
+            TransponderId = session.TransponderId, FacilityKey = facility.Key, CoursePointStartId = from, CoursePointEndId = to,
+            TimeStart = At(start), TimeEnd = At(end), Duration = At(end) - At(start),
+            Distance = metres, Speed = metres / (end - start), ClosedLoopDistanceMetres = 250
+        };
+        storage.AddRange(
+            // Lead-in lap, Finish to Finish.
+            Sample(Finish, Line200, 0, 4, 50), Sample(Line200, Green, 4, 8.8, 60), Sample(Green, Line100, 8.8, 12, 40),
+            Sample(Line100, Red, 12, 18.8, 85), Sample(Red, Finish, 18.8, 20, 15),
+            // Entry segment, then the 200 m.
+            Sample(Finish, Line200, 20, 23.5, 50),
+            Sample(Line200, Green, 23.5, 27.5, 60), Sample(Green, Line100, 27.5, 30.2, 40),
+            Sample(Line100, Red, 30.2, 36, 85), Sample(Red, Finish, 36, 37.1, 15),
+            // A stop on the infield, then a 200 m whose 100 m passing was missed.
+            Sample(Finish, Line200, 37.1, 300, 50),
+            Sample(Line200, Green, 300, 304, 60), Sample(Green, Red, 304, 312.4, 125), Sample(Red, Finish, 312.4, 313.5, 15));
+        await storage.SaveChangesAsync();
+        return (session, full, missed, plain);
+    }
+
+    private HttpClient RiderClient()
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", Rider.ToString());
+        return client;
+    }
+
+    private HttpClient CoachClient()
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", "8ebd6131-4f50-4182-9cde-3f4a5b6c7d8e");
+        client.DefaultRequestHeaders.Add("X-Test-Grant", $"rider.view|rider|{Rider:D}");
+        return client;
+    }
+}

@@ -38,6 +38,14 @@ null when there is none.
 
 The rider's entries in the session, valid or not, ordered by end time, optionally for one item.
 
+`Intermediates` lists the times at the configuration's intermediate points. `Breakdown` is null unless the entry's
+Simple configuration has `SprintBreakdown` on; then it holds the sprint breakdown read from the session's samples
+(docs/sprint-breakdown-plan.md): `LeadIn` (the finish-to-finish lap before `Entry`), `Entry` (the passing pair ending
+at the start), `Segments` (every passing pair inside), `FirstPart` and `FinalPart` (split at the configuration's last
+intermediate point), `DropOff` (`1 - final speed / first speed`, positive is slower) and `DropOffTime` (final minus
+first, only when both parts have the same distance). Each part is null when its passings are missing, do not join,
+or include a stop of two minutes or more. Distances are metres and speeds metres per second.
+
 ## Samples
 
 `GET /api/statistics/me/sessions/{id}/samples` (`ListOwnRidingSessionSamples`)

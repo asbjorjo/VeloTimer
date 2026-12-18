@@ -377,10 +377,11 @@ internal static class RiderSessionEndpoints
                 e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced })
             .ToListAsync(cancellationToken);
         var intermediates = await IntermediateTimes.ForEntriesAsync(storage, entries.Select(e => e.Id).ToArray(), cancellationToken);
+        var breakdowns = await SprintBreakdown.ForEntriesAsync(storage, entries.Select(e => e.Id).ToArray(), cancellationToken);
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
             .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced) { Intermediates = intermediates.GetValueOrDefault(e.Id, []) })
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced) { Intermediates = intermediates.GetValueOrDefault(e.Id, []), Breakdown = breakdowns.GetValueOrDefault(e.Id) })
             .ToList());
     }
 

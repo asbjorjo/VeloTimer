@@ -90,6 +90,10 @@ public sealed record RiderSessionEntryDTO(
     /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
     /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
     public IReadOnlyList<StatisticsIntermediateTimeDTO> Intermediates { get; init; } = [];
+
+    /// <summary>Sprint breakdown of the result (see <see cref="StatisticsSprintBreakdownDTO"/>); null unless its
+    /// configuration has the sprint breakdown switched on.</summary>
+    public StatisticsSprintBreakdownDTO? Breakdown { get; init; }
 }
 
 /// <summary>The session's samples in time order; Truncated means the session had more than the limit.</summary>

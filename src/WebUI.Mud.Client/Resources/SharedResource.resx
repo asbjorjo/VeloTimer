@@ -2220,6 +2220,9 @@
   <data name="IntermediateTimes" xml:space="preserve"><value>Intermediate times</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Show the time from the start at these points inside each result, for example the 100 m line of a 200 m. Display only: changes apply to every result at once and recalculate nothing.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Intermediate times: {0}</value></data>
+  <data name="SprintBreakdown" xml:space="preserve"><value>Show sprint breakdown</value></data>
+  <data name="SprintBreakdownHelp" xml:space="preserve"><value>With each result, show the lead-in lap, the entry segment, every segment, and the drop-off from the first part to the final part. Drop-off splits at the last intermediate point (100m on a 200 m). Display only: applies to every result at once and recalculates nothing.</value></data>
+  <data name="SprintBreakdownSummary" xml:space="preserve"><value>Sprint breakdown</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Configuration</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>The agent has not reported its settings yet. Start it once, enrolled, to load them.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>settings reported {0}</value></data>

@@ -261,6 +261,7 @@ internal static class StatisticsDefinitionEndpoints
             if (item.DistanceMode == StatisticsDistanceMode.CourseLayout) return "CourseLayout items cannot have Multi configurations.";
             if (request.RequiredCoursePoints is not null) return "Multi configurations inherit requirements from their Simple parent.";
             if (request.IntermediateCoursePointIds is not null) return "Only Simple configurations have intermediate coursepoints.";
+            if (request.SprintBreakdown is not null) return "Only Simple configurations have a sprint breakdown.";
             if (request.CoursePointStart is not null || request.CoursePointEnd is not null) return "Multi configurations inherit their coursepoints from their parent.";
             if (request.Repetitions is null or <= 0) return "Repetitions must be a positive integer.";
             var parent = await storage.Set<SimpleStatisticsItemConfig>().Include(config => config.StatisticsItem).SingleOrDefaultAsync(config => config.Id == request.ParentConfigId, cancellationToken);
@@ -286,7 +287,8 @@ internal static class StatisticsDefinitionEndpoints
                     RequiredCourseLayoutId = request.RequiredCoursePoints?.CourseLayoutId,
                     RequiredCoursePointIds = request.RequiredCoursePoints?.CoursePointIds?.ToArray() ?? [],
                     RequiredCoursePointsMatch = StatisticsRequiredPointsValidation.StoredMatch(request.RequiredCoursePoints),
-                    IntermediateCoursePointIds = request.IntermediateCoursePointIds?.ToArray() ?? [] }
+                    IntermediateCoursePointIds = request.IntermediateCoursePointIds?.ToArray() ?? [],
+                    SprintBreakdown = request.SprintBreakdown ?? false }
                 : new MultiStatisticsItemConfig { StatisticsItem = null!, ParentConfig = null!, ParentConfigId = request.ParentConfigId!.Value, Repetitions = request.Repetitions!.Value,
                     SetBestOnly = request.SetBestOnly ?? false };
             config.Id = Guid.NewGuid();
@@ -352,6 +354,7 @@ internal static class StatisticsDefinitionEndpoints
                 simple.RequiredCoursePointsMatch = StatisticsRequiredPointsValidation.StoredMatch(proposedRequest.RequiredCoursePoints);
                 // Display only: not part of a version, so no recompute.
                 if (request.IntermediateCoursePointIds is { } intermediates) simple.IntermediateCoursePointIds = intermediates.ToArray();
+                if (request.SprintBreakdown is { } breakdown) simple.SprintBreakdown = breakdown;
             }
             else if (config is MultiStatisticsItemConfig multi)
             {
@@ -435,7 +438,7 @@ internal static class StatisticsDefinitionEndpoints
     {
         SimpleStatisticsItemConfig simple => new(simple.Id, simple.StatisticsItemId, StatisticsConfigurationType.Simple, simple.CoursePointStart, simple.CoursePointEnd, null, null, simple.MinDuration, simple.MaxDuration)
         { RequiredCoursePoints = StatisticsRequiredPointsValidation.ToContract(simple.RequiredCourseLayoutId, simple.RequiredCoursePointIds, simple.RequiredCoursePointsMatch),
-          IntermediateCoursePointIds = simple.IntermediateCoursePointIds.ToArray() },
+          IntermediateCoursePointIds = simple.IntermediateCoursePointIds.ToArray(), SprintBreakdown = simple.SprintBreakdown },
         MultiStatisticsItemConfig multi => new(multi.Id, multi.StatisticsItemId, StatisticsConfigurationType.Multi, null, null, multi.ParentConfigId, multi.Repetitions, multi.MinDuration, multi.MaxDuration)
         { SetBestOnly = multi.SetBestOnly },
         _ => throw new InvalidOperationException("Unknown configuration type.")

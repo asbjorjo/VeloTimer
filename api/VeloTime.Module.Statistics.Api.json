@@ -6804,6 +6804,16 @@
             "items": {
               "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
             }
+          },
+          "breakdown": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintBreakdownDTO"
+              }
+            ]
           }
         }
       },
@@ -7208,6 +7218,12 @@
               "format": "uuid"
             }
           },
+          "sprintBreakdown": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "validFromUtc": {
             "type": [
               "null",
@@ -7389,6 +7405,12 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "sprintBreakdown": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -7670,6 +7692,112 @@
       },
       "StatisticsRequiredPointsMatch": {
         "type": "integer"
+      },
+      "StatisticsSprintBreakdownDTO": {
+        "required": [
+          "leadIn",
+          "entry",
+          "segments",
+          "firstPart",
+          "finalPart",
+          "dropOff",
+          "dropOffTime"
+        ],
+        "type": "object",
+        "properties": {
+          "leadIn": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "entry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+            }
+          },
+          "firstPart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "finalPart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "dropOff": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dropOffTime": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StatisticsSprintSegmentDTO": {
+        "required": [
+          "fromCoursePointId",
+          "toCoursePointId",
+          "distanceMetres",
+          "duration",
+          "speed"
+        ],
+        "type": "object",
+        "properties": {
+          "fromCoursePointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toCoursePointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "distanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "StatsProfileResponse": {
         "required": [

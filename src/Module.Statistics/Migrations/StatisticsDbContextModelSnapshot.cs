@@ -1294,6 +1294,12 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("required_course_points_match");
 
+                    b.Property<bool>("SprintBreakdown")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("sprint_breakdown");
+
                     b.HasIndex("StatisticsItemId", "CoursePointStart", "CoursePointEnd")
                         .HasDatabaseName("ix_statistics_item_config_statistics_item_id_course_point_star");
 
