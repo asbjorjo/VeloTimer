@@ -156,6 +156,16 @@ public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) :
             Assert.Equal(System.Net.HttpStatusCode.BadRequest, bad.StatusCode);
             using var badThreshold = await client.GetAsync($"{root}/items/{full.StatisticsItem.Id}/drop-off?maxSeconds=0");
             Assert.Equal(System.Net.HttpStatusCode.BadRequest, badThreshold.StatusCode);
+            using var badRange = await client.GetAsync($"{root}/items/{full.StatisticsItem.Id}/drop-off?from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z");
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, badRange.StatusCode);
+
+            // from/to keep only sessions that overlap the range.
+            var start = new DateTimeOffset(DateTime.SpecifyKind(session.TimeStart, DateTimeKind.Utc));
+            string Utc(DateTimeOffset instant) => Uri.EscapeDataString(instant.ToString("O"));
+            Assert.Contains((await client.GetFromJsonAsync<RiderDropOffTrendDTO>(
+                $"{root}/items/{full.StatisticsItem.Id}/drop-off?from={Utc(start.AddDays(-1))}&to={Utc(start.AddDays(1))}"))!.Sessions, p => p.SessionId == session.Id);
+            Assert.DoesNotContain((await client.GetFromJsonAsync<RiderDropOffTrendDTO>(
+                $"{root}/items/{full.StatisticsItem.Id}/drop-off?to={Utc(start)}"))!.Sessions, p => p.SessionId == session.Id);
 
             // A threshold of 13.55 s keeps the 13.5 s effort only: it becomes the session's one effort, without a drop-off.
             var sprints = (await client.GetFromJsonAsync<RiderDropOffTrendDTO>(

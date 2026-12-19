@@ -160,21 +160,24 @@ internal static class RiderSessionEndpoints
                 : Results.File(TcxActivityWriter.Write(activity), TcxActivityWriter.ContentType, name);
         });
         group.MapGet("/items/{statisticsItemId:guid}/session-bests", async (Guid statisticsItemId, HttpContext http,
-            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions) =>
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions,
+            DateTimeOffset? from = null, DateTimeOffset? to = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (limit is < 1 or > 100) return Results.Problem(statusCode: 400, detail: "Use a limit of 1-100.");
-            return Results.Ok(await sessions.GetTrendAsync(Rider(http), statisticsItemId, limit, cancellationToken));
+            if (from >= to) return Results.Problem(statusCode: 400, detail: "Use from before to.");
+            return Results.Ok(await sessions.GetTrendAsync(Rider(http), statisticsItemId, limit, from, to, cancellationToken));
         });
         group.MapGet("/items/{statisticsItemId:guid}/drop-off", async (Guid statisticsItemId, HttpContext http,
             [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions,
-            double? maxSeconds = null) =>
+            double? maxSeconds = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (limit is < 1 or > 100) return Results.Problem(statusCode: 400, detail: "Use a limit of 1-100.");
+            if (from >= to) return Results.Problem(statusCode: 400, detail: "Use from before to.");
             if (maxSeconds is { } seconds && (!double.IsFinite(seconds) || seconds <= 0 || seconds > 3600))
                 return Results.Problem(statusCode: 400, detail: "Use a maxSeconds above 0 and at most 3600.");
-            return Results.Ok(await sessions.GetDropOffTrendAsync(Rider(http), statisticsItemId, limit, maxSeconds, cancellationToken));
+            return Results.Ok(await sessions.GetDropOffTrendAsync(Rider(http), statisticsItemId, limit, maxSeconds, from, to, cancellationToken));
         });
         group.MapGet("/sessions/{id:guid}/samples", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {

@@ -1034,6 +1034,11 @@
   <data name="MySessionsDescription" xml:space="preserve"><value>Your rides, newest first. Sessions without a valid result, such as warm-ups, are not listed.</value></data>
   <data name="MySessionsEmpty" xml:space="preserve"><value>No sessions yet. Ride with your transponder and your sessions show up here.</value></data>
   <data name="MySessionsLoadFailed" xml:space="preserve"><value>Your sessions could not be loaded.</value></data>
+  <data name="SessionsDates" xml:space="preserve"><value>Dates</value></data>
+  <data name="SessionsDateTo" xml:space="preserve"><value>To</value></data>
+  <data name="SessionsFromDate" xml:space="preserve"><value>From {0}</value></data>
+  <data name="SessionsUntilDate" xml:space="preserve"><value>Until {0}</value></data>
+  <data name="SessionsFilteredEmpty" xml:space="preserve"><value>No sessions match these filters.</value></data>
   <data name="SessionsLoadMore" xml:space="preserve"><value>Load more sessions</value></data>
   <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
   <data name="SessionTimeOnTrack" xml:space="preserve"><value>Time on track</value></data>
@@ -1082,6 +1087,7 @@
   <data name="SessionGapSame" xml:space="preserve"><value>Same</value></data>
   <data name="SessionTrend" xml:space="preserve"><value>Trend across sessions</value></data>
   <data name="SessionTrendNote" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions.</value></data>
+  <data name="SessionTrendNoteDates" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions in the chosen dates.</value></data>
   <data name="SessionTrendLoadFailed" xml:space="preserve"><value>The trend could not be loaded.</value></data>
   <data name="SessionTrendTooFew" xml:space="preserve"><value>Ride this item in at least two sessions to see a trend.</value></data>
   <data name="SessionSets" xml:space="preserve"><value>Sets</value></data>
