@@ -1034,6 +1034,11 @@
   <data name="MySessionsDescription" xml:space="preserve"><value>Øktene dine, nyeste først. Økter uten gyldige resultater, som oppvarming, vises ikke.</value></data>
   <data name="MySessionsEmpty" xml:space="preserve"><value>Ingen økter ennå. Sykle med transponderen din, så dukker øktene opp her.</value></data>
   <data name="MySessionsLoadFailed" xml:space="preserve"><value>Kunne ikke laste øktene dine.</value></data>
+  <data name="SessionsDates" xml:space="preserve"><value>Datoer</value></data>
+  <data name="SessionsDateTo" xml:space="preserve"><value>Til</value></data>
+  <data name="SessionsFromDate" xml:space="preserve"><value>Fra {0}</value></data>
+  <data name="SessionsUntilDate" xml:space="preserve"><value>Til og med {0}</value></data>
+  <data name="SessionsFilteredEmpty" xml:space="preserve"><value>Ingen økter passer med filtrene.</value></data>
   <data name="SessionsLoadMore" xml:space="preserve"><value>Last flere økter</value></data>
   <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
   <data name="SessionTimeOnTrack" xml:space="preserve"><value>Tid på banen</value></data>

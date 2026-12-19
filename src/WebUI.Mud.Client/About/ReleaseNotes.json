@@ -22,6 +22,11 @@
           "audience": "admins",
           "en": "Statistics configurations have a Show sprint breakdown switch. The drop-off splits the result at its last intermediate point, such as the 100 m line.",
           "nb": "Statistikkonfigurasjoner har en bryter for Vis sprintanalyse. Fallet deler resultatet ved siste mellomtidspunkt, for eksempel 100 m-streken."
+        },
+        {
+          "audience": "riders",
+          "en": "My sessions has a Dates filter next to the facility: pick a first and last day, or only one of them, to list just the sessions you rode then. The dates stay when you open a session and come back. Coaches have the same filter on a rider's sessions.",
+          "nb": "Mine økter har et datofilter ved siden av anlegget: velg første og siste dag, eller bare én av dem, for å se bare øktene du syklet da. Datoene blir stående når du åpner en økt og går tilbake. Trenere har samme filter på en rytters økter."
         }
       ]
     },

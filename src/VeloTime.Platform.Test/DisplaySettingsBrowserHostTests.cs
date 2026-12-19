@@ -1131,7 +1131,12 @@ public sealed class DisplaySettingsBrowserHostTests
         }
 
         public Task<Stats.RiderSessionsPageDTO> ListAsync(Guid? riderId, Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, int offset, int pageSize,
-            CancellationToken cancellationToken = default) => Task.FromResult(new Stats.RiderSessionsPageDTO([Summary()], null));
+            CancellationToken cancellationToken = default)
+        {
+            var summary = Summary();
+            var inRange = (from is null || summary.TimeEnd >= from) && (to is null || summary.TimeStart < to);
+            return Task.FromResult(new Stats.RiderSessionsPageDTO(inRange ? [summary] : [], null));
+        }
 
         public Task<Stats.RiderSessionDetailDTO?> GetAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default)
         {
