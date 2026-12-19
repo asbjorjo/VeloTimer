@@ -33,6 +33,15 @@ public sealed class SessionDateFilterTests
     }
 
     [Fact]
+    public void Same_ComparesDaysAndTreatsTwoUnsetRangesAlike()
+    {
+        Assert.True(SessionDateFilter.Same(null, null));
+        Assert.True(SessionDateFilter.Same(SessionDateFilter.Parse("2026-12-01", null), new DateRange(new DateTime(2026, 12, 1, 13, 0, 0), null)));
+        Assert.False(SessionDateFilter.Same(SessionDateFilter.Parse("2026-12-01", null), null));
+        Assert.False(SessionDateFilter.Same(SessionDateFilter.Parse("2026-12-01", "2026-12-02"), SessionDateFilter.Parse("2026-12-01", null)));
+    }
+
+    [Fact]
     public void WithDates_KeepsTheRangeInTheAddress()
     {
         var range = new DateRange(new DateTime(2026, 12, 1), new DateTime(2026, 12, 18));

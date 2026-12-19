@@ -24,6 +24,9 @@ public static class SessionDateFilter
         return new DateRange(start, end);
     }
 
+    /// <summary>True when both ranges cover the same days (or both are unset).</summary>
+    public static bool Same(DateRange? a, DateRange? b) => a?.Start?.Date == b?.Start?.Date && a?.End?.Date == b?.End?.Date;
+
     public static string? Format(DateTime? day) => day?.ToString(QueryFormat, CultureInfo.InvariantCulture);
 
     /// <summary>The list page address with the range in its query.</summary>
@@ -39,14 +42,14 @@ public static class SessionDateFilter
     /// The UTC instants the Statistics list filters on: from the start of the first day to the start of the day after
     /// the last. A session counts when it overlaps the range.
     /// </summary>
-    public static (DateTimeOffset? From, DateTimeOffset? To) Instants(DateRange? range, TimeZoneInfo? zone)
+    public static (DateTimeOffset? From, DateTimeOffset? To) Instants(DateRange? range, TimeZoneInfo zone)
     {
-        zone ??= TimeZoneInfo.Utc;
         return (range?.Start is { } start ? StartOfDay(start, zone) : null, range?.End is { } end ? StartOfDay(end.AddDays(1), zone) : null);
     }
 
+    /// <summary>The instants in the viewer's display zone; callers wait for <see cref="EffectiveDisplaySettings.IsReady"/>.</summary>
     public static (DateTimeOffset? From, DateTimeOffset? To) Instants(DateRange? range, EffectiveDisplaySettings display) =>
-        Instants(range, display.Zone);
+        range is null ? (null, null) : Instants(range, display.Zone ?? throw new InvalidOperationException("The display time zone is not known yet."));
 
     /// <summary>The removable filter chip text, or null without a range.</summary>
     public static string? Label(DateRange? range, CultureInfo culture, string fromFormat, string untilFormat)

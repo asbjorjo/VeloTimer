@@ -181,13 +181,23 @@
     /// <summary>Loads on first render and again when the rider in the path changes (the coach switcher navigates).</summary>
     protected override async Task OnParametersSetAsync()
     {
+        // Days are counted in the display zone, so nothing loads until it is known; a resolved zone sets parameters again.
+        if (!Display.IsReady) return;
         var rider = RiderId;
-        if (_loaded && rider == _rider) return;
+        // The address is the source of the range: back, the coach switcher and plain links all bring their own.
+        var dates = SessionDateFilter.Parse(FromQuery, ToQuery);
+        if (_loaded && rider == _rider)
+        {
+            if (SessionDateFilter.Same(dates, _dates)) return;
+            _dates = dates;
+            await ReloadForDatesAsync();
+            return;
+        }
         _rider = rider;
+        _dates = dates;
         if (!_loaded)
         {
             _loaded = true;
-            _dates = SessionDateFilter.Parse(FromQuery, ToQuery);
             try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
             catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
             var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
@@ -218,6 +228,11 @@
             ["from"] = SessionDateFilter.Format(_dates?.Start),
             ["to"] = SessionDateFilter.Format(_dates?.End)
         }), replace: true);
+        await ReloadForDatesAsync();
+    }
+
+    private async Task ReloadForDatesAsync()
+    {
         var item = _trendItem;
         await ReloadAsync();
         // The list keeps the chosen item when it is still ridden in the range; its trends then need the new range too.
