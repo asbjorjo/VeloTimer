@@ -186,7 +186,8 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
     .vt-results-table .facility-inline { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; font-weight: 400; color: var(--vt-text-muted); line-height: 1.25; }
 }
 /* Wide tables scroll inside their own region, never the page. */
-.table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+/* Positioned, so visually hidden labels (absolutely positioned) stay inside the scroll area instead of widening the page. */
+.table-scroll { position: relative; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 /* Edge shadows hint that more columns are off to the side; the covers scroll with the content and hide them at each end. */
 .vt-section > .table-scroll {
     background:
