@@ -378,7 +378,7 @@
                             }
                             @if (drillDown && _openPassings.Contains(entry.Id))
                             {
-                                var range = RiderSessionPassings.RangeFor(entry, set);
+                                var range = PassingsRange(entry, set);
                                 var samples = _rangeSamples.GetValueOrDefault(range);
                                 <tr class="vt-passings-row" id="@($"passings-{key}-{entry.Id:N}")">
                                     <td colspan="@columns">
@@ -422,7 +422,7 @@
     private IReadOnlyList<RiderSessionSetDTO> _sets = [];
     /// <summary>Samples read per time range (a set's, or a result's that started before its set), kept for the page's life.</summary>
     private readonly Dictionary<(DateTimeOffset From, DateTimeOffset To), IReadOnlyList<RiderSessionSampleDTO>> _rangeSamples = [];
-    private readonly HashSet<(DateTimeOffset From, DateTimeOffset To)> _rangeLoading = [], _rangeFailed = [];
+    private readonly HashSet<(DateTimeOffset From, DateTimeOffset To)> _rangeLoading = [], _rangeFailed = [], _rangeTruncated = [];
     /// <summary>Results whose passings are open.</summary>
     private readonly HashSet<Guid> _openPassings = [];
     /// <summary>Course point names by id, from the layouts the read samples were ridden on.</summary>
@@ -552,6 +552,7 @@
         _setsError = false;
         _rangeSamples.Clear();
         _rangeFailed.Clear();
+        _rangeTruncated.Clear();
         _openPassings.Clear();
         _expandedSets.Clear();
         _setSpeedCharts.Clear();
@@ -584,12 +585,17 @@
         _rangeFailed.Remove(range);
         try
         {
-            var samples = (await Sessions.GetSamplesAsync(_rider, Id, range.From, range.To, _lifetime.Token)).Samples;
-            _rangeSamples[range] = samples;
-            await ReadPointNamesAsync(samples);
+            var read = await Sessions.GetSamplesAsync(_rider, Id, range.From, range.To, _lifetime.Token);
+            _rangeSamples[range] = read.Samples;
+            if (read.Truncated) _rangeTruncated.Add(range);
+            await ReadPointNamesAsync(read.Samples);
         }
-        catch (HttpRequestException) { _rangeFailed.Add(range); }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        // A click starts this read, so a timeout or a bad answer stays on the passings row (with Retry), not the page.
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            _rangeFailed.Add(range);
+        }
         finally { _rangeLoading.Remove(range); }
     }
 
@@ -629,11 +635,20 @@
         return LoadRangeAsync((set.Start, set.End));
     }
 
-    private Task TogglePassings(RiderSessionEntryDTO entry, RiderSessionSetDTO? set)
+    private async Task TogglePassings(RiderSessionEntryDTO entry, RiderSessionSetDTO? set)
     {
-        if (_openPassings.Remove(entry.Id)) return Task.CompletedTask;
+        if (_openPassings.Remove(entry.Id)) return;
         _openPassings.Add(entry.Id);
-        return LoadRangeAsync(RiderSessionPassings.RangeFor(entry, set));
+        await LoadRangeAsync(RiderSessionPassings.RangeFor(entry, set));
+        await LoadRangeAsync(PassingsRange(entry, set)); // the result's own range when its set's read was cut short
+    }
+
+    /// <summary>Where the result's passings are read from: its set's samples, unless that read was cut short at the sample
+    /// limit, then the result's own range.</summary>
+    private (DateTimeOffset From, DateTimeOffset To) PassingsRange(RiderSessionEntryDTO entry, RiderSessionSetDTO? set)
+    {
+        var range = RiderSessionPassings.RangeFor(entry, set);
+        return _rangeTruncated.Contains(range) ? (entry.TimeStart, entry.TimeEnd) : range;
     }
 
     private (IReadOnlyList<RiderSessionSetDTO> Sets, IReadOnlyList<RiderSessionEntryDTO> Entries,

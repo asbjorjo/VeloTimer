@@ -35,7 +35,7 @@ internal static class RiderSessionSets
                 set.Samples.Sum(i => sorted[i].Distance), double.IsNaN(top) ? null : top, set.BreakBefore, set.Samples.Count,
                 Speed(shown, budget));
         }).ToList();
-        var flying = FlyingDistances.Select(metres => FastestFlying(sorted, metres)).OfType<RiderFlyingEffortDTO>().ToList();
+        var flying = FlyingDistances.Select(metres => FastestFlying(sorted, metres, invalid)).OfType<RiderFlyingEffortDTO>().ToList();
         return new RiderSessionSetsDTO(dtos, flying, truncated);
     }
 
@@ -140,17 +140,20 @@ internal static class RiderSessionSets
     /// <summary>
     /// The fastest run of consecutive moving samples covering at least <paramref name="metres"/>, without crossing a pause.
     /// The time is the run's average speed over exactly the target distance, so it is an estimate between timing points.
+    /// A sample of an invalid effort (<paramref name="invalid"/>, by index) breaks the run like a pause, so a double read
+    /// never makes a flying effort.
     /// </summary>
-    internal static RiderFlyingEffortDTO? FastestFlying(SampleRow[] sorted, double metres)
+    internal static RiderFlyingEffortDTO? FastestFlying(SampleRow[] sorted, double metres, bool[]? invalid = null)
     {
         if (metres <= 0) return null;
         RiderFlyingEffortDTO? best = null;
         var window = new Queue<SampleRow>();
         double distance = 0, seconds = 0;
         DateTime? previousEnd = null;
-        foreach (var sample in sorted)
+        for (var i = 0; i < sorted.Length; i++)
         {
-            var moving = sample.Duration > TimeSpan.Zero && sample.Duration < SessionBuilder.MovingPause
+            var sample = sorted[i];
+            var moving = invalid?[i] != true && sample.Duration > TimeSpan.Zero && sample.Duration < SessionBuilder.MovingPause
                 && sample.Distance > 0 && double.IsFinite(sample.Distance);
             if (!moving || (previousEnd is { } end && sample.TimeStart != end))
             {

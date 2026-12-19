@@ -92,6 +92,18 @@ public sealed class RiderSessionSetsTests
     }
 
     [Fact]
+    public void FastestFlying_LeavesOutInvalidEfforts()
+    {
+        // 20 s laps with a double read (a 3 s "lap") inside an invalid result between them.
+        var ride = new Ride().Laps(2, 20).Add(3, 250).Laps(2, 20);
+        var invalid = new[] { new RiderSessionSets.EntryRow(Start.AddSeconds(40), Start.AddSeconds(43), false) };
+
+        var half = RiderSessionSets.Build(ride.Samples, invalid, false).Flying.Single(f => f.TargetMetres == 500);
+        Assert.Equal(TimeSpan.FromSeconds(40), half.Time); // two real laps, not the 23 s with the double read
+        Assert.DoesNotContain(RiderSessionSets.Build(ride.Samples, invalid, false).Flying, f => f.TargetMetres == 1000);
+    }
+
+    [Fact]
     public void InvalidSamples_AValidResultOfTheSameLengthKeepsTheSample()
     {
         var samples = new Ride().Add(20, 250).Samples.ToArray();
