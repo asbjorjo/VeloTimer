@@ -22,11 +22,11 @@ internal static class SprintBreakdown
     /// </summary>
     internal const int LeadInThresholdFactor = 2;
 
-    /// <summary>Samples are read this many effort times before a result's start: the entry segment plus the longest lead-in.</summary>
-    private const int ReadThresholdFactor = LeadInThresholdFactor + 1;
-
-    /// <summary>Without the lead-in, only the entry segment is read before the start: at most one effort time.</summary>
-    private const int EntryOnlyFactor = 1;
+    /// <summary>
+    /// The longest entry segment the breakdown accepts (shorter than a pause). Samples are read this far before a result's
+    /// start for the entry segment, plus <see cref="LeadInThresholdFactor"/> effort times for the lead-in before it.
+    /// </summary>
+    private static readonly TimeSpan LongestEntry = SessionBuilder.MovingPause;
 
     /// <summary>A lead-in whose distance is further than this from the layout's closed loop is not one lap.</summary>
     private const double LapToleranceMetres = 1;
@@ -37,8 +37,8 @@ internal static class SprintBreakdown
     /// <summary>
     /// Breakdown per entry id, for the entries whose configuration has the switch on. Two queries: the entries with such a
     /// configuration, then the samples of all of them at once. Each entry needs its session's samples from
-    /// <see cref="ReadThresholdFactor"/> effort times before its start to its finish (one with <paramref name="leadIn"/> off,
-    /// as on the drop-off trend, which never shows it); overlapping windows in a session are merged, and the
+    /// <see cref="LongestEntry"/> plus twice its own time before its start to its finish (only the entry with
+    /// <paramref name="leadIn"/> off, as on the drop-off trend, which never shows the lead-in); overlapping windows in a session are merged, and the
     /// merged ranges are read on <c>(transponder, facility, time_end, time_start)</c> in one statement and sliced per entry.
     /// </summary>
     internal static async Task<Dictionary<Guid, StatisticsSprintBreakdownDTO>> ForEntriesAsync(
@@ -55,14 +55,14 @@ internal static class SprintBreakdown
                     Points = config.IntermediateCoursePointIds })
             .ToListAsync(cancellationToken);
         if (configured.Count == 0) return [];
-        var factor = leadIn ? ReadThresholdFactor : EntryOnlyFactor;
+        TimeSpan Before(DateTime start, DateTime end) => LongestEntry + (leadIn ? (end - start) * LeadInThresholdFactor : TimeSpan.Zero);
 
         var ranges = configured
             .GroupBy(entry => (entry.TransponderId, entry.FacilityKey, entry.SessionId))
-            .SelectMany(session => Merge(session.Select(entry => (entry.TimeStart - (entry.TimeEnd - entry.TimeStart) * factor, entry.TimeEnd)))
+            .SelectMany(session => Merge(session.Select(entry => (entry.TimeStart - Before(entry.TimeStart, entry.TimeEnd), entry.TimeEnd)))
                 .Select(range => new SampleRange(session.Key.TransponderId, session.Key.FacilityKey, session.Key.SessionId, range.From, range.To)))
             .ToList();
-        var samples = (await storage.Set<Sample>().AsNoTracking().Where(InAny(ranges))
+        var samples = (await InRanges(storage, ranges)
                 .Select(sample => new { sample.TransponderId, sample.FacilityKey, sample.SessionId, Row = new SampleRow(sample.TimeStart,
                     sample.TimeEnd, sample.CoursePointStartId, sample.CoursePointEndId, sample.Distance, sample.ClosedLoopDistanceMetres) })
                 .ToListAsync(cancellationToken))
@@ -71,7 +71,7 @@ internal static class SprintBreakdown
         return configured.ToDictionary(entry => entry.Id, entry =>
         {
             var effort = entry.TimeEnd - entry.TimeStart;
-            var windowStart = entry.TimeStart - effort * factor;
+            var windowStart = entry.TimeStart - Before(entry.TimeStart, entry.TimeEnd);
             return Compute(entry.TimeStart, entry.TimeEnd, entry.Points,
                 samples[(entry.TransponderId, entry.FacilityKey, entry.SessionId)]
                     .Where(sample => sample.TimeEnd > windowStart && sample.TimeEnd <= entry.TimeEnd), leadIn ? effort * LeadInThresholdFactor : null);
@@ -92,6 +92,28 @@ internal static class SprintBreakdown
                 merged.Add(window);
         }
         return merged;
+    }
+
+    /// <summary>
+    /// The samples of the ranges' sessions with their end inside a range. On PostgreSQL the ranges go in as five arrays
+    /// joined through <c>unnest</c>, so the SQL text and its plan stay the same however many ranges there are; other
+    /// providers (the SQLite test host) get one OR term per range.
+    /// </summary>
+    private static IQueryable<Sample> InRanges(StatisticsDbContext storage, IReadOnlyList<SampleRange> ranges)
+    {
+        if (!storage.Database.IsNpgsql()) return storage.Set<Sample>().AsNoTracking().Where(InAny(ranges));
+        var transponders = ranges.Select(range => range.TransponderId).ToArray();
+        var facilities = ranges.Select(range => range.FacilityKey).ToArray();
+        var sessions = ranges.Select(range => range.SessionId).ToArray();
+        var froms = ranges.Select(range => DateTime.SpecifyKind(range.From, DateTimeKind.Utc)).ToArray();
+        var tos = ranges.Select(range => DateTime.SpecifyKind(range.To, DateTimeKind.Utc)).ToArray();
+        return storage.Set<Sample>().FromSql($"""
+            SELECT s.* FROM statistics.sample AS s
+            JOIN unnest({transponders}::uuid[], {facilities}::smallint[], {sessions}::uuid[], {froms}::timestamptz[], {tos}::timestamptz[])
+                AS r(transponder_id, facility_key, session_id, time_from, time_to)
+              ON s.transponder_id = r.transponder_id AND s.facility_key = r.facility_key AND s.session_id = r.session_id
+             AND s.time_end > r.time_from AND s.time_end <= r.time_to
+            """).AsNoTracking();
     }
 
     /// <summary>A sample of one of the ranges' sessions with its end inside the range: one OR term per range.</summary>

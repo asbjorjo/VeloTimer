@@ -59,6 +59,16 @@ public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) :
     }
 
     [Fact]
+    public void Merge_JoinsOverlappingTouchingAndNestedWindows()
+    {
+        (DateTime, DateTime) W(double from, double to) => (At(from), At(to));
+        Assert.Equal([W(0, 30), W(40, 50)],
+            Endpoints.SprintBreakdown.Merge([W(40, 50), W(0, 20), W(5, 10), W(20, 30)]));
+        Assert.Equal([W(0, 60)], Endpoints.SprintBreakdown.Merge([W(0, 60), W(10, 20), W(30, 40)]));
+        Assert.Empty(Endpoints.SprintBreakdown.Merge([]));
+    }
+
+    [Fact]
     public async Task LeadIn_IsLeftOutWhenSlowerThanTwiceTheEffortThreshold()
     {
         var (session, full, _, _) = await SeedAsync();
