@@ -177,9 +177,9 @@ public sealed class DisplayContentComposerTests
 
         var activity = panels[1];
         Assert.Equal(new DisplayActivityDTO(2, 7, 5, 123_456.5, TimeSpan.FromMinutes(2)), activity.Activity);
-        // The generated client sends whole UTC seconds; the window ends now, not at local midnight.
+        // The generated client sends UTC round-trip instants with their offset; the window ends now, not at local midnight.
         var activityQuery = HttpUtility.ParseQueryString(Assert.Single(fake.Calls("activity")).Query);
-        Assert.Equal(("2026-11-28T23:00:00", "2026-11-29T10:00:00", FakeDependencies.FacilityId.ToString("D")),
+        Assert.Equal(("2026-11-28T23:00:00.0000000+00:00", "2026-11-29T10:00:00.0000000+00:00", FakeDependencies.FacilityId.ToString("D")),
             (activityQuery["from"], activityQuery["to"], activityQuery["facilityId"]));
 
         Assert.Equal(new DisplayTextDTO("**Velkommen**\nGod tur"), panels[2].Text);
@@ -315,8 +315,8 @@ public sealed class DisplayContentComposerTests
         // Two activity calls: today on page 2 and the clamped 31 days (no call for the too-long periods).
         Assert.Equal(2, fake.Count("activity"));
         var clamped = fake.Calls("activity").Select(u => HttpUtility.ParseQueryString(u.Query))
-            .Single(q => q["from"] != "2026-10-31T23:00:00" && q["from"] != "2026-10-30T23:00:00");
-        Assert.Equal(TimeSpan.FromDays(31), DateTime.Parse(clamped["to"]!) - DateTime.Parse(clamped["from"]!));
+            .Single(q => q["from"] != "2026-10-31T23:00:00.0000000+00:00" && q["from"] != "2026-10-30T23:00:00.0000000+00:00");
+        Assert.Equal(TimeSpan.FromDays(31), DateTimeOffset.Parse(clamped["to"]!) - DateTimeOffset.Parse(clamped["from"]!));
     }
 
     [Fact]

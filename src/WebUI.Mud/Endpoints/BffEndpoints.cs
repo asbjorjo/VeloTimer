@@ -1,3 +1,4 @@
+using VeloTime.WebUI.Mud.Caching;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -80,22 +81,28 @@ internal static class BffEndpoints
 
         // The deployment's map backgrounds, for the WebAssembly renderer (its own configuration lacks them).
         api.MapGet("/maps/basemaps", (IConfiguration configuration) =>
-            TypedResults.Ok(VeloTime.WebUI.Mud.Client.Maps.MapBasemaps.Load(configuration).ToArray())).AllowAnonymous();
+            TypedResults.Ok(VeloTime.WebUI.Mud.Client.Maps.MapBasemaps.Load(configuration).ToArray())).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
 
         api.MapGet("/facilities", async (IFacilityService service, CancellationToken cancellationToken) =>
-            TypedResults.Ok((await service.GetFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
+            TypedResults.Ok((await service.GetFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
         // The facilities rider-facing pickers list: Website in effect, or all of them for platform admins.
         api.MapGet("/facilities/visible", async (IFacilityService service, CancellationToken cancellationToken) =>
-            TypedResults.Ok((await service.GetVisibleFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous();
+            TypedResults.Ok((await service.GetVisibleFacilitiesAsync(cancellationToken)).ToArray())).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
         // The public facility map: visible facilities with their pins and active layout outlines.
         api.MapGet("/facilities/map", async ([Microsoft.AspNetCore.Mvc.FromServices] VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService service, CancellationToken cancellationToken) =>
-            TypedResults.Ok((await service.GetFacilityMapAsync(cancellationToken)).ToArray())).AllowAnonymous();
+            TypedResults.Ok((await service.GetFacilityMapAsync(cancellationToken)).ToArray())).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
         api.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
-            TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous();
+            TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
         api.MapGet("/layouts/{layoutId:guid}", async (Guid layoutId,
             IFacilityService service, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await service.GetCourseLayoutDetailAsync(layoutId, cancellationToken))).AllowAnonymous();
+            TypedResults.Ok(await service.GetCourseLayoutDetailAsync(layoutId, cancellationToken))).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
         api.MapGet("/facilities/{facilityId:guid}/installations", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetInstallationsAsync(facilityId, cancellationToken)).ToArray()));

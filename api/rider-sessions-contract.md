@@ -38,6 +38,15 @@ null when there is none.
 
 The rider's entries in the session, valid or not, ordered by end time, optionally for one item.
 
+`Intermediates` lists the times at the configuration's intermediate points. `Breakdown` is null unless the entry's
+Simple configuration has `SprintBreakdown` on; then it holds the sprint breakdown read from the session's samples
+(docs/sprint-breakdown-plan.md): `LeadIn` (the finish-to-finish lap before `Entry`), `Entry` (the passing pair ending
+at the start), `Segments` (every passing pair inside), `FirstPart` and `FinalPart` (split at the configuration's last
+intermediate point), `DropOff` (`1 - final speed / first speed`, positive is slower) and `DropOffTime` (final minus
+first, only when both parts have the same distance). Each part is null when its passings are missing, do not join,
+or include a stop of two minutes or more. `LeadIn` is also null when the lap took more than twice the effort's own time. Distances are metres and speeds metres
+per second.
+
 ## Samples
 
 `GET /api/statistics/me/sessions/{id}/samples` (`ListOwnRidingSessionSamples`)
@@ -48,13 +57,52 @@ closed-loop evidence; session exports use it to split laps (docs/session-export-
 `CourseLayoutId` (null when unknown), `CoursePointStartId` and `CoursePointEndId`, which session exports use to place
 the sample on the layout's map outline (docs/track-map-plan.md "Export with positions").
 
+`?from&to` (either optional, `from` at or before `to`, else 400) keeps only the samples wholly inside that range. The
+session page reads one set's samples this way when the set, or one of its results' passings, is first opened.
+
+## Parts of a Multi result
+
+Entries carry `PartCount` (the configuration's repetitions) on results of Multi configurations, null otherwise.
+`GET /api/statistics/me/sessions/{id}/entries/{entryId}/parts` (`ListOwnRidingSessionEntryParts`) lists the parts of such
+a result: the parent configuration's results of the same transponder and facility inside its span (the contributor
+window the recompute uses), in completion order, at most 200, each with its `Intermediates`. 404 when the result is not
+the rider's in that session or not a Multi result. The session page opens a Multi result to its parts, and each part to
+its passings.
+
+## Sets
+
+`GET /api/statistics/me/sessions/{id}/sets` (`ListOwnRidingSessionSets`)
+
+`RiderSessionSetsDTO`: the session's sets, worked out from all its samples (at most 50 000; `Truncated` when there were
+more), and its fastest flying 500 m and 1000 m (`Flying`, an estimate over exactly the distance; left out when no run
+without a pause is long enough). A set is riding between track exits: no passing for 2 minutes or more ends it.
+Each set has `Number` (from 1), `Start`, `End`, `DistanceMetres`, `BreakBefore` (time off the track before it, null for the
+first), `SampleCount`, `MaxSpeed` and `Speed`, the set's speed line in metres per second at each sample's end. `MaxSpeed`
+and `Speed` leave out pauses and the samples of invalid efforts (the shortest results wholly covering a sample are all
+invalid), so a double read does not show as a top speed. Over 600 moving samples in the session, `Speed` averages runs of
+consecutive samples (distance over time) so the whole session has about 600 points.
+
 ## Trend
 
-`GET /api/statistics/me/items/{statisticsItemId}/session-bests?limit=30` (`GetOwnItemSessionTrend`)
+`GET /api/statistics/me/items/{statisticsItemId}/session-bests?limit=30&from&to` (`GetOwnItemSessionTrend`)
 
 The rider's best valid result for the item in each of their latest `limit` owned sessions (1-100), oldest first,
-as `RiderItemTrendDTO`. An item the rider never rode returns an empty list; an empty item ID or a bad limit
-returns 400.
+as `RiderItemTrendDTO`. `from`/`to` keep only sessions that overlap the range, as in the session list, before `limit` picks
+the latest. An item the rider never rode returns an empty list; an empty item ID, a bad limit or `from >= to` returns 400.
+
+`GET /api/statistics/me/items/{statisticsItemId}/drop-off?limit=30&maxSeconds&from&to` (`GetOwnItemDropOffTrend`)
+
+Sprint drop-off per session (docs/sprint-breakdown-plan.md) as `RiderDropOffTrendDTO`: the latest `limit` owned
+sessions (1-100) with valid results of the item from Simple configurations with `SprintBreakdown` on, oldest first;
+`from`/`to` keep only sessions that overlap the range (`from >= to` returns 400).
+Each `RiderSessionDropOffPointDTO` has the number of efforts with a drop-off, their median drop-off, the drop-off and
+time of the session's fastest valid effort (null drop-off when that effort has none), and the median entry speed.
+Drop-offs are fractions, positive when the final part is slower. At most 500 efforts are broken down, shared equally
+between the sessions: each session's fastest efforts, so a busy recent session never crowds out older ones and easy laps
+stay out of the median. The median and the entry speed cover those efforts; the fastest is the session's fastest overall.
+`maxSeconds` (optional, above 0 and at most 3600) keeps only efforts of at most that time, the rider's own threshold for
+what counts as a sprint effort (so rolling laps drop out); sessions with no such effort are left out. Out of range is 400.
+An item without switched-on configurations returns an empty list; an empty item ID or a bad limit returns 400.
 
 ## Personal bests
 
@@ -112,14 +160,17 @@ selection is read only (no PUT).
 | --- | --- | --- |
 | `GET /riders/{riderId}/profile` | `GetRiderProfile` | `RiderProfileDTO(UserId, ProfileName, IsPublic)`, private or not; 404 when the rider has no statistics profile |
 | `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
-| `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30&from&to` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/drop-off?limit=30&maxSeconds&from&to` | `GetRiderItemDropOffTrend` | `GetOwnItemDropOffTrend` |
 | `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
 | `GET /riders/{riderId}/activity?from&to&bucket&timeZone` | `GetRiderActivity` | `GetOwnActivity` |
 | `GET /riders/{riderId}/riding-sessions?facilityId&from&to&offset=0&pageSize=20` | `ListRiderRidingSessions` | `ListOwnRidingSessions` |
 | `GET /riders/{riderId}/riding-sessions/{id}` | `GetRiderRidingSession` | `GetOwnRidingSession` |
 | `GET /riders/{riderId}/riding-sessions/{id}/entries?statisticsItemId` | `ListRiderRidingSessionEntries` | `ListOwnRidingSessionEntries` |
-| `GET /riders/{riderId}/riding-sessions/{id}/samples` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
+| `GET /riders/{riderId}/riding-sessions/{id}/samples?from&to` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
+| `GET /riders/{riderId}/riding-sessions/{id}/entries/{entryId}/parts` | `ListRiderRidingSessionEntryParts` | `ListOwnRidingSessionEntryParts` |
+| `GET /riders/{riderId}/riding-sessions/{id}/sets` | `ListRiderRidingSessionSets` | `ListOwnRidingSessionSets` |
 
 A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
 caller without access gets 403 whether or not the session exists.

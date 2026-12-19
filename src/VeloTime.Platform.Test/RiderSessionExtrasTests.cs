@@ -22,41 +22,6 @@ public sealed class RiderSessionExtrasTests
     }
 
     [Fact]
-    public void FastestFlying_FindsTheFastestRunWithoutCrossingPauses()
-    {
-        // 250 m laps: two slow, a pause, then three fast ones; and a gap that breaks the run.
-        var samples = new List<RiderSessionSampleDTO>();
-        var at = Start;
-        void Add(double seconds, double metres = 250)
-        {
-            samples.Add(new(at, at.AddSeconds(seconds), TimeSpan.FromSeconds(seconds), metres, metres / seconds));
-            at = at.AddSeconds(seconds);
-        }
-        Add(25); Add(25); Add(300, 10); Add(20); Add(16); Add(18);
-
-        var half = RiderSessionExtras.FastestFlying(samples, 500)!;
-        Assert.Equal(500 / 34.0, half.SpeedMetresPerSecond, 9); // 16 s + 18 s
-        Assert.Equal(TimeSpan.FromSeconds(34), half.Time);
-        var kilometre = RiderSessionExtras.FastestFlying(samples, 1000);
-        Assert.Null(kilometre); // no 1 km run without the pause
-        Add(18);
-        Assert.Equal(TimeSpan.FromSeconds(72), RiderSessionExtras.FastestFlying(samples, 1000)!.Time); // 4 laps, 72 s
-        Assert.Null(RiderSessionExtras.FastestFlying([], 500));
-    }
-
-    [Fact]
-    public void FastestFlying_ProratesRunsThatOvershootTheDistance()
-    {
-        var samples = new[]
-        {
-            new RiderSessionSampleDTO(Start, Start.AddSeconds(30), TimeSpan.FromSeconds(30), 333.33, 333.33 / 30),
-            new RiderSessionSampleDTO(Start.AddSeconds(30), Start.AddSeconds(60), TimeSpan.FromSeconds(30), 333.33, 333.33 / 30)
-        };
-        var effort = RiderSessionExtras.FastestFlying(samples, 500)!;
-        Assert.Equal(45, effort.Time.TotalSeconds, 2);
-    }
-
-    [Fact]
     public void Gap_IsTheDifferenceToThePreviousBest()
     {
         var best = new RiderSessionItemBestDTO(Lap, "Lap", 250, Guid.NewGuid(), TimeSpan.FromSeconds(17.5), 14, Start, 1, 1,

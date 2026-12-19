@@ -126,6 +126,9 @@
                             @foreach (var missing in _intermediates.Where(id => !_points.Any(point => point.Id == id)))
                             { <MudSelectItem T="Guid" Value="@missing">@RequiredPointName(missing)</MudSelectItem> }
                         </MudSelect>
+                        <MudCheckBox T="bool" @bind-Value="_sprintBreakdown" Label="@L["SprintBreakdown"]" Color="Color.Primary" Class="mt-2"
+                                     Disabled="_busy" data-testid="statistics-sprint-breakdown" />
+                        <MudText Typo="Typo.caption" Class="d-block">@L["SprintBreakdownHelp"]</MudText>
                         @if (_referenceError is not null && _facilityId.HasValue)
                         {
                             <MudButton OnClick="ReloadReferences" Disabled="@(_busy || _referencesLoading)">@L["Retry"]</MudButton>
@@ -224,6 +227,10 @@ else
                     {
                         <MudText Typo="Typo.body2">@L["IntermediateTimesSummary", string.Join(", ", intermediates.Select(RequiredPointName))]</MudText>
                     }
+                    @if (context.SprintBreakdown == true)
+                    {
+                        <MudText Typo="Typo.body2">@L["SprintBreakdownSummary"]</MudText>
+                    }
                 </MudTd>
             </RowTemplate>
             <RowActions>
@@ -282,6 +289,7 @@ else
         : _distanceMode == StatisticsDistanceMode.Fixed && FixedDistanceValid && float.IsFinite((float)FixedDistance) ? FixedDistance : 0;
     private int _repetitions = 2;
     private bool _setBestOnly;
+    private bool _sprintBreakdown;
     /// <summary>Course points shown as intermediate times; display only, so they never need an effective date.</summary>
     private IReadOnlyCollection<Guid> _intermediates = [];
     // Effective date (#151): edits apply from now (or all history on create) unless an explicit, non-future instant is chosen.
@@ -307,7 +315,7 @@ else
     private string FormState => FormSnapshot.Of(_name, _description, _hallOfFameCategory, _sport, _distanceMode, _requireNewFixedDistance, _newFixedDistance,
         _distanceDraft?.Value, _thresholds?.Minimum, _thresholds?.Maximum, _thresholds?.LowerValid, _thresholds?.UpperValid,
         _itemId, _type, _parentId, _repetitions, _setBestOnly, _facilityId, _layoutId, _startId, _endId, _requiredPoints.Selected, _requiredPoints.Match,
-        string.Join(",", _intermediates.Order()), _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
+        string.Join(",", _intermediates.Order()), _sprintBreakdown, _effectiveMode, _effectiveDraft.Wall, _effectiveDraft.Offset);
     private bool Dirty => _editing && FormState != _formStart;
     private bool IsConfigurations => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/statistics/configurations", StringComparison.OrdinalIgnoreCase);
 
@@ -379,6 +387,7 @@ else
         _thresholds = new(null, null, ThresholdDistance, Display);
         _repetitions = 2;
         _setBestOnly = false;
+        _sprintBreakdown = false;
         _intermediates = [];
         _effectiveDraft = new();
         _layouts = [];
@@ -422,6 +431,7 @@ else
         _endId = _originalEndId = config.CoursePointEnd;
         _requiredPoints = new(config.RequiredCoursePoints);
         _intermediates = config.IntermediateCoursePointIds?.ToArray() ?? [];
+        _sprintBreakdown = config.SprintBreakdown ?? false;
         _layoutId = config.RequiredCoursePoints?.CourseLayoutId;
         _formStart = FormState;
         if (_type != StatisticsConfigurationType.Simple) return;
@@ -596,6 +606,7 @@ else
                         RequiredCoursePoints = _type == StatisticsConfigurationType.Simple ? _requiredPoints.Replacement(_layoutId) : null,
                         SetBestOnly = _type == StatisticsConfigurationType.Multi ? _setBestOnly : null,
                         IntermediateCoursePointIds = _type == StatisticsConfigurationType.Simple ? IntermediatesInCourseOrder() : null,
+                        SprintBreakdown = _type == StatisticsConfigurationType.Simple ? _sprintBreakdown : null,
                         ValidFromUtc = _id.HasValue ? null : effectiveFrom,
                         EffectiveFromUtc = _id.HasValue ? effectiveFrom : null,
                         ApplyToAllHistory = _id.HasValue && _effectiveMode == EffectiveMode.AllHistory ? true : null

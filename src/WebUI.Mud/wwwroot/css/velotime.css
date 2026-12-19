@@ -186,7 +186,8 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
     .vt-results-table .facility-inline { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; font-weight: 400; color: var(--vt-text-muted); line-height: 1.25; }
 }
 /* Wide tables scroll inside their own region, never the page. */
-.table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+/* Positioned, so visually hidden labels (absolutely positioned) stay inside the scroll area instead of widening the page. */
+.table-scroll { position: relative; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 /* Edge shadows hint that more columns are off to the side; the covers scroll with the content and hide them at each end. */
 .vt-section > .table-scroll {
     background:
@@ -202,6 +203,41 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-session-table td.wrap { white-space: normal; min-width: 9rem; }
 .vt-session-table td.set-bests { min-width: 16rem; }
 .vt-session-table td.vt-intermediates span { white-space: nowrap; }
+/* Sprint breakdown under a session result (docs/sprint-breakdown-plan.md). */
+.vt-session-table td.vt-sprint-cell { white-space: nowrap; }
+.vt-session-table td.vt-sprint-cell .mud-icon-button { margin: -6px -6px -6px 2px; }
+.vt-session-table tr.vt-sprint-row > td { overflow: visible; white-space: normal; text-align: left; background: color-mix(in srgb, var(--vt-line) 25%, transparent); }
+/* Stays in view while a wide table scrolls sideways on phones. */
+.vt-sprint { position: sticky; left: 10px; max-width: calc(100vw - 100px); }
+.vt-sprint-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 8px 16px; margin: 0 0 12px; }
+.vt-sprint-fact dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--vt-text-muted); }
+.vt-sprint-fact dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; font-size: 0.875rem; }
+.vt-sprint-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+.vt-sprint-seg { flex-basis: 0; min-width: 6.5rem; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--vt-seg); background: color-mix(in srgb, var(--vt-seg) 14%, transparent); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.vt-sprint-seg.fast { --vt-seg: var(--vt-track-blue); }
+.vt-sprint-seg.slow { --vt-seg: var(--vt-timber); }
+.vt-sprint-seg-distance { font-weight: 600; }
+.vt-sprint-note { font-size: 0.75rem; margin: 6px 0 0; }
+/* A result's passings (drill-down): a compact table inside the results table, kept in view when the results scroll sideways. */
+.vt-session-table td.vt-passings-cell { width: 1%; white-space: nowrap; }
+/* Results whose drill-down opens by clicking anywhere on the row. */
+tr.vt-clickable-row { cursor: pointer; }
+tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 35%, transparent); }
+.vt-session-table td.vt-passings-cell .mud-icon-button { margin: -6px 0; }
+.vt-session-table tr.vt-passings-row > td { overflow: visible; white-space: normal; text-align: left; background: color-mix(in srgb, var(--vt-line) 25%, transparent); }
+.vt-passings { position: sticky; left: 10px; max-width: calc(100vw - 100px); overflow-x: auto; }
+.vt-passings-table { border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.vt-passings-table th { font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--vt-text-muted); text-align: left; padding: 2px 10px 4px 0; }
+.vt-passings-table td { padding: 3px 10px 3px 0; border-top: 1px solid var(--vt-line); white-space: nowrap; }
+.vt-passings-table td.wrap { white-space: normal; }
+.vt-passings-table .numeric { text-align: right; }
+.vt-passings-table td.primary { font-weight: 600; }
+.vt-passings-table td.vt-passings-cell { width: 1%; padding-right: 0; }
+.vt-passings-table td.vt-passings-cell .mud-icon-button { margin: -6px 0; }
+.vt-passings-table td.vt-part-passings { padding: 4px 0 8px 24px; background: color-mix(in srgb, var(--vt-line) 25%, transparent); }
+.vt-part-passings .vt-passings { position: static; max-width: none; }
+@media (max-width: 600px) { .vt-passings-table .vt-passings-at { display: none; } .vt-passings { max-width: calc(100vw - 60px); } }
 /* Below desktop width, tighten cells and let values break between number and unit so most tables fit without scrolling. */
 @media (max-width: 959.98px) {
     .vt-session-table th, .vt-session-table td { padding: 8px 10px; }

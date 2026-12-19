@@ -1034,6 +1034,11 @@
   <data name="MySessionsDescription" xml:space="preserve"><value>Your rides, newest first. Sessions without a valid result, such as warm-ups, are not listed.</value></data>
   <data name="MySessionsEmpty" xml:space="preserve"><value>No sessions yet. Ride with your transponder and your sessions show up here.</value></data>
   <data name="MySessionsLoadFailed" xml:space="preserve"><value>Your sessions could not be loaded.</value></data>
+  <data name="SessionsDates" xml:space="preserve"><value>Dates</value></data>
+  <data name="SessionsDateTo" xml:space="preserve"><value>To</value></data>
+  <data name="SessionsFromDate" xml:space="preserve"><value>From {0}</value></data>
+  <data name="SessionsUntilDate" xml:space="preserve"><value>Until {0}</value></data>
+  <data name="SessionsFilteredEmpty" xml:space="preserve"><value>No sessions match these filters.</value></data>
   <data name="SessionsLoadMore" xml:space="preserve"><value>Load more sessions</value></data>
   <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
   <data name="SessionTimeOnTrack" xml:space="preserve"><value>Time on track</value></data>
@@ -1062,7 +1067,7 @@
   <data name="SessionSpeedChartNote" xml:space="preserve"><value>Speed between consecutive timing points, in {0}. Pauses of 2 minutes or more and invalid results are left out.</value></data>
   <data name="SessionSpeed" xml:space="preserve"><value>Speed</value></data>
   <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>The speed data could not be loaded.</value></data>
-  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Only the first 5,000 readings of this session are shown.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Only the first 50,000 readings of this session are shown.</value></data>
   <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
@@ -1082,6 +1087,7 @@
   <data name="SessionGapSame" xml:space="preserve"><value>Same</value></data>
   <data name="SessionTrend" xml:space="preserve"><value>Trend across sessions</value></data>
   <data name="SessionTrendNote" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions.</value></data>
+  <data name="SessionTrendNoteDates" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions in the chosen dates.</value></data>
   <data name="SessionTrendLoadFailed" xml:space="preserve"><value>The trend could not be loaded.</value></data>
   <data name="SessionTrendTooFew" xml:space="preserve"><value>Ride this item in at least two sessions to see a trend.</value></data>
   <data name="SessionSets" xml:space="preserve"><value>Sets</value></data>
@@ -2220,6 +2226,40 @@
   <data name="IntermediateTimes" xml:space="preserve"><value>Intermediate times</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Show the time from the start at these points inside each result, for example the 100 m line of a 200 m. Display only: changes apply to every result at once and recalculate nothing.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Intermediate times: {0}</value></data>
+  <data name="SprintBreakdown" xml:space="preserve"><value>Show sprint breakdown</value></data>
+  <data name="SprintBreakdownHelp" xml:space="preserve"><value>With each result, show the lead-in lap, the entry segment, every segment, and the drop-off from the first part to the final part. Drop-off splits at the last intermediate point (100m on a 200 m). Display only: applies to every result at once and recalculates nothing.</value></data>
+  <data name="SprintBreakdownSummary" xml:space="preserve"><value>Sprint breakdown</value></data>
+  <data name="SprintLeadIn" xml:space="preserve"><value>Lead-in lap</value></data>
+  <data name="SprintEntry" xml:space="preserve"><value>Entry</value></data>
+  <data name="SprintFirstPart" xml:space="preserve"><value>First part</value></data>
+  <data name="SprintFinalPart" xml:space="preserve"><value>Final part</value></data>
+  <data name="SprintDropOff" xml:space="preserve"><value>Drop-off</value></data>
+  <data name="SprintSegments" xml:space="preserve"><value>Segments</value></data>
+  <data name="SprintSegmentFaster" xml:space="preserve"><value>Faster than the effort's average</value></data>
+  <data name="SprintSegmentSlower" xml:space="preserve"><value>Slower than the effort's average</value></data>
+  <data name="SprintSegmentsNote" xml:space="preserve"><value>Each segment is as wide as its distance. Blue segments are faster than the effort's average speed, brown ones slower.</value></data>
+  <data name="SessionPartsShow" xml:space="preserve"><value>Show parts</value></data>
+  <data name="SessionPartsHide" xml:space="preserve"><value>Hide parts</value></data>
+  <data name="SessionPartsLoadFailed" xml:space="preserve"><value>The parts could not be loaded.</value></data>
+  <data name="SessionPartsNone" xml:space="preserve"><value>No parts were found inside this result.</value></data>
+  <data name="SessionPassings" xml:space="preserve"><value>Passings</value></data>
+  <data name="SessionPassingsShow" xml:space="preserve"><value>Show passings</value></data>
+  <data name="SessionPassingsHide" xml:space="preserve"><value>Hide passings</value></data>
+  <data name="SessionPassingsLoadFailed" xml:space="preserve"><value>The passings could not be loaded.</value></data>
+  <data name="SessionPassingsNone" xml:space="preserve"><value>No passings were recorded inside this result.</value></data>
+  <data name="SessionPassingsSegment" xml:space="preserve"><value>From → to</value></data>
+  <data name="SessionPassingsAt" xml:space="preserve"><value>At</value></data>
+  <data name="SessionPassingsElapsed" xml:space="preserve"><value>Elapsed</value></data>
+  <data name="SprintBreakdownShow" xml:space="preserve"><value>Show sprint breakdown</value></data>
+  <data name="SprintBreakdownHide" xml:space="preserve"><value>Hide sprint breakdown</value></data>
+  <data name="SprintDropOffTrend" xml:space="preserve"><value>Drop-off trend</value></data>
+  <data name="SprintDropOffTrendNote" xml:space="preserve"><value>Speed lost in the final part against the first part, in percent per session. Higher means a bigger fade.</value></data>
+  <data name="SprintDropOffMedian" xml:space="preserve"><value>Median of efforts</value></data>
+  <data name="SprintDropOffFastest" xml:space="preserve"><value>Fastest effort</value></data>
+  <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>The drop-off trend could not be loaded.</value></data>
+  <data name="SprintEffortMax" xml:space="preserve"><value>Sprint efforts up to (s)</value></data>
+  <data name="SprintEffortMaxHelp" xml:space="preserve"><value>Only efforts this fast count in the drop-off trend, so rolling laps stay out. Leave it empty to count every result. Saved on this device.</value></data>
+  <data name="SprintDropOffNone" xml:space="preserve"><value>No efforts up to this time in the latest sessions.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Configuration</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>The agent has not reported its settings yet. Start it once, enrolled, to load them.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>settings reported {0}</value></data>

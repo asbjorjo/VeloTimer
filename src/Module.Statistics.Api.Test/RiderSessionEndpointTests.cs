@@ -143,7 +143,11 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.Equal([21d, 20d], trend.Sessions.Select(p => p.BestDuration.TotalSeconds));
         Assert.Equal(today.Id, Assert.Single((await client.GetFromJsonAsync<RiderItemTrendDTO>($"{route}?limit=1"))!.Sessions).SessionId);
         Assert.Empty((await client.GetFromJsonAsync<RiderItemTrendDTO>($"/api/statistics/me/items/{Guid.NewGuid()}/session-bests"))!.Sessions);
-        foreach (var query in new[] { "limit=0", "limit=101" })
+        // from/to keep the sessions that overlap the range, either end open.
+        var dayAgo = Uri.EscapeDataString(Now.AddDays(-1).ToString("O"));
+        Assert.Equal(today.Id, Assert.Single((await client.GetFromJsonAsync<RiderItemTrendDTO>($"{route}?from={dayAgo}"))!.Sessions).SessionId);
+        Assert.Equal(lastWeek.Id, Assert.Single((await client.GetFromJsonAsync<RiderItemTrendDTO>($"{route}?to={dayAgo}"))!.Sessions).SessionId);
+        foreach (var query in new[] { "limit=0", "limit=101", $"from={dayAgo}&to={dayAgo}" })
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{route}?{query}")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/me/items/{Guid.Empty}/session-bests")).StatusCode);
     }
@@ -165,6 +169,85 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
             Assert.NotNull(s.CoursePointStartId);
             Assert.NotNull(s.CoursePointEndId);
         });
+    }
+
+    [Fact]
+    public async Task Samples_InARangeKeepOnlyThoseWhollyInsideIt()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+        string At(double seconds) => Uri.EscapeDataString(new DateTimeOffset(today.TimeStart.AddSeconds(seconds), TimeSpan.Zero).ToString("O"));
+
+        var first = (await client.GetFromJsonAsync<RiderSessionSamplesDTO>($"{Root}/{today.Id}/samples?from={At(0)}&to={At(20)}"))!;
+        Assert.Equal([12.5], first.Samples.Select(s => s.Speed));
+        var second = (await client.GetFromJsonAsync<RiderSessionSamplesDTO>($"{Root}/{today.Id}/samples?from={At(10)}"))!;
+        Assert.Equal([16.5], second.Samples.Select(s => Math.Round(s.Speed, 9)));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{Root}/{today.Id}/samples?from={At(20)}&to={At(0)}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sets_SummariseTheSessionWithoutItsSamples()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+
+        var view = (await client.GetFromJsonAsync<RiderSessionSetsDTO>($"{Root}/{today.Id}/sets"))!;
+        var set = Assert.Single(view.Sets);
+        Assert.Equal(1, set.Number);
+        Assert.Equal(new DateTimeOffset(today.TimeStart, TimeSpan.Zero), set.Start);
+        Assert.Equal(new DateTimeOffset(today.TimeStart.AddSeconds(30 + 250 / 16.5), TimeSpan.Zero), set.End, TimeSpan.FromMilliseconds(1)); // PostgreSQL keeps microseconds
+        Assert.Equal(500, set.DistanceMetres);
+        Assert.Equal(16.5, set.MaxSpeed!.Value, 9);
+        Assert.Null(set.BreakBefore);
+        Assert.Equal(2, set.SampleCount);
+        Assert.Equal([12.5, 16.5], set.Speed.Select(p => Math.Round(p.Speed, 9)));
+        Assert.Empty(view.Flying); // the gap between the samples breaks the run, and 250 m is short of 500 m
+        Assert.False(view.Truncated);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{someoneElse.Id}/sets")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Parts_OfAMultiResultAreItsLapsInsideIt()
+    {
+        await SeedAsync();
+        // Two laps (ending at 1 and 2 minutes) make a 500 m; the lap at 4 minutes is outside it.
+        var twoLaps = new StatisticsItem { Id = Guid.NewGuid(), Name = "500 m", Distance = 500 };
+        var start = today.TimeStart;
+        StatisticsEntry multiEntry;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Attach(lapConfig!);
+            storage.Attach(riderProfile!);
+            var multi = new MultiStatisticsItemConfig
+            {
+                Id = Guid.NewGuid(), StatisticsItem = twoLaps, ParentConfig = lapConfig!, ParentConfigId = lapConfig!.Id, Repetitions = 2
+            };
+            multiEntry = Entry(today, twoLaps, multi, riderProfile!, start.AddMinutes(2), 80);
+            storage.AddRange(multi, multiEntry);
+            await storage.SaveChangesAsync();
+        }
+        using var client = RiderClient();
+
+        var entries = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{Root}/{today.Id}/entries"))!;
+        Assert.Equal(2, entries.Single(e => e.Id == multiEntry.Id).PartCount);
+        Assert.All(entries.Where(e => e.Id != multiEntry.Id), e => Assert.Null(e.PartCount));
+
+        var parts = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{Root}/{today.Id}/entries/{multiEntry.Id}/parts"))!;
+        Assert.Equal([20d, 18d], parts.Select(p => p.Duration.TotalSeconds));
+        Assert.Equal([true, false], parts.Select(p => p.IsValid));
+        Assert.All(parts, p => Assert.Equal(lap.Id, p.StatisticsItemId));
+
+        var lapEntry = entries.First(e => e.StatisticsItemId == lap.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{today.Id}/entries/{lapEntry.Id}/parts")).StatusCode); // not a Multi
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{lastWeek.Id}/entries/{multiEntry.Id}/parts")).StatusCode); // another session
+        using var coach = CoachClient(Rider);
+        var coached = (await coach.GetFromJsonAsync<List<RiderSessionEntryDTO>>(
+            $"/api/statistics/riders/{Rider}/riding-sessions/{today.Id}/entries/{multiEntry.Id}/parts"))!;
+        Assert.Equal(parts.Select(p => p.Id), coached.Select(p => p.Id));
+        using var stranger = CoachClient(Other);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await stranger.GetAsync($"/api/statistics/riders/{Rider}/riding-sessions/{today.Id}/entries/{multiEntry.Id}/parts")).StatusCode);
     }
 
     [Fact]
@@ -274,6 +357,8 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
                          ($"{Root}/{today.Id}", $"{riderRoot}/riding-sessions/{today.Id}"),
                          ($"{Root}/{today.Id}/entries?statisticsItemId={lap.Id}", $"{riderRoot}/riding-sessions/{today.Id}/entries?statisticsItemId={lap.Id}"),
                          ($"{Root}/{today.Id}/samples", $"{riderRoot}/riding-sessions/{today.Id}/samples"),
+                         ($"{Root}/{today.Id}/samples?from={Uri.EscapeDataString(today.TimeStart.ToString("O"))}", $"{riderRoot}/riding-sessions/{today.Id}/samples?from={Uri.EscapeDataString(today.TimeStart.ToString("O"))}"),
+                         ($"{Root}/{today.Id}/sets", $"{riderRoot}/riding-sessions/{today.Id}/sets"),
                      })
             {
                 var expected = await own.GetAsync(me);
@@ -302,7 +387,8 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         {
             $"{riderRoot}/profile", $"{riderRoot}/session-items", $"{riderRoot}/items/{lap.Id}/session-bests",
             $"{riderRoot}/riding-sessions", $"{riderRoot}/riding-sessions/{today.Id}",
-            $"{riderRoot}/riding-sessions/{today.Id}/entries", $"{riderRoot}/riding-sessions/{today.Id}/samples"
+            $"{riderRoot}/riding-sessions/{today.Id}/entries", $"{riderRoot}/riding-sessions/{today.Id}/samples",
+            $"{riderRoot}/riding-sessions/{today.Id}/sets"
         };
 
         using var other = factory.CreateClient();
@@ -344,11 +430,14 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         return client;
     }
 
+    private SimpleStatisticsItemConfig? lapConfig;
+    private StatsProfile? riderProfile;
+
     private async Task SeedAsync()
     {
-        var lapConfig = Config(lap);
+        var lapConfig = this.lapConfig = Config(lap);
         var flyingConfig = Config(flying);
-        var rider = new StatsProfile { UserId = Rider, ProfileName = "Me", IsPublic = false };
+        var rider = riderProfile = new StatsProfile { UserId = Rider, ProfileName = "Me", IsPublic = false };
         var other = new StatsProfile { UserId = Other, ProfileName = "Someone", IsPublic = true };
         var start = today.TimeStart;
         entries.AddRange([

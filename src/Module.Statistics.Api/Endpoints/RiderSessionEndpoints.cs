@@ -21,6 +21,8 @@ internal static class RiderSessionEndpoints
     internal const int MaxPageSize = 100;
     internal const int MaxSamples = 5000;
     internal const int MaxSelectedItems = 50;
+    /// <summary>The most parts read for one Multi result (a 4000 m is 16 laps).</summary>
+    internal const int MaxParts = 200;
     internal const int MaxTrendSessions = 100;
     /// <summary>A facility counts as the rider's for notices when they rode there within this many days (issue #213).</summary>
     internal const int RecentFacilityDays = 30;
@@ -41,8 +43,14 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         me.MapGet("/items/{statisticsItemId:guid}/session-bests", Trend).WithName("GetOwnItemSessionTrend")
-            .WithSummary($"Get the signed-in rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first")
+            .WithSummary($"Get the signed-in rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first; from/to keep sessions overlapping that range")
             .Produces<RiderItemTrendDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        me.MapGet("/items/{statisticsItemId:guid}/drop-off", DropOffTrend).WithName("GetOwnItemDropOffTrend")
+            .WithSummary($"Get the signed-in rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first; maxSeconds keeps only efforts up to that time; from/to keep sessions overlapping that range")
+            .Produces<RiderDropOffTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
@@ -74,8 +82,23 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
         sessions.MapGet("{id:guid}/samples", ListSamples).WithName("ListOwnRidingSessionSamples")
-            .WithSummary($"List up to {MaxSamples} samples of a session in time order")
+            .WithSummary($"List up to {MaxSamples} samples of a session in time order; from/to keep the samples wholly inside that range (one set)")
             .Produces<RiderSessionSamplesDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        sessions.MapGet("{id:guid}/entries/{entryId:guid}/parts", ListParts).WithName("ListOwnRidingSessionEntryParts")
+            .WithSummary($"List the parts of a Multi result (its parent item's results inside it, up to {MaxParts}) in time order, with intermediate times")
+            .Produces<IReadOnlyList<RiderSessionEntryDTO>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        sessions.MapGet("{id:guid}/sets", ListSets).WithName("ListOwnRidingSessionSets")
+            .WithSummary("List a session's sets (riding between track exits) with their speed lines, and its fastest flying efforts")
+            .Produces<RiderSessionSetsDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
@@ -95,8 +118,14 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         rider.MapGet("/items/{statisticsItemId:guid}/session-bests", RiderTrend).WithName("GetRiderItemSessionTrend")
-            .WithSummary($"Get a rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first (the rider themself or their coach)")
+            .WithSummary($"Get a rider's best valid result for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first; from/to keep sessions overlapping that range (the rider themself or their coach)")
             .Produces<RiderItemTrendDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden);
+        rider.MapGet("/items/{statisticsItemId:guid}/drop-off", RiderDropOffTrend).WithName("GetRiderItemDropOffTrend")
+            .WithSummary($"Get a rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first; maxSeconds keeps only efforts up to that time; from/to keep sessions overlapping that range (the rider themself or their coach)")
+            .Produces<RiderDropOffTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
@@ -123,8 +152,23 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
         riderSessions.MapGet("{id:guid}/samples", RiderListSamples).WithName("ListRiderRidingSessionSamples")
-            .WithSummary($"List up to {MaxSamples} samples of a rider's session in time order (the rider themself or their coach)")
+            .WithSummary($"List up to {MaxSamples} samples of a rider's session in time order; from/to keep the samples wholly inside that range (the rider themself or their coach)")
             .Produces<RiderSessionSamplesDTO>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        riderSessions.MapGet("{id:guid}/entries/{entryId:guid}/parts", RiderListParts).WithName("ListRiderRidingSessionEntryParts")
+            .WithSummary($"List the parts of a rider's Multi result (up to {MaxParts}) in time order, with intermediate times (the rider themself or their coach)")
+            .Produces<IReadOnlyList<RiderSessionEntryDTO>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        riderSessions.MapGet("{id:guid}/sets", RiderListSets).WithName("ListRiderRidingSessionSets")
+            .WithSummary("List a rider's session sets with their speed lines, and its fastest flying efforts (the rider themself or their coach)")
+            .Produces<RiderSessionSetsDTO>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
@@ -197,9 +241,18 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> RiderTrend(
         Guid riderId, Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access,
-        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30) =>
+        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30, DateTimeOffset? from = null,
+        DateTimeOffset? to = null) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await TrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit)
+            ? await TrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit, from, to)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> RiderDropOffTrend(
+        Guid riderId, Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access,
+        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30, double? maxSeconds = null,
+        DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await DropOffTrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit, maxSeconds, from, to)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> RiderList(
@@ -226,9 +279,23 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> RiderListSamples(
         Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
+        CancellationToken cancellationToken, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await SamplesOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken, from, to)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ProblemHttpResult, ForbidHttpResult>> RiderListParts(
+        Guid riderId, Guid id, Guid entryId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        FacilityGate gate, CancellationToken cancellationToken) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await PartsOf(riderId, await gate.ScopeAsync(cancellationToken), id, entryId, http, storage, cancellationToken)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<RiderSessionSetsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> RiderListSets(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage, FacilityGate gate,
         CancellationToken cancellationToken) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await SamplesOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
+            ? await SetsOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionItemsDTO>, ForbidHttpResult>> GetSelectedItems(
@@ -300,8 +367,7 @@ internal static class RiderSessionEndpoints
         if (facilityId is { } requested && !scope.Allows(requested)) return FacilityInactive.Problem();
         var query = Owned(storage, rider, scope).Where(s => s.ValidEntryCount > 0);
         if (facilityId is { } facility) query = query.Where(s => s.FacilityId == facility);
-        if (from is { } start) { var utc = start.UtcDateTime; query = query.Where(s => s.TimeEnd >= utc); }
-        if (to is { } end) { var utc = end.UtcDateTime; query = query.Where(s => s.TimeStart < utc); }
+        query = query.Overlapping(from, to);
         var page = await query.OrderByDescending(s => s.TimeStart).Skip(offset).Take(pageSize + 1).ToListAsync(cancellationToken);
         var more = page.Count > pageSize;
         if (more) page.RemoveAt(pageSize);
@@ -374,33 +440,126 @@ internal static class RiderSessionEndpoints
         if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItem.Id == item);
         var entries = await query
             .Select(e => new { e.Id, StatisticsItemId = e.StatisticsItem.Id, e.TimeStart, e.TimeEnd, e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced })
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced,
+                PartCount = e.StatisticsItemConfig is MultiStatisticsItemConfig ? (int?)((MultiStatisticsItemConfig)e.StatisticsItemConfig).Repetitions : null })
             .ToListAsync(cancellationToken);
         var intermediates = await IntermediateTimes.ForEntriesAsync(storage, entries.Select(e => e.Id).ToArray(), cancellationToken);
+        var breakdowns = await SprintBreakdown.ForEntriesAsync(storage, entries.Select(e => e.Id).ToArray(), cancellationToken);
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
             .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
+            .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced)
+            {
+                Intermediates = intermediates.GetValueOrDefault(e.Id, []), Breakdown = breakdowns.GetValueOrDefault(e.Id), PartCount = e.PartCount
+            })
+            .ToList());
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ProblemHttpResult, ForbidHttpResult>> ListParts(
+        Guid id, Guid entryId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await PartsOf(rider, await gate.ScopeAsync(cancellationToken), id, entryId, http, storage, cancellationToken) : TypedResults.Forbid();
+
+    /// <summary>
+    /// The parts of a Multi result: the parent configuration's results of the same transponder and facility inside its
+    /// span (the contributor window the recompute and the public splits use), in completion order, each with its
+    /// intermediate times. Not found when the result is not the rider's in this session or not a Multi result.
+    /// </summary>
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ProblemHttpResult, ForbidHttpResult>> PartsOf(
+        Guid rider, FacilityScope scope, Guid id, Guid entryId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
+        if (!scope.Allows(facility)) return FacilityInactive.Problem();
+        var multi = await (
+                from entry in storage.Set<StatisticsEntry>().AsNoTracking()
+                where entry.Id == entryId && entry.SessionId == id && entry.StatsProfileUserId == rider
+                join config in storage.Set<MultiStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
+                select new { entry.Id })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (multi is null) return TypedResults.NotFound();
+        var parts = await (
+                from entry in storage.Set<StatisticsEntry>().AsNoTracking()
+                where entry.Id == entryId
+                join config in storage.Set<MultiStatisticsItemConfig>() on entry.StatisticsItemConfigKey equals config.Key
+                join parent in storage.Set<StatisticsEntry>() on config.ParentConfig.Key equals parent.StatisticsItemConfigKey
+                where parent.StatisticsItemKey == config.ParentConfig.StatisticsItem.Key
+                    && parent.TransponderId == entry.TransponderId
+                    && parent.FacilityKey == entry.FacilityKey
+                    && parent.TimeStart >= entry.TimeStart && parent.TimeEnd <= entry.TimeEnd
+                orderby parent.TimeEnd, parent.Id
+                select new { parent.Id, StatisticsItemId = parent.StatisticsItem.Id, parent.TimeStart, parent.TimeEnd, parent.Duration, parent.Speed,
+                    parent.DistanceMetres, parent.IsValid, parent.InvalidReason, parent.DernyPaced })
+            .Take(MaxParts)
+            .ToListAsync(cancellationToken);
+        var intermediates = await IntermediateTimes.ForEntriesAsync(storage, parts.Select(e => e.Id).ToArray(), cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(parts
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
                 e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced) { Intermediates = intermediates.GetValueOrDefault(e.Id, []) })
             .ToList());
     }
 
     private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ListSamples(
-        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
-        Rider(user) is { } rider ? await SamplesOf(rider, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken) : TypedResults.Forbid();
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
+        DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        Rider(user) is { } rider ? await SamplesOf(rider, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken, from, to) : TypedResults.Forbid();
 
+    private static async Task<Results<Ok<RiderSessionSetsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ListSets(
+        Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await SetsOf(rider, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken) : TypedResults.Forbid();
+
+    /// <summary>
+    /// The session's samples in time order; with <paramref name="from"/>/<paramref name="to"/> only those wholly inside that
+    /// range, so the session page can read one set when it is opened.
+    /// </summary>
     private static async Task<Results<Ok<RiderSessionSamplesDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> SamplesOf(
-        Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+        Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
+        if (from > to)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Use from at or before to.");
         http.Response.Headers.CacheControl = "no-store";
         if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
         if (!scope.Allows(facility)) return FacilityInactive.Problem();
-        var samples = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id)
+        var query = storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id);
+        if (from is { } start)
+        {
+            var utc = start.UtcDateTime;
+            query = query.Where(s => s.TimeStart >= utc);
+        }
+        if (to is { } end)
+        {
+            var utc = end.UtcDateTime;
+            query = query.Where(s => s.TimeEnd <= utc);
+        }
+        var samples = await query
             .OrderBy(s => s.TimeStart).ThenBy(s => s.Id).Take(MaxSamples + 1).ToListAsync(cancellationToken);
         var truncated = samples.Count > MaxSamples;
         if (truncated) samples.RemoveAt(MaxSamples);
         return TypedResults.Ok(new RiderSessionSamplesDTO(samples
             .Select(s => new RiderSessionSampleDTO(Utc(s.TimeStart), Utc(s.TimeEnd), s.Duration, s.Distance, s.Speed,
                 s.ClosedLoopDistanceMetres, s.CourseLayoutId, s.CoursePointStartId, s.CoursePointEndId)).ToList(), truncated));
+    }
+
+    /// <summary>
+    /// The session's sets, speed lines and flying efforts from all its samples (up to <see cref="RiderSessionSets.MaxSamples"/>)
+    /// and the validity of the rider's results in it, so invalid efforts stay out of top speeds and the speed line.
+    /// </summary>
+    private static async Task<Results<Ok<RiderSessionSetsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> SetsOf(
+        Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
+        if (!scope.Allows(facility)) return FacilityInactive.Problem();
+        var samples = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id)
+            .OrderBy(s => s.TimeStart).ThenBy(s => s.Id).Take(RiderSessionSets.MaxSamples + 1)
+            .Select(s => new RiderSessionSets.SampleRow(s.TimeStart, s.TimeEnd, s.Duration, s.Distance, s.Speed))
+            .ToListAsync(cancellationToken);
+        var truncated = samples.Count > RiderSessionSets.MaxSamples;
+        if (truncated) samples.RemoveAt(RiderSessionSets.MaxSamples);
+        var entries = await storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == id && e.StatsProfileUserId == rider)
+            .Select(e => new RiderSessionSets.EntryRow(e.TimeStart, e.TimeEnd, e.IsValid))
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(RiderSessionSets.Build(samples, entries, truncated));
     }
 
     private sealed record PreviousBest(Guid SessionId, DateTime TimeStart, TimeSpan Duration);
@@ -430,20 +589,22 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> Trend(
         Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
-        int limit = 30) =>
-        Rider(user) is { } rider ? await TrendOf(rider, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit) : TypedResults.Forbid();
+        int limit = 30, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        Rider(user) is { } rider
+            ? await TrendOf(rider, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit, from, to)
+            : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderItemTrendDTO>, ProblemHttpResult, ForbidHttpResult>> TrendOf(
         Guid rider, FacilityScope scope, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
-        int limit)
+        int limit, DateTimeOffset? from, DateTimeOffset? to)
     {
-        if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions)
+        if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions || from >= to)
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
-                detail: $"Use a nonempty statistics item ID and a limit of 1-{MaxTrendSessions}.");
+                detail: $"Use a nonempty statistics item ID, a limit of 1-{MaxTrendSessions} and from before to.");
         http.Response.Headers.CacheControl = "no-store";
         var points = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(e => e.StatsProfileUserId == rider && e.IsValid && e.StatisticsItem.Id == statisticsItemId)
-            .Join(Owned(storage, rider, scope), e => e.SessionId, s => s.Id, (e, s) => new { e.SessionId, s.TimeStart, e.Duration, e.Speed, e.TimeEnd, e.Id })
+            .Join(Owned(storage, rider, scope).Overlapping(from, to), e => e.SessionId, s => s.Id, (e, s) => new { e.SessionId, s.TimeStart, e.Duration, e.Speed, e.TimeEnd, e.Id })
             .GroupBy(e => new { e.SessionId, e.TimeStart })
             .Select(g => g.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id)
                 .Select(e => new { e.SessionId, e.TimeStart, e.Duration, e.Speed }).First())
@@ -451,6 +612,83 @@ internal static class RiderSessionEndpoints
         return TypedResults.Ok(new RiderItemTrendDTO(statisticsItemId, points
             .OrderByDescending(p => p.TimeStart).ThenByDescending(p => p.SessionId).Take(limit).Reverse()
             .Select(p => new RiderSessionBestPointDTO(p.SessionId, Utc(p.TimeStart), p.Duration, p.Speed)).ToList()));
+    }
+
+    private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrend(
+        Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
+        int limit = 30, double? maxSeconds = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        Rider(user) is { } rider
+            ? await DropOffTrendOf(rider, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit, maxSeconds, from, to)
+            : TypedResults.Forbid();
+
+    /// <summary>
+    /// Drop-off per session (docs/sprint-breakdown-plan.md): the latest <paramref name="limit"/> sessions with valid results
+    /// of the item from configurations with the sprint breakdown on. Each session gets an equal share of
+    /// <see cref="SprintBreakdown.MaxEntries"/>: its fastest valid results, each broken down at read time, so older sessions
+    /// keep their points however many results the newest ones have, and easy laps (warm-up, cool-down) stay out of the median. With <paramref name="maxSeconds"/>,
+    /// only results of at most that many seconds count as sprint efforts (rolling laps drop out); sessions without one are left out.
+    /// </summary>
+    private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrendOf(
+        Guid rider, FacilityScope scope, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
+        int limit, double? maxSeconds, DateTimeOffset? from, DateTimeOffset? to)
+    {
+        if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions || from >= to)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                detail: $"Use a nonempty statistics item ID, a limit of 1-{MaxTrendSessions} and from before to.");
+        if (maxSeconds is { } seconds && (!double.IsFinite(seconds) || seconds <= 0 || seconds > MaxEffortSeconds))
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: $"Use a maxSeconds above 0 and at most {MaxEffortSeconds}.");
+        http.Response.Headers.CacheControl = "no-store";
+        var entries = storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(entry => entry.StatsProfileUserId == rider && entry.IsValid && entry.StatisticsItem.Id == statisticsItemId);
+        if (maxSeconds is { } threshold)
+        {
+            var maxDuration = TimeSpan.FromSeconds(threshold);
+            entries = entries.Where(entry => entry.Duration <= maxDuration);
+        }
+        var efforts =
+            from entry in entries
+            join config in storage.Set<SimpleStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
+            where config.SprintBreakdown
+            join session in Owned(storage, rider, scope).Overlapping(@from, to) on entry.SessionId equals session.Id
+            select new { entry.Id, entry.SessionId, SessionStart = session.TimeStart, entry.Duration, entry.TimeEnd };
+        var sessions = await efforts.Select(e => new { e.SessionId, e.SessionStart }).Distinct()
+            .OrderByDescending(e => e.SessionStart).ThenByDescending(e => e.SessionId).Take(limit)
+            .ToListAsync(cancellationToken);
+        if (sessions.Count == 0) return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, []));
+        var sessionIds = sessions.Select(e => e.SessionId).ToArray();
+        // Ids and times only; the breakdowns below read samples for the chosen few per session.
+        var bySession = (await efforts.Where(e => sessionIds.Contains(e.SessionId))
+                .Select(e => new { e.Id, e.SessionId, e.Duration, e.TimeEnd })
+                .ToListAsync(cancellationToken))
+            .ToLookup(e => e.SessionId);
+        var perSession = Math.Max(1, SprintBreakdown.MaxEntries / sessions.Count);
+        var chosen = sessions.ToDictionary(session => session.SessionId, session => bySession[session.SessionId]
+            .OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).Take(perSession).ToList());
+        var breakdowns = await SprintBreakdown.ForEntriesAsync(storage,
+            chosen.Values.SelectMany(efforts => efforts.Select(e => e.Id)).ToArray(), cancellationToken,
+            leadIn: false); // The trend shows drop-off and entry speed only.
+        var points = sessions.OrderBy(e => e.SessionStart).ThenBy(e => e.SessionId).Select(session =>
+        {
+            var efforts = chosen[session.SessionId];
+            var fastest = efforts[0];
+            var withDropOff = efforts.Where(e => breakdowns.GetValueOrDefault(e.Id)?.DropOff is not null).ToList();
+            return new RiderSessionDropOffPointDTO(session.SessionId, Utc(session.SessionStart), withDropOff.Count,
+                Median(withDropOff.Select(e => breakdowns[e.Id].DropOff!.Value)),
+                breakdowns.GetValueOrDefault(fastest.Id)?.DropOff, fastest.Duration,
+                Median(efforts.Select(e => breakdowns.GetValueOrDefault(e.Id)?.Entry?.Speed).OfType<double>()));
+        }).ToList();
+        return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, points));
+    }
+
+    /// <summary>The longest effort time a drop-off trend accepts as its sprint threshold.</summary>
+    internal const double MaxEffortSeconds = 3600;
+
+    private static double? Median(IEnumerable<double> values)
+    {
+        var sorted = values.Order().ToArray();
+        if (sorted.Length == 0) return null;
+        var middle = sorted.Length / 2;
+        return sorted.Length % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
     }
 
     /// <summary>The facility of one of the rider's sessions, or null when the rider has no such session.</summary>
@@ -483,6 +721,14 @@ internal static class RiderSessionEndpoints
         s.Id, s.FacilityId, Utc(s.TimeStart), Utc(s.TimeEnd), s.TimeEnd - s.TimeStart, s.MovingTime, s.DistanceMetres,
         s.MovingTime > TimeSpan.Zero ? s.DistanceMetres / s.MovingTime.TotalSeconds : null,
         s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items, s.SportType.ToString(), Utc(s.TimeEnd + s.SessionGap));
+
+    /// <summary>Sessions that overlap [<paramref name="from"/>, <paramref name="to"/>); an open end does not limit.</summary>
+    private static IQueryable<RidingSession> Overlapping(this IQueryable<RidingSession> sessions, DateTimeOffset? from, DateTimeOffset? to)
+    {
+        if (from is { } start) { var utc = start.UtcDateTime; sessions = sessions.Where(s => s.TimeEnd >= utc); }
+        if (to is { } end) { var utc = end.UtcDateTime; sessions = sessions.Where(s => s.TimeStart < utc); }
+        return sessions;
+    }
 
     internal static Guid? Rider(ClaimsPrincipal user) => AdministrationAuthorization.UserId(user);
 

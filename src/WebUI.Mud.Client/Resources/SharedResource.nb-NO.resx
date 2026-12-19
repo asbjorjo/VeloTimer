@@ -1034,6 +1034,11 @@
   <data name="MySessionsDescription" xml:space="preserve"><value>Øktene dine, nyeste først. Økter uten gyldige resultater, som oppvarming, vises ikke.</value></data>
   <data name="MySessionsEmpty" xml:space="preserve"><value>Ingen økter ennå. Sykle med transponderen din, så dukker øktene opp her.</value></data>
   <data name="MySessionsLoadFailed" xml:space="preserve"><value>Kunne ikke laste øktene dine.</value></data>
+  <data name="SessionsDates" xml:space="preserve"><value>Datoer</value></data>
+  <data name="SessionsDateTo" xml:space="preserve"><value>Til</value></data>
+  <data name="SessionsFromDate" xml:space="preserve"><value>Fra {0}</value></data>
+  <data name="SessionsUntilDate" xml:space="preserve"><value>Til og med {0}</value></data>
+  <data name="SessionsFilteredEmpty" xml:space="preserve"><value>Ingen økter passer med filtrene.</value></data>
   <data name="SessionsLoadMore" xml:space="preserve"><value>Last flere økter</value></data>
   <data name="SessionStart" xml:space="preserve"><value>Start</value></data>
   <data name="SessionTimeOnTrack" xml:space="preserve"><value>Tid på banen</value></data>
@@ -1062,7 +1067,7 @@
   <data name="SessionSpeedChartNote" xml:space="preserve"><value>Fart mellom påfølgende tidspunkter, i {0}. Pauser på 2 minutter eller mer og ugyldige resultater er utelatt.</value></data>
   <data name="SessionSpeed" xml:space="preserve"><value>Fart</value></data>
   <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>Fartsdataene kunne ikke lastes.</value></data>
-  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Bare de første 5 000 målingene i økten vises.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Bare de første 50 000 målingene i økten vises.</value></data>
   <data name="SessionChartEmpty" xml:space="preserve"><value>Ingenting å vise i diagram for denne økten.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
@@ -1082,6 +1087,7 @@
   <data name="SessionGapSame" xml:space="preserve"><value>Likt</value></data>
   <data name="SessionTrend" xml:space="preserve"><value>Utvikling over økter</value></data>
   <data name="SessionTrendNote" xml:space="preserve"><value>Din beste tid per økt for valgt element, siste {0} økter.</value></data>
+  <data name="SessionTrendNoteDates" xml:space="preserve"><value>Din beste tid per økt for valgt element, siste {0} økter i de valgte datoene.</value></data>
   <data name="SessionTrendLoadFailed" xml:space="preserve"><value>Utviklingen kunne ikke lastes.</value></data>
   <data name="SessionTrendTooFew" xml:space="preserve"><value>Kjør dette elementet i minst to økter for å se utviklingen.</value></data>
   <data name="SessionSets" xml:space="preserve"><value>Drag</value></data>
@@ -2220,6 +2226,40 @@
   <data name="IntermediateTimes" xml:space="preserve"><value>Mellomtider</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Vis tiden fra start ved disse punktene i hvert resultat, for eksempel 100 m-streken på en 200 m. Gjelder bare visning: endringer gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Mellomtider: {0}</value></data>
+  <data name="SprintBreakdown" xml:space="preserve"><value>Vis sprintanalyse</value></data>
+  <data name="SprintBreakdownHelp" xml:space="preserve"><value>Vis innkjøringsrunden, innkjøringen, hver etappe og fallet fra første til siste del ved hvert resultat. Fallet deles ved siste mellomtidspunkt (100m på en 200 m). Gjelder bare visning: gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
+  <data name="SprintBreakdownSummary" xml:space="preserve"><value>Sprintanalyse</value></data>
+  <data name="SprintLeadIn" xml:space="preserve"><value>Innkjøringsrunde</value></data>
+  <data name="SprintEntry" xml:space="preserve"><value>Innkjøring</value></data>
+  <data name="SprintFirstPart" xml:space="preserve"><value>Første del</value></data>
+  <data name="SprintFinalPart" xml:space="preserve"><value>Siste del</value></data>
+  <data name="SprintDropOff" xml:space="preserve"><value>Fall</value></data>
+  <data name="SprintSegments" xml:space="preserve"><value>Etapper</value></data>
+  <data name="SprintSegmentFaster" xml:space="preserve"><value>Raskere enn snittet for draget</value></data>
+  <data name="SprintSegmentSlower" xml:space="preserve"><value>Saktere enn snittet for draget</value></data>
+  <data name="SprintSegmentsNote" xml:space="preserve"><value>Hver etappe er like bred som distansen sin. Blå etapper er raskere enn snittfarten for draget, brune saktere.</value></data>
+  <data name="SessionPartsShow" xml:space="preserve"><value>Vis deler</value></data>
+  <data name="SessionPartsHide" xml:space="preserve"><value>Skjul deler</value></data>
+  <data name="SessionPartsLoadFailed" xml:space="preserve"><value>Kunne ikke laste delene.</value></data>
+  <data name="SessionPartsNone" xml:space="preserve"><value>Fant ingen deler inne i dette resultatet.</value></data>
+  <data name="SessionPassings" xml:space="preserve"><value>Passeringer</value></data>
+  <data name="SessionPassingsShow" xml:space="preserve"><value>Vis passeringer</value></data>
+  <data name="SessionPassingsHide" xml:space="preserve"><value>Skjul passeringer</value></data>
+  <data name="SessionPassingsLoadFailed" xml:space="preserve"><value>Kunne ikke laste passeringene.</value></data>
+  <data name="SessionPassingsNone" xml:space="preserve"><value>Ingen passeringer er registrert inne i dette resultatet.</value></data>
+  <data name="SessionPassingsSegment" xml:space="preserve"><value>Fra → til</value></data>
+  <data name="SessionPassingsAt" xml:space="preserve"><value>Klokka</value></data>
+  <data name="SessionPassingsElapsed" xml:space="preserve"><value>Medgått</value></data>
+  <data name="SprintBreakdownShow" xml:space="preserve"><value>Vis sprintanalyse</value></data>
+  <data name="SprintBreakdownHide" xml:space="preserve"><value>Skjul sprintanalyse</value></data>
+  <data name="SprintDropOffTrend" xml:space="preserve"><value>Utvikling i fall</value></data>
+  <data name="SprintDropOffTrendNote" xml:space="preserve"><value>Fart tapt i siste del mot første del, i prosent per økt. Høyere betyr større fall.</value></data>
+  <data name="SprintDropOffMedian" xml:space="preserve"><value>Median av dragene</value></data>
+  <data name="SprintDropOffFastest" xml:space="preserve"><value>Raskeste drag</value></data>
+  <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>Utviklingen i fall kunne ikke lastes.</value></data>
+  <data name="SprintEffortMax" xml:space="preserve"><value>Sprintdrag opptil (s)</value></data>
+  <data name="SprintEffortMaxHelp" xml:space="preserve"><value>Bare drag som er så raske teller i utviklingen i fall, så rulleruner holdes utenfor. La feltet stå tomt for å telle alle resultater. Lagres på denne enheten.</value></data>
+  <data name="SprintDropOffNone" xml:space="preserve"><value>Ingen drag innenfor denne tiden i de siste øktene.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Konfigurasjon</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>Agenten har ikke rapportert innstillingene sine ennå. Start den én gang, innrullert, for å hente dem.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>innstillinger rapportert {0}</value></data>

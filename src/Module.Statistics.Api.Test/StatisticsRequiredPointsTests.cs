@@ -300,6 +300,34 @@ public sealed class StatisticsRequiredPointsTests : IAsyncLifetime
             { IntermediateCoursePointIds = [mid] })).StatusCode);
     }
 
+    [Fact]
+    public async Task SprintBreakdown_RoundTripsIsPreservedAndNeverVersioned()
+    {
+        SaveStatisticsConfigurationRequest Plain() => Request() with { RequiredCoursePoints = null };
+        var mid = Guid.NewGuid();
+        // The drop-off splits at the last intermediate point, so the switch needs one.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root, Plain() with { SprintBreakdown = true })).StatusCode);
+        var config = await Create(Plain() with { SprintBreakdown = true, IntermediateCoursePointIds = [mid] });
+        Assert.True(config.SprintBreakdown);
+        Assert.True(Assert.Single((await client.GetFromJsonAsync<List<StatisticsConfigurationDTO>>(Root))!).SprintBreakdown);
+        var versionsBefore = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+
+        // Omitted preserves; false switches it off without a new version (display only).
+        var preserved = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain());
+        Assert.True((await preserved.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SprintBreakdown);
+        var off = await client.PutAsJsonAsync($"{Root}/{config.Id}", Plain() with { SprintBreakdown = false });
+        Assert.False((await off.Content.ReadFromJsonAsync<StatisticsConfigurationDTO>())!.SprintBreakdown);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"{Root}/{config.Id}",
+            Plain() with { SprintBreakdown = true, IntermediateCoursePointIds = [] })).StatusCode);
+        var versionsAfter = (await client.GetFromJsonAsync<List<StatisticsConfigurationVersionDTO>>($"{Root}/{config.Id}/versions"))!;
+        Assert.Equal(versionsBefore.Select(version => version.Id), versionsAfter.Select(version => version.Id));
+
+        // Multi configurations have none.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Root,
+            new SaveStatisticsConfigurationRequest(itemId, StatisticsConfigurationType.Multi, null, null, config.Id, 2)
+            { SprintBreakdown = true })).StatusCode);
+    }
+
     private sealed class LayoutReferences : ICourseLayoutReferences
     {
         public Guid Id { get; set; } = Guid.NewGuid();

@@ -2,6 +2,45 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-19",
+      "title": {
+        "en": "Sprint breakdown for 200 m training",
+        "nb": "Sprintanalyse for 200 m-trening"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Longer results made of laps, such as a 4000 m, open first to their laps with each lap's time and intermediate times, and each lap opens to its passings.",
+          "nb": "Lengre resultater som består av runder, for eksempel 4000 m, åpnes først til rundene med rundetid og mellomtider, og hver runde åpnes til passeringene sine."
+        },
+        {
+          "audience": "riders",
+          "en": "Every result on a session now opens to its passings (click the row): each timing point it passed, when, the time since the start of the result, and each stretch's time, distance and speed. Session pages also open faster, because the passings of a set are read only when you open it. Coaches see the same.",
+          "nb": "Hvert resultat på en økt kan nå åpnes til passeringene sine (klikk på raden): hvert tidtakingspunkt det passerte, når, tiden siden resultatet startet, og tid, distanse og fart for hver strekning. Øktsidene åpner også raskere, fordi passeringene i et sett lastes først når du åpner det. Trenerne dine ser det samme."
+        },
+        {
+          "audience": "riders",
+          "en": "On a session, open a 200 m result to see the lap leading into it, your entry speed from the finish line to the 200 m mark, every segment of the effort, and how much speed you lost in the final 100 m compared with the first. Your coaches see the same.",
+          "nb": "Åpne et 200 m-resultat på en økt for å se runden inn mot draget, innkjøringsfarten fra mållinjen til 200 m-merket, hver etappe av draget og hvor mye fart du mistet på de siste 100 m sammenlignet med de første. Trenerne dine ser det samme."
+        },
+        {
+          "audience": "riders",
+          "en": "My sessions shows a drop-off trend under the trend across sessions for 200 m items: the median drop-off of each session's efforts and the drop-off of its fastest effort. Set the slowest time that counts as a sprint effort, so rolling laps stay out; it is saved on your device.",
+          "nb": "Mine økter viser utviklingen i fall under trenden for 200 m-øvelser: medianfallet for dragene i hver økt og fallet på det raskeste draget. Velg den lengste tiden som teller som et sprintdrag, så rulleruner holdes utenfor; den lagres på enheten din."
+        },
+        {
+          "audience": "admins",
+          "en": "Statistics configurations have a Show sprint breakdown switch. The drop-off splits the result at its last intermediate point, such as the 100 m line.",
+          "nb": "Statistikkonfigurasjoner har en bryter for Vis sprintanalyse. Fallet deler resultatet ved siste mellomtidspunkt, for eksempel 100 m-streken."
+        },
+        {
+          "audience": "riders",
+          "en": "My sessions has a Dates filter next to the facility: pick a first and last day, or only one of them, to list just the sessions you rode then; the trend and drop-off charts follow the same dates. The dates stay when you open a session and come back. Coaches have the same filter on a rider's sessions.",
+          "nb": "Mine økter har et datofilter ved siden av anlegget: velg første og siste dag, eller bare én av dem, for å se bare øktene du syklet da; utviklings- og fallgrafene følger de samme datoene. Datoene blir stående når du åpner en økt og går tilbake. Trenere har samme filter på en rytters økter."
+        }
+      ]
+    },
+    {
       "date": "2026-12-16",
       "title": {
         "en": "Ready-made agent deployment",

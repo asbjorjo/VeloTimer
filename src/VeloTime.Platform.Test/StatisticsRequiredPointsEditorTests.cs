@@ -196,7 +196,7 @@ public sealed class StatisticsRequiredPointsEditorTests
             test.Host.Refresh();
             Assert.Contains("There are no intermediate points", test.Html);
             Assert.Contains("no longer match", test.Html);
-            Assert.DoesNotContain("mud-checkbox", test.Html);
+            Assert.Equal(0, PointCheckboxes(test.Html));
             test.Set("_startId", Id(3));
             test.Host.Refresh();
             Assert.Contains("one continuous, unambiguous forward course", test.Html);
@@ -249,12 +249,17 @@ public sealed class StatisticsRequiredPointsEditorTests
                 test.Set("_referencesLoading", true);
                 test.Host.Refresh();
                 Assert.Contains(@"role=""status""", test.Html);
-                Assert.DoesNotContain(@"type=""checkbox""", test.Html);
+                Assert.Equal(0, PointCheckboxes(test.Html));
                 Assert.Contains("<li>Point 1</li>", test.Html);
             });
         }
         finally { CultureInfo.CurrentUICulture = previous; }
     }
+
+    /// <summary>Checkboxes on the page other than the configuration's "Show sprint breakdown" switch.</summary>
+    private static int PointCheckboxes(string html) =>
+        System.Text.RegularExpressions.Regex.Matches(html, @"type=""checkbox""").Count
+        - System.Text.RegularExpressions.Regex.Matches(html, @"data-testid=""statistics-sprint-breakdown"" type=""checkbox""").Count;
 
     private sealed class Harness : IAsyncDisposable
     {

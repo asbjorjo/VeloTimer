@@ -25,12 +25,28 @@ public sealed class RiderSessionHttpService(HttpClient httpClient) : IRiderSessi
             cancellationToken) ?? [];
 
     public async Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
-        await httpClient.GetFromJsonAsync<RiderSessionSamplesDTO>($"{RiderSessionRoutes.SessionsUrl(riderId)}/{id:D}/samples", cancellationToken)
+        await httpClient.GetFromJsonAsync<RiderSessionSamplesDTO>(RiderSessionRoutes.SamplesUrl(id, riderId), cancellationToken)
         ?? new RiderSessionSamplesDTO([], false);
 
-    public async Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
-        await httpClient.GetFromJsonAsync<RiderItemTrendDTO>(RiderSessionRoutes.TrendUrl(statisticsItemId, limit, riderId), cancellationToken)
+    public async Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to,
+        CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderSessionSamplesDTO>(RiderSessionRoutes.SamplesUrl(id, riderId, from, to), cancellationToken)
+        ?? new RiderSessionSamplesDTO([], false);
+
+    public async Task<IReadOnlyList<RiderSessionEntryDTO>> GetPartsAsync(Guid? riderId, Guid id, Guid entryId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<List<RiderSessionEntryDTO>>(RiderSessionRoutes.PartsUrl(id, entryId, riderId), cancellationToken) ?? [];
+
+    public async Task<RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderSessionSetsDTO>(RiderSessionRoutes.SetsUrl(id, riderId), cancellationToken)
+        ?? new RiderSessionSetsDTO([], [], false);
+
+    public async Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderItemTrendDTO>(RiderSessionRoutes.TrendUrl(statisticsItemId, limit, riderId, from, to), cancellationToken)
         ?? new RiderItemTrendDTO(statisticsItemId, []);
+
+    public async Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderDropOffTrendDTO>(RiderSessionRoutes.DropOffUrl(statisticsItemId, limit, riderId, maxSeconds, from, to), cancellationToken)
+        ?? new RiderDropOffTrendDTO(statisticsItemId, []);
 
     public async Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
         (await httpClient.GetFromJsonAsync<RiderSessionItemsDTO>(RiderSessionRoutes.SelectedItemsUrl(riderId), cancellationToken))?.StatisticsItemIds ?? [];

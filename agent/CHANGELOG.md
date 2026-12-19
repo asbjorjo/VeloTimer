@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.10.0-alpha.1"></a>
+## [2.10.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.1) (2026-12-16)
+
+### Features
+
+* **webui:** download the agent's compose files with a filled-in .env ([#465](https://www.github.com/asbjorjo/VeloTimer/issues/465)) ([91cda7e](https://www.github.com/asbjorjo/VeloTimer/commit/91cda7e6949477c9b99e22a00a6fecf0fbf0cf82))
+
+### Bug Fixes
+
+* **webui:** download the agent's compose files with a filled-in .env ([fc91f60](https://www.github.com/asbjorjo/VeloTimer/commit/fc91f60ab3e630a1cd9bb5b52bcbc660f1f5d98f))
+
 <a name="2.10.0-alpha.0"></a>
 ## [2.10.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.0) (2026-12-13)
 

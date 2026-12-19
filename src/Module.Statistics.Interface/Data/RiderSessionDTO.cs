@@ -90,10 +90,41 @@ public sealed record RiderSessionEntryDTO(
     /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
     /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
     public IReadOnlyList<StatisticsIntermediateTimeDTO> Intermediates { get; init; } = [];
+
+    /// <summary>Sprint breakdown of the result (see <see cref="StatisticsSprintBreakdownDTO"/>); null unless its
+    /// configuration has the sprint breakdown switched on.</summary>
+    public StatisticsSprintBreakdownDTO? Breakdown { get; init; }
+
+    /// <summary>For a result of a Multi configuration (laps of a parent item, such as a 4000 m of 16 laps), the number of
+    /// parts it is made of; its parts come from <c>entries/{id}/parts</c>. Null for other results.</summary>
+    public int? PartCount { get; init; }
 }
 
 /// <summary>The session's samples in time order; Truncated means the session had more than the limit.</summary>
 public sealed record RiderSessionSamplesDTO(IReadOnlyList<RiderSessionSampleDTO> Samples, bool Truncated);
+
+/// <summary>
+/// A session's sets and flying efforts, worked out from all its samples so the session page does not need them up front
+/// (docs/rider-sessions-plan.md, phase 5). Truncated means the session had more samples than the server reads.
+/// </summary>
+public sealed record RiderSessionSetsDTO(IReadOnlyList<RiderSessionSetDTO> Sets, IReadOnlyList<RiderFlyingEffortDTO> Flying, bool Truncated);
+
+/// <summary>
+/// One stretch of riding between track exits (no passing for 2 minutes or more). Distance is metres; speeds are metres
+/// per second. MaxSpeed and Speed leave out samples of invalid efforts, so a double read does not show as a top speed.
+/// </summary>
+/// <param name="BreakBefore">Time off the track before the set; null for the first set.</param>
+/// <param name="SampleCount">Samples in the set, for the set's sample read (samples?from=Start&amp;to=End).</param>
+/// <param name="Speed">The set's speed line: one point per moving sample, or, in long sessions, the average speed of
+/// consecutive samples so the whole session stays within a few hundred points.</param>
+public sealed record RiderSessionSetDTO(int Number, DateTimeOffset Start, DateTimeOffset End, double DistanceMetres, double? MaxSpeed,
+    TimeSpan? BreakBefore, int SampleCount, IReadOnlyList<RiderSessionSpeedPointDTO> Speed);
+
+/// <summary>Speed in metres per second at a time.</summary>
+public sealed record RiderSessionSpeedPointDTO(DateTimeOffset Time, double Speed);
+
+/// <summary>The fastest stretch of at least <paramref name="TargetMetres"/> without a pause, as an estimate over exactly that distance.</summary>
+public sealed record RiderFlyingEffortDTO(double TargetMetres, TimeSpan Time, double SpeedMetresPerSecond);
 
 /// <summary>Two consecutive passings. Distance is metres; speed is metres per second.</summary>
 /// <param name="ClosedLoopDistanceMetres">The full lap length of the track layout ridden, when Facilities knows it
@@ -118,6 +149,22 @@ public sealed record RiderSessionItemsDTO(IReadOnlyList<Guid> StatisticsItemIds)
 
 /// <summary>The rider's best valid result for one statistics item in each of their latest sessions, oldest first.</summary>
 public sealed record RiderItemTrendDTO(Guid StatisticsItemId, IReadOnlyList<RiderSessionBestPointDTO> Sessions);
+
+/// <summary>Sprint drop-off per session for an item, oldest session first (docs/sprint-breakdown-plan.md).</summary>
+public sealed record RiderDropOffTrendDTO(Guid StatisticsItemId, IReadOnlyList<RiderSessionDropOffPointDTO> Sessions);
+
+/// <summary>
+/// One session's sprint drop-off for an item. Drop-offs are fractions (positive is slower at the end); speeds are metres
+/// per second.
+/// </summary>
+/// <param name="Efforts">Of the session's fastest valid efforts that were broken down (each session gets an equal share of
+/// 500), those with a drop-off.</param>
+/// <param name="MedianDropOff">Median drop-off of those efforts; null when none has one.</param>
+/// <param name="FastestDropOff">Drop-off of the session's fastest valid effort; null when it has none.</param>
+/// <param name="FastestDuration">Time of the session's fastest valid effort.</param>
+/// <param name="MedianEntrySpeed">Median entry speed (the passing pair ending at the start) of the fastest efforts broken down.</param>
+public sealed record RiderSessionDropOffPointDTO(Guid SessionId, DateTimeOffset TimeStart, int Efforts, double? MedianDropOff,
+    double? FastestDropOff, TimeSpan? FastestDuration, double? MedianEntrySpeed);
 
 /// <summary>One session's best result for an item. Speed is metres per second.</summary>
 public sealed record RiderSessionBestPointDTO(Guid SessionId, DateTimeOffset TimeStart, TimeSpan BestDuration, double BestSpeed);

@@ -35,6 +35,11 @@ public class SimpleStatisticsItemConfig : StatisticsItemConfig
     /// in display order. Display only: not versioned and never part of derivation, so a change needs no recompute and
     /// applies to every result, past ones included.</summary>
     public Guid[] IntermediateCoursePointIds { get; set; } = [];
+
+    /// <summary>Show a sprint breakdown with each result (lead-in lap, entry segment, segments, first and final part and
+    /// the drop-off between them; docs/sprint-breakdown-plan.md). Display only like
+    /// <see cref="IntermediateCoursePointIds"/>: not versioned and never part of derivation.</summary>
+    public bool SprintBreakdown { get; set; }
 }
 
 public class  MultiStatisticsItemConfig : StatisticsItemConfig

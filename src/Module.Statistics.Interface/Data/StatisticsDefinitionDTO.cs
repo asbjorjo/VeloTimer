@@ -109,6 +109,12 @@ public sealed record StatisticsConfigurationDTO(
     /// the 100 m line of a 200 m. Empty when none are configured. Display only: never versioned or recomputed.
     /// </summary>
     public IReadOnlyList<Guid>? IntermediateCoursePointIds { get; init; }
+
+    /// <summary>
+    /// Simple only (null for Multi): true returns a sprint breakdown (lead-in lap, entry segment, segments, drop-off)
+    /// with each result on the rider and coach session routes. Display only: never versioned or recomputed.
+    /// </summary>
+    public bool? SprintBreakdown { get; init; }
 }
 
 
@@ -146,6 +152,13 @@ public sealed record SaveStatisticsConfigurationRequest(
     /// requests must omit it or set it to null.
     /// </summary>
     public IReadOnlyList<Guid>? IntermediateCoursePointIds { get; init; }
+
+    /// <summary>
+    /// Simple only: true shows a sprint breakdown with each result. On create, omitted or null means false; on update it
+    /// preserves the current value. Display only: applies to every result at once and recomputes nothing. Multi
+    /// requests must omit it or set it to null.
+    /// </summary>
+    public bool? SprintBreakdown { get; init; }
 
     /// <summary>POST only: UTC instant from which the new configuration counts results. Omitted means all recorded history.</summary>
     public DateTime? ValidFromUtc { get; init; }

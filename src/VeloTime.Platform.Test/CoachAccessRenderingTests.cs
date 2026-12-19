@@ -227,8 +227,20 @@ public sealed class CoachAccessRenderingTests
         public Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
             Read(nameof(GetSamplesAsync), riderId, new RiderSessionSamplesDTO([], false));
 
-        public Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+        public Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetSamplesAsync), riderId, new RiderSessionSamplesDTO([], false));
+
+        public Task<IReadOnlyList<RiderSessionEntryDTO>> GetPartsAsync(Guid? riderId, Guid id, Guid entryId, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetPartsAsync), riderId, (IReadOnlyList<RiderSessionEntryDTO>)[]);
+
+        public Task<RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetSetsAsync), riderId, new RiderSessionSetsDTO([], [], false));
+
+        public Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default) =>
             Read(nameof(GetTrendAsync), riderId, new RiderItemTrendDTO(statisticsItemId, []));
+
+        public Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetDropOffTrendAsync), riderId, new RiderDropOffTrendDTO(statisticsItemId, []));
 
         public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
             Read<IReadOnlyList<Guid>>(nameof(GetSelectedItemsAsync), riderId, []);

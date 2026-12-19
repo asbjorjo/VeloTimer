@@ -21,6 +21,121 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.0-alpha.13"></a>
+## [2.11.0-alpha.13](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.13) (2026-12-19)
+
+### Bug Fixes
+
+* **webui:** keep session results from widening the page on phones ([#490](https://www.github.com/asbjorjo/VeloTimer/issues/490)) ([8f36f31](https://www.github.com/asbjorjo/VeloTimer/commit/8f36f31cfcbe3f95253dc4e2b834874e753c6c2e))
+
+<a name="2.11.0-alpha.12"></a>
+## [2.11.0-alpha.12](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.12) (2026-12-19)
+
+### Features
+
+* **webui:** open a result's drill-down by clicking its row ([#489](https://www.github.com/asbjorjo/VeloTimer/issues/489)) ([052d868](https://www.github.com/asbjorjo/VeloTimer/commit/052d8684479218e82b21a693c8b46c3063b93ff9))
+
+<a name="2.11.0-alpha.11"></a>
+## [2.11.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.11) (2026-12-19)
+
+### Features
+
+* **webui:** open multi results to their parts before passings ([#487](https://www.github.com/asbjorjo/VeloTimer/issues/487)) ([2dc2023](https://www.github.com/asbjorjo/VeloTimer/commit/2dc2023c946105bfb362c30724e472d380717397))
+
+<a name="2.11.0-alpha.10"></a>
+## [2.11.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.10) (2026-12-19)
+
+### Features
+
+* **webui:** drill down from session results to passings, samples per set ([#486](https://www.github.com/asbjorjo/VeloTimer/issues/486)) ([7234ccc](https://www.github.com/asbjorjo/VeloTimer/commit/7234ccc9ebbf48aee1d95da3179036e8f124f87f))
+
+<a name="2.11.0-alpha.9"></a>
+## [2.11.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.9) (2026-12-19)
+
+### Bug Fixes
+
+* **webui:** session page fails on a faster final 100 m ([#485](https://www.github.com/asbjorjo/VeloTimer/issues/485)) ([12baca8](https://www.github.com/asbjorjo/VeloTimer/commit/12baca8b775dfa695cac4dfd3e0a16026e2a7a40))
+
+<a name="2.11.0-alpha.8"></a>
+## [2.11.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.8) (2026-12-19)
+
+### Features
+
+* **webui:** filter My sessions by date range ([#483](https://www.github.com/asbjorjo/VeloTimer/issues/483)) ([80ef463](https://www.github.com/asbjorjo/VeloTimer/commit/80ef463dcf725615c39beb0ff011abc4c8b7c763))
+
+### Bug Fixes
+
+* **statistics:** sprint breakdown missing in long sessions ([#484](https://www.github.com/asbjorjo/VeloTimer/issues/484)) ([e6d096e](https://www.github.com/asbjorjo/VeloTimer/commit/e6d096e1c844c463b5cacff4bd437e49bccbf059))
+
+<a name="2.11.0-alpha.7"></a>
+## [2.11.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.7) (2026-12-19)
+
+### Features
+
+* **statistics:** sprint breakdown for 200 m training ([#482](https://www.github.com/asbjorjo/VeloTimer/issues/482)) ([753ccde](https://www.github.com/asbjorjo/VeloTimer/commit/753ccdeab91ad6b3d369ad805979c11984b4582e))
+
+<a name="2.11.0-alpha.6"></a>
+## [2.11.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.6) (2026-12-17)
+
+### Bug Fixes
+
+* **webui:** keep Results working when a facility has no statistics ([#481](https://www.github.com/asbjorjo/VeloTimer/issues/481)) ([3360d6c](https://www.github.com/asbjorjo/VeloTimer/commit/3360d6c2f1ea329c667b4b0f5c13041b75738ec5))
+
+<a name="2.11.0-alpha.5"></a>
+## [2.11.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.5) (2026-12-17)
+
+### Features
+
+* **webui:** output cache busy public pages in Valkey ([#480](https://www.github.com/asbjorjo/VeloTimer/issues/480)) ([1c885b8](https://www.github.com/asbjorjo/VeloTimer/commit/1c885b84fe9beff4dc13e6b6fa9d4c8b0011b164))
+
+<a name="2.11.0-alpha.4"></a>
+## [2.11.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.4) (2026-12-16)
+
+### Bug Fixes
+
+* **deps:** pinned Microsoft.Bcl.Cryptography at 10.0.16 ([#477](https://www.github.com/asbjorjo/VeloTimer/issues/477)) ([f6a3416](https://www.github.com/asbjorjo/VeloTimer/commit/f6a3416bb11d6ae9052f895108945d45837d788c))
+
+<a name="2.11.0-alpha.3"></a>
+## [2.11.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.3) (2026-12-16)
+
+### Bug Fixes
+
+* **timing:** require 5% low strength passings in the week for the low signal flag ([6bd15bf](https://www.github.com/asbjorjo/VeloTimer/commit/6bd15bf7d486be1ea9810caa68d61772be170049))
+* **timing:** require 5% low strength passings in the week for the low signal flag ([#471](https://www.github.com/asbjorjo/VeloTimer/issues/471)) ([669e694](https://www.github.com/asbjorjo/VeloTimer/commit/669e694143cb4643fc37afe154da9416e9eefa54))
+
+<a name="2.11.0-alpha.2"></a>
+## [2.11.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.2) (2026-12-16)
+
+### Bug Fixes
+
+* **timing:** require 5% low strength passings in the week for the low signal flag ([#470](https://www.github.com/asbjorjo/VeloTimer/issues/470)) ([93c4a2c](https://www.github.com/asbjorjo/VeloTimer/commit/93c4a2c810ecf9f4e8d554e8c3b1e043c528e8c8))
+
+<a name="2.11.0-alpha.1"></a>
+## [2.11.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.1) (2026-12-16)
+
+### Features
+
+* **webui:** download the agent's compose files with a filled-in .env ([#465](https://www.github.com/asbjorjo/VeloTimer/issues/465)) ([91cda7e](https://www.github.com/asbjorjo/VeloTimer/commit/91cda7e6949477c9b99e22a00a6fecf0fbf0cf82))
+
+### Bug Fixes
+
+* **ci:** keep develop prerelease versions on hotfix back-merges ([#467](https://www.github.com/asbjorjo/VeloTimer/issues/467)) ([1e5ef44](https://www.github.com/asbjorjo/VeloTimer/commit/1e5ef44994c982914cf1a1801dcdd6e2ea178871))
+* **ci:** read develop's version from a platform project in the back-merge ([7d13dfc](https://www.github.com/asbjorjo/VeloTimer/commit/7d13dfc1b72bf29fe4b4931ee70d16d8b8cf7586))
+* **webui:** download a prefilled agent .env with the enrollment code ([681fe19](https://www.github.com/asbjorjo/VeloTimer/commit/681fe196402829d644757f6676a340c75ed833d5))
+* **webui:** download a prefilled agent .env with the enrollment code ([#464](https://www.github.com/asbjorjo/VeloTimer/issues/464)) ([72d80b1](https://www.github.com/asbjorjo/VeloTimer/commit/72d80b1a6314b7ad84cc100dec7dc3dbb7b014b3))
+* **webui:** download the agent's compose files with a filled-in .env ([fc91f60](https://www.github.com/asbjorjo/VeloTimer/commit/fc91f60ab3e630a1cd9bb5b52bcbc660f1f5d98f))
+* **webui:** download the agent's compose files with a filled-in .env ([#466](https://www.github.com/asbjorjo/VeloTimer/issues/466)) ([ea100e4](https://www.github.com/asbjorjo/VeloTimer/commit/ea100e4a34dc9f29975634b91d34273aad944964))
+* **webui:** render the agent download buttons without crashing ([63eb6d3](https://www.github.com/asbjorjo/VeloTimer/commit/63eb6d3af19387a6f07d83bb42f703424b0df6ea))
+* **webui:** render the agent download buttons without crashing ([#468](https://www.github.com/asbjorjo/VeloTimer/issues/468)) ([d08ca8d](https://www.github.com/asbjorjo/VeloTimer/commit/d08ca8dc6346d7e8d36a112bfa9cf3f712330b90))
+* **webui:** render the agent download buttons without crashing ([#469](https://www.github.com/asbjorjo/VeloTimer/issues/469)) ([3d40ed0](https://www.github.com/asbjorjo/VeloTimer/commit/3d40ed08b1d30eefae857486c1fad2fdb4bffa22))
+
+<a name="2.11.0-alpha.0"></a>
+## [2.11.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.0) (2026-12-16)
+
+### Features
+
+* **webui:** download a prefilled agent .env with the enrollment code ([#463](https://www.github.com/asbjorjo/VeloTimer/issues/463)) ([d035cf6](https://www.github.com/asbjorjo/VeloTimer/commit/d035cf690aff5f64ddd350b97e19c2b359a02bf1))
+
 <a name="2.10.5"></a>
 ## [2.10.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.10.5) (2026-12-16)
 
