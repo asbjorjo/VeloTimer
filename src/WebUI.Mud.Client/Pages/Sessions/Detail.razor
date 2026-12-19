@@ -260,7 +260,7 @@
         var label = entry.PartCount is null
             ? L[open ? "SessionPassingsHide" : "SessionPassingsShow"].Value
             : L[open ? "SessionPartsHide" : "SessionPartsShow"].Value;
-        return @<td class="vt-passings-cell">
+        return @<td class="vt-passings-cell" @onclick:stopPropagation="true">
             <MudIconButton Icon="@Icons.Material.Filled.FormatListNumbered" Size="Size.Small" Color="@(open ? Color.Primary : Color.Default)"
                            aria-expanded="@(open ? "true" : "false")" aria-controls="@($"passings-{key}-{entry.Id:N}")"
                            aria-label="@label" title="@label"
@@ -314,7 +314,7 @@
                     <tbody>
                         @foreach (var (part, index) in parts.Select((part, index) => (part, index)))
                         {
-                            <tr>
+                            <tr class="vt-clickable-row" @onclick="() => TogglePassings(part, set)" data-testid="part-row">
                                 <td class="numeric">@((index + 1).ToString(Display.NumberCulture))</td>
                                 <td class="numeric">@RiderSessionFormat.Result(part.TimeEnd - entry.TimeStart)</td>
                                 <td class="numeric primary">@RiderSessionFormat.Result(part.Duration)</td>
@@ -400,7 +400,9 @@
                         {
                             any = true;
                             var isBest = entry.Id == _bestOfEntriesItem;
-                            <tr class="result-row @(isBest ? "highlight" : null)">
+                            @* With a drill-down the whole row opens it; its buttons stay for the keyboard and screen readers. *@
+                            <tr class="result-row @(isBest ? "highlight" : null) @(drillDown ? "vt-clickable-row" : null)"
+                                @onclick="@(drillDown ? () => TogglePassings(entry, set) : null)" data-testid="result-row">
                                 <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
                                 <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")@if (entry.DernyPaced) { <DernyBadge /> }</td>
                                 @if (withIntermediates)
@@ -420,7 +422,7 @@
                                 <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
                                 @if (withBreakdown)
                                 {
-                                    <td class="numeric vt-sprint-cell">
+                                    <td class="numeric vt-sprint-cell" @onclick:stopPropagation="true">
                                         @if (entry.Breakdown is { } breakdown)
                                         {
                                             var open = _openBreakdowns.Contains(entry.Id);
