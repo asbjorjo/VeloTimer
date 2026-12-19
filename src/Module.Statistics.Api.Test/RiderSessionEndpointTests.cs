@@ -143,7 +143,11 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         Assert.Equal([21d, 20d], trend.Sessions.Select(p => p.BestDuration.TotalSeconds));
         Assert.Equal(today.Id, Assert.Single((await client.GetFromJsonAsync<RiderItemTrendDTO>($"{route}?limit=1"))!.Sessions).SessionId);
         Assert.Empty((await client.GetFromJsonAsync<RiderItemTrendDTO>($"/api/statistics/me/items/{Guid.NewGuid()}/session-bests"))!.Sessions);
-        foreach (var query in new[] { "limit=0", "limit=101" })
+        // from/to keep the sessions that overlap the range, either end open.
+        var dayAgo = Uri.EscapeDataString(Now.AddDays(-1).ToString("O"));
+        Assert.Equal(today.Id, Assert.Single((await client.GetFromJsonAsync<RiderItemTrendDTO>($"{route}?from={dayAgo}"))!.Sessions).SessionId);
+        Assert.Equal(lastWeek.Id, Assert.Single((await client.GetFromJsonAsync<RiderItemTrendDTO>($"{route}?to={dayAgo}"))!.Sessions).SessionId);
+        foreach (var query in new[] { "limit=0", "limit=101", $"from={dayAgo}&to={dayAgo}" })
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{route}?{query}")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/me/items/{Guid.Empty}/session-bests")).StatusCode);
     }

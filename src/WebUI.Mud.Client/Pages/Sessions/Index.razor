@@ -72,7 +72,7 @@
     {
         @if (_trendItems.Count > 0)
         {
-            <PageSection Title="@L["SessionTrend"]" Subtitle="@L["SessionTrendNote", RiderSessionRoutes.TrendSessions]" TestId="trend">
+            <PageSection Title="@L["SessionTrend"]" Subtitle="@L[_dates is null ? "SessionTrendNote" : "SessionTrendNoteDates", RiderSessionRoutes.TrendSessions]" TestId="trend">
                 <Actions>
                     <MudSelect T="Guid" Value="_trendItem" ValueChanged="TrendItemChanged" Label="@L["SessionItem"]" Variant="Variant.Outlined"
                                Dense="true" Class="vt-select-wide">
@@ -218,7 +218,10 @@
             ["from"] = SessionDateFilter.Format(_dates?.Start),
             ["to"] = SessionDateFilter.Format(_dates?.End)
         }), replace: true);
+        var item = _trendItem;
         await ReloadAsync();
+        // The list keeps the chosen item when it is still ridden in the range; its trends then need the new range too.
+        if (item != default && _trendItem == item && _trendItems.Any(i => i.StatisticsItemId == item)) await TrendItemChanged(item);
     }
 
     private async Task FacilityChanged(string value)
@@ -277,7 +280,8 @@
         _dropOff = null;
         _dropOffError = false;
         var dropOff = LoadDropOffAsync(item);
-        try { _trend = await Sessions.GetTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
+        var (from, to) = SessionDateFilter.Instants(_dates, Display);
+        try { _trend = await Sessions.GetTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, from, to, _lifetime.Token); }
         catch (HttpRequestException) { _trendError = true; }
         await dropOff;
     }
@@ -293,7 +297,8 @@
         _sprintMax = stored;
         try
         {
-            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, stored, _lifetime.Token);
+            var (from, to) = SessionDateFilter.Instants(_dates, Display);
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, stored, from, to, _lifetime.Token);
             if (_trendItem == item && _sprintMax == stored) _dropOff = trend;
         }
         catch (HttpRequestException) { if (_trendItem == item && _sprintMax == stored) _dropOffError = true; }
@@ -310,7 +315,8 @@
         bool Current() => _trendItem == item && _sprintMax == threshold;
         try
         {
-            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, threshold, _lifetime.Token);
+            var (from, to) = SessionDateFilter.Instants(_dates, Display);
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, threshold, from, to, _lifetime.Token);
             if (Current()) _dropOff = trend;
         }
         catch (HttpRequestException) { if (Current()) _dropOffError = true; }

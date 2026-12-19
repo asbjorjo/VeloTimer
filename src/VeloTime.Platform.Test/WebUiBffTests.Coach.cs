@@ -79,8 +79,8 @@ public sealed partial class WebUiBffTests
         Assert.NotNull(await sessions.GetAsync(CoachRider, CoachSession));
         Assert.Single(await sessions.GetEntriesAsync(CoachRider, CoachSession, null));
         Assert.False((await sessions.GetSamplesAsync(CoachRider, CoachSession)).Truncated);
-        Assert.Equal(item, (await sessions.GetTrendAsync(CoachRider, item, 30)).StatisticsItemId);
-        var dropOff = Assert.Single((await sessions.GetDropOffTrendAsync(CoachRider, item, 30, 13.5)).Sessions);
+        Assert.Equal(item, (await sessions.GetTrendAsync(CoachRider, item, 30, null, null)).StatisticsItemId);
+        var dropOff = Assert.Single((await sessions.GetDropOffTrendAsync(CoachRider, item, 30, 13.5, null, null)).Sessions);
         Assert.Equal((CoachSession, 2, 0.03, 0.02, TimeSpan.FromSeconds(11.5), 15d),
             (dropOff.SessionId, dropOff.Efforts, dropOff.MedianDropOff, dropOff.FastestDropOff, dropOff.FastestDuration, dropOff.MedianEntrySpeed));
         Assert.Equal([CoachSession], await sessions.GetSelectedItemsAsync(CoachRider));

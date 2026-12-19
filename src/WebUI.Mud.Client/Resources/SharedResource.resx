@@ -1087,6 +1087,7 @@
   <data name="SessionGapSame" xml:space="preserve"><value>Same</value></data>
   <data name="SessionTrend" xml:space="preserve"><value>Trend across sessions</value></data>
   <data name="SessionTrendNote" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions.</value></data>
+  <data name="SessionTrendNoteDates" xml:space="preserve"><value>Your best time per session for the chosen item, latest {0} sessions in the chosen dates.</value></data>
   <data name="SessionTrendLoadFailed" xml:space="preserve"><value>The trend could not be loaded.</value></data>
   <data name="SessionTrendTooFew" xml:space="preserve"><value>Ride this item in at least two sessions to see a trend.</value></data>
   <data name="SessionSets" xml:space="preserve"><value>Sets</value></data>
