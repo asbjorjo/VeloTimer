@@ -19,13 +19,15 @@ public interface IRiderSessionService
 
     Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>The rider's best per session for one item over their latest sessions, oldest first.</summary>
-    Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
+    /// <summary>The rider's best per session for one item over their latest sessions, oldest first; <paramref name="from"/> and
+    /// <paramref name="to"/> keep only sessions that overlap that range (either end open).</summary>
+    Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default);
 
     /// <summary>Sprint drop-off per session for one item over the rider's latest sessions, oldest first; empty when the
     /// item has no configuration with the sprint breakdown on (docs/sprint-breakdown-plan.md). <paramref name="maxSeconds"/>
-    /// keeps only efforts up to that time, the rider's threshold for a sprint effort; null counts every valid result.</summary>
-    Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, CancellationToken cancellationToken = default);
+    /// keeps only efforts up to that time, the rider's threshold for a sprint effort; null counts every valid result. <paramref name="from"/> and
+    /// <paramref name="to"/> keep only sessions that overlap that range.</summary>
+    Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default);
 
     /// <summary>The rider's selected statistics items in their order; empty means every item ridden.</summary>
     Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default);
@@ -70,12 +72,19 @@ public static class RiderSessionRoutes
 
     public static string ProfileUrl(Guid riderId) => $"{Root(riderId)}/profile";
 
-    public static string TrendUrl(Guid statisticsItemId, int limit, Guid? riderId = null) =>
-        $"{Root(riderId)}/items/{statisticsItemId:D}/session-bests?limit={limit}";
+    public static string TrendUrl(Guid statisticsItemId, int limit, Guid? riderId = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        $"{Root(riderId)}/items/{statisticsItemId:D}/session-bests?limit={limit}" + Range(from, to);
 
-    public static string DropOffUrl(Guid statisticsItemId, int limit, Guid? riderId = null, double? maxSeconds = null) =>
+    public static string DropOffUrl(Guid statisticsItemId, int limit, Guid? riderId = null, double? maxSeconds = null, DateTimeOffset? from = null,
+        DateTimeOffset? to = null) =>
         $"{Root(riderId)}/items/{statisticsItemId:D}/drop-off?limit={limit}"
-        + (maxSeconds is { } seconds ? $"&maxSeconds={seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "");
+        + (maxSeconds is { } seconds ? $"&maxSeconds={seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "")
+        + Range(from, to);
+
+    /// <summary>The <c>&amp;from=</c> and <c>&amp;to=</c> query parts as UTC round-trip instants, or empty.</summary>
+    private static string Range(DateTimeOffset? from, DateTimeOffset? to) =>
+        (from is { } start ? $"&from={Uri.EscapeDataString(start.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}" : "")
+        + (to is { } end ? $"&to={Uri.EscapeDataString(end.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}" : "");
 
     public static string PersonalBestsUrl(Guid? riderId) => $"{Root(riderId)}/personal-bests";
 

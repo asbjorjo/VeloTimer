@@ -21,7 +21,7 @@
     {
         <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="coach-read-only">@L["CoachReadOnlyNotice", RiderName]</MudAlert>
     }
-    <FilterBar Active="@ActiveFilters" OnClearAll="ClearFacilityAsync">
+    <FilterBar Active="@ActiveFilters" OnClearAll="ClearFiltersAsync">
         <MudSelect T="string" Value="@(_facilityId?.ToString("D") ?? "")" ValueChanged="FacilityChanged" Label="@L["Facility"]"
                    Variant="Variant.Outlined" Dense="true">
             <MudSelectItem T="string" Value="@string.Empty">@L["HallOfFameAllFacilities"]</MudSelectItem>
@@ -30,6 +30,12 @@
                 <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.PickerName(L)</MudSelectItem>
             }
         </MudSelect>
+        <div class="vt-filter-field">
+        <MudDateRangePicker DateRange="_dates" DateRangeChanged="DatesChanged" Label="@L["SessionsDates"]" Culture="Display.DateTimeCulture"
+                            DateFormat="@Display.DateTimeCulture.DateTimeFormat.ShortDatePattern" PlaceholderStart="@L["From"]"
+                            PlaceholderEnd="@L["SessionsDateTo"]" Variant="Variant.Outlined" Clearable="true"
+                            AutoClose="true" UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "session-dates" })" />
+        </div>
     </FilterBar>
     @if (_forbidden)
     {
@@ -49,13 +55,24 @@
     }
     else if (_sessions.Count == 0)
     {
-        <EmptyState Title="@L[_rider is null ? Site.Key("MySessionsEmpty") : "CoachSessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+        @if (ActiveFilters.Count > 0)
+        {
+            <div data-testid="sessions-filtered-empty">
+                <EmptyState Title="@L["SessionsFilteredEmpty"]" Icon="@Icons.Material.Outlined.FilterAltOff">
+                    <Action><MudButton Variant="Variant.Outlined" OnClick="ClearFiltersAsync">@L["ClearFilters"]</MudButton></Action>
+                </EmptyState>
+            </div>
+        }
+        else
+        {
+            <EmptyState Title="@L[_rider is null ? Site.Key("MySessionsEmpty") : "CoachSessionsEmpty"]" Icon="@Icons.Material.Outlined.DirectionsBike" />
+        }
     }
     else
     {
         @if (_trendItems.Count > 0)
         {
-            <PageSection Title="@L["SessionTrend"]" Subtitle="@L["SessionTrendNote", RiderSessionRoutes.TrendSessions]" TestId="trend">
+            <PageSection Title="@L["SessionTrend"]" Subtitle="@L[_dates is null ? "SessionTrendNote" : "SessionTrendNoteDates", RiderSessionRoutes.TrendSessions]" TestId="trend">
                 <Actions>
                     <MudSelect T="Guid" Value="_trendItem" ValueChanged="TrendItemChanged" Label="@L["SessionItem"]" Variant="Variant.Outlined"
                                Dense="true" Class="vt-select-wide">
@@ -133,6 +150,9 @@
     /// <summary>The coached rider under <c>/coach/riders/{RiderId}/...</c>, or null for the signed-in rider.</summary>
     [Parameter] public Guid? RiderId { get; set; }
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    /// <summary>The first and last day shown (yyyy-MM-dd, both inclusive), kept in the address so back from a session keeps them.</summary>
+    [SupplyParameterFromQuery(Name = "from")] public string? FromQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] public string? ToQuery { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<RiderSessionSummaryDTO> _sessions = [];
@@ -140,6 +160,7 @@
     private IReadOnlyList<CoachedRider> _coached = [];
     private Guid? _rider;
     private Guid? _facilityId;
+    private DateRange? _dates;
     private int? _nextOffset;
     private bool _loading, _loaded, _forbidden;
     private string? _error;
@@ -166,6 +187,7 @@
         if (!_loaded)
         {
             _loaded = true;
+            _dates = SessionDateFilter.Parse(FromQuery, ToQuery);
             try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList(); }
             catch (HttpRequestException) { _facilities = []; } // Names are a convenience; the list still works.
             var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
@@ -186,7 +208,21 @@
         await ReloadAsync();
     }
 
-    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(RiderSessionRoutes.ListPage(rider));
+    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(SessionDateFilter.WithDates(RiderSessionRoutes.ListPage(rider), _dates));
+
+    private async Task DatesChanged(DateRange? range)
+    {
+        _dates = SessionDateFilter.Normalize(range);
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["from"] = SessionDateFilter.Format(_dates?.Start),
+            ["to"] = SessionDateFilter.Format(_dates?.End)
+        }), replace: true);
+        var item = _trendItem;
+        await ReloadAsync();
+        // The list keeps the chosen item when it is still ridden in the range; its trends then need the new range too.
+        if (item != default && _trendItem == item && _trendItems.Any(i => i.StatisticsItemId == item)) await TrendItemChanged(item);
+    }
 
     private async Task FacilityChanged(string value)
     {
@@ -209,7 +245,8 @@
         _forbidden = false;
         try
         {
-            var page = await Sessions.ListAsync(_rider, _facilityId, null, null, offset, RiderSessionRoutes.PageSize, _lifetime.Token);
+            var (from, to) = SessionDateFilter.Instants(_dates, Display);
+            var page = await Sessions.ListAsync(_rider, _facilityId, from, to, offset, RiderSessionRoutes.PageSize, _lifetime.Token);
             _sessions.AddRange(page.Sessions);
             _nextOffset = page.NextOffset;
             _trendItems = RiderSessionExtras.TrendItems(_sessions, _saved);
@@ -243,7 +280,8 @@
         _dropOff = null;
         _dropOffError = false;
         var dropOff = LoadDropOffAsync(item);
-        try { _trend = await Sessions.GetTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
+        var (from, to) = SessionDateFilter.Instants(_dates, Display);
+        try { _trend = await Sessions.GetTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, from, to, _lifetime.Token); }
         catch (HttpRequestException) { _trendError = true; }
         await dropOff;
     }
@@ -259,7 +297,8 @@
         _sprintMax = stored;
         try
         {
-            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, stored, _lifetime.Token);
+            var (from, to) = SessionDateFilter.Instants(_dates, Display);
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, stored, from, to, _lifetime.Token);
             if (_trendItem == item && _sprintMax == stored) _dropOff = trend;
         }
         catch (HttpRequestException) { if (_trendItem == item && _sprintMax == stored) _dropOffError = true; }
@@ -276,7 +315,8 @@
         bool Current() => _trendItem == item && _sprintMax == threshold;
         try
         {
-            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, threshold, _lifetime.Token);
+            var (from, to) = SessionDateFilter.Instants(_dates, Display);
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, threshold, from, to, _lifetime.Token);
             if (Current()) _dropOff = trend;
         }
         catch (HttpRequestException) { if (Current()) _dropOffError = true; }
@@ -306,11 +346,25 @@
         catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
     }
 
-    private IReadOnlyList<ActiveFilter> ActiveFilters => _facilityId is { } id
-        ? [new ActiveFilter(FacilityName(id), ClearFacilityAsync)]
-        : [];
+    private IReadOnlyList<ActiveFilter> ActiveFilters
+    {
+        get
+        {
+            var active = new List<ActiveFilter>();
+            if (_facilityId is { } id) active.Add(new ActiveFilter(FacilityName(id), ClearFacilityAsync));
+            if (SessionDateFilter.Label(_dates, Display.DateTimeCulture, L["SessionsFromDate"], L["SessionsUntilDate"]) is { } dates)
+                active.Add(new ActiveFilter(dates, () => DatesChanged(null)));
+            return active;
+        }
+    }
 
     private Task ClearFacilityAsync() => FacilityChanged("");
+
+    private async Task ClearFiltersAsync()
+    {
+        _facilityId = null;
+        await DatesChanged(null);
+    }
 
     private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";
 
