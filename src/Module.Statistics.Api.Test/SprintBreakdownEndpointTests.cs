@@ -80,6 +80,16 @@ public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) :
 
             using var bad = await client.GetAsync($"{root}/items/{full.StatisticsItem.Id}/drop-off?limit=0");
             Assert.Equal(System.Net.HttpStatusCode.BadRequest, bad.StatusCode);
+            using var badThreshold = await client.GetAsync($"{root}/items/{full.StatisticsItem.Id}/drop-off?maxSeconds=0");
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, badThreshold.StatusCode);
+
+            // A threshold of 13.55 s keeps the 13.5 s effort only: it becomes the session's one effort, without a drop-off.
+            var sprints = (await client.GetFromJsonAsync<RiderDropOffTrendDTO>(
+                $"{root}/items/{full.StatisticsItem.Id}/drop-off?maxSeconds=13.55"))!.Sessions.Single(p => p.SessionId == session.Id);
+            Assert.Equal((0, (double?)null, TimeSpan.FromSeconds(13.5)), (sprints.Efforts, sprints.MedianDropOff, sprints.FastestDuration));
+            // Below every effort the session drops out.
+            Assert.DoesNotContain((await client.GetFromJsonAsync<RiderDropOffTrendDTO>(
+                $"{root}/items/{full.StatisticsItem.Id}/drop-off?maxSeconds=10"))!.Sessions, p => p.SessionId == session.Id);
         }
 
         using var stranger = factory.CreateClient();

@@ -47,7 +47,7 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         me.MapGet("/items/{statisticsItemId:guid}/drop-off", DropOffTrend).WithName("GetOwnItemDropOffTrend")
-            .WithSummary($"Get the signed-in rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first")
+            .WithSummary($"Get the signed-in rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first; maxSeconds keeps only efforts up to that time")
             .Produces<RiderDropOffTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -107,7 +107,7 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         rider.MapGet("/items/{statisticsItemId:guid}/drop-off", RiderDropOffTrend).WithName("GetRiderItemDropOffTrend")
-            .WithSummary($"Get a rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first (the rider themself or their coach)")
+            .WithSummary($"Get a rider's sprint drop-off for a statistics item in each of their latest sessions (at most {MaxTrendSessions}), oldest first; maxSeconds keeps only efforts up to that time (the rider themself or their coach)")
             .Produces<RiderDropOffTrendDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -216,9 +216,9 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> RiderDropOffTrend(
         Guid riderId, Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access,
-        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30) =>
+        StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken, int limit = 30, double? maxSeconds = null) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
-            ? await DropOffTrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit)
+            ? await DropOffTrendOf(riderId, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit, maxSeconds)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionsPageDTO>, ProblemHttpResult, ForbidHttpResult>> RiderList(
@@ -475,26 +475,37 @@ internal static class RiderSessionEndpoints
 
     private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrend(
         Guid statisticsItemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken,
-        int limit = 30) =>
-        Rider(user) is { } rider ? await DropOffTrendOf(rider, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit) : TypedResults.Forbid();
+        int limit = 30, double? maxSeconds = null) =>
+        Rider(user) is { } rider
+            ? await DropOffTrendOf(rider, await gate.ScopeAsync(cancellationToken), statisticsItemId, http, storage, cancellationToken, limit, maxSeconds)
+            : TypedResults.Forbid();
 
     /// <summary>
     /// Drop-off per session (docs/sprint-breakdown-plan.md): the latest <paramref name="limit"/> sessions with valid results
     /// of the item from configurations with the sprint breakdown on. Each session gets an equal share of
     /// <see cref="SprintBreakdown.MaxEntries"/>: its fastest valid result plus its latest ones, each broken down at read time,
-    /// so older sessions keep their points however many results the newest ones have.
+    /// so older sessions keep their points however many results the newest ones have. With <paramref name="maxSeconds"/>,
+    /// only results of at most that many seconds count as sprint efforts (rolling laps drop out); sessions without one are left out.
     /// </summary>
     private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrendOf(
         Guid rider, FacilityScope scope, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
-        int limit)
+        int limit, double? maxSeconds)
     {
         if (statisticsItemId == Guid.Empty || limit is < 1 or > MaxTrendSessions)
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
                 detail: $"Use a nonempty statistics item ID and a limit of 1-{MaxTrendSessions}.");
+        if (maxSeconds is { } seconds && (!double.IsFinite(seconds) || seconds <= 0 || seconds > MaxEffortSeconds))
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: $"Use a maxSeconds above 0 and at most {MaxEffortSeconds}.");
         http.Response.Headers.CacheControl = "no-store";
+        var entries = storage.Set<StatisticsEntry>().AsNoTracking()
+            .Where(entry => entry.StatsProfileUserId == rider && entry.IsValid && entry.StatisticsItem.Id == statisticsItemId);
+        if (maxSeconds is { } threshold)
+        {
+            var maxDuration = TimeSpan.FromSeconds(threshold);
+            entries = entries.Where(entry => entry.Duration <= maxDuration);
+        }
         var efforts =
-            from entry in storage.Set<StatisticsEntry>().AsNoTracking()
-            where entry.StatsProfileUserId == rider && entry.IsValid && entry.StatisticsItem.Id == statisticsItemId
+            from entry in entries
             join config in storage.Set<SimpleStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
             where config.SprintBreakdown
             join session in Owned(storage, rider, scope) on entry.SessionId equals session.Id
@@ -530,6 +541,9 @@ internal static class RiderSessionEndpoints
         }).ToList();
         return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, points));
     }
+
+    /// <summary>The longest effort time a drop-off trend accepts as its sprint threshold.</summary>
+    internal const double MaxEffortSeconds = 3600;
 
     private static double? Median(IEnumerable<double> values)
     {

@@ -64,7 +64,7 @@ The rider's best valid result for the item in each of their latest `limit` owned
 as `RiderItemTrendDTO`. An item the rider never rode returns an empty list; an empty item ID or a bad limit
 returns 400.
 
-`GET /api/statistics/me/items/{statisticsItemId}/drop-off?limit=30` (`GetOwnItemDropOffTrend`)
+`GET /api/statistics/me/items/{statisticsItemId}/drop-off?limit=30&maxSeconds` (`GetOwnItemDropOffTrend`)
 
 Sprint drop-off per session (docs/sprint-breakdown-plan.md) as `RiderDropOffTrendDTO`: the latest `limit` owned
 sessions (1-100) with valid results of the item from Simple configurations with `SprintBreakdown` on, oldest first.
@@ -73,6 +73,8 @@ time of the session's fastest valid effort (null drop-off when that effort has n
 Drop-offs are fractions, positive when the final part is slower. At most 500 efforts are broken down, shared equally
 between the sessions: each session's fastest effort plus its latest ones, so a busy recent session never crowds out older
 ones. The median and the entry speed cover those latest efforts; the fastest effort is the session's fastest overall.
+`maxSeconds` (optional, above 0 and at most 3600) keeps only efforts of at most that time, the rider's own threshold for
+what counts as a sprint effort (so rolling laps drop out); sessions with no such effort are left out. Out of range is 400.
 An item without switched-on configurations returns an empty list; an empty item ID or a bad limit returns 400.
 
 ## Personal bests
@@ -132,7 +134,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/profile` | `GetRiderProfile` | `RiderProfileDTO(UserId, ProfileName, IsPublic)`, private or not; 404 when the rider has no statistics profile |
 | `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
-| `GET /riders/{riderId}/items/{statisticsItemId}/drop-off?limit=30` | `GetRiderItemDropOffTrend` | `GetOwnItemDropOffTrend` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/drop-off?limit=30&maxSeconds` | `GetRiderItemDropOffTrend` | `GetOwnItemDropOffTrend` |
 | `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
 | `GET /riders/{riderId}/activity?from&to&bucket&timeZone` | `GetRiderActivity` | `GetOwnActivity` |

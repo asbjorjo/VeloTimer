@@ -1838,7 +1838,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Get the signed-in rider's sprint drop-off for a statistics item in each of their latest sessions (at most 100), oldest first",
+        "summary": "Get the signed-in rider's sprint drop-off for a statistics item in each of their latest sessions (at most 100), oldest first; maxSeconds keeps only efforts up to that time",
         "operationId": "GetOwnItemDropOffTrend",
         "parameters": [
           {
@@ -1857,6 +1857,14 @@
               "type": "integer",
               "format": "int32",
               "default": 30
+            }
+          },
+          {
+            "name": "maxSeconds",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
@@ -2377,7 +2385,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Get a rider's sprint drop-off for a statistics item in each of their latest sessions (at most 100), oldest first (the rider themself or their coach)",
+        "summary": "Get a rider's sprint drop-off for a statistics item in each of their latest sessions (at most 100), oldest first; maxSeconds keeps only efforts up to that time (the rider themself or their coach)",
         "operationId": "GetRiderItemDropOffTrend",
         "parameters": [
           {
@@ -2405,6 +2413,14 @@
               "type": "integer",
               "format": "int32",
               "default": 30
+            }
+          },
+          {
+            "name": "maxSeconds",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           }
         ],
