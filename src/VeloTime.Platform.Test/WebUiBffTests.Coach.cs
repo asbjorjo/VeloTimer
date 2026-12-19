@@ -49,7 +49,12 @@ public sealed partial class WebUiBffTests
                 nameof(Wire.IStatisticsClient.GetRiderRidingSessionAsync) => new Wire.RiderSessionDetailDTO { Session = WireSession(), Bests = [] },
                 nameof(Wire.IStatisticsClient.ListRiderRidingSessionEntriesAsync) => new List<Wire.RiderSessionEntryDTO>
                 {
-                    new() { Id = Guid.NewGuid(), StatisticsItemId = Guid.NewGuid(), TimeStart = CoachStart, TimeEnd = CoachStart.AddSeconds(18), Duration = "00:00:18", Speed = 13.9, IsValid = true }
+                    new()
+                    {
+                        Id = Guid.NewGuid(), StatisticsItemId = Guid.NewGuid(), TimeStart = CoachStart, TimeEnd = CoachStart.AddSeconds(18), Duration = "00:00:18", Speed = 13.9, IsValid = true,
+                        // A faster final part: the drop-off and its time are negative.
+                        Breakdown = new() { Segments = [], DropOff = -0.012, DropOffTime = "-00:00:00.0890000" }
+                    }
                 },
                 nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync) => new Wire.RiderSessionSamplesDTO { Samples = [], Truncated = false },
                 nameof(Wire.IStatisticsClient.GetRiderItemSessionTrendAsync) => new Wire.RiderItemTrendDTO { StatisticsItemId = (Guid)args[1]!, Sessions = [] },
@@ -77,7 +82,8 @@ public sealed partial class WebUiBffTests
 
         Assert.Single((await sessions.ListAsync(CoachRider, null, null, null, 0, 20)).Sessions);
         Assert.NotNull(await sessions.GetAsync(CoachRider, CoachSession));
-        Assert.Single(await sessions.GetEntriesAsync(CoachRider, CoachSession, null));
+        var coachEntry = Assert.Single(await sessions.GetEntriesAsync(CoachRider, CoachSession, null));
+        Assert.Equal(TimeSpan.FromSeconds(-0.089), coachEntry.Breakdown!.DropOffTime);
         Assert.False((await sessions.GetSamplesAsync(CoachRider, CoachSession)).Truncated);
         Assert.Equal(item, (await sessions.GetTrendAsync(CoachRider, item, 30, null, null)).StatisticsItemId);
         var dropOff = Assert.Single((await sessions.GetDropOffTrendAsync(CoachRider, item, 30, 13.5, null, null)).Sessions);
