@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.0-alpha.8"></a>
+## [2.11.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.8) (2026-12-19)
+
+### Features
+
+* **webui:** filter My sessions by date range ([#483](https://www.github.com/asbjorjo/VeloTimer/issues/483)) ([80ef463](https://www.github.com/asbjorjo/VeloTimer/commit/80ef463dcf725615c39beb0ff011abc4c8b7c763))
+
+### Bug Fixes
+
+* **statistics:** sprint breakdown missing in long sessions ([#484](https://www.github.com/asbjorjo/VeloTimer/issues/484)) ([e6d096e](https://www.github.com/asbjorjo/VeloTimer/commit/e6d096e1c844c463b5cacff4bd437e49bccbf059))
+
 <a name="2.11.0-alpha.7"></a>
 ## [2.11.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.7) (2026-12-19)
 
