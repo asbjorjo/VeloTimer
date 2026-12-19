@@ -99,6 +99,29 @@ public sealed record RiderSessionEntryDTO(
 /// <summary>The session's samples in time order; Truncated means the session had more than the limit.</summary>
 public sealed record RiderSessionSamplesDTO(IReadOnlyList<RiderSessionSampleDTO> Samples, bool Truncated);
 
+/// <summary>
+/// A session's sets and flying efforts, worked out from all its samples so the session page does not need them up front
+/// (docs/rider-sessions-plan.md, phase 5). Truncated means the session had more samples than the server reads.
+/// </summary>
+public sealed record RiderSessionSetsDTO(IReadOnlyList<RiderSessionSetDTO> Sets, IReadOnlyList<RiderFlyingEffortDTO> Flying, bool Truncated);
+
+/// <summary>
+/// One stretch of riding between track exits (no passing for 2 minutes or more). Distance is metres; speeds are metres
+/// per second. MaxSpeed and Speed leave out samples of invalid efforts, so a double read does not show as a top speed.
+/// </summary>
+/// <param name="BreakBefore">Time off the track before the set; null for the first set.</param>
+/// <param name="SampleCount">Samples in the set, for the set's sample read (samples?from=Start&amp;to=End).</param>
+/// <param name="Speed">The set's speed line: one point per moving sample, or, in long sessions, the average speed of
+/// consecutive samples so the whole session stays within a few hundred points.</param>
+public sealed record RiderSessionSetDTO(int Number, DateTimeOffset Start, DateTimeOffset End, double DistanceMetres, double? MaxSpeed,
+    TimeSpan? BreakBefore, int SampleCount, IReadOnlyList<RiderSessionSpeedPointDTO> Speed);
+
+/// <summary>Speed in metres per second at a time.</summary>
+public sealed record RiderSessionSpeedPointDTO(DateTimeOffset Time, double Speed);
+
+/// <summary>The fastest stretch of at least <paramref name="TargetMetres"/> without a pause, as an estimate over exactly that distance.</summary>
+public sealed record RiderFlyingEffortDTO(double TargetMetres, TimeSpan Time, double SpeedMetresPerSecond);
+
 /// <summary>Two consecutive passings. Distance is metres; speed is metres per second.</summary>
 /// <param name="ClosedLoopDistanceMetres">The full lap length of the track layout ridden, when Facilities knows it
 /// (used to split exported activities into laps).</param>

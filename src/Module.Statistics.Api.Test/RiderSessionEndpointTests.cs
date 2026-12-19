@@ -172,6 +172,41 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     }
 
     [Fact]
+    public async Task Samples_InARangeKeepOnlyThoseWhollyInsideIt()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+        string At(double seconds) => Uri.EscapeDataString(new DateTimeOffset(today.TimeStart.AddSeconds(seconds), TimeSpan.Zero).ToString("O"));
+
+        var first = (await client.GetFromJsonAsync<RiderSessionSamplesDTO>($"{Root}/{today.Id}/samples?from={At(0)}&to={At(20)}"))!;
+        Assert.Equal([12.5], first.Samples.Select(s => s.Speed));
+        var second = (await client.GetFromJsonAsync<RiderSessionSamplesDTO>($"{Root}/{today.Id}/samples?from={At(10)}"))!;
+        Assert.Equal([16.5], second.Samples.Select(s => Math.Round(s.Speed, 9)));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{Root}/{today.Id}/samples?from={At(20)}&to={At(0)}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sets_SummariseTheSessionWithoutItsSamples()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+
+        var view = (await client.GetFromJsonAsync<RiderSessionSetsDTO>($"{Root}/{today.Id}/sets"))!;
+        var set = Assert.Single(view.Sets);
+        Assert.Equal(1, set.Number);
+        Assert.Equal(new DateTimeOffset(today.TimeStart, TimeSpan.Zero), set.Start);
+        Assert.Equal(new DateTimeOffset(today.TimeStart.AddSeconds(30 + 250 / 16.5), TimeSpan.Zero), set.End, TimeSpan.FromMilliseconds(1)); // PostgreSQL keeps microseconds
+        Assert.Equal(500, set.DistanceMetres);
+        Assert.Equal(16.5, set.MaxSpeed!.Value, 9);
+        Assert.Null(set.BreakBefore);
+        Assert.Equal(2, set.SampleCount);
+        Assert.Equal([12.5, 16.5], set.Speed.Select(p => Math.Round(p.Speed, 9)));
+        Assert.Empty(view.Flying); // the gap between the samples breaks the run, and 250 m is short of 500 m
+        Assert.False(view.Truncated);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{someoneElse.Id}/sets")).StatusCode);
+    }
+
+    [Fact]
     public async Task RecentFacilities_ListOwnFacilitiesFromTheLast30DaysMostRecentFirst()
     {
         var now = DateTime.UtcNow;
@@ -278,6 +313,8 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
                          ($"{Root}/{today.Id}", $"{riderRoot}/riding-sessions/{today.Id}"),
                          ($"{Root}/{today.Id}/entries?statisticsItemId={lap.Id}", $"{riderRoot}/riding-sessions/{today.Id}/entries?statisticsItemId={lap.Id}"),
                          ($"{Root}/{today.Id}/samples", $"{riderRoot}/riding-sessions/{today.Id}/samples"),
+                         ($"{Root}/{today.Id}/samples?from={Uri.EscapeDataString(today.TimeStart.ToString("O"))}", $"{riderRoot}/riding-sessions/{today.Id}/samples?from={Uri.EscapeDataString(today.TimeStart.ToString("O"))}"),
+                         ($"{Root}/{today.Id}/sets", $"{riderRoot}/riding-sessions/{today.Id}/sets"),
                      })
             {
                 var expected = await own.GetAsync(me);
@@ -306,7 +343,8 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         {
             $"{riderRoot}/profile", $"{riderRoot}/session-items", $"{riderRoot}/items/{lap.Id}/session-bests",
             $"{riderRoot}/riding-sessions", $"{riderRoot}/riding-sessions/{today.Id}",
-            $"{riderRoot}/riding-sessions/{today.Id}/entries", $"{riderRoot}/riding-sessions/{today.Id}/samples"
+            $"{riderRoot}/riding-sessions/{today.Id}/entries", $"{riderRoot}/riding-sessions/{today.Id}/samples",
+            $"{riderRoot}/riding-sessions/{today.Id}/sets"
         };
 
         using var other = factory.CreateClient();
