@@ -32,8 +32,8 @@ public sealed class RiderSessionHttpService(HttpClient httpClient) : IRiderSessi
         await httpClient.GetFromJsonAsync<RiderItemTrendDTO>(RiderSessionRoutes.TrendUrl(statisticsItemId, limit, riderId), cancellationToken)
         ?? new RiderItemTrendDTO(statisticsItemId, []);
 
-    public async Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
-        await httpClient.GetFromJsonAsync<RiderDropOffTrendDTO>(RiderSessionRoutes.DropOffUrl(statisticsItemId, limit, riderId), cancellationToken)
+    public async Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderDropOffTrendDTO>(RiderSessionRoutes.DropOffUrl(statisticsItemId, limit, riderId, maxSeconds), cancellationToken)
         ?? new RiderDropOffTrendDTO(statisticsItemId, []);
 
     public async Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>

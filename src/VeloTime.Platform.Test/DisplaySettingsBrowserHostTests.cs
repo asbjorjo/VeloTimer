@@ -1165,7 +1165,7 @@ public sealed class DisplaySettingsBrowserHostTests
         }
 
         /// <summary>A 200 m drop-off trend that falls as the season goes on, so the chart has something to show.</summary>
-        public Task<Stats.RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default)
+        public Task<Stats.RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, CancellationToken cancellationToken = default)
         {
             if (Items.FirstOrDefault(i => i.Id == statisticsItemId) is not { Metres: 200 }) return Task.FromResult(new Stats.RiderDropOffTrendDTO(statisticsItemId, []));
             return Task.FromResult(new Stats.RiderDropOffTrendDTO(statisticsItemId, Enumerable.Range(0, 8).Select(i =>

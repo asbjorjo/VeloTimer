@@ -80,7 +80,7 @@ public sealed partial class WebUiBffTests
         Assert.Single(await sessions.GetEntriesAsync(CoachRider, CoachSession, null));
         Assert.False((await sessions.GetSamplesAsync(CoachRider, CoachSession)).Truncated);
         Assert.Equal(item, (await sessions.GetTrendAsync(CoachRider, item, 30)).StatisticsItemId);
-        var dropOff = Assert.Single((await sessions.GetDropOffTrendAsync(CoachRider, item, 30)).Sessions);
+        var dropOff = Assert.Single((await sessions.GetDropOffTrendAsync(CoachRider, item, 30, 13.5)).Sessions);
         Assert.Equal((CoachSession, 2, 0.03, 0.02, TimeSpan.FromSeconds(11.5), 15d),
             (dropOff.SessionId, dropOff.Efforts, dropOff.MedianDropOff, dropOff.FastestDropOff, dropOff.FastestDuration, dropOff.MedianEntrySpeed));
         Assert.Equal([CoachSession], await sessions.GetSelectedItemsAsync(CoachRider));
@@ -119,6 +119,7 @@ public sealed partial class WebUiBffTests
         ], calls.Select(call => call.Method.Name));
         Assert.All(calls.Take(8).Concat(calls.Skip(9)), call => Assert.Equal(CoachRider, call.Arguments[0]));
         Assert.Equal(CoachSession, calls[1].Arguments[1]);
+        Assert.Equal(13.5, calls[5].Arguments[3]); // the sprint threshold reaches Statistics
 
         // Statistics refuses a rider the caller does not coach: the BFF forwards 403.
         using (var forbidden = await client.GetAsync(RiderSessionRoutes.ListUrl(null, null, null, 0, 20, CoachStranger)))

@@ -2239,6 +2239,9 @@
   <data name="SprintDropOffMedian" xml:space="preserve"><value>Median of efforts</value></data>
   <data name="SprintDropOffFastest" xml:space="preserve"><value>Fastest effort</value></data>
   <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>The drop-off trend could not be loaded.</value></data>
+  <data name="SprintEffortMax" xml:space="preserve"><value>Sprint efforts up to (s)</value></data>
+  <data name="SprintEffortMaxHelp" xml:space="preserve"><value>Only efforts this fast count in the drop-off trend, so rolling laps stay out. Leave it empty to count every result. Saved on this device.</value></data>
+  <data name="SprintDropOffNone" xml:space="preserve"><value>No efforts up to this time in the latest sessions.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Configuration</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>The agent has not reported its settings yet. Start it once, enrolled, to load them.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>settings reported {0}</value></data>

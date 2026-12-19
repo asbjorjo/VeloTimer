@@ -15,8 +15,8 @@
         },
         {
           "audience": "riders",
-          "en": "My sessions shows a drop-off trend under the trend across sessions for 200 m items: the median drop-off of each session's efforts and the drop-off of its fastest effort.",
-          "nb": "Mine økter viser utviklingen i fall under trenden for 200 m-øvelser: medianfallet for dragene i hver økt og fallet på det raskeste draget."
+          "en": "My sessions shows a drop-off trend under the trend across sessions for 200 m items: the median drop-off of each session's efforts and the drop-off of its fastest effort. Set the slowest time that counts as a sprint effort, so rolling laps stay out; it is saved on your device.",
+          "nb": "Mine økter viser utviklingen i fall under trenden for 200 m-øvelser: medianfallet for dragene i hver økt og fallet på det raskeste draget. Velg den lengste tiden som teller som et sprintdrag, så rulleruner holdes utenfor; den lagres på enheten din."
         },
         {
           "audience": "admins",

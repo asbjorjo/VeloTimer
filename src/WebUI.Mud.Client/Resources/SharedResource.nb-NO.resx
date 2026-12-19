@@ -2239,6 +2239,9 @@
   <data name="SprintDropOffMedian" xml:space="preserve"><value>Median av dragene</value></data>
   <data name="SprintDropOffFastest" xml:space="preserve"><value>Raskeste drag</value></data>
   <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>Utviklingen i fall kunne ikke lastes.</value></data>
+  <data name="SprintEffortMax" xml:space="preserve"><value>Sprintdrag opptil (s)</value></data>
+  <data name="SprintEffortMaxHelp" xml:space="preserve"><value>Bare drag som er så raske teller i utviklingen i fall, så rulleruner holdes utenfor. La feltet stå tomt for å telle alle resultater. Lagres på denne enheten.</value></data>
+  <data name="SprintDropOffNone" xml:space="preserve"><value>Ingen drag innenfor denne tiden i de siste øktene.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Konfigurasjon</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>Agenten har ikke rapportert innstillingene sine ennå. Start den én gang, innrullert, for å hente dem.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>innstillinger rapportert {0}</value></data>

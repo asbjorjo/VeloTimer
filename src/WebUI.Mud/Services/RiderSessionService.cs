@@ -76,12 +76,12 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                 new Contracts.RiderSessionBestPointDTO(point.SessionId, point.TimeStart, Duration(point.BestDuration), point.BestSpeed)).ToList());
         });
 
-    public Task<Contracts.RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
+    public Task<Contracts.RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
             var trend = riderId is { } rider
-                ? await statistics.GetRiderItemDropOffTrendAsync(rider, statisticsItemId, limit, cancellationToken)
-                : await statistics.GetOwnItemDropOffTrendAsync(statisticsItemId, limit, cancellationToken);
+                ? await statistics.GetRiderItemDropOffTrendAsync(rider, statisticsItemId, limit, maxSeconds, cancellationToken)
+                : await statistics.GetOwnItemDropOffTrendAsync(statisticsItemId, limit, maxSeconds, cancellationToken);
             return new Contracts.RiderDropOffTrendDTO(trend.StatisticsItemId, trend.Sessions.Select(point =>
                 new Contracts.RiderSessionDropOffPointDTO(point.SessionId, point.TimeStart, point.Efforts, point.MedianDropOff,
                     point.FastestDropOff, OptionalDuration(point.FastestDuration), point.MedianEntrySpeed)).ToList());
