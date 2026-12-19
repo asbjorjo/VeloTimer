@@ -283,7 +283,9 @@
                             Options="@RiderSessionChartView.Options(span, itemTimes.Data.Count <= 40, Display.DateTimeCulture)" />
             }
             <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
-                @{ var withIntermediates = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Intermediates is { Count: > 0 }); }
+                @{ var withIntermediates = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Intermediates is { Count: > 0 });
+                   var withBreakdown = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Breakdown is not null);
+                   var columns = 4 + (withIntermediates ? 1 : 0) + (withBreakdown ? 1 : 0); }
                 <table class="vt-results-table vt-session-table" data-table="entries">
                     <thead>
                         <tr>
@@ -294,6 +296,10 @@
                                 <th scope="col" class="numeric">@L["IntermediateTimes"]</th>
                             }
                             <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                            @if (withBreakdown)
+                            {
+                                <th scope="col" class="numeric">@L["SprintDropOff"]</th>
+                            }
                             <th scope="col">@L["SessionValidity"]</th>
                         </tr>
                     </thead>
@@ -321,6 +327,22 @@
                                     </td>
                                 }
                                 <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
+                                @if (withBreakdown)
+                                {
+                                    <td class="numeric vt-sprint-cell">
+                                        @if (entry.Breakdown is { } breakdown)
+                                        {
+                                            var open = _openBreakdowns.Contains(entry.Id);
+                                            var regionId = $"sprint-{key}-{entry.Id:N}";
+                                            <span>@RiderSessionFormat.DropOff(Display, breakdown.DropOff, null)</span>
+                                            <MudIconButton Icon="@(open ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small"
+                                                           aria-expanded="@(open ? "true" : "false")" aria-controls="@regionId"
+                                                           aria-label="@L[open ? "SprintBreakdownHide" : "SprintBreakdownShow"]"
+                                                           OnClick="() => ToggleBreakdown(entry.Id)" data-testid="sprint-breakdown-toggle" />
+                                        }
+                                        else { @("-") }
+                                    </td>
+                                }
                                 <td>
                                     @if (entry.IsValid)
                                     {
@@ -333,10 +355,16 @@
                                     }
                                 </td>
                             </tr>
+                            @if (entry.Breakdown is { } shown && _openBreakdowns.Contains(entry.Id))
+                            {
+                                <tr class="vt-sprint-row" id="@($"sprint-{key}-{entry.Id:N}")">
+                                    <td colspan="@columns"><SprintBreakdownView Breakdown="shown" /></td>
+                                </tr>
+                            }
                         }
                         @if (!any)
                         {
-                            <tr class="placeholder-row"><td colspan="@(withIntermediates ? 5 : 4)" class="vt-muted">@L["SessionSetNoEntries"]</td></tr>
+                            <tr class="placeholder-row"><td colspan="@columns" class="vt-muted">@L["SessionSetNoEntries"]</td></tr>
                         }
                     </tbody>
                 </table>
@@ -359,6 +387,8 @@
     private IReadOnlyList<Guid> _saved = [];
     private IReadOnlyCollection<Guid> _shown = [];
     private IReadOnlyList<RiderSessionEntryDTO> _entries = [];
+    /// <summary>Results whose sprint breakdown is open.</summary>
+    private readonly HashSet<Guid> _openBreakdowns = [];
     private Guid _entriesItem;
     private Guid? _bestOfEntriesItem;
     private string _facilityName = "";
@@ -559,6 +589,11 @@
         if (_entriesBySet is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Entries, _entries))
             _entriesBySet = cache = (_sets, _entries, RiderSessionSets.EntriesBySet(_sets, _entries));
         return cache.BySet[set.Number - 1];
+    }
+
+    private void ToggleBreakdown(Guid entry)
+    {
+        if (!_openBreakdowns.Remove(entry)) _openBreakdowns.Add(entry);
     }
 
     private ChartSeries<double> ItemTimes(IEnumerable<RiderSessionEntryDTO> entries) => RiderSessionChartView.ItemTimes(entries, _entriesItem, Display,

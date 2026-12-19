@@ -230,6 +230,9 @@ public sealed class CoachAccessRenderingTests
         public Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
             Read(nameof(GetTrendAsync), riderId, new RiderItemTrendDTO(statisticsItemId, []));
 
+        public Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetDropOffTrendAsync), riderId, new RiderDropOffTrendDTO(statisticsItemId, []));
+
         public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
             Read<IReadOnlyList<Guid>>(nameof(GetSelectedItemsAsync), riderId, []);
 

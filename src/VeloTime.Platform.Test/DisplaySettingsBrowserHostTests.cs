@@ -165,6 +165,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, FakeFacilityMapService>();
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
+        builder.Services.AddSingleton<IExportService, FakeExportService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
         builder.Services.AddScoped<ITransponderManagementService, FakeTransponderManagementService>();
@@ -1016,6 +1017,21 @@ public sealed class DisplaySettingsBrowserHostTests
 
     /// <summary>One sample session at /sessions/{SampleSessionId}: two sets with a long break, four items, invalid results
     /// (one of them a double read).</summary>
+    /// <summary>No export connections, so the session page's export menu has nothing to send to.</summary>
+    public sealed class FakeExportService : IExportService
+    {
+        public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>> GetConnectionsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>>([]);
+        public Task<string> StartConnectAsync(string provider, string returnPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task DisconnectAsync(string provider, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<VeloTime.Module.Export.Interface.ExportConnectionDTO> SetAutoExportAsync(string provider, VeloTime.Module.Export.Interface.UpdateAutoExportRequest request,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<VeloTime.Module.Export.Interface.ExportJobDTO> SendSessionAsync(Guid sessionId, SendSessionRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>>([]);
+    }
+
     public sealed class FakeRiderSessionService : IRiderSessionService
     {
         public static readonly Guid SampleSessionId = Guid.Parse("5e550000-0000-0000-0000-000000000001");
@@ -1072,7 +1088,7 @@ public sealed class DisplaySettingsBrowserHostTests
                     entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
                         valid ? null : glitch ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration
                             : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced)
-                    { Intermediates = HarnessIntermediates(item.Metres, duration) });
+                    { Intermediates = HarnessIntermediates(item.Metres, duration), Breakdown = item.Metres == 200 ? HarnessBreakdown(duration, i) : null });
                 }
             }
             return entries;
@@ -1085,6 +1101,25 @@ public sealed class DisplaySettingsBrowserHostTests
             .Select(at => new Stats.StatisticsIntermediateTimeDTO(Guid.Empty, at,
                 TimeSpan.FromSeconds(Math.Round(duration.TotalSeconds * (at / metres) * (metres == 1000 ? 1 + (750 - at) / 3000 : 1.03), 3))))
             .ToList();
+
+        /// <summary>A sprint breakdown at Sola's loops for a 200 m: the first 100 m in 48.5% of the time, a drop-off that
+        /// grows through the session, and a missed entry passing on every fifth effort.</summary>
+        internal static Stats.StatisticsSprintBreakdownDTO HarnessBreakdown(TimeSpan duration, int index)
+        {
+            Guid Point(int n) => new($"5e550000-0000-0000-0000-0000000000c{n}");
+            Stats.StatisticsSprintSegmentDTO Part(int from, int to, double metres, double seconds) =>
+                new(Point(from), Point(to), metres, TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / Math.Round(seconds, 3));
+            var total = duration.TotalSeconds;
+            var share = 0.485 + Math.Min(index, 40) * 0.0004;
+            var first = total * share;
+            var final = total - first;
+            var segments = new[] { Part(1, 2, 60, first * 0.61), Part(2, 3, 40, first * 0.39), Part(3, 4, 85, final * 0.84), Part(4, 0, 15, final * 0.16) };
+            var missed = index % 5 == 4;
+            var firstPart = Part(1, 3, 100, first);
+            var finalPart = Part(3, 0, 100, final);
+            return new(missed ? null : Part(0, 0, 250, total * 1.55), missed ? null : Part(0, 1, 50, total * 0.26), segments,
+                firstPart, finalPart, 1 - finalPart.Speed / firstPart.Speed, finalPart.Duration - firstPart.Duration);
+        }
 
         private Stats.RiderSessionSummaryDTO Summary()
         {
@@ -1119,8 +1154,25 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.RiderSessionSamplesDTO(Samples(), false));
 
-        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, []));
+        public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default)
+        {
+            if (Items.FirstOrDefault(i => i.Id == statisticsItemId) is not { Metres: 200 }) return Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, []));
+            return Task.FromResult(new Stats.RiderItemTrendDTO(statisticsItemId, Enumerable.Range(0, 8).Select(i =>
+            {
+                var seconds = 12.2 - i * 0.08 + Math.Sin(i) * 0.12;
+                return new Stats.RiderSessionBestPointDTO(Guid.NewGuid(), _start.AddDays(-3.5 * (7 - i)), TimeSpan.FromSeconds(seconds), 200 / seconds);
+            }).ToList()));
+        }
+
+        /// <summary>A 200 m drop-off trend that falls as the season goes on, so the chart has something to show.</summary>
+        public Task<Stats.RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, CancellationToken cancellationToken = default)
+        {
+            if (Items.FirstOrDefault(i => i.Id == statisticsItemId) is not { Metres: 200 }) return Task.FromResult(new Stats.RiderDropOffTrendDTO(statisticsItemId, []));
+            return Task.FromResult(new Stats.RiderDropOffTrendDTO(statisticsItemId, Enumerable.Range(0, 8).Select(i =>
+                new Stats.RiderSessionDropOffPointDTO(Guid.NewGuid(), _start.AddDays(-3.5 * (7 - i)), 4 + i % 3,
+                    0.062 - i * 0.004 + Math.Sin(i) * 0.006, 0.045 - i * 0.003 + Math.Cos(i) * 0.008,
+                    TimeSpan.FromSeconds(12.0 - i * 0.08), 16.2 + i * 0.05)).ToList()));
+        }
 
         public Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Guid>>(_selected.ToList());

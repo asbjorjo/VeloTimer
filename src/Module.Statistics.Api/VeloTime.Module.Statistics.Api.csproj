@@ -37,4 +37,7 @@
     <ContainerPort Include="8081" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="VeloTime.Module.Statistics.Api.Test" />
+  </ItemGroup>
 </Project>

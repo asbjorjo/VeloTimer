@@ -22,6 +22,11 @@ public interface IRiderSessionService
     /// <summary>The rider's best per session for one item over their latest sessions, oldest first.</summary>
     Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>Sprint drop-off per session for one item over the rider's latest sessions, oldest first; empty when the
+    /// item has no configuration with the sprint breakdown on (docs/sprint-breakdown-plan.md). <paramref name="maxSeconds"/>
+    /// keeps only efforts up to that time, the rider's threshold for a sprint effort; null counts every valid result.</summary>
+    Task<RiderDropOffTrendDTO> GetDropOffTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, double? maxSeconds, CancellationToken cancellationToken = default);
+
     /// <summary>The rider's selected statistics items in their order; empty means every item ridden.</summary>
     Task<IReadOnlyList<Guid>> GetSelectedItemsAsync(Guid? riderId, CancellationToken cancellationToken = default);
 
@@ -67,6 +72,10 @@ public static class RiderSessionRoutes
 
     public static string TrendUrl(Guid statisticsItemId, int limit, Guid? riderId = null) =>
         $"{Root(riderId)}/items/{statisticsItemId:D}/session-bests?limit={limit}";
+
+    public static string DropOffUrl(Guid statisticsItemId, int limit, Guid? riderId = null, double? maxSeconds = null) =>
+        $"{Root(riderId)}/items/{statisticsItemId:D}/drop-off?limit={limit}"
+        + (maxSeconds is { } seconds ? $"&maxSeconds={seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "");
 
     public static string PersonalBestsUrl(Guid? riderId) => $"{Root(riderId)}/personal-bests";
 

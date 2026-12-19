@@ -82,9 +82,33 @@ public static class RiderSessionExtras
     };
 
     /// <summary>Date labels spread over the trend's range, at least a day apart.</summary>
-    public static TimeSeriesChartOptions TrendOptions(RiderItemTrendDTO trend)
+    public static TimeSeriesChartOptions TrendOptions(RiderItemTrendDTO trend) => TimeOptions(trend.Sessions.Select(p => p.TimeStart).ToList());
+
+    /// <summary>Date labels for the drop-off trend, spread like <see cref="TrendOptions(RiderItemTrendDTO)"/>.</summary>
+    public static TimeSeriesChartOptions TrendOptions(RiderDropOffTrendDTO trend) => TimeOptions(trend.Sessions.Select(p => p.TimeStart).ToList());
+
+    /// <summary>
+    /// The drop-off trend in percent (docs/sprint-breakdown-plan.md): the median of each session's efforts and the drop-off of
+    /// its fastest effort; sessions without a value are left out of that line.
+    /// </summary>
+    public static List<ChartSeries<double>> DropOff(RiderDropOffTrendDTO trend, EffectiveDisplaySettings display, string median, string fastest)
     {
-        var range = trend.Sessions.Count < 2 ? TimeSpan.Zero : trend.Sessions.Max(p => p.TimeStart) - trend.Sessions.Min(p => p.TimeStart);
+        ChartSeries<double> Line(string name, Func<RiderSessionDropOffPointDTO, double?> value) => new()
+        {
+            Name = name,
+            Data = trend.Sessions.OrderBy(p => p.TimeStart).Where(p => value(p) is not null)
+                .Select(p => new TimeValue<double>(display.Local(p.TimeStart).DateTime, Math.Round(value(p)!.Value * 100, 1))).ToList()
+        };
+        return [Line(median, p => p.MedianDropOff), Line(fastest, p => p.FastestDropOff)];
+    }
+
+    /// <summary>True when at least one session has a drop-off, so the drop-off trend is worth showing.</summary>
+    public static bool HasDropOff(RiderDropOffTrendDTO? trend) =>
+        trend is not null && trend.Sessions.Any(p => p.MedianDropOff is not null || p.FastestDropOff is not null);
+
+    private static TimeSeriesChartOptions TimeOptions(IReadOnlyList<DateTimeOffset> times)
+    {
+        var range = times.Count < 2 ? TimeSpan.Zero : times.Max() - times.Min();
         return new TimeSeriesChartOptions
         {
             ShowDataMarkers = true,

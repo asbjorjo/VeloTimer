@@ -2220,6 +2220,28 @@
   <data name="IntermediateTimes" xml:space="preserve"><value>Mellomtider</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Vis tiden fra start ved disse punktene i hvert resultat, for eksempel 100 m-streken på en 200 m. Gjelder bare visning: endringer gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Mellomtider: {0}</value></data>
+  <data name="SprintBreakdown" xml:space="preserve"><value>Vis sprintanalyse</value></data>
+  <data name="SprintBreakdownHelp" xml:space="preserve"><value>Vis innkjøringsrunden, innkjøringen, hver etappe og fallet fra første til siste del ved hvert resultat. Fallet deles ved siste mellomtidspunkt (100m på en 200 m). Gjelder bare visning: gjelder alle resultater med en gang og beregner ingenting på nytt.</value></data>
+  <data name="SprintBreakdownSummary" xml:space="preserve"><value>Sprintanalyse</value></data>
+  <data name="SprintLeadIn" xml:space="preserve"><value>Innkjøringsrunde</value></data>
+  <data name="SprintEntry" xml:space="preserve"><value>Innkjøring</value></data>
+  <data name="SprintFirstPart" xml:space="preserve"><value>Første del</value></data>
+  <data name="SprintFinalPart" xml:space="preserve"><value>Siste del</value></data>
+  <data name="SprintDropOff" xml:space="preserve"><value>Fall</value></data>
+  <data name="SprintSegments" xml:space="preserve"><value>Etapper</value></data>
+  <data name="SprintSegmentFaster" xml:space="preserve"><value>Raskere enn snittet for draget</value></data>
+  <data name="SprintSegmentSlower" xml:space="preserve"><value>Saktere enn snittet for draget</value></data>
+  <data name="SprintSegmentsNote" xml:space="preserve"><value>Hver etappe er like bred som distansen sin. Blå etapper er raskere enn snittfarten for draget, brune saktere.</value></data>
+  <data name="SprintBreakdownShow" xml:space="preserve"><value>Vis sprintanalyse</value></data>
+  <data name="SprintBreakdownHide" xml:space="preserve"><value>Skjul sprintanalyse</value></data>
+  <data name="SprintDropOffTrend" xml:space="preserve"><value>Utvikling i fall</value></data>
+  <data name="SprintDropOffTrendNote" xml:space="preserve"><value>Fart tapt i siste del mot første del, i prosent per økt. Høyere betyr større fall.</value></data>
+  <data name="SprintDropOffMedian" xml:space="preserve"><value>Median av dragene</value></data>
+  <data name="SprintDropOffFastest" xml:space="preserve"><value>Raskeste drag</value></data>
+  <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>Utviklingen i fall kunne ikke lastes.</value></data>
+  <data name="SprintEffortMax" xml:space="preserve"><value>Sprintdrag opptil (s)</value></data>
+  <data name="SprintEffortMaxHelp" xml:space="preserve"><value>Bare drag som er så raske teller i utviklingen i fall, så rulleruner holdes utenfor. La feltet stå tomt for å telle alle resultater. Lagres på denne enheten.</value></data>
+  <data name="SprintDropOffNone" xml:space="preserve"><value>Ingen drag innenfor denne tiden i de siste øktene.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Konfigurasjon</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>Agenten har ikke rapportert innstillingene sine ennå. Start den én gang, innrullert, for å hente dem.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>innstillinger rapportert {0}</value></data>

@@ -89,6 +89,18 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("data-chart=\"trend\"", html);
         Assert.Contains("<svg", html);
         Assert.Contains("1 km", html); // the saved item comes first
+        Assert.DoesNotContain("drop-off-trend", html); // no configuration of the item has the sprint breakdown on
+    }
+
+    [Fact]
+    public async Task List_ShowsTheDropOffTrendWhenTheItemHasOne()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, list: true, dropOff: true));
+
+        Assert.Contains("data-testid=\"drop-off-trend\"", html);
+        Assert.Contains("data-chart=\"drop-off\"", html);
+        Assert.Contains("Drop-off trend", html);
+        Assert.Contains("in percent per session", html);
     }
 
     [Fact]
@@ -144,7 +156,8 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain("On Strava", html);
     }
 
-    private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false)
+    private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
+        bool dropOff = false)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -183,6 +196,13 @@ public sealed class RiderSessionRenderingTests
                 new(Guid.NewGuid(), Start.AddDays(-7), TimeSpan.FromSeconds(78), 1000 / 78.0),
                 new(SessionId, Start, TimeSpan.FromSeconds(75), 1000 / 75.0)
             ]),
+            nameof(IRiderSessionService.GetDropOffTrendAsync) => new RiderDropOffTrendDTO(Kilometre, dropOff
+                ?
+                [
+                    new(Guid.NewGuid(), Start.AddDays(-7), 3, 0.05, 0.04, TimeSpan.FromSeconds(12), 16),
+                    new(SessionId, Start, 4, 0.03, 0.02, TimeSpan.FromSeconds(11.8), 16.4)
+                ]
+                : []),
             nameof(IRiderSessionService.GetEntriesAsync) => entries,
             nameof(IRiderSessionService.GetSamplesAsync) => samplesFail ? throw new HttpRequestException("down") : samples,
             _ => throw new NotSupportedException(method.Name)

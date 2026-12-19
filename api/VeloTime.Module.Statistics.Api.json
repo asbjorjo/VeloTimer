@@ -1833,6 +1833,76 @@
         ]
       }
     },
+    "/api/statistics/me/items/{statisticsItemId}/drop-off": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's sprint drop-off for a statistics item in each of their latest sessions (at most 100), oldest first; maxSeconds keeps only efforts up to that time",
+        "operationId": "GetOwnItemDropOffTrend",
+        "parameters": [
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          },
+          {
+            "name": "maxSeconds",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderDropOffTrendDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/me/recent-facilities": {
       "get": {
         "tags": [
@@ -2282,6 +2352,85 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RiderItemTrendDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/items/{statisticsItemId}/drop-off": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get a rider's sprint drop-off for a statistics item in each of their latest sessions (at most 100), oldest first; maxSeconds keeps only efforts up to that time (the rider themself or their coach)",
+        "operationId": "GetRiderItemDropOffTrend",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          },
+          {
+            "name": "maxSeconds",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderDropOffTrendDTO"
                 }
               }
             }
@@ -6314,6 +6463,25 @@
           }
         }
       },
+      "RiderDropOffTrendDTO": {
+        "required": [
+          "statisticsItemId",
+          "sessions"
+        ],
+        "type": "object",
+        "properties": {
+          "statisticsItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderSessionDropOffPointDTO"
+            }
+          }
+        }
+      },
       "RiderItemTopResultsDTO": {
         "required": [
           "statisticsItemId",
@@ -6737,6 +6905,60 @@
           }
         }
       },
+      "RiderSessionDropOffPointDTO": {
+        "required": [
+          "sessionId",
+          "timeStart",
+          "efforts",
+          "medianDropOff",
+          "fastestDropOff",
+          "fastestDuration",
+          "medianEntrySpeed"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "efforts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "medianDropOff": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fastestDropOff": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fastestDuration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "medianEntrySpeed": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "RiderSessionEntryDTO": {
         "required": [
           "id",
@@ -6804,6 +7026,16 @@
             "items": {
               "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
             }
+          },
+          "breakdown": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintBreakdownDTO"
+              }
+            ]
           }
         }
       },
@@ -7208,6 +7440,12 @@
               "format": "uuid"
             }
           },
+          "sprintBreakdown": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "validFromUtc": {
             "type": [
               "null",
@@ -7389,6 +7627,12 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "sprintBreakdown": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -7670,6 +7914,112 @@
       },
       "StatisticsRequiredPointsMatch": {
         "type": "integer"
+      },
+      "StatisticsSprintBreakdownDTO": {
+        "required": [
+          "leadIn",
+          "entry",
+          "segments",
+          "firstPart",
+          "finalPart",
+          "dropOff",
+          "dropOffTime"
+        ],
+        "type": "object",
+        "properties": {
+          "leadIn": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "entry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+            }
+          },
+          "firstPart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "finalPart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StatisticsSprintSegmentDTO"
+              }
+            ]
+          },
+          "dropOff": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dropOffTime": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StatisticsSprintSegmentDTO": {
+        "required": [
+          "fromCoursePointId",
+          "toCoursePointId",
+          "distanceMetres",
+          "duration",
+          "speed"
+        ],
+        "type": "object",
+        "properties": {
+          "fromCoursePointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toCoursePointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "distanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "StatsProfileResponse": {
         "required": [

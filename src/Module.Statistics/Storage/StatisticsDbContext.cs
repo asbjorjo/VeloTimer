@@ -175,6 +175,8 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(s => new { s.StatisticsItemId, s.CoursePointStart, s.CoursePointEnd });
             e.Property(s => s.RequiredCoursePointIds).IsRequired();
             e.Property(s => s.IntermediateCoursePointIds).IsRequired();
+            // Existing Simple rows (and Multi rows, which share the table) read false.
+            e.Property(s => s.SprintBreakdown).IsRequired().HasDefaultValue(false);
             // Existing Simple rows read All, the behaviour before the match existed.
             e.Property(s => s.RequiredCoursePointsMatch).HasDefaultValue(StatisticsRequiredPointsMatch.All);
             if (Database.IsNpgsql())

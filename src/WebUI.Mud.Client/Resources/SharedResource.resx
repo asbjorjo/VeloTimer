@@ -2220,6 +2220,28 @@
   <data name="IntermediateTimes" xml:space="preserve"><value>Intermediate times</value></data>
   <data name="IntermediateTimesHelp" xml:space="preserve"><value>Show the time from the start at these points inside each result, for example the 100 m line of a 200 m. Display only: changes apply to every result at once and recalculate nothing.</value></data>
   <data name="IntermediateTimesSummary" xml:space="preserve"><value>Intermediate times: {0}</value></data>
+  <data name="SprintBreakdown" xml:space="preserve"><value>Show sprint breakdown</value></data>
+  <data name="SprintBreakdownHelp" xml:space="preserve"><value>With each result, show the lead-in lap, the entry segment, every segment, and the drop-off from the first part to the final part. Drop-off splits at the last intermediate point (100m on a 200 m). Display only: applies to every result at once and recalculates nothing.</value></data>
+  <data name="SprintBreakdownSummary" xml:space="preserve"><value>Sprint breakdown</value></data>
+  <data name="SprintLeadIn" xml:space="preserve"><value>Lead-in lap</value></data>
+  <data name="SprintEntry" xml:space="preserve"><value>Entry</value></data>
+  <data name="SprintFirstPart" xml:space="preserve"><value>First part</value></data>
+  <data name="SprintFinalPart" xml:space="preserve"><value>Final part</value></data>
+  <data name="SprintDropOff" xml:space="preserve"><value>Drop-off</value></data>
+  <data name="SprintSegments" xml:space="preserve"><value>Segments</value></data>
+  <data name="SprintSegmentFaster" xml:space="preserve"><value>Faster than the effort's average</value></data>
+  <data name="SprintSegmentSlower" xml:space="preserve"><value>Slower than the effort's average</value></data>
+  <data name="SprintSegmentsNote" xml:space="preserve"><value>Each segment is as wide as its distance. Blue segments are faster than the effort's average speed, brown ones slower.</value></data>
+  <data name="SprintBreakdownShow" xml:space="preserve"><value>Show sprint breakdown</value></data>
+  <data name="SprintBreakdownHide" xml:space="preserve"><value>Hide sprint breakdown</value></data>
+  <data name="SprintDropOffTrend" xml:space="preserve"><value>Drop-off trend</value></data>
+  <data name="SprintDropOffTrendNote" xml:space="preserve"><value>Speed lost in the final part against the first part, in percent per session. Higher means a bigger fade.</value></data>
+  <data name="SprintDropOffMedian" xml:space="preserve"><value>Median of efforts</value></data>
+  <data name="SprintDropOffFastest" xml:space="preserve"><value>Fastest effort</value></data>
+  <data name="SprintDropOffTrendFailed" xml:space="preserve"><value>The drop-off trend could not be loaded.</value></data>
+  <data name="SprintEffortMax" xml:space="preserve"><value>Sprint efforts up to (s)</value></data>
+  <data name="SprintEffortMaxHelp" xml:space="preserve"><value>Only efforts this fast count in the drop-off trend, so rolling laps stay out. Leave it empty to count every result. Saved on this device.</value></data>
+  <data name="SprintDropOffNone" xml:space="preserve"><value>No efforts up to this time in the latest sessions.</value></data>
   <data name="AgentConfiguration" xml:space="preserve"><value>Configuration</value></data>
   <data name="AgentConfigurationNoSchema" xml:space="preserve"><value>The agent has not reported its settings yet. Start it once, enrolled, to load them.</value></data>
   <data name="AgentConfigurationSchemaReported" xml:space="preserve"><value>settings reported {0}</value></data>

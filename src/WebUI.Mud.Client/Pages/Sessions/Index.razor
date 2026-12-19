@@ -7,6 +7,7 @@
 @inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @implements IDisposable
 
 <PageTitle>@Title</PageTitle>
@@ -79,6 +80,23 @@
                                     Options="@RiderSessionExtras.TrendOptions(_trend)"
                                     Series="@(_trend.Sessions.Count > 1 ? [RiderSessionExtras.Trend(_trend, Display, _trendItems.FirstOrDefault(i => i.StatisticsItemId == _trendItem)?.Name ?? "")] : [])" />
                     }
+                    @if (_dropOffError)
+                    {
+                        <ErrorState Message="@L["SprintDropOffTrendFailed"]" OnRetry="@(() => TrendItemChanged(_trendItem))" />
+                    }
+                    else if (RiderSessionExtras.HasDropOff(_dropOff) || (_dropOff is not null && _sprintMax is not null))
+                    {
+                        <div data-testid="drop-off-trend" class="mt-4">
+                            <MudNumericField T="double?" Value="_sprintMax" ValueChanged="SprintMaxChanged" Label="@L["SprintEffortMax"]"
+                                             HelperText="@L["SprintEffortMaxHelp"]" Min="1" Max="3600" Step="0.5" Clearable="true"
+                                             Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" Style="max-width: 22rem"
+                                             UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "sprint-effort-max" })" />
+                            <TrendChart Key="drop-off" Height="220px" Title="@L["SprintDropOffTrend"]" Note="@L["SprintDropOffTrendNote"]"
+                                        EmptyText="@L[_dropOff!.Sessions.Count == 0 ? "SprintDropOffNone" : "SessionTrendTooFew"]"
+                                        Options="@RiderSessionExtras.TrendOptions(_dropOff!)"
+                                        Series="@(_dropOff!.Sessions.Count > 1 ? RiderSessionExtras.DropOff(_dropOff, Display, L["SprintDropOffMedian"], L["SprintDropOffFastest"]) : [])" />
+                        </div>
+                    }
                 </ChildContent>
             </PageSection>
         }
@@ -130,6 +148,10 @@
     private Guid _trendItem;
     private RiderItemTrendDTO? _trend;
     private bool _trendError;
+    private RiderDropOffTrendDTO? _dropOff;
+    private bool _dropOffError;
+    private double? _sprintMax;
+    private IJSObjectReference? _module;
 
     private string Title => _rider is null ? L["MySessions"] : L["CoachRiderSessions", RiderName];
 
@@ -157,6 +179,8 @@
         _trendItems = [];
         _trendItem = default;
         _trend = null;
+        _dropOff = null;
+        _dropOffError = false;
         try { _saved = await Sessions.GetSelectedItemsAsync(_rider, _lifetime.Token); }
         catch (HttpRequestException) { _saved = []; } // A coach without access sees the forbidden state from the list below.
         await ReloadAsync();
@@ -216,8 +240,70 @@
         _trendItem = item;
         _trend = null;
         _trendError = false;
+        _dropOff = null;
+        _dropOffError = false;
+        var dropOff = LoadDropOffAsync(item);
         try { _trend = await Sessions.GetTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _lifetime.Token); }
         catch (HttpRequestException) { _trendError = true; }
+        await dropOff;
+    }
+
+    /// <summary>
+    /// The drop-off trend; empty unless the item has a configuration with the sprint breakdown on. Counts only efforts up to
+    /// the rider's sprint threshold for the item, kept on this device.
+    /// </summary>
+    private async Task LoadDropOffAsync(Guid item)
+    {
+        var stored = await LoadSprintMaxAsync(item);
+        if (_trendItem != item) return;
+        _sprintMax = stored;
+        try
+        {
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, stored, _lifetime.Token);
+            if (_trendItem == item && _sprintMax == stored) _dropOff = trend;
+        }
+        catch (HttpRequestException) { if (_trendItem == item && _sprintMax == stored) _dropOffError = true; }
+    }
+
+    private async Task SprintMaxChanged(double? value)
+    {
+        var threshold = value is > 0 and <= 3600 ? value : null;
+        _sprintMax = threshold;
+        var item = _trendItem;
+        await SaveSprintMaxAsync(item, threshold);
+        _dropOffError = false;
+        // Only the answer for the item and threshold still shown is applied, so a slow earlier answer cannot win.
+        bool Current() => _trendItem == item && _sprintMax == threshold;
+        try
+        {
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, threshold, _lifetime.Token);
+            if (Current()) _dropOff = trend;
+        }
+        catch (HttpRequestException) { if (Current()) _dropOffError = true; }
+    }
+
+    /// <summary>One threshold per rider and item, so a coach keeps a separate one for each rider.</summary>
+    private string SprintMaxKey(Guid item) => _rider is { } rider ? $"{rider:D}:{item:D}" : $"me:{item:D}";
+
+    private async Task<double?> LoadSprintMaxAsync(Guid item)
+    {
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./sessions.js");
+            return double.TryParse(await _module.InvokeAsync<string?>("loadSprintMax", SprintMaxKey(item)), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds is > 0 and <= 3600 ? seconds : null;
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            return null; // No script (prerendering or a closed circuit): count every result.
+        }
+    }
+
+    private async Task SaveSprintMaxAsync(Guid item, double? seconds)
+    {
+        if (_module is null) return;
+        try { await _module.InvokeVoidAsync("saveSprintMax", SprintMaxKey(item), seconds?.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
     }
 
     private IReadOnlyList<ActiveFilter> ActiveFilters => _facilityId is { } id
@@ -237,5 +323,12 @@
     {
         _lifetime.Cancel();
         _lifetime.Dispose();
+        if (_module is not null) _ = DisposeModuleAsync(_module);
+    }
+
+    private static async Task DisposeModuleAsync(IJSObjectReference module)
+    {
+        try { await module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
     }
 }
