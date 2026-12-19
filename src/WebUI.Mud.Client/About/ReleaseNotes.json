@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "riders",
+          "en": "Longer results made of laps, such as a 4000 m, open first to their laps with each lap's time and intermediate times, and each lap opens to its passings.",
+          "nb": "Lengre resultater som består av runder, for eksempel 4000 m, åpnes først til rundene med rundetid og mellomtider, og hver runde åpnes til passeringene sine."
+        },
+        {
+          "audience": "riders",
           "en": "Every result on a session now opens to its passings: each timing point it passed, when, the time since the start of the result, and each stretch's time, distance and speed. Session pages also open faster, because the passings of a set are read only when you open it. Coaches see the same.",
           "nb": "Hvert resultat på en økt kan nå åpnes til passeringene sine: hvert tidtakingspunkt det passerte, når, tiden siden resultatet startet, og tid, distanse og fart for hver strekning. Øktsidene åpner også raskere, fordi passeringene i et sett lastes først når du åpner det. Trenerne dine ser det samme."
         },

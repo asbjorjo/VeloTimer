@@ -1090,10 +1090,16 @@ public sealed class DisplaySettingsBrowserHostTests
                     var valid = i != 3 && !glitch;
                     // A derny paced the start of the second set.
                     var paced = i >= 25 && i < 33;
-                    entries.Add(new(Guid.NewGuid(), item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
+                    // Stable ids, so a result's parts can be found again.
+                    var entryId = new Guid(item.Id.ToString("N")[..24] + i.ToString("x8"));
+                    entries.Add(new(entryId, item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
                         valid ? null : glitch ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration
                             : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced)
-                    { Intermediates = HarnessIntermediates(item.Metres, duration), Breakdown = item.Metres == 200 ? HarnessBreakdown(duration, i) : null });
+                    {
+                        Intermediates = item.Metres == 1000 ? [] : HarnessIntermediates(item.Metres, duration),
+                        Breakdown = item.Metres == 200 ? HarnessBreakdown(duration, i) : null,
+                        PartCount = item.Metres == 1000 ? 4 : null // the kilometre is a Multi of 4 laps
+                    });
                 }
             }
             return entries;
@@ -1166,6 +1172,20 @@ public sealed class DisplaySettingsBrowserHostTests
 
         public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default) =>
             Task.FromResult(TestSessionSets.Inside(Samples(), from, to));
+
+        /// <summary>A kilometre's laps: one per lap sample inside it, with the time at the half-lap line.</summary>
+        public Task<IReadOnlyList<Stats.RiderSessionEntryDTO>> GetPartsAsync(Guid? riderId, Guid id, Guid entryId, CancellationToken cancellationToken = default)
+        {
+            var entry = Entries().First(e => e.Id == entryId);
+            return Task.FromResult<IReadOnlyList<Stats.RiderSessionEntryDTO>>(Samples()
+                .Where(s => s.TimeStart >= entry.TimeStart && s.TimeEnd <= entry.TimeEnd)
+                .Select(s => new Stats.RiderSessionEntryDTO(Guid.NewGuid(), Items[0].Id, s.TimeStart, s.TimeEnd, s.Duration, s.Speed, 250, s.Speed < 30,
+                    s.Speed < 30 ? null : Stats.StatisticsEntryInvalidReason.BelowMinimumDuration)
+                {
+                    Intermediates = [new(Guid.Empty, 125, TimeSpan.FromSeconds(Math.Round(s.Duration.TotalSeconds * 0.52, 3)))]
+                })
+                .ToList());
+        }
 
         public Task<Stats.RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(TestSessionSets.From(Samples(), [new(500, TimeSpan.FromSeconds(29.8), 500 / 29.8), new(1000, TimeSpan.FromSeconds(61.4), 1000 / 61.4)], sample => sample.Speed > 30)); // the double read is an invalid effort

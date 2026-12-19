@@ -253,6 +253,92 @@
                             Options="@RiderSessionChartView.Options(set.Duration(), speed.Data.Count <= 40, Display.DateTimeCulture)" />;
     }
 
+    // The drill-down button of a result: a Multi result opens to its parts, any other result to its passings.
+    private RenderFragment PassingsToggle(RiderSessionEntryDTO entry, RiderSessionSetDTO? set, string key)
+    {
+        var open = _openPassings.Contains(entry.Id);
+        var label = entry.PartCount is null
+            ? L[open ? "SessionPassingsHide" : "SessionPassingsShow"].Value
+            : L[open ? "SessionPartsHide" : "SessionPartsShow"].Value;
+        return @<td class="vt-passings-cell">
+            <MudIconButton Icon="@Icons.Material.Filled.FormatListNumbered" Size="Size.Small" Color="@(open ? Color.Primary : Color.Default)"
+                           aria-expanded="@(open ? "true" : "false")" aria-controls="@($"passings-{key}-{entry.Id:N}")"
+                           aria-label="@label" title="@label"
+                           OnClick="() => TogglePassings(entry, set)" data-testid="@(entry.PartCount is null ? "passings-toggle" : "parts-toggle")" />
+        </td>;
+    }
+
+    private RenderFragment Passings(RiderSessionEntryDTO entry, RiderSessionSetDTO? set)
+    {
+        var range = PassingsRange(entry, set);
+        return @<EntryPassingsView Entry="entry" Samples="@_rangeSamples.GetValueOrDefault(range)" Failed="@_rangeFailed.Contains(range)"
+                                   PointNames="_pointNames" OnRetry="() => LoadRangeAsync(range)" />;
+    }
+
+    // The parts of a Multi result (its laps of the parent item) with their intermediate times; each part opens to its passings.
+    private RenderFragment Parts(RiderSessionEntryDTO entry, RiderSessionSetDTO? set, string key)
+    {
+        var parts = _parts.GetValueOrDefault(entry.Id);
+        return @<div class="vt-passings" data-testid="entry-parts">
+            @if (_partsFailed.Contains(entry.Id))
+            {
+                <ErrorState Message="@L["SessionPartsLoadFailed"]" OnRetry="() => LoadPartsAsync(entry.Id)" />
+            }
+            else if (parts is null)
+            {
+                <LoadState Loading="true" Kind="LoadState.LoadKind.Table" Rows="3" />
+            }
+            else if (parts.Count == 0)
+            {
+                <p class="vt-muted">@L["SessionPartsNone"]</p>
+            }
+            else
+            {
+                var withIntermediates = parts.Any(p => p.Intermediates.Count > 0);
+                var columns = 6 + (withIntermediates ? 1 : 0);
+                <table class="vt-passings-table" data-table="parts">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="numeric">#</th>
+                            <th scope="col" class="numeric">@L["SessionPassingsElapsed"]</th>
+                            <th scope="col" class="numeric">@L["Duration"]</th>
+                            @if (withIntermediates)
+                            {
+                                <th scope="col" class="numeric">@L["IntermediateTimes"]</th>
+                            }
+                            <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                            <th scope="col">@L["SessionValidity"]</th>
+                            <th scope="col"><span class="vt-visually-hidden">@L["SessionPassings"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var (part, index) in parts.Select((part, index) => (part, index)))
+                        {
+                            <tr>
+                                <td class="numeric">@((index + 1).ToString(Display.NumberCulture))</td>
+                                <td class="numeric">@RiderSessionFormat.Result(part.TimeEnd - entry.TimeStart)</td>
+                                <td class="numeric primary">@RiderSessionFormat.Result(part.Duration)</td>
+                                @if (withIntermediates)
+                                {
+                                    <td class="numeric wrap">@RiderSessionFormat.Intermediates(Display, part.Intermediates)</td>
+                                }
+                                <td class="numeric">@RiderSessionFormat.Speed(Display, part.Speed)</td>
+                                <td>@(part.IsValid ? L["SessionValid"] : part.InvalidReason is { } reason ? L[RiderSessionFormat.InvalidReasonKey(reason)] : L["SessionInvalid"])</td>
+                                @PassingsToggle(part, set, $"{key}-part")
+                            </tr>
+                            @if (_openPassings.Contains(part.Id))
+                            {
+                                <tr id="@($"passings-{key}-part-{part.Id:N}")">
+                                    <td colspan="@columns" class="vt-part-passings">@Passings(part, set)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>;
+    }
+
     private static RenderFragment SetStat(string label, string value) =>
         @<span class="vt-set-stat"><span class="vt-set-label">@label</span> <span class="vt-set-value">@value</span></span>;
 
@@ -361,13 +447,7 @@
                                 </td>
                                 @if (drillDown)
                                 {
-                                    var passingsOpen = _openPassings.Contains(entry.Id);
-                                    <td class="vt-passings-cell">
-                                        <MudIconButton Icon="@Icons.Material.Filled.FormatListNumbered" Size="Size.Small" Color="@(passingsOpen ? Color.Primary : Color.Default)"
-                                                       aria-expanded="@(passingsOpen ? "true" : "false")" aria-controls="@($"passings-{key}-{entry.Id:N}")"
-                                                       aria-label="@L[passingsOpen ? "SessionPassingsHide" : "SessionPassingsShow"]" title="@L[passingsOpen ? "SessionPassingsHide" : "SessionPassingsShow"]"
-                                                       OnClick="() => TogglePassings(entry, set)" data-testid="passings-toggle" />
-                                    </td>
+                                    @PassingsToggle(entry, set, key)
                                 }
                             </tr>
                             @if (entry.Breakdown is { } shown && _openBreakdowns.Contains(entry.Id))
@@ -378,12 +458,16 @@
                             }
                             @if (drillDown && _openPassings.Contains(entry.Id))
                             {
-                                var range = PassingsRange(entry, set);
-                                var samples = _rangeSamples.GetValueOrDefault(range);
                                 <tr class="vt-passings-row" id="@($"passings-{key}-{entry.Id:N}")">
                                     <td colspan="@columns">
-                                        <EntryPassingsView Entry="entry" Samples="samples" Failed="@_rangeFailed.Contains(range)" PointNames="_pointNames"
-                                                           OnRetry="() => LoadRangeAsync(range)" />
+                                        @if (entry.PartCount is not null)
+                                        {
+                                            @Parts(entry, set, key)
+                                        }
+                                        else
+                                        {
+                                            @Passings(entry, set)
+                                        }
                                     </td>
                                 </tr>
                             }
@@ -425,6 +509,9 @@
     private readonly HashSet<(DateTimeOffset From, DateTimeOffset To)> _rangeLoading = [], _rangeFailed = [], _rangeTruncated = [];
     /// <summary>Results whose passings are open.</summary>
     private readonly HashSet<Guid> _openPassings = [];
+    /// <summary>Parts of the Multi results opened, kept for the page's life.</summary>
+    private readonly Dictionary<Guid, IReadOnlyList<RiderSessionEntryDTO>> _parts = [];
+    private readonly HashSet<Guid> _partsLoading = [], _partsFailed = [];
     /// <summary>Course point names by id, from the layouts the read samples were ridden on.</summary>
     private readonly Dictionary<Guid, string> _pointNames = [];
     private readonly HashSet<Guid> _layoutsRead = [];
@@ -554,6 +641,8 @@
         _rangeFailed.Clear();
         _rangeTruncated.Clear();
         _openPassings.Clear();
+        _parts.Clear();
+        _partsFailed.Clear();
         _expandedSets.Clear();
         _setSpeedCharts.Clear();
         try
@@ -639,8 +728,23 @@
     {
         if (_openPassings.Remove(entry.Id)) return;
         _openPassings.Add(entry.Id);
+        if (entry.PartCount is not null) await LoadPartsAsync(entry.Id);
         await LoadRangeAsync(RiderSessionPassings.RangeFor(entry, set));
         await LoadRangeAsync(PassingsRange(entry, set)); // the result's own range when its set's read was cut short
+    }
+
+    /// <summary>Reads a Multi result's parts once; a failed read can be retried from its row.</summary>
+    private async Task LoadPartsAsync(Guid entry)
+    {
+        if (_parts.ContainsKey(entry) || !_partsLoading.Add(entry)) return;
+        _partsFailed.Remove(entry);
+        try { _parts[entry] = await Sessions.GetPartsAsync(_rider, Id, entry, _lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            _partsFailed.Add(entry);
+        }
+        finally { _partsLoading.Remove(entry); }
     }
 
     /// <summary>Where the result's passings are read from: its set's samples, unless that read was cut short at the sample

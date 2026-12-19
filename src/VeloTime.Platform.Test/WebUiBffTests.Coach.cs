@@ -54,6 +54,11 @@ public sealed partial class WebUiBffTests
                 Flying = [new() { TargetMetres = 500, Time = "00:00:31.2500000", SpeedMetresPerSecond = 16 }],
                 Truncated = false
             },
+            nameof(Wire.IStatisticsClient.ListRiderRidingSessionEntryPartsAsync) => new List<Wire.RiderSessionEntryDTO>
+            {
+                new() { Id = Guid.NewGuid(), StatisticsItemId = Guid.NewGuid(), TimeStart = CoachStart, TimeEnd = CoachStart.AddSeconds(18), Duration = "00:00:18", Speed = 13.9, IsValid = true,
+                    Intermediates = [new() { CoursePointId = Guid.NewGuid(), DistanceMetres = 125, Elapsed = "00:00:09.2" }] }
+            },
             nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync) => new Wire.RiderSessionSamplesDTO
             {
                 Samples = [new() { TimeStart = CoachStart, TimeEnd = CoachStart.AddSeconds(20), Duration = "00:00:20", DistanceMetres = 250, Speed = 12.5 }],
@@ -74,6 +79,9 @@ public sealed partial class WebUiBffTests
         Assert.Equal(TimeSpan.FromSeconds(31.25), Assert.Single(sets.Flying).Time);
         var samples = await sessions.GetSamplesAsync(CoachRider, CoachSession, CoachStart, CoachStart.AddMinutes(5));
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(samples.Samples).Duration);
+
+        var part = Assert.Single(await sessions.GetPartsAsync(CoachRider, CoachSession, CoachSession));
+        Assert.Equal(TimeSpan.FromSeconds(9.2), Assert.Single(part.Intermediates).Elapsed);
 
         var calls = ((PlatformServiceTests.TestProxy)(object)statistics).Calls;
         Assert.Equal((CoachRider, CoachSession), ((Guid)calls[0].Arguments[0]!, (Guid)calls[0].Arguments[1]!));

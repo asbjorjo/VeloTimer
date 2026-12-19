@@ -50,10 +50,19 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
         AdministrationClientCall.Execute<IReadOnlyList<Contracts.RiderSessionEntryDTO>>(async () =>
             (riderId is { } rider
                 ? await statistics.ListRiderRidingSessionEntriesAsync(rider, id, statisticsItemId, cancellationToken)
-                : await statistics.ListOwnRidingSessionEntriesAsync(id, statisticsItemId, cancellationToken)).Select(entry =>
-                new Contracts.RiderSessionEntryDTO(entry.Id, entry.StatisticsItemId, entry.TimeStart, entry.TimeEnd, Duration(entry.Duration),
-                    entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason,
-                    entry.DernyPaced) { Intermediates = Map(entry.Intermediates), Breakdown = Map(entry.Breakdown) }).ToList());
+                : await statistics.ListOwnRidingSessionEntriesAsync(id, statisticsItemId, cancellationToken)).Select(Map).ToList());
+
+    public Task<IReadOnlyList<Contracts.RiderSessionEntryDTO>> GetPartsAsync(Guid? riderId, Guid id, Guid entryId,
+        CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute<IReadOnlyList<Contracts.RiderSessionEntryDTO>>(async () =>
+            (riderId is { } rider
+                ? await statistics.ListRiderRidingSessionEntryPartsAsync(rider, id, entryId, cancellationToken)
+                : await statistics.ListOwnRidingSessionEntryPartsAsync(id, entryId, cancellationToken)).Select(Map).ToList());
+
+    private static Contracts.RiderSessionEntryDTO Map(RiderSessionEntryDTO entry) =>
+        new(entry.Id, entry.StatisticsItemId, entry.TimeStart, entry.TimeEnd, Duration(entry.Duration),
+            entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason,
+            entry.DernyPaced) { Intermediates = Map(entry.Intermediates), Breakdown = Map(entry.Breakdown), PartCount = entry.PartCount };
 
     public Task<Contracts.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
         SamplesAsync(riderId, id, null, null, cancellationToken);

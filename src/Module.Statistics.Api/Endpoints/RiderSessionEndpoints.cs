@@ -21,6 +21,8 @@ internal static class RiderSessionEndpoints
     internal const int MaxPageSize = 100;
     internal const int MaxSamples = 5000;
     internal const int MaxSelectedItems = 50;
+    /// <summary>The most parts read for one Multi result (a 4000 m is 16 laps).</summary>
+    internal const int MaxParts = 200;
     internal const int MaxTrendSessions = 100;
     /// <summary>A facility counts as the rider's for notices when they rode there within this many days (issue #213).</summary>
     internal const int RecentFacilityDays = 30;
@@ -87,6 +89,13 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        sessions.MapGet("{id:guid}/entries/{entryId:guid}/parts", ListParts).WithName("ListOwnRidingSessionEntryParts")
+            .WithSummary($"List the parts of a Multi result (its parent item's results inside it, up to {MaxParts}) in time order, with intermediate times")
+            .Produces<IReadOnlyList<RiderSessionEntryDTO>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
         sessions.MapGet("{id:guid}/sets", ListSets).WithName("ListOwnRidingSessionSets")
             .WithSummary("List a session's sets (riding between track exits) with their speed lines, and its fastest flying efforts")
             .Produces<RiderSessionSetsDTO>(StatusCodes.Status200OK)
@@ -146,6 +155,13 @@ internal static class RiderSessionEndpoints
             .WithSummary($"List up to {MaxSamples} samples of a rider's session in time order; from/to keep the samples wholly inside that range (the rider themself or their coach)")
             .Produces<RiderSessionSamplesDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        riderSessions.MapGet("{id:guid}/entries/{entryId:guid}/parts", RiderListParts).WithName("ListRiderRidingSessionEntryParts")
+            .WithSummary($"List the parts of a rider's Multi result (up to {MaxParts}) in time order, with intermediate times (the rider themself or their coach)")
+            .Produces<IReadOnlyList<RiderSessionEntryDTO>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
@@ -266,6 +282,13 @@ internal static class RiderSessionEndpoints
         CancellationToken cancellationToken, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
         await MayViewAsync(riderId, user, access, cancellationToken)
             ? await SamplesOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken, from, to)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ProblemHttpResult, ForbidHttpResult>> RiderListParts(
+        Guid riderId, Guid id, Guid entryId, ClaimsPrincipal user, HttpContext http, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        FacilityGate gate, CancellationToken cancellationToken) =>
+        await MayViewAsync(riderId, user, access, cancellationToken)
+            ? await PartsOf(riderId, await gate.ScopeAsync(cancellationToken), id, entryId, http, storage, cancellationToken)
             : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionSetsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> RiderListSets(
@@ -417,14 +440,61 @@ internal static class RiderSessionEndpoints
         if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItem.Id == item);
         var entries = await query
             .Select(e => new { e.Id, StatisticsItemId = e.StatisticsItem.Id, e.TimeStart, e.TimeEnd, e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced })
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced,
+                PartCount = e.StatisticsItemConfig is MultiStatisticsItemConfig ? (int?)((MultiStatisticsItemConfig)e.StatisticsItemConfig).Repetitions : null })
             .ToListAsync(cancellationToken);
         var intermediates = await IntermediateTimes.ForEntriesAsync(storage, entries.Select(e => e.Id).ToArray(), cancellationToken);
         var breakdowns = await SprintBreakdown.ForEntriesAsync(storage, entries.Select(e => e.Id).ToArray(), cancellationToken);
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
             .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced) { Intermediates = intermediates.GetValueOrDefault(e.Id, []), Breakdown = breakdowns.GetValueOrDefault(e.Id) })
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced)
+            {
+                Intermediates = intermediates.GetValueOrDefault(e.Id, []), Breakdown = breakdowns.GetValueOrDefault(e.Id), PartCount = e.PartCount
+            })
+            .ToList());
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ProblemHttpResult, ForbidHttpResult>> ListParts(
+        Guid id, Guid entryId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
+        Rider(user) is { } rider ? await PartsOf(rider, await gate.ScopeAsync(cancellationToken), id, entryId, http, storage, cancellationToken) : TypedResults.Forbid();
+
+    /// <summary>
+    /// The parts of a Multi result: the parent configuration's results of the same transponder and facility inside its
+    /// span (the contributor window the recompute and the public splits use), in completion order, each with its
+    /// intermediate times. Not found when the result is not the rider's in this session or not a Multi result.
+    /// </summary>
+    private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ProblemHttpResult, ForbidHttpResult>> PartsOf(
+        Guid rider, FacilityScope scope, Guid id, Guid entryId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
+        if (!scope.Allows(facility)) return FacilityInactive.Problem();
+        var multi = await (
+                from entry in storage.Set<StatisticsEntry>().AsNoTracking()
+                where entry.Id == entryId && entry.SessionId == id && entry.StatsProfileUserId == rider
+                join config in storage.Set<MultiStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
+                select new { entry.Id })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (multi is null) return TypedResults.NotFound();
+        var parts = await (
+                from entry in storage.Set<StatisticsEntry>().AsNoTracking()
+                where entry.Id == entryId
+                join config in storage.Set<MultiStatisticsItemConfig>() on entry.StatisticsItemConfigKey equals config.Key
+                join parent in storage.Set<StatisticsEntry>() on config.ParentConfig.Key equals parent.StatisticsItemConfigKey
+                where parent.StatisticsItemKey == config.ParentConfig.StatisticsItem.Key
+                    && parent.TransponderId == entry.TransponderId
+                    && parent.FacilityKey == entry.FacilityKey
+                    && parent.TimeStart >= entry.TimeStart && parent.TimeEnd <= entry.TimeEnd
+                orderby parent.TimeEnd, parent.Id
+                select new { parent.Id, StatisticsItemId = parent.StatisticsItem.Id, parent.TimeStart, parent.TimeEnd, parent.Duration, parent.Speed,
+                    parent.DistanceMetres, parent.IsValid, parent.InvalidReason, parent.DernyPaced })
+            .Take(MaxParts)
+            .ToListAsync(cancellationToken);
+        var intermediates = await IntermediateTimes.ForEntriesAsync(storage, parts.Select(e => e.Id).ToArray(), cancellationToken);
+        return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(parts
+            .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced) { Intermediates = intermediates.GetValueOrDefault(e.Id, []) })
             .ToList());
     }
 

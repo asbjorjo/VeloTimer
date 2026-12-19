@@ -207,6 +207,50 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     }
 
     [Fact]
+    public async Task Parts_OfAMultiResultAreItsLapsInsideIt()
+    {
+        await SeedAsync();
+        // Two laps (ending at 1 and 2 minutes) make a 500 m; the lap at 4 minutes is outside it.
+        var twoLaps = new StatisticsItem { Id = Guid.NewGuid(), Name = "500 m", Distance = 500 };
+        var start = today.TimeStart;
+        StatisticsEntry multiEntry;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Attach(lapConfig!);
+            storage.Attach(riderProfile!);
+            var multi = new MultiStatisticsItemConfig
+            {
+                Id = Guid.NewGuid(), StatisticsItem = twoLaps, ParentConfig = lapConfig!, ParentConfigId = lapConfig!.Id, Repetitions = 2
+            };
+            multiEntry = Entry(today, twoLaps, multi, riderProfile!, start.AddMinutes(2), 80);
+            storage.AddRange(multi, multiEntry);
+            await storage.SaveChangesAsync();
+        }
+        using var client = RiderClient();
+
+        var entries = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{Root}/{today.Id}/entries"))!;
+        Assert.Equal(2, entries.Single(e => e.Id == multiEntry.Id).PartCount);
+        Assert.All(entries.Where(e => e.Id != multiEntry.Id), e => Assert.Null(e.PartCount));
+
+        var parts = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{Root}/{today.Id}/entries/{multiEntry.Id}/parts"))!;
+        Assert.Equal([20d, 18d], parts.Select(p => p.Duration.TotalSeconds));
+        Assert.Equal([true, false], parts.Select(p => p.IsValid));
+        Assert.All(parts, p => Assert.Equal(lap.Id, p.StatisticsItemId));
+
+        var lapEntry = entries.First(e => e.StatisticsItemId == lap.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{today.Id}/entries/{lapEntry.Id}/parts")).StatusCode); // not a Multi
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{lastWeek.Id}/entries/{multiEntry.Id}/parts")).StatusCode); // another session
+        using var coach = CoachClient(Rider);
+        var coached = (await coach.GetFromJsonAsync<List<RiderSessionEntryDTO>>(
+            $"/api/statistics/riders/{Rider}/riding-sessions/{today.Id}/entries/{multiEntry.Id}/parts"))!;
+        Assert.Equal(parts.Select(p => p.Id), coached.Select(p => p.Id));
+        using var stranger = CoachClient(Other);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await stranger.GetAsync($"/api/statistics/riders/{Rider}/riding-sessions/{today.Id}/entries/{multiEntry.Id}/parts")).StatusCode);
+    }
+
+    [Fact]
     public async Task RecentFacilities_ListOwnFacilitiesFromTheLast30DaysMostRecentFirst()
     {
         var now = DateTime.UtcNow;
@@ -386,11 +430,14 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
         return client;
     }
 
+    private SimpleStatisticsItemConfig? lapConfig;
+    private StatsProfile? riderProfile;
+
     private async Task SeedAsync()
     {
-        var lapConfig = Config(lap);
+        var lapConfig = this.lapConfig = Config(lap);
         var flyingConfig = Config(flying);
-        var rider = new StatsProfile { UserId = Rider, ProfileName = "Me", IsPublic = false };
+        var rider = riderProfile = new StatsProfile { UserId = Rider, ProfileName = "Me", IsPublic = false };
         var other = new StatsProfile { UserId = Other, ProfileName = "Someone", IsPublic = true };
         var start = today.TimeStart;
         entries.AddRange([

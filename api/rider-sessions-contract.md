@@ -60,6 +60,15 @@ the sample on the layout's map outline (docs/track-map-plan.md "Export with posi
 `?from&to` (either optional, `from` at or before `to`, else 400) keeps only the samples wholly inside that range. The
 session page reads one set's samples this way when the set, or one of its results' passings, is first opened.
 
+## Parts of a Multi result
+
+Entries carry `PartCount` (the configuration's repetitions) on results of Multi configurations, null otherwise.
+`GET /api/statistics/me/sessions/{id}/entries/{entryId}/parts` (`ListOwnRidingSessionEntryParts`) lists the parts of such
+a result: the parent configuration's results of the same transponder and facility inside its span (the contributor
+window the recompute uses), in completion order, at most 200, each with its `Intermediates`. 404 when the result is not
+the rider's in that session or not a Multi result. The session page opens a Multi result to its parts, and each part to
+its passings.
+
 ## Sets
 
 `GET /api/statistics/me/sessions/{id}/sets` (`ListOwnRidingSessionSets`)
@@ -160,6 +169,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/riding-sessions/{id}` | `GetRiderRidingSession` | `GetOwnRidingSession` |
 | `GET /riders/{riderId}/riding-sessions/{id}/entries?statisticsItemId` | `ListRiderRidingSessionEntries` | `ListOwnRidingSessionEntries` |
 | `GET /riders/{riderId}/riding-sessions/{id}/samples?from&to` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
+| `GET /riders/{riderId}/riding-sessions/{id}/entries/{entryId}/parts` | `ListRiderRidingSessionEntryParts` | `ListOwnRidingSessionEntryParts` |
 | `GET /riders/{riderId}/riding-sessions/{id}/sets` | `ListRiderRidingSessionSets` | `ListOwnRidingSessionSets` |
 
 A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a

@@ -229,6 +229,10 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-passings-table td.wrap { white-space: normal; }
 .vt-passings-table .numeric { text-align: right; }
 .vt-passings-table td.primary { font-weight: 600; }
+.vt-passings-table td.vt-passings-cell { width: 1%; padding-right: 0; }
+.vt-passings-table td.vt-passings-cell .mud-icon-button { margin: -6px 0; }
+.vt-passings-table td.vt-part-passings { padding: 4px 0 8px 24px; background: color-mix(in srgb, var(--vt-line) 25%, transparent); }
+.vt-part-passings .vt-passings { position: static; max-width: none; }
 @media (max-width: 600px) { .vt-passings-table .vt-passings-at { display: none; } .vt-passings { max-width: calc(100vw - 60px); } }
 /* Below desktop width, tighten cells and let values break between number and unit so most tables fit without scrolling. */
 @media (max-width: 959.98px) {
