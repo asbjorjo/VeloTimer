@@ -220,6 +220,9 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-sprint-note { font-size: 0.75rem; margin: 6px 0 0; }
 /* A result's passings (drill-down): a compact table inside the results table, kept in view when the results scroll sideways. */
 .vt-session-table td.vt-passings-cell { width: 1%; white-space: nowrap; }
+/* Results whose drill-down opens by clicking anywhere on the row. */
+tr.vt-clickable-row { cursor: pointer; }
+tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 35%, transparent); }
 .vt-session-table td.vt-passings-cell .mud-icon-button { margin: -6px 0; }
 .vt-session-table tr.vt-passings-row > td { overflow: visible; white-space: normal; text-align: left; background: color-mix(in srgb, var(--vt-line) 25%, transparent); }
 .vt-passings { position: sticky; left: 10px; max-width: calc(100vw - 100px); overflow-x: auto; }
