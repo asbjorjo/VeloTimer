@@ -130,6 +130,7 @@ public sealed class FacilityVisibilityGateTests(StatisticsApiFactory factory) : 
         Assert.Equal([visible.Id], page.Sessions.Select(session => session.Id));
         await AssertInactive(RiderClient(), $"/api/statistics/me/sessions/{hidden.Id}");
         await AssertInactive(RiderClient(), $"/api/statistics/me/sessions/{hidden.Id}/samples");
+        await AssertInactive(RiderClient(), $"/api/statistics/me/sessions/{hidden.Id}/sets");
         await AssertInactive(RiderClient(), $"/api/statistics/me/sessions/{hidden.Id}/entries");
         await AssertInactive(RiderClient(), $"/api/statistics/me/sessions?facilityId={closed}");
         Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync($"/api/statistics/me/sessions/{Guid.NewGuid()}")).StatusCode);

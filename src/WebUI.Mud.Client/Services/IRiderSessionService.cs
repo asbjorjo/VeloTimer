@@ -19,6 +19,12 @@ public interface IRiderSessionService
 
     Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>The session's samples wholly inside <paramref name="from"/>–<paramref name="to"/> (one set), in time order.</summary>
+    Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
+
+    /// <summary>The session's sets with their speed lines and its fastest flying efforts, without the samples.</summary>
+    Task<RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>The rider's best per session for one item over their latest sessions, oldest first; <paramref name="from"/> and
     /// <paramref name="to"/> keep only sessions that overlap that range (either end open).</summary>
     Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default);
@@ -85,6 +91,12 @@ public static class RiderSessionRoutes
     private static string Range(DateTimeOffset? from, DateTimeOffset? to) =>
         (from is { } start ? $"&from={Uri.EscapeDataString(start.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}" : "")
         + (to is { } end ? $"&to={Uri.EscapeDataString(end.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture))}" : "");
+
+    /// <summary>The session's samples, or with a range only those wholly inside it.</summary>
+    public static string SamplesUrl(Guid sessionId, Guid? riderId = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        $"{SessionsUrl(riderId)}/{sessionId:D}/samples" + (from is null && to is null ? "" : "?" + Range(from, to)[1..]);
+
+    public static string SetsUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/sets";
 
     public static string PersonalBestsUrl(Guid? riderId) => $"{Root(riderId)}/personal-bests";
 

@@ -1045,6 +1045,10 @@ public sealed class DisplaySettingsBrowserHostTests
         private readonly DateTimeOffset _start = new(DateTimeOffset.UtcNow.Date.AddHours(-6), TimeSpan.Zero);
         private readonly List<Guid> _selected = [];
 
+        // The harness layout's finish line (StatisticsDefinitionSamples), so passings show point names.
+        private static readonly Guid HarnessLayout = Guid.Parse("0000000d-0000-0000-0000-000000000001");
+        private static readonly Guid HarnessFinish = Guid.Parse("0000000a-0000-0000-0000-000000000001");
+
         private IReadOnlyList<Stats.RiderSessionSampleDTO> Samples()
         {
             var samples = new List<Stats.RiderSessionSampleDTO>();
@@ -1055,13 +1059,13 @@ public sealed class DisplaySettingsBrowserHostTests
                 {
                     var speed = 11.5 + set * 0.6 + Math.Sin(lap / 3.0) * 1.4;
                     var duration = TimeSpan.FromSeconds(250 / speed);
-                    samples.Add(new(time, time + duration, duration, 250, speed));
+                    samples.Add(new(time, time + duration, duration, 250, speed, 250, HarnessLayout, HarnessFinish, HarnessFinish));
                     time += duration;
                     if (set == 0 && lap == 9) // sample 10, which the lap results cover
                     {
                         // A double read: a lap far too fast to be real, an invalid result the speed chart leaves out.
                         var glitch = TimeSpan.FromSeconds(4);
-                        samples.Add(new(time, time + glitch, glitch, 250, 250 / glitch.TotalSeconds));
+                        samples.Add(new(time, time + glitch, glitch, 250, 250 / glitch.TotalSeconds, 250, HarnessLayout, HarnessFinish, HarnessFinish));
                         time += glitch;
                     }
                 }
@@ -1080,7 +1084,8 @@ public sealed class DisplaySettingsBrowserHostTests
                 for (var i = 0; i + step <= samples.Count; i += step + 1)
                 {
                     var end = samples[i + step - 1].TimeEnd;
-                    var duration = TimeSpan.FromSeconds(item.Metres / samples[i].Speed);
+                    // Whole laps start at a passing, so their passings show; shorter efforts start between passings.
+                    var duration = item.Metres >= 250 ? end - samples[i].TimeStart : TimeSpan.FromSeconds(item.Metres / samples[i].Speed);
                     var glitch = samples[i].Speed > 30;
                     var valid = i != 3 && !glitch;
                     // A derny paced the start of the second set.
@@ -1158,6 +1163,12 @@ public sealed class DisplaySettingsBrowserHostTests
 
         public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(new Stats.RiderSessionSamplesDTO(Samples(), false));
+
+        public Task<Stats.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default) =>
+            Task.FromResult(TestSessionSets.Inside(Samples(), from, to));
+
+        public Task<Stats.RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(TestSessionSets.From(Samples(), [new(500, TimeSpan.FromSeconds(29.8), 500 / 29.8), new(1000, TimeSpan.FromSeconds(61.4), 1000 / 61.4)], sample => sample.Speed > 30)); // the double read is an invalid effort
 
         public Task<Stats.RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default)
         {

@@ -86,18 +86,6 @@ public sealed class RiderSessionChartViewTests
         Assert.Empty(RiderSessionChartView.InvalidSamples(samples, entries));
     }
 
-    [Fact]
-    public void SpeedBySet_LeavesOutInvalidSamples()
-    {
-        var samples = new[] { Sample(20, 20, 12.5), Sample(23, 3, 80), Sample(43, 20, 12.5) };
-        var invalid = RiderSessionChartView.InvalidSamples(samples, [Entry(Guid.NewGuid(), 23, 3, false)]);
-
-        var series = Assert.Single(RiderSessionChartView.SpeedBySet(RiderSessionSets.Split(samples), Oslo("m/s"), "Speed",
-            number => $"Set {number}", invalid));
-
-        Assert.Equal([12.5, 12.5], series.Data.Points.Select(point => Math.Round(point.Y, 6)));
-    }
-
     [Theory]
     [InlineData(0, 1)]
     [InlineData(40, 7)]

@@ -57,6 +57,22 @@ closed-loop evidence; session exports use it to split laps (docs/session-export-
 `CourseLayoutId` (null when unknown), `CoursePointStartId` and `CoursePointEndId`, which session exports use to place
 the sample on the layout's map outline (docs/track-map-plan.md "Export with positions").
 
+`?from&to` (either optional, `from` at or before `to`, else 400) keeps only the samples wholly inside that range. The
+session page reads one set's samples this way when the set, or one of its results' passings, is first opened.
+
+## Sets
+
+`GET /api/statistics/me/sessions/{id}/sets` (`ListOwnRidingSessionSets`)
+
+`RiderSessionSetsDTO`: the session's sets, worked out from all its samples (at most 50 000; `Truncated` when there were
+more), and its fastest flying 500 m and 1000 m (`Flying`, an estimate over exactly the distance; left out when no run
+without a pause is long enough). A set is riding between track exits: no passing for 2 minutes or more ends it.
+Each set has `Number` (from 1), `Start`, `End`, `DistanceMetres`, `BreakBefore` (time off the track before it, null for the
+first), `SampleCount`, `MaxSpeed` and `Speed`, the set's speed line in metres per second at each sample's end. `MaxSpeed`
+and `Speed` leave out pauses and the samples of invalid efforts (the shortest results wholly covering a sample are all
+invalid), so a double read does not show as a top speed. Over 600 moving samples in the session, `Speed` averages runs of
+consecutive samples (distance over time) so the whole session has about 600 points.
+
 ## Trend
 
 `GET /api/statistics/me/items/{statisticsItemId}/session-bests?limit=30&from&to` (`GetOwnItemSessionTrend`)
@@ -143,7 +159,8 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/riding-sessions?facilityId&from&to&offset=0&pageSize=20` | `ListRiderRidingSessions` | `ListOwnRidingSessions` |
 | `GET /riders/{riderId}/riding-sessions/{id}` | `GetRiderRidingSession` | `GetOwnRidingSession` |
 | `GET /riders/{riderId}/riding-sessions/{id}/entries?statisticsItemId` | `ListRiderRidingSessionEntries` | `ListOwnRidingSessionEntries` |
-| `GET /riders/{riderId}/riding-sessions/{id}/samples` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
+| `GET /riders/{riderId}/riding-sessions/{id}/samples?from&to` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
+| `GET /riders/{riderId}/riding-sessions/{id}/sets` | `ListRiderRidingSessionSets` | `ListOwnRidingSessionSets` |
 
 A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
 caller without access gets 403 whether or not the session exists.

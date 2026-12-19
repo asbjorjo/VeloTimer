@@ -36,6 +36,53 @@ public sealed partial class WebUiBffTests
     private static readonly DateTimeOffset CoachStart = new(2026, 11, 28, 17, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task SessionSets_AndRangedSamplesReachStatisticsForACoachedRider()
+    {
+        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, args) => method.Name switch
+        {
+            nameof(Wire.IStatisticsClient.ListRiderRidingSessionSetsAsync) => new Wire.RiderSessionSetsDTO
+            {
+                Sets =
+                [
+                    new()
+                    {
+                        Number = 1, Start = CoachStart, End = CoachStart.AddMinutes(5), DistanceMetres = 4000, MaxSpeed = 15, BreakBefore = null, SampleCount = 80,
+                        Speed = [new() { Time = CoachStart.AddSeconds(20), Speed = 12.5 }]
+                    },
+                    new() { Number = 2, Start = CoachStart.AddMinutes(10), End = CoachStart.AddMinutes(12), DistanceMetres = 1500, BreakBefore = "00:05:00", SampleCount = 30, Speed = [] }
+                ],
+                Flying = [new() { TargetMetres = 500, Time = "00:00:31.2500000", SpeedMetresPerSecond = 16 }],
+                Truncated = false
+            },
+            nameof(Wire.IStatisticsClient.ListRiderRidingSessionSamplesAsync) => new Wire.RiderSessionSamplesDTO
+            {
+                Samples = [new() { TimeStart = CoachStart, TimeEnd = CoachStart.AddSeconds(20), Duration = "00:00:20", DistanceMetres = 250, Speed = 12.5 }],
+                Truncated = false
+            },
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var app = await CreateCoachAppAsync(statistics: statistics);
+        using var client = CreateClient(app);
+        await client.GetAsync("signin");
+        var sessions = new RiderSessionHttpService(client);
+
+        var sets = await sessions.GetSetsAsync(CoachRider, CoachSession);
+        Assert.Equal([1, 2], sets.Sets.Select(set => set.Number));
+        Assert.Equal(TimeSpan.FromMinutes(5), sets.Sets[1].BreakBefore);
+        Assert.Null(sets.Sets[1].MaxSpeed);
+        Assert.Equal(12.5, Assert.Single(sets.Sets[0].Speed).Speed);
+        Assert.Equal(TimeSpan.FromSeconds(31.25), Assert.Single(sets.Flying).Time);
+        var samples = await sessions.GetSamplesAsync(CoachRider, CoachSession, CoachStart, CoachStart.AddMinutes(5));
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(samples.Samples).Duration);
+
+        var calls = ((PlatformServiceTests.TestProxy)(object)statistics).Calls;
+        Assert.Equal((CoachRider, CoachSession), ((Guid)calls[0].Arguments[0]!, (Guid)calls[0].Arguments[1]!));
+        Assert.Equal((CoachStart, CoachStart.AddMinutes(5)), ((DateTimeOffset?)calls[1].Arguments[2], (DateTimeOffset?)calls[1].Arguments[3]));
+        using var half = await client.GetAsync($"{RiderSessionRoutes.SessionsUrl(CoachRider)}/{CoachSession:D}/samples?from=2026-11-28T17:00:00Z");
+        Assert.Equal(HttpStatusCode.BadRequest, half.StatusCode); // a set read gives both ends
+    }
+
+    [Fact]
     public async Task RiderRoutes_ForwardToTheRiderScopedStatisticsReads()
     {
         var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, args) =>

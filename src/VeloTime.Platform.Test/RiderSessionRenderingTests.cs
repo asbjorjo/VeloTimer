@@ -33,7 +33,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("Time per attempt", html);
         Assert.Contains("data-chart=\"item-times-set-1\"", html);
         Assert.Contains("0:17.500", html);
-        Assert.Contains("Only the first 5,000 readings", html);
+        Assert.Contains("Only the first 50,000 readings", html);
         Assert.DoesNotContain("Nothing to chart", html);
         Assert.Contains(">PB<", html);
         Assert.Contains("0.600 s faster", html);
@@ -46,6 +46,8 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain("data-chart=\"speed-set-1\"", html); // time per attempt is the default
         Assert.DoesNotContain("data-entries=\"session\"", html);
         Assert.Contains("Fastest flying 1,000 m", html);
+        Assert.Contains("data-testid=\"passings-toggle\"", html); // every result in a set opens to its passings
+        Assert.Contains("Show passings", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/entries.csv\"", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.fit\"", html);
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.tcx\"", html);
@@ -156,8 +158,23 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain("On Strava", html);
     }
 
+    [Fact]
+    public async Task Detail_ReadsNoSamplesUntilASetOrResultIsOpened()
+    {
+        var calls = new List<string>();
+        await Render(samplesFail: false, breakAfter: 30, calls: calls);
+        Assert.Contains(nameof(IRiderSessionService.GetSetsAsync), calls);
+        Assert.DoesNotContain(nameof(IRiderSessionService.GetSamplesAsync), calls);
+    }
+
+    private static string Record(List<string>? calls, string method)
+    {
+        calls?.Add(method);
+        return method;
+    }
+
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
-        bool dropOff = false)
+        bool dropOff = false, List<string>? calls = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -186,7 +203,8 @@ public sealed class RiderSessionRenderingTests
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
-        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, _) => method.Name switch
+        var sets = TestSessionSets.From(samples.Samples, [new(500, TimeSpan.FromSeconds(40), 12.5), new(1000, TimeSpan.FromSeconds(80), 12.5)]) with { Truncated = true };
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, arguments) => Record(calls, method.Name) switch
         {
             nameof(IRiderSessionService.GetAsync) => detail,
             nameof(IRiderSessionService.GetSelectedItemsAsync) => list ? (IReadOnlyList<Guid>)[Kilometre] : (IReadOnlyList<Guid>)[],
@@ -204,7 +222,10 @@ public sealed class RiderSessionRenderingTests
                 ]
                 : []),
             nameof(IRiderSessionService.GetEntriesAsync) => entries,
-            nameof(IRiderSessionService.GetSamplesAsync) => samplesFail ? throw new HttpRequestException("down") : samples,
+            nameof(IRiderSessionService.GetSetsAsync) => samplesFail ? throw new HttpRequestException("down") : sets,
+            nameof(IRiderSessionService.GetSamplesAsync) => arguments!.Length == 5
+                ? TestSessionSets.Inside(samples.Samples, (DateTimeOffset)arguments[2]!, (DateTimeOffset)arguments[3]!)
+                : samples,
             _ => throw new NotSupportedException(method.Name)
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IExportService>((method, _) => method.Name switch

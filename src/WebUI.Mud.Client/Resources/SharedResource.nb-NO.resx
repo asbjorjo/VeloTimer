@@ -1067,7 +1067,7 @@
   <data name="SessionSpeedChartNote" xml:space="preserve"><value>Fart mellom påfølgende tidspunkter, i {0}. Pauser på 2 minutter eller mer og ugyldige resultater er utelatt.</value></data>
   <data name="SessionSpeed" xml:space="preserve"><value>Fart</value></data>
   <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>Fartsdataene kunne ikke lastes.</value></data>
-  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Bare de første 5 000 målingene i økten vises.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Bare de første 50 000 målingene i økten vises.</value></data>
   <data name="SessionChartEmpty" xml:space="preserve"><value>Ingenting å vise i diagram for denne økten.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Tid per forsøk</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Sekunder for hvert gyldige forsøk på valgt element, gjennom økten.</value></data>
@@ -2238,6 +2238,14 @@
   <data name="SprintSegmentFaster" xml:space="preserve"><value>Raskere enn snittet for draget</value></data>
   <data name="SprintSegmentSlower" xml:space="preserve"><value>Saktere enn snittet for draget</value></data>
   <data name="SprintSegmentsNote" xml:space="preserve"><value>Hver etappe er like bred som distansen sin. Blå etapper er raskere enn snittfarten for draget, brune saktere.</value></data>
+  <data name="SessionPassings" xml:space="preserve"><value>Passeringer</value></data>
+  <data name="SessionPassingsShow" xml:space="preserve"><value>Vis passeringer</value></data>
+  <data name="SessionPassingsHide" xml:space="preserve"><value>Skjul passeringer</value></data>
+  <data name="SessionPassingsLoadFailed" xml:space="preserve"><value>Kunne ikke laste passeringene.</value></data>
+  <data name="SessionPassingsNone" xml:space="preserve"><value>Ingen passeringer er registrert inne i dette resultatet.</value></data>
+  <data name="SessionPassingsSegment" xml:space="preserve"><value>Fra → til</value></data>
+  <data name="SessionPassingsAt" xml:space="preserve"><value>Klokka</value></data>
+  <data name="SessionPassingsElapsed" xml:space="preserve"><value>Medgått</value></data>
   <data name="SprintBreakdownShow" xml:space="preserve"><value>Vis sprintanalyse</value></data>
   <data name="SprintBreakdownHide" xml:space="preserve"><value>Skjul sprintanalyse</value></data>
   <data name="SprintDropOffTrend" xml:space="preserve"><value>Utvikling i fall</value></data>
