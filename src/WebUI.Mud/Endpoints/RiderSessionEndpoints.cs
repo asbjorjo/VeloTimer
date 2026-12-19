@@ -179,10 +179,20 @@ internal static class RiderSessionEndpoints
                 return Results.Problem(statusCode: 400, detail: "Use a maxSeconds above 0 and at most 3600.");
             return Results.Ok(await sessions.GetDropOffTrendAsync(Rider(http), statisticsItemId, limit, maxSeconds, from, to, cancellationToken));
         });
-        group.MapGet("/sessions/{id:guid}/samples", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        group.MapGet("/sessions/{id:guid}/samples", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken,
+            DateTimeOffset? from = null, DateTimeOffset? to = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await sessions.GetSamplesAsync(Rider(http), id, cancellationToken));
+            if (from is null != to is null) return Results.Problem(statusCode: 400, detail: "Use both from and to, or neither.");
+            if (from > to) return Results.Problem(statusCode: 400, detail: "Use from at or before to.");
+            return Results.Ok(from is { } start && to is { } end
+                ? await sessions.GetSamplesAsync(Rider(http), id, start, end, cancellationToken)
+                : await sessions.GetSamplesAsync(Rider(http), id, cancellationToken));
+        });
+        group.MapGet("/sessions/{id:guid}/sets", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await sessions.GetSetsAsync(Rider(http), id, cancellationToken));
         });
         group.MapGet("/personal-bests", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {

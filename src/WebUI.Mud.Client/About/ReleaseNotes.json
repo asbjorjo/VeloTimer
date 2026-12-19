@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "riders",
+          "en": "Every result on a session now opens to its passings: each timing point it passed, when, the time since the start of the result, and each stretch's time, distance and speed. Session pages also open faster, because the passings of a set are read only when you open it. Coaches see the same.",
+          "nb": "Hvert resultat på en økt kan nå åpnes til passeringene sine: hvert tidtakingspunkt det passerte, når, tiden siden resultatet startet, og tid, distanse og fart for hver strekning. Øktsidene åpner også raskere, fordi passeringene i et sett lastes først når du åpner det. Trenerne dine ser det samme."
+        },
+        {
+          "audience": "riders",
           "en": "On a session, open a 200 m result to see the lap leading into it, your entry speed from the finish line to the 200 m mark, every segment of the effort, and how much speed you lost in the final 100 m compared with the first. Your coaches see the same.",
           "nb": "Åpne et 200 m-resultat på en økt for å se runden inn mot draget, innkjøringsfarten fra mållinjen til 200 m-merket, hver etappe av draget og hvor mye fart du mistet på de siste 100 m sammenlignet med de første. Trenerne dine ser det samme."
         },

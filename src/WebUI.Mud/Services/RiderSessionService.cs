@@ -56,11 +56,33 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                     entry.DernyPaced) { Intermediates = Map(entry.Intermediates), Breakdown = Map(entry.Breakdown) }).ToList());
 
     public Task<Contracts.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+        SamplesAsync(riderId, id, null, null, cancellationToken);
+
+    public Task<Contracts.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to,
+        CancellationToken cancellationToken = default) =>
+        SamplesAsync(riderId, id, from, to, cancellationToken);
+
+    public Task<Contracts.RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var sets = riderId is { } rider
+                ? await statistics.ListRiderRidingSessionSetsAsync(rider, id, cancellationToken)
+                : await statistics.ListOwnRidingSessionSetsAsync(id, cancellationToken);
+            return new Contracts.RiderSessionSetsDTO(
+                sets.Sets.Select(set => new Contracts.RiderSessionSetDTO(set.Number, set.Start, set.End, set.DistanceMetres, set.MaxSpeed,
+                    OptionalDuration(set.BreakBefore), set.SampleCount,
+                    set.Speed.Select(point => new Contracts.RiderSessionSpeedPointDTO(point.Time, point.Speed)).ToList())).ToList(),
+                sets.Flying.Select(flying => new Contracts.RiderFlyingEffortDTO(flying.TargetMetres, Duration(flying.Time), flying.SpeedMetresPerSecond)).ToList(),
+                sets.Truncated);
+        });
+
+    private Task<Contracts.RiderSessionSamplesDTO> SamplesAsync(Guid? riderId, Guid id, DateTimeOffset? from, DateTimeOffset? to,
+        CancellationToken cancellationToken) =>
         AdministrationClientCall.Execute(async () =>
         {
             var samples = riderId is { } rider
-                ? await statistics.ListRiderRidingSessionSamplesAsync(rider, id, cancellationToken)
-                : await statistics.ListOwnRidingSessionSamplesAsync(id, cancellationToken);
+                ? await statistics.ListRiderRidingSessionSamplesAsync(rider, id, from, to, cancellationToken)
+                : await statistics.ListOwnRidingSessionSamplesAsync(id, from, to, cancellationToken);
             return new Contracts.RiderSessionSamplesDTO(samples.Samples.Select(sample => new Contracts.RiderSessionSampleDTO(
                 sample.TimeStart, sample.TimeEnd, Duration(sample.Duration), sample.DistanceMetres, sample.Speed,
                 sample.ClosedLoopDistanceMetres, sample.CourseLayoutId, sample.CoursePointStartId, sample.CoursePointEndId)).ToList(), samples.Truncated);

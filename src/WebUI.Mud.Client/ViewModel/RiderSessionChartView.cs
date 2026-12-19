@@ -29,11 +29,20 @@ public static class RiderSessionChartView
     public const int MaxSetSeries = 10;
 
     /// <summary>Speed as one series per set, so the line breaks at every track exit; one series for one set or very many.</summary>
-    public static List<ChartSeries<double>> SpeedBySet(IReadOnlyList<RiderSessionSet> sets, EffectiveDisplaySettings display,
-        string name, Func<int, string> setName, IReadOnlySet<RiderSessionSampleDTO>? invalid = null) =>
+    public static List<ChartSeries<double>> SpeedBySet(IReadOnlyList<RiderSessionSetDTO> sets, EffectiveDisplaySettings display,
+        string name, Func<int, string> setName) =>
         sets.Count is > 1 and <= MaxSetSeries
-            ? sets.Select(set => Speed(set.Samples, display, setName(set.Number), invalid)).ToList()
-            : [Speed(sets.SelectMany(set => set.Samples), display, name, invalid)];
+            ? sets.Select(set => Speed(set.Speed, display, setName(set.Number))).ToList()
+            : [Speed(sets.SelectMany(set => set.Speed), display, name)];
+
+    /// <summary>A set's speed line from Statistics, which already leaves out pauses and invalid efforts.</summary>
+    public static ChartSeries<double> Speed(IEnumerable<RiderSessionSpeedPointDTO> points, EffectiveDisplaySettings display, string name) => new()
+    {
+        Name = name,
+        Data = points.Where(p => double.IsFinite(p.Speed)).OrderBy(p => p.Time)
+            .Select(p => new TimeValue<double>(display.Local(p.Time).DateTime, display.SpeedFromKilometresPerHour(p.Speed * 3.6)))
+            .ToList()
+    };
 
     /// <summary>
     /// Samples that belong to an invalid effort: the shortest results ridden over the sample (those wholly covering it) are

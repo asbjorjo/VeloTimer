@@ -227,6 +227,12 @@ public sealed class CoachAccessRenderingTests
         public Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
             Read(nameof(GetSamplesAsync), riderId, new RiderSessionSamplesDTO([], false));
 
+        public Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetSamplesAsync), riderId, new RiderSessionSamplesDTO([], false));
+
+        public Task<RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
+            Read(nameof(GetSetsAsync), riderId, new RiderSessionSetsDTO([], [], false));
+
         public Task<RiderItemTrendDTO> GetTrendAsync(Guid? riderId, Guid statisticsItemId, int limit, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default) =>
             Read(nameof(GetTrendAsync), riderId, new RiderItemTrendDTO(statisticsItemId, []));
 

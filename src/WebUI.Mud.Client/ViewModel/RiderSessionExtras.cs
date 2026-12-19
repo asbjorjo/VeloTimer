@@ -8,14 +8,9 @@ namespace VeloTime.WebUI.Mud.Client.ViewModel;
 /// <summary>The spread of a rider's valid attempts at one item in a session.</summary>
 public sealed record RiderItemConsistency(int Count, TimeSpan Median, double StandardDeviationSeconds);
 
-/// <summary>The fastest stretch of at least a given distance in a session.</summary>
-public sealed record RiderFlyingEffort(double TargetMetres, TimeSpan Time, double SpeedMetresPerSecond);
-
 /// <summary>Values derived on the page from a session's entries and samples (docs/rider-sessions-plan.md, phase 4).</summary>
 public static class RiderSessionExtras
 {
-    public static readonly IReadOnlyList<double> FlyingDistances = [500, 1000];
-
     /// <summary>Median and sample standard deviation of the valid attempts at the item; null below two attempts.</summary>
     public static RiderItemConsistency? Consistency(IEnumerable<RiderSessionEntryDTO> entries, Guid statisticsItemId)
     {
@@ -27,46 +22,6 @@ public static class RiderSessionExtras
         var mean = seconds.Average();
         var deviation = Math.Sqrt(seconds.Sum(s => (s - mean) * (s - mean)) / (seconds.Count - 1));
         return new RiderItemConsistency(seconds.Count, TimeSpan.FromSeconds(median), deviation);
-    }
-
-    /// <summary>
-    /// The fastest run of consecutive moving samples covering at least <paramref name="metres"/>, without crossing a
-    /// pause (a sample of 2 minutes or more). The time is the run's average speed over exactly the target distance,
-    /// so it is an estimate between timing points; null when no run is long enough.
-    /// </summary>
-    public static RiderFlyingEffort? FastestFlying(IEnumerable<RiderSessionSampleDTO> samples, double metres)
-    {
-        if (metres <= 0) return null;
-        RiderFlyingEffort? best = null;
-        var window = new Queue<RiderSessionSampleDTO>();
-        double distance = 0, seconds = 0;
-        DateTimeOffset? previousEnd = null;
-        foreach (var sample in samples.OrderBy(s => s.TimeStart))
-        {
-            var moving = sample.Duration > TimeSpan.Zero && sample.Duration < RiderSessionChartView.MovingPause
-                && sample.DistanceMetres > 0 && double.IsFinite(sample.DistanceMetres);
-            if (!moving || (previousEnd is { } end && sample.TimeStart != end))
-            {
-                window.Clear();
-                distance = seconds = 0;
-            }
-            previousEnd = sample.TimeEnd;
-            if (!moving) continue;
-            window.Enqueue(sample);
-            distance += sample.DistanceMetres;
-            seconds += sample.Duration.TotalSeconds;
-            while (window.Count > 1 && distance - window.Peek().DistanceMetres >= metres)
-            {
-                var first = window.Dequeue();
-                distance -= first.DistanceMetres;
-                seconds -= first.Duration.TotalSeconds;
-            }
-            if (distance < metres) continue;
-            var speed = distance / seconds;
-            if (best is null || speed > best.SpeedMetresPerSecond)
-                best = new RiderFlyingEffort(metres, TimeSpan.FromSeconds(metres / speed), speed);
-        }
-        return best;
     }
 
     /// <summary>Seconds faster (negative) or slower (positive) than the best in the previous session with the item.</summary>

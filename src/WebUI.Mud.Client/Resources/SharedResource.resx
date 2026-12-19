@@ -1067,7 +1067,7 @@
   <data name="SessionSpeedChartNote" xml:space="preserve"><value>Speed between consecutive timing points, in {0}. Pauses of 2 minutes or more and invalid results are left out.</value></data>
   <data name="SessionSpeed" xml:space="preserve"><value>Speed</value></data>
   <data name="SessionSamplesLoadFailed" xml:space="preserve"><value>The speed data could not be loaded.</value></data>
-  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Only the first 5,000 readings of this session are shown.</value></data>
+  <data name="SessionSamplesTruncated" xml:space="preserve"><value>Only the first 50,000 readings of this session are shown.</value></data>
   <data name="SessionChartEmpty" xml:space="preserve"><value>Nothing to chart for this session.</value></data>
   <data name="SessionItemTimesChart" xml:space="preserve"><value>Time per attempt</value></data>
   <data name="SessionItemTimesChartNote" xml:space="preserve"><value>Seconds for each valid attempt at the chosen item, through the session.</value></data>
@@ -2238,6 +2238,14 @@
   <data name="SprintSegmentFaster" xml:space="preserve"><value>Faster than the effort's average</value></data>
   <data name="SprintSegmentSlower" xml:space="preserve"><value>Slower than the effort's average</value></data>
   <data name="SprintSegmentsNote" xml:space="preserve"><value>Each segment is as wide as its distance. Blue segments are faster than the effort's average speed, brown ones slower.</value></data>
+  <data name="SessionPassings" xml:space="preserve"><value>Passings</value></data>
+  <data name="SessionPassingsShow" xml:space="preserve"><value>Show passings</value></data>
+  <data name="SessionPassingsHide" xml:space="preserve"><value>Hide passings</value></data>
+  <data name="SessionPassingsLoadFailed" xml:space="preserve"><value>The passings could not be loaded.</value></data>
+  <data name="SessionPassingsNone" xml:space="preserve"><value>No passings were recorded inside this result.</value></data>
+  <data name="SessionPassingsSegment" xml:space="preserve"><value>From → to</value></data>
+  <data name="SessionPassingsAt" xml:space="preserve"><value>At</value></data>
+  <data name="SessionPassingsElapsed" xml:space="preserve"><value>Elapsed</value></data>
   <data name="SprintBreakdownShow" xml:space="preserve"><value>Show sprint breakdown</value></data>
   <data name="SprintBreakdownHide" xml:space="preserve"><value>Hide sprint breakdown</value></data>
   <data name="SprintDropOffTrend" xml:space="preserve"><value>Drop-off trend</value></data>

@@ -106,8 +106,10 @@ The switch is also allowed on Multi configurations (1000 m, 3000 m, 4000 m as la
 ### Drill-down to passings (owner ask 2026-12-18, continuation)
 
 Every result on the session page, with or without the switch, opens to its passing pairs (the samples inside it): from
-and to point, time, distance, speed. The page already loads the session's samples (with course point ids), so this is
-WebUI only; point names come from the facility's course layout detail.
+and to point, when, time since the result started, time, distance, speed. Point names come from the facility's course
+layout detail. Owner 2026-12-19: the page no longer reads every sample up front. Statistics returns the sets, their speed
+lines and the flying efforts (`sessions/{id}/sets`), and the page reads one set's samples (`samples?from&to`) when the
+set is opened, kept for the page's life; a result that started before its set reads its own range.
 
 ### Not in scope
 
@@ -138,7 +140,7 @@ Confirmed 2026-12-18:
 
 Continuation, after the owner has reviewed and tested the sprint part (owner 2026-12-18):
 
-4. **Drill-down to passings** for every result (WebUI only).
+4. **Drill-down to passings** for every result, with sets from Statistics and samples read per set. Done.
 5. **Longer efforts**: switch on Multi configurations, laps, half-distance split, fade, lap-time chart.
 
 Deploy: Statistics migration before the API (additive column). No recompute.

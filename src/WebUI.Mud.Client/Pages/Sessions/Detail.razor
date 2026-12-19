@@ -77,15 +77,15 @@
 
         var speed = SpeedSeries();
         <PageSection Title="@L["SessionSpeedChart"]" Subtitle="@L["SessionSpeedChartNote", Display.SpeedUnit]" TestId="speed">
-            @if (_samplesError)
+            @if (_setsError)
             {
-                <ErrorState Message="@L["SessionSamplesLoadFailed"]" OnRetry="LoadSamplesAsync" />
+                <ErrorState Message="@L["SessionSamplesLoadFailed"]" OnRetry="LoadSetsAsync" />
             }
             else
             {
                 <TrendChart Key="speed" Series="speed" EmptyText="@L["SessionChartEmpty"]"
                             Options="@RiderSessionChartView.Options(session.TimeOnTrack, speed.Sum(series => series.Data.Count) <= 40, Display.DateTimeCulture)" />
-                @if (_samplesTruncated)
+                @if (_setsTruncated)
                 {
                     <MudText Typo="Typo.caption" Class="vt-muted">@L["SessionSamplesTruncated"]</MudText>
                 }
@@ -108,19 +108,19 @@
                             var panelId = $"session-set-{set.Number}";
                             <li class="vt-set @(open ? "open" : null)" data-set="@set.Number">
                                 <button type="button" class="vt-set-toggle" aria-expanded="@(open ? "true" : "false")" aria-controls="@panelId"
-                                        @onclick="() => ToggleSet(set.Number)">
+                                        @onclick="() => ToggleSet(set)">
                                     <span class="vt-rank">@set.Number.ToString(Display.NumberCulture)</span>
                                     <span class="vt-set-summary">
                                         <span class="vt-set-title">@L["SessionSetName", set.Number.ToString(Display.NumberCulture)] · @RiderSessionFormat.Clock(Display, set.Start)</span>
                                         <span class="vt-set-stats">
-                                            @SetStat(L["Duration"], RiderSessionFormat.Span(set.Duration))
+                                            @SetStat(L["Duration"], RiderSessionFormat.Span(set.Duration()))
                                             @if (set.BreakBefore is { } pause)
                                             {
                                                 @SetStat(L["SessionBreakBefore"], RiderSessionFormat.Span(pause))
                                             }
                                             @SetStat(L["Distance"], RiderSessionFormat.Distance(Display, set.DistanceMetres))
-                                            @SetStat(L["SessionAverageSpeed"], RiderSessionFormat.Speed(Display, set.AverageSpeed))
-                                            @SetStat(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, SetTopSpeed(set)))
+                                            @SetStat(L["SessionAverageSpeed"], RiderSessionFormat.Speed(Display, set.AverageSpeed()))
+                                            @SetStat(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, set.MaxSpeed))
                                         </span>
                                         <span class="vt-set-bests"><span class="vt-set-label">@L["SessionSetBests"]</span> @SetBests(set)</span>
                                     </span>
@@ -245,12 +245,12 @@
     </MudSelect>;
 
     // The set's own speed line, without invalid efforts, like the session chart.
-    private RenderFragment SetSpeedChart(RiderSessionSet set)
+    private RenderFragment SetSpeedChart(RiderSessionSetDTO set)
     {
-        var speed = SetSpeed(set);
+        var speed = RiderSessionChartView.Speed(set.Speed, Display, L["SessionSetName", set.Number.ToString(Display.NumberCulture)]);
         return @<TrendChart Key="@($"speed-set-{set.Number}")" Title="@L["SessionSpeed"]" Note="@L["SessionSpeedChartNote", Display.SpeedUnit]"
                             Height="220px" Series="@([speed])" EmptyText="@L["SessionChartEmpty"]"
-                            Options="@RiderSessionChartView.Options(set.Duration, speed.Data.Count <= 40, Display.DateTimeCulture)" />;
+                            Options="@RiderSessionChartView.Options(set.Duration(), speed.Data.Count <= 40, Display.DateTimeCulture)" />;
     }
 
     private static RenderFragment SetStat(string label, string value) =>
@@ -258,10 +258,10 @@
 
     // The time-per-attempt chart and the results for the chosen item, for the whole session or one set. A set's chart
     // switches between time per attempt (the default) and the set's own speed.
-    private RenderFragment Entries(IReadOnlyList<RiderSessionEntryDTO> entries, string key, RiderSessionSet? set = null)
+    private RenderFragment Entries(IReadOnlyList<RiderSessionEntryDTO> entries, string key, RiderSessionSetDTO? set = null)
     {
         var itemTimes = ItemTimes(entries);
-        var span = set?.Duration ?? (entries.Count > 0 ? entries.Max(e => e.TimeEnd) - entries.Min(e => e.TimeStart) : _detail!.Session.TimeOnTrack);
+        var span = set?.Duration() ?? (entries.Count > 0 ? entries.Max(e => e.TimeEnd) - entries.Min(e => e.TimeStart) : _detail!.Session.TimeOnTrack);
         var showSpeed = set is not null && _setSpeedCharts.Contains(set.Number);
         return @<div class="vt-session-entries" data-entries="@key">
             @if (set is not null)
@@ -285,7 +285,8 @@
             <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
                 @{ var withIntermediates = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Intermediates is { Count: > 0 });
                    var withBreakdown = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Breakdown is not null);
-                   var columns = 4 + (withIntermediates ? 1 : 0) + (withBreakdown ? 1 : 0); }
+                   var drillDown = set is not null;
+                   var columns = 4 + (withIntermediates ? 1 : 0) + (withBreakdown ? 1 : 0) + (drillDown ? 1 : 0); }
                 <table class="vt-results-table vt-session-table" data-table="entries">
                     <thead>
                         <tr>
@@ -301,6 +302,10 @@
                                 <th scope="col" class="numeric">@L["SprintDropOff"]</th>
                             }
                             <th scope="col">@L["SessionValidity"]</th>
+                            @if (drillDown)
+                            {
+                                <th scope="col"><span class="vt-visually-hidden">@L["SessionPassings"]</span></th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
@@ -354,11 +359,32 @@
                                                     Text="@(entry.InvalidReason is { } reason ? L[RiderSessionFormat.InvalidReasonKey(reason)] : L["SessionInvalid"])" />
                                     }
                                 </td>
+                                @if (drillDown)
+                                {
+                                    var passingsOpen = _openPassings.Contains(entry.Id);
+                                    <td class="vt-passings-cell">
+                                        <MudIconButton Icon="@Icons.Material.Filled.FormatListNumbered" Size="Size.Small" Color="@(passingsOpen ? Color.Primary : Color.Default)"
+                                                       aria-expanded="@(passingsOpen ? "true" : "false")" aria-controls="@($"passings-{key}-{entry.Id:N}")"
+                                                       aria-label="@L[passingsOpen ? "SessionPassingsHide" : "SessionPassingsShow"]" title="@L[passingsOpen ? "SessionPassingsHide" : "SessionPassingsShow"]"
+                                                       OnClick="() => TogglePassings(entry, set)" data-testid="passings-toggle" />
+                                    </td>
+                                }
                             </tr>
                             @if (entry.Breakdown is { } shown && _openBreakdowns.Contains(entry.Id))
                             {
                                 <tr class="vt-sprint-row" id="@($"sprint-{key}-{entry.Id:N}")">
                                     <td colspan="@columns"><SprintBreakdownView Breakdown="shown" /></td>
+                                </tr>
+                            }
+                            @if (drillDown && _openPassings.Contains(entry.Id))
+                            {
+                                var range = RiderSessionPassings.RangeFor(entry, set);
+                                var samples = _rangeSamples.GetValueOrDefault(range);
+                                <tr class="vt-passings-row" id="@($"passings-{key}-{entry.Id:N}")">
+                                    <td colspan="@columns">
+                                        <EntryPassingsView Entry="entry" Samples="samples" Failed="@_rangeFailed.Contains(range)" PointNames="_pointNames"
+                                                           OnRetry="() => LoadRangeAsync(range)" />
+                                    </td>
                                 </tr>
                             }
                         }
@@ -392,16 +418,22 @@
     private Guid _entriesItem;
     private Guid? _bestOfEntriesItem;
     private string _facilityName = "";
-    private IReadOnlyList<RiderSessionSampleDTO> _samples = [];
-    private IReadOnlyList<RiderFlyingEffort> _flying = [];
-    private IReadOnlyList<RiderSessionSet> _sets = [];
+    private IReadOnlyList<RiderFlyingEffortDTO> _flying = [];
+    private IReadOnlyList<RiderSessionSetDTO> _sets = [];
+    /// <summary>Samples read per time range (a set's, or a result's that started before its set), kept for the page's life.</summary>
+    private readonly Dictionary<(DateTimeOffset From, DateTimeOffset To), IReadOnlyList<RiderSessionSampleDTO>> _rangeSamples = [];
+    private readonly HashSet<(DateTimeOffset From, DateTimeOffset To)> _rangeLoading = [], _rangeFailed = [];
+    /// <summary>Results whose passings are open.</summary>
+    private readonly HashSet<Guid> _openPassings = [];
+    /// <summary>Course point names by id, from the layouts the read samples were ridden on.</summary>
+    private readonly Dictionary<Guid, string> _pointNames = [];
+    private readonly HashSet<Guid> _layoutsRead = [];
     private readonly HashSet<int> _expandedSets = [];
     /// <summary>Open sets whose chart shows speed instead of time per attempt.</summary>
     private readonly HashSet<int> _setSpeedCharts = [];
-    private (IReadOnlyList<RiderSessionSet> Sets, IReadOnlyList<RiderSessionEntryDTO> Entries, EffectiveDisplaySettings Display,
-        List<ChartSeries<double>> Series, IReadOnlySet<RiderSessionSampleDTO> Invalid)? _speedCache;
+    private (IReadOnlyList<RiderSessionSetDTO> Sets, EffectiveDisplaySettings Display, List<ChartSeries<double>> Series)? _speedCache;
     private string? _error;
-    private bool _notFound, _entriesError, _saveFailed, _samplesError, _samplesTruncated;
+    private bool _notFound, _entriesError, _saveFailed, _setsError, _setsTruncated;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -468,7 +500,7 @@
             catch (HttpRequestException) { _facilityName = ""; }
             _entriesItem = _shown.FirstOrDefault();
             _bestOfEntriesItem = BestEntry(_entriesItem);
-            await Task.WhenAll(LoadEntriesAsync(), LoadSamplesAsync());
+            await Task.WhenAll(LoadEntriesAsync(), LoadSetsAsync());
         }
         catch (HttpRequestException exception) when (_rider is not null && exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
         {
@@ -514,55 +546,64 @@
         catch (HttpRequestException) { _entriesError = true; }
     }
 
-    private async Task LoadSamplesAsync()
+    /// <summary>The sets, speed lines and flying efforts; no samples are read until a set or a result is opened.</summary>
+    private async Task LoadSetsAsync()
     {
-        _samplesError = false;
+        _setsError = false;
+        _rangeSamples.Clear();
+        _rangeFailed.Clear();
+        _openPassings.Clear();
+        _expandedSets.Clear();
+        _setSpeedCharts.Clear();
         try
         {
-            var samples = await Sessions.GetSamplesAsync(_rider, Id, _lifetime.Token);
-            (_samples, _samplesTruncated) = (samples.Samples, samples.Truncated);
-            _flying = RiderSessionExtras.FlyingDistances.Select(metres => RiderSessionExtras.FastestFlying(_samples, metres))
-                .OfType<RiderFlyingEffort>().ToList();
-            _sets = RiderSessionSets.Split(_samples);
-            _expandedSets.Clear();
-            _setSpeedCharts.Clear();
-            if (_sets.Count == 1) _expandedSets.Add(1); // Nothing to choose between: show it.
+            var sets = await Sessions.GetSetsAsync(_rider, Id, _lifetime.Token);
+            (_sets, _flying, _setsTruncated) = (sets.Sets, sets.Flying, sets.Truncated);
+            if (_sets.Count == 1) _expandedSets.Add(1); // Nothing to choose between: show it; passings read when opened.
         }
         catch (HttpRequestException)
         {
-            _samples = [];
             _flying = [];
             _sets = [];
-            _samplesError = true;
+            _setsError = true;
         }
     }
 
-    // Built at render time, once display settings are ready, and reused until the samples, results or display settings
-    // change. Samples of invalid efforts are left out of the chart; the tables still show them.
+    // Built at render time, once display settings are ready, and reused until the sets or display settings change.
     private List<ChartSeries<double>> SpeedSeries()
     {
-        if (_speedCache is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Entries, _entries)
-            || !ReferenceEquals(cache.Display, Display))
-        {
-            var invalid = RiderSessionChartView.InvalidSamples(_samples, _entries);
-            _speedCache = cache = (_sets, _entries, Display, RiderSessionChartView.SpeedBySet(_sets, Display, L["SessionSpeed"],
-                number => L["SessionSetName", number], invalid), invalid);
-        }
+        if (_speedCache is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Display, Display))
+            _speedCache = cache = (_sets, Display, RiderSessionChartView.SpeedBySet(_sets, Display, L["SessionSpeed"], number => L["SessionSetName", number]));
         return cache.Series;
     }
 
-    private ChartSeries<double> SetSpeed(RiderSessionSet set) =>
-        RiderSessionChartView.Speed(set.Samples, Display, L["SessionSetName", set.Number.ToString(Display.NumberCulture)], _speedCache?.Invalid);
-
-    // The set's top speed leaves out invalid efforts, like the chart, so a double read does not show as 200+ km/h.
-    private double? SetTopSpeed(RiderSessionSet set)
+    /// <summary>Reads the samples of a range once; a failed read can be retried from the passings it was for.</summary>
+    private async Task LoadRangeAsync((DateTimeOffset From, DateTimeOffset To) range)
     {
-        var invalid = _speedCache?.Invalid;
-        var speeds = set.Samples.Where(s => invalid is null || !invalid.Contains(s)).Select(s => s.Speed).Where(double.IsFinite).ToList();
-        return speeds.Count > 0 ? speeds.Max() : null;
+        if (_rangeSamples.ContainsKey(range) || !_rangeLoading.Add(range)) return;
+        _rangeFailed.Remove(range);
+        try
+        {
+            var samples = (await Sessions.GetSamplesAsync(_rider, Id, range.From, range.To, _lifetime.Token)).Samples;
+            _rangeSamples[range] = samples;
+            await ReadPointNamesAsync(samples);
+        }
+        catch (HttpRequestException) { _rangeFailed.Add(range); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        finally { _rangeLoading.Remove(range); }
     }
 
-    private string SetBests(RiderSessionSet set)
+    /// <summary>Names the course points of layouts not read yet; a failed layout read leaves its points unnamed.</summary>
+    private async Task ReadPointNamesAsync(IEnumerable<RiderSessionSampleDTO> samples)
+    {
+        foreach (var layout in samples.Select(s => s.CourseLayoutId).OfType<Guid>().Distinct().Where(_layoutsRead.Add).ToList())
+        {
+            try { RiderSessionPassings.AddPointNames(_pointNames, await Facilities.GetCourseLayoutDetailAsync(layout, _lifetime.Token)); }
+            catch (HttpRequestException) { }
+        }
+    }
+
+    private string SetBests(RiderSessionSetDTO set)
     {
         if (_detail is null) return "-";
         var names = _detail.Bests.ToDictionary(b => b.StatisticsItemId, b => b.Name);
@@ -576,15 +617,29 @@
         else _setSpeedCharts.Remove(number);
     }
 
-    private void ToggleSet(int number)
+    private async Task ToggleSet(RiderSessionSetDTO set)
     {
-        if (!_expandedSets.Remove(number)) _expandedSets.Add(number);
+        if (!_expandedSets.Remove(set.Number)) await OpenSetAsync(set);
     }
 
-    private (IReadOnlyList<RiderSessionSet> Sets, IReadOnlyList<RiderSessionEntryDTO> Entries,
+    // Opening a set reads its samples in the background, so its results' passings are ready when asked for.
+    private Task OpenSetAsync(RiderSessionSetDTO set)
+    {
+        _expandedSets.Add(set.Number);
+        return LoadRangeAsync((set.Start, set.End));
+    }
+
+    private Task TogglePassings(RiderSessionEntryDTO entry, RiderSessionSetDTO? set)
+    {
+        if (_openPassings.Remove(entry.Id)) return Task.CompletedTask;
+        _openPassings.Add(entry.Id);
+        return LoadRangeAsync(RiderSessionPassings.RangeFor(entry, set));
+    }
+
+    private (IReadOnlyList<RiderSessionSetDTO> Sets, IReadOnlyList<RiderSessionEntryDTO> Entries,
         IReadOnlyList<IReadOnlyList<RiderSessionEntryDTO>> BySet)? _entriesBySet;
 
-    private IReadOnlyList<RiderSessionEntryDTO> EntriesIn(RiderSessionSet set)
+    private IReadOnlyList<RiderSessionEntryDTO> EntriesIn(RiderSessionSetDTO set)
     {
         if (_entriesBySet is not { } cache || !ReferenceEquals(cache.Sets, _sets) || !ReferenceEquals(cache.Entries, _entries))
             _entriesBySet = cache = (_sets, _entries, RiderSessionSets.EntriesBySet(_sets, _entries));

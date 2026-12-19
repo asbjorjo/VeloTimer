@@ -1,0 +1,63 @@
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@* The passings of one result (docs/sprint-breakdown-plan.md, drill-down): each passing pair inside it, from and to point,
+   when it ended, the time since the result started, its own time, distance and speed. The samples come from the set's
+   samples, read when the set (or this result) is first opened. *@
+<div class="vt-passings" data-testid="entry-passings">
+    @if (Failed)
+    {
+        <ErrorState Message="@L["SessionPassingsLoadFailed"]" OnRetry="OnRetry" />
+    }
+    else if (Samples is null)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Table" Rows="3" />
+    }
+    else
+    {
+        var inside = RiderSessionPassings.Inside(Samples, Entry);
+        @if (inside.Count == 0)
+        {
+            <p class="vt-muted">@L["SessionPassingsNone"]</p>
+        }
+        else
+        {
+            <table class="vt-passings-table" data-table="passings">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["SessionPassingsSegment"]</th>
+                        <th scope="col" class="numeric vt-passings-at">@L["SessionPassingsAt"]</th>
+                        <th scope="col" class="numeric">@L["SessionPassingsElapsed"]</th>
+                        <th scope="col" class="numeric">@L["Duration"]</th>
+                        <th scope="col" class="numeric">@L["Distance"]</th>
+                        <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var sample in inside)
+                    {
+                        <tr>
+                            <td class="wrap">@Point(sample.CoursePointStartId) → @Point(sample.CoursePointEndId)</td>
+                            <td class="numeric vt-passings-at">@RiderSessionFormat.Clock(Display, sample.TimeEnd)</td>
+                            <td class="numeric">@RiderSessionFormat.Result(sample.TimeEnd - Entry.TimeStart)</td>
+                            <td class="numeric primary">@RiderSessionFormat.Result(sample.Duration)</td>
+                            <td class="numeric">@RiderSessionFormat.Distance(Display, sample.DistanceMetres)</td>
+                            <td class="numeric">@RiderSessionFormat.Speed(Display, sample.Speed)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RiderSessionEntryDTO Entry { get; set; } = default!;
+    /// <summary>The samples of the set holding the result; null while they load.</summary>
+    [Parameter] public IReadOnlyList<RiderSessionSampleDTO>? Samples { get; set; }
+    [Parameter] public bool Failed { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    /// <summary>Course point names by id, from the facility's course layouts; unknown points show a dash.</summary>
+    [Parameter] public IReadOnlyDictionary<Guid, string> PointNames { get; set; } = new Dictionary<Guid, string>();
+
+    private string Point(Guid? id) => id is { } point && PointNames.TryGetValue(point, out var name) && !string.IsNullOrWhiteSpace(name) ? name : "-";
+}

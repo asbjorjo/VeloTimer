@@ -11,38 +11,10 @@ public sealed class RiderSessionSetsTests
     private static readonly Guid Lap = Guid.NewGuid();
 
     [Fact]
-    public void Split_StartsANewSetAtEveryTrackExit()
-    {
-        // 20 min of 20 s laps, 5 min off, 5 min of laps, 5 min off, a flying 200 m (3½ laps), 10 min off, 1 lap.
-        var samples = new Ride().Laps(60, 20).Off(300).Laps(15, 20).Off(300).Laps(4, 15).Off(600).Laps(1, 20).Samples;
-
-        var sets = RiderSessionSets.Split(samples);
-
-        Assert.Equal([1, 2, 3, 4], sets.Select(s => s.Number));
-        Assert.Equal([1200d, 300, 60, 20], sets.Select(s => s.Duration.TotalSeconds));
-        Assert.Equal([null, 300d, 300, 600], sets.Select(s => s.BreakBefore?.TotalSeconds));
-        Assert.Equal(15000, sets[0].DistanceMetres);
-        Assert.Equal(12.5, sets[0].AverageSpeed!.Value, 9);
-        Assert.Equal(250 / 15.0, sets[2].MaxSpeed, 9);
-        Assert.Equal(samples.Count - 3, sets.Sum(s => s.Samples.Count)); // the three breaks belong to no set
-    }
-
-    [Fact]
-    public void Split_TreatsAGapWithoutSamplesAsAnExitAndKeepsShortGapsInTheSet()
-    {
-        var samples = new Ride().Laps(3, 20).Gap(90).Laps(2, 20).Gap(150).Laps(2, 20).Samples;
-        var sets = RiderSessionSets.Split(samples);
-        Assert.Equal(2, sets.Count);
-        Assert.Equal(5, sets[0].Samples.Count);
-        Assert.Equal(TimeSpan.FromSeconds(150), sets[1].BreakBefore);
-        Assert.Empty(RiderSessionSets.Split([]));
-    }
-
-    [Fact]
     public void Bests_UseValidResultsWhollyInsideTheSet()
     {
         var samples = new Ride().Laps(3, 20).Off(300).Laps(3, 20).Samples;
-        var sets = RiderSessionSets.Split(samples);
+        var sets = TestSessionSets.From(samples).Sets;
         var other = Guid.NewGuid();
         var entries = new[]
         {
@@ -60,7 +32,7 @@ public sealed class RiderSessionSetsTests
     public void EntriesBySet_PutsEveryResultInTheSetItFinishedIn()
     {
         // Set 1: 0-60 s, break 60-360 s, set 2: 360-420 s.
-        var sets = RiderSessionSets.Split(new Ride().Laps(3, 20).Off(300).Laps(3, 20).Samples);
+        var sets = TestSessionSets.From(new Ride().Laps(3, 20).Off(300).Laps(3, 20).Samples).Sets;
         var first = Entry(Lap, 0, 20, true);
         var invalid = Entry(Lap, 40, 15, false);
         var spanning = Entry(Lap, 50, 320, true); // started before the break, finished in set 2
@@ -79,13 +51,47 @@ public sealed class RiderSessionSetsTests
         var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "UTC", "en-GB", CultureInfo.GetCultureInfo("en"));
         var ride = new Ride();
         for (var i = 0; i < 3; i++) ride.Laps(2, 20).Off(300);
-        var three = RiderSessionSets.Split(ride.Samples);
+        var three = TestSessionSets.From(ride.Samples).Sets;
         Assert.Equal(["Set 1", "Set 2", "Set 3"], RiderSessionChartView.SpeedBySet(three, display, "Speed", n => $"Set {n}").Select(s => s.Name));
         Assert.Equal("Speed", Assert.Single(RiderSessionChartView.SpeedBySet(three.Take(1).ToList(), display, "Speed", n => $"Set {n}")).Name);
         for (var i = 0; i < 10; i++) ride.Laps(2, 20).Off(300);
-        var many = RiderSessionSets.Split(ride.Samples);
+        var many = TestSessionSets.From(ride.Samples).Sets;
         var single = Assert.Single(RiderSessionChartView.SpeedBySet(many, display, "Speed", n => $"Set {n}"));
         Assert.Equal(26, single.Data.Count);
+    }
+
+    [Fact]
+    public void Passings_ComeFromTheSetUnlessTheResultStartedBeforeIt()
+    {
+        var samples = new Ride().Laps(3, 20).Off(300).Laps(3, 20).Samples;
+        var sets = TestSessionSets.From(samples).Sets;
+        var inside = Entry(Lap, 380, 40, true);
+        var spanning = Entry(Lap, 50, 320, true);
+
+        Assert.Equal((sets[1].Start, sets[1].End), RiderSessionPassings.RangeFor(inside, sets[1]));
+        Assert.Equal((spanning.TimeStart, spanning.TimeEnd), RiderSessionPassings.RangeFor(spanning, sets[1]));
+        Assert.Equal((inside.TimeStart, inside.TimeEnd), RiderSessionPassings.RangeFor(inside, null));
+        // 360-380 s is before the result, 380-400 and 400-420 s are inside it.
+        Assert.Equal([Start.AddSeconds(400), Start.AddSeconds(420)], RiderSessionPassings.Inside(samples, inside).Select(s => s.TimeEnd));
+    }
+
+    [Fact]
+    public void Passings_NameCoursePointsFromTheLayout()
+    {
+        Guid finish = Guid.NewGuid(), sprint = Guid.NewGuid();
+        var layout = new CourseLayoutDetailView
+        {
+            Id = Guid.NewGuid(),
+            Segments =
+            [
+                new SegmentDetailView { Id = Guid.NewGuid(), Distance = 50, Order = 0, StartPoint = new() { Id = finish, Name = "Finish" }, EndPoint = new() { Id = sprint, Name = "200m" } },
+                new SegmentDetailView { Id = Guid.NewGuid(), Distance = 200, Order = 1, StartPoint = new() { Id = sprint, Name = "200m" }, EndPoint = new() { Id = finish, Name = "Finish" } }
+            ]
+        };
+        var names = new Dictionary<Guid, string>();
+        RiderSessionPassings.AddPointNames(names, layout);
+        Assert.Equal("Finish", names[finish]);
+        Assert.Equal("200m", names[sprint]);
     }
 
     private static RiderSessionEntryDTO Entry(Guid item, int startSecond, double seconds, bool valid) => new(

@@ -218,6 +218,18 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-sprint-seg.slow { --vt-seg: var(--vt-timber); }
 .vt-sprint-seg-distance { font-weight: 600; }
 .vt-sprint-note { font-size: 0.75rem; margin: 6px 0 0; }
+/* A result's passings (drill-down): a compact table inside the results table, kept in view when the results scroll sideways. */
+.vt-session-table td.vt-passings-cell { width: 1%; white-space: nowrap; }
+.vt-session-table td.vt-passings-cell .mud-icon-button { margin: -6px 0; }
+.vt-session-table tr.vt-passings-row > td { overflow: visible; white-space: normal; text-align: left; background: color-mix(in srgb, var(--vt-line) 25%, transparent); }
+.vt-passings { position: sticky; left: 10px; max-width: calc(100vw - 100px); overflow-x: auto; }
+.vt-passings-table { border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.vt-passings-table th { font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--vt-text-muted); text-align: left; padding: 2px 10px 4px 0; }
+.vt-passings-table td { padding: 3px 10px 3px 0; border-top: 1px solid var(--vt-line); white-space: nowrap; }
+.vt-passings-table td.wrap { white-space: normal; }
+.vt-passings-table .numeric { text-align: right; }
+.vt-passings-table td.primary { font-weight: 600; }
+@media (max-width: 600px) { .vt-passings-table .vt-passings-at { display: none; } .vt-passings { max-width: calc(100vw - 60px); } }
 /* Below desktop width, tighten cells and let values break between number and unit so most tables fit without scrolling. */
 @media (max-width: 959.98px) {
     .vt-session-table th, .vt-session-table td { padding: 8px 10px; }
