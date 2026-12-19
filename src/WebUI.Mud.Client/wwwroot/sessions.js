@@ -1,13 +1,13 @@
-// My sessions helpers (docs/sprint-breakdown-plan.md): the rider's sprint effort threshold per item, kept on this device.
-const key = itemId => `velotime-sprint-max:${itemId}`;
+// My sessions helpers (docs/sprint-breakdown-plan.md): the sprint effort threshold per rider and item, kept on this device.
+const key = riderItem => `velotime-sprint-max:${riderItem}`;
 
-export function loadSprintMax(itemId) {
-    try { return window.localStorage.getItem(key(itemId)); } catch { return null; }
+export function loadSprintMax(riderItem) {
+    try { return window.localStorage.getItem(key(riderItem)); } catch { return null; }
 }
 
-export function saveSprintMax(itemId, value) {
+export function saveSprintMax(riderItem, value) {
     try {
-        if (value) window.localStorage.setItem(key(itemId), value);
-        else window.localStorage.removeItem(key(itemId));
+        if (value) window.localStorage.setItem(key(riderItem), value);
+        else window.localStorage.removeItem(key(riderItem));
     } catch { /* storage blocked: the threshold lasts for the visit */ }
 }

@@ -259,32 +259,38 @@
         _sprintMax = stored;
         try
         {
-            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _sprintMax, _lifetime.Token);
-            if (_trendItem == item) _dropOff = trend;
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, stored, _lifetime.Token);
+            if (_trendItem == item && _sprintMax == stored) _dropOff = trend;
         }
-        catch (HttpRequestException) { if (_trendItem == item) _dropOffError = true; }
+        catch (HttpRequestException) { if (_trendItem == item && _sprintMax == stored) _dropOffError = true; }
     }
 
     private async Task SprintMaxChanged(double? value)
     {
-        _sprintMax = value is > 0 and <= 3600 ? value : null;
+        var threshold = value is > 0 and <= 3600 ? value : null;
+        _sprintMax = threshold;
         var item = _trendItem;
-        await SaveSprintMaxAsync(item, _sprintMax);
+        await SaveSprintMaxAsync(item, threshold);
         _dropOffError = false;
+        // Only the answer for the item and threshold still shown is applied, so a slow earlier answer cannot win.
+        bool Current() => _trendItem == item && _sprintMax == threshold;
         try
         {
-            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, _sprintMax, _lifetime.Token);
-            if (_trendItem == item) _dropOff = trend;
+            var trend = await Sessions.GetDropOffTrendAsync(_rider, item, RiderSessionRoutes.TrendSessions, threshold, _lifetime.Token);
+            if (Current()) _dropOff = trend;
         }
-        catch (HttpRequestException) { if (_trendItem == item) _dropOffError = true; }
+        catch (HttpRequestException) { if (Current()) _dropOffError = true; }
     }
+
+    /// <summary>One threshold per rider and item, so a coach keeps a separate one for each rider.</summary>
+    private string SprintMaxKey(Guid item) => _rider is { } rider ? $"{rider:D}:{item:D}" : $"me:{item:D}";
 
     private async Task<double?> LoadSprintMaxAsync(Guid item)
     {
         try
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./sessions.js");
-            return double.TryParse(await _module.InvokeAsync<string?>("loadSprintMax", item.ToString("D")), System.Globalization.NumberStyles.Float,
+            return double.TryParse(await _module.InvokeAsync<string?>("loadSprintMax", SprintMaxKey(item)), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds is > 0 and <= 3600 ? seconds : null;
         }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
@@ -296,7 +302,7 @@
     private async Task SaveSprintMaxAsync(Guid item, double? seconds)
     {
         if (_module is null) return;
-        try { await _module.InvokeVoidAsync("saveSprintMax", item.ToString("D"), seconds?.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        try { await _module.InvokeVoidAsync("saveSprintMax", SprintMaxKey(item), seconds?.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
     }
 
