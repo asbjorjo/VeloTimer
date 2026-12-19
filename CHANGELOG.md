@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.0-alpha.7"></a>
+## [2.11.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.7) (2026-12-19)
+
+### Features
+
+* **statistics:** sprint breakdown for 200 m training ([#482](https://www.github.com/asbjorjo/VeloTimer/issues/482)) ([753ccde](https://www.github.com/asbjorjo/VeloTimer/commit/753ccdeab91ad6b3d369ad805979c11984b4582e))
+
 <a name="2.11.0-alpha.6"></a>
 ## [2.11.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.0-alpha.6) (2026-12-17)
 
