@@ -192,6 +192,12 @@ internal static class StatisticsDefinitionEndpoints
         return TypedResults.Ok((await query.OrderBy(config => config.Id).ToListAsync(cancellationToken)).Select(ToDto).ToList());
     }
 
+    /// <summary>The drop-off splits at the last intermediate point, so the sprint breakdown needs one.</summary>
+    private static string? SprintBreakdownError(bool sprintBreakdown, IReadOnlyCollection<Guid>? intermediates) =>
+        sprintBreakdown && (intermediates?.Count ?? 0) == 0
+            ? "The sprint breakdown needs an intermediate coursepoint to split the drop-off at (the 100 m line on a 200 m)."
+            : null;
+
     private static async Task<string?> ValidateConfiguration(SaveStatisticsConfigurationRequest request,
         StatisticsDbContext storage, ICoursePointReferences points, ICourseLayoutReferences layouts, CancellationToken cancellationToken, Guid? configId = null)
     {
@@ -227,8 +233,6 @@ internal static class StatisticsDefinitionEndpoints
                     if (await points.GetFacilityAsync(pointId, cancellationToken) != startFacility)
                         return "All intermediate coursepoints must exist in the endpoints' facility.";
             }
-            if (request.SprintBreakdown == true && (request.IntermediateCoursePointIds?.Count ?? 0) == 0)
-                return "The sprint breakdown needs an intermediate coursepoint to split the drop-off at (the 100 m line on a 200 m).";
             if (request.RequiredCoursePoints is { } requirements)
             {
                 if (StatisticsRequiredPointsValidation.ValidateShape(requirements, request.CoursePointStart.Value, request.CoursePointEnd.Value) is { } shapeError)
@@ -283,6 +287,7 @@ internal static class StatisticsDefinitionEndpoints
         {
             await LockItemAsync(storage, request.StatisticsItemId, cancellationToken);
             if (await ValidateConfiguration(request, storage, points, layouts, cancellationToken) is { } error) return Invalid(error);
+            if (SprintBreakdownError(request.SprintBreakdown ?? false, request.IntermediateCoursePointIds) is { } sprintError) return Invalid(sprintError);
             var item = await storage.Set<StatisticsItem>().SingleAsync(value => value.Id == request.StatisticsItemId, cancellationToken);
             StatisticsItemConfig config = request.Type == StatisticsConfigurationType.Simple
                 ? new SimpleStatisticsItemConfig { StatisticsItem = null!, CoursePointStart = request.CoursePointStart!.Value, CoursePointEnd = request.CoursePointEnd!.Value,
@@ -339,14 +344,12 @@ internal static class StatisticsDefinitionEndpoints
                 ? request with { RequiredCoursePoints = new(existingSimple.RequiredCourseLayoutId, existingSimple.RequiredCoursePointIds.ToArray())
                     { Match = existingSimple.RequiredCoursePointsMatch } }
                 : request;
-            // The sprint breakdown is checked against the intermediate points it will have after the edit.
-            if (config is SimpleStatisticsItemConfig displayed)
-                proposedRequest = proposedRequest with
-                {
-                    SprintBreakdown = request.SprintBreakdown ?? displayed.SprintBreakdown,
-                    IntermediateCoursePointIds = request.IntermediateCoursePointIds ?? displayed.IntermediateCoursePointIds
-                };
             if (await ValidateConfiguration(proposedRequest, storage, points, layouts, cancellationToken, id) is { } error) return Invalid(error);
+            // Checked against the values after the edit; omitted ones are kept, and only this check reads the stored points.
+            if (config is SimpleStatisticsItemConfig displayed
+                && SprintBreakdownError(request.SprintBreakdown ?? displayed.SprintBreakdown,
+                    request.IntermediateCoursePointIds ?? displayed.IntermediateCoursePointIds) is { } sprintError)
+                return Invalid(sprintError);
 
             // Every value is dated (plan §4.2): the edit applies from its effective instant and the recompute
             // worker rebuilds results from there, so recorded results no longer block structural edits.

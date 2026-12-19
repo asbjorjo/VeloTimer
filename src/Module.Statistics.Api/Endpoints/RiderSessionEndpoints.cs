@@ -483,8 +483,8 @@ internal static class RiderSessionEndpoints
     /// <summary>
     /// Drop-off per session (docs/sprint-breakdown-plan.md): the latest <paramref name="limit"/> sessions with valid results
     /// of the item from configurations with the sprint breakdown on. Each session gets an equal share of
-    /// <see cref="SprintBreakdown.MaxEntries"/>: its fastest valid result plus its latest ones, each broken down at read time,
-    /// so older sessions keep their points however many results the newest ones have. With <paramref name="maxSeconds"/>,
+    /// <see cref="SprintBreakdown.MaxEntries"/>: its fastest valid results, each broken down at read time, so older sessions
+    /// keep their points however many results the newest ones have, and easy laps (warm-up, cool-down) stay out of the median. With <paramref name="maxSeconds"/>,
     /// only results of at most that many seconds count as sprint efforts (rolling laps drop out); sessions without one are left out.
     /// </summary>
     private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrendOf(
@@ -520,24 +520,20 @@ internal static class RiderSessionEndpoints
                 .Select(e => new { e.Id, e.SessionId, e.Duration, e.TimeEnd })
                 .ToListAsync(cancellationToken))
             .ToLookup(e => e.SessionId);
-        var latestPerSession = Math.Max(1, SprintBreakdown.MaxEntries / sessions.Count - 1);
-        var chosen = sessions.ToDictionary(session => session.SessionId, session =>
-        {
-            var all = bySession[session.SessionId].ToList();
-            var fastest = all.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).First();
-            var latest = all.OrderByDescending(e => e.TimeEnd).ThenByDescending(e => e.Id).Take(latestPerSession).ToList();
-            return (Fastest: fastest, Latest: latest);
-        });
+        var perSession = Math.Max(1, SprintBreakdown.MaxEntries / sessions.Count);
+        var chosen = sessions.ToDictionary(session => session.SessionId, session => bySession[session.SessionId]
+            .OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).Take(perSession).ToList());
         var breakdowns = await SprintBreakdown.ForEntriesAsync(storage,
-            chosen.Values.SelectMany(c => c.Latest.Select(e => e.Id).Append(c.Fastest.Id)).Distinct().ToArray(), cancellationToken);
+            chosen.Values.SelectMany(efforts => efforts.Select(e => e.Id)).ToArray(), cancellationToken);
         var points = sessions.OrderBy(e => e.SessionStart).ThenBy(e => e.SessionId).Select(session =>
         {
-            var (fastest, latest) = chosen[session.SessionId];
-            var withDropOff = latest.Where(e => breakdowns.GetValueOrDefault(e.Id)?.DropOff is not null).ToList();
+            var efforts = chosen[session.SessionId];
+            var fastest = efforts[0];
+            var withDropOff = efforts.Where(e => breakdowns.GetValueOrDefault(e.Id)?.DropOff is not null).ToList();
             return new RiderSessionDropOffPointDTO(session.SessionId, Utc(session.SessionStart), withDropOff.Count,
                 Median(withDropOff.Select(e => breakdowns[e.Id].DropOff!.Value)),
                 breakdowns.GetValueOrDefault(fastest.Id)?.DropOff, fastest.Duration,
-                Median(latest.Select(e => breakdowns.GetValueOrDefault(e.Id)?.Entry?.Speed).OfType<double>()));
+                Median(efforts.Select(e => breakdowns.GetValueOrDefault(e.Id)?.Entry?.Speed).OfType<double>()));
         }).ToList();
         return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, points));
     }

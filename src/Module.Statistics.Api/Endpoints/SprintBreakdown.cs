@@ -16,8 +16,11 @@ internal static class SprintBreakdown
     /// <summary>At most this many results are read per call.</summary>
     internal const int MaxEntries = 500;
 
-    /// <summary>How far before a result's start the lead-in lap is looked for.</summary>
-    internal const double LeadInWindowMinutes = 5;
+    /// <summary>
+    /// How far before a result's start the entry segment and lead-in lap are looked for: room for a lap at an easy pace.
+    /// A slower lead-in is left out.
+    /// </summary>
+    internal const double LeadInWindowMinutes = 2;
 
     /// <summary>A lead-in whose distance is further than this from the layout's closed loop is not one lap.</summary>
     private const double LapToleranceMetres = 1;
@@ -26,9 +29,10 @@ internal static class SprintBreakdown
     private const int MaxLeadInSamples = 64;
 
     /// <summary>
-    /// Breakdown per entry id, for the entries whose configuration has the switch on. The entries with such a configuration
-    /// are read first; then each session's samples are read once, from <see cref="LeadInWindowMinutes"/> before its first
-    /// such entry to its last finish, on <c>(transponder, facility, time_end, time_start)</c>, and sliced per entry in memory.
+    /// Breakdown per entry id, for the entries whose configuration has the switch on. Two queries: the entries with such a
+    /// configuration, then the samples of all of them at once. Each entry needs its session's samples from
+    /// <see cref="LeadInWindowMinutes"/> before its start to its finish; overlapping windows in a session are merged, and the
+    /// merged ranges are read on <c>(transponder, facility, time_end, time_start)</c> in one statement and sliced per entry.
     /// </summary>
     internal static async Task<Dictionary<Guid, StatisticsSprintBreakdownDTO>> ForEntriesAsync(
         StatisticsDbContext storage, IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken)
@@ -45,27 +49,63 @@ internal static class SprintBreakdown
             .ToListAsync(cancellationToken);
         if (configured.Count == 0) return [];
 
-        var result = new Dictionary<Guid, StatisticsSprintBreakdownDTO>(configured.Count);
-        foreach (var session in configured.GroupBy(entry => (entry.TransponderId, entry.FacilityKey, entry.SessionId)))
+        var ranges = configured
+            .GroupBy(entry => (entry.TransponderId, entry.FacilityKey, entry.SessionId))
+            .SelectMany(session => Merge(session.Select(entry => (entry.TimeStart.AddMinutes(-LeadInWindowMinutes), entry.TimeEnd)))
+                .Select(range => new SampleRange(session.Key.TransponderId, session.Key.FacilityKey, session.Key.SessionId, range.From, range.To)))
+            .ToList();
+        var samples = (await storage.Set<Sample>().AsNoTracking().Where(InAny(ranges))
+                .Select(sample => new { sample.TransponderId, sample.FacilityKey, sample.SessionId, Row = new SampleRow(sample.TimeStart,
+                    sample.TimeEnd, sample.CoursePointStartId, sample.CoursePointEndId, sample.Distance, sample.ClosedLoopDistanceMetres) })
+                .ToListAsync(cancellationToken))
+            .ToLookup(sample => (sample.TransponderId, sample.FacilityKey, sample.SessionId), sample => sample.Row);
+
+        return configured.ToDictionary(entry => entry.Id, entry =>
         {
-            var (transponder, facility, sessionId) = session.Key;
-            var from = session.Min(entry => entry.TimeStart).AddMinutes(-LeadInWindowMinutes);
-            var to = session.Max(entry => entry.TimeEnd);
-            var samples = await storage.Set<Sample>().AsNoTracking()
-                .Where(sample => sample.TransponderId == transponder && sample.FacilityKey == facility && sample.SessionId == sessionId
-                    && sample.TimeEnd > from && sample.TimeEnd <= to)
-                .OrderBy(sample => sample.TimeEnd)
-                .Select(sample => new SampleRow(sample.TimeStart, sample.TimeEnd, sample.CoursePointStartId, sample.CoursePointEndId,
-                    sample.Distance, sample.ClosedLoopDistanceMetres))
-                .ToListAsync(cancellationToken);
-            foreach (var entry in session)
-            {
-                var windowStart = entry.TimeStart.AddMinutes(-LeadInWindowMinutes);
-                result[entry.Id] = Compute(entry.TimeStart, entry.TimeEnd, entry.Points,
-                    samples.Where(sample => sample.TimeEnd > windowStart && sample.TimeEnd <= entry.TimeEnd));
-            }
+            var windowStart = entry.TimeStart.AddMinutes(-LeadInWindowMinutes);
+            return Compute(entry.TimeStart, entry.TimeEnd, entry.Points,
+                samples[(entry.TransponderId, entry.FacilityKey, entry.SessionId)]
+                    .Where(sample => sample.TimeEnd > windowStart && sample.TimeEnd <= entry.TimeEnd));
+        });
+    }
+
+    private sealed record SampleRange(Guid TransponderId, short FacilityKey, Guid SessionId, DateTime From, DateTime To);
+
+    /// <summary>Time windows <c>(from, to]</c> merged where they overlap or touch, in time order.</summary>
+    internal static IReadOnlyList<(DateTime From, DateTime To)> Merge(IEnumerable<(DateTime From, DateTime To)> windows)
+    {
+        var merged = new List<(DateTime From, DateTime To)>();
+        foreach (var window in windows.OrderBy(window => window.From))
+        {
+            if (merged.Count > 0 && window.From <= merged[^1].To)
+                merged[^1] = (merged[^1].From, window.To > merged[^1].To ? window.To : merged[^1].To);
+            else
+                merged.Add(window);
         }
-        return result;
+        return merged;
+    }
+
+    /// <summary>A sample of one of the ranges' sessions with its end inside the range: one OR term per range.</summary>
+    private static System.Linq.Expressions.Expression<Func<Sample, bool>> InAny(IReadOnlyList<SampleRange> ranges)
+    {
+        var sample = System.Linq.Expressions.Expression.Parameter(typeof(Sample), "sample");
+        System.Linq.Expressions.Expression? any = null;
+        foreach (var range in ranges)
+        {
+            // Each range as its own captured object, so EF sends its values as parameters.
+            System.Linq.Expressions.Expression<Func<Sample, bool>> term = s => s.TransponderId == range.TransponderId
+                && s.FacilityKey == range.FacilityKey && s.SessionId == range.SessionId && s.TimeEnd > range.From && s.TimeEnd <= range.To;
+            var body = new ParameterReplacer(term.Parameters[0], sample).Visit(term.Body);
+            any = any is null ? body : System.Linq.Expressions.Expression.OrElse(any, body);
+        }
+        return System.Linq.Expressions.Expression.Lambda<Func<Sample, bool>>(any ?? System.Linq.Expressions.Expression.Constant(false), sample);
+    }
+
+    private sealed class ParameterReplacer(System.Linq.Expressions.ParameterExpression from, System.Linq.Expressions.ParameterExpression to)
+        : System.Linq.Expressions.ExpressionVisitor
+    {
+        protected override System.Linq.Expressions.Expression VisitParameter(System.Linq.Expressions.ParameterExpression node) =>
+            node == from ? to : base.VisitParameter(node);
     }
 
     internal sealed record SampleRow(DateTime TimeStart, DateTime TimeEnd, Guid CoursePointStartId,

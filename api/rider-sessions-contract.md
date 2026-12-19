@@ -71,8 +71,8 @@ sessions (1-100) with valid results of the item from Simple configurations with 
 Each `RiderSessionDropOffPointDTO` has the number of efforts with a drop-off, their median drop-off, the drop-off and
 time of the session's fastest valid effort (null drop-off when that effort has none), and the median entry speed.
 Drop-offs are fractions, positive when the final part is slower. At most 500 efforts are broken down, shared equally
-between the sessions: each session's fastest effort plus its latest ones, so a busy recent session never crowds out older
-ones. The median and the entry speed cover those latest efforts; the fastest effort is the session's fastest overall.
+between the sessions: each session's fastest efforts, so a busy recent session never crowds out older ones and easy laps
+stay out of the median. The median and the entry speed cover those efforts; the fastest is the session's fastest overall.
 `maxSeconds` (optional, above 0 and at most 3600) keeps only efforts of at most that time, the rider's own threshold for
 what counts as a sprint effort (so rolling laps drop out); sessions with no such effort are left out. Out of range is 400.
 An item without switched-on configurations returns an empty list; an empty item ID or a bad limit returns 400.

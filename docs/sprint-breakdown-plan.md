@@ -121,8 +121,8 @@ Confirmed 2026-12-18:
 2. **Drop-off measure**: speed lost in the final 100 m as a percentage of the first 100 m, plus the time difference.
 3. **Trend points**: per session, the median drop-off of all efforts plus the fastest effort's drop-off. Owner
    2026-12-19: the rider sets the slowest effort time that counts as a sprint (`maxSeconds`, applied to the 200 m time,
-   kept per item on their device), so rolling laps stay out. Each session gets an equal share of the 500 breakdowns
-   (its fastest effort plus its latest ones), and the switch needs an intermediate point.
+   kept per rider and item on their device), so rolling laps stay out. Each session gets an equal share of the 500 breakdowns
+   (its fastest efforts, so cool-down laps stay out of the median), and the switch needs an intermediate point.
 4. **Who sees it**: the rider and their coaches (as sessions today), no public view.
 5. **Switch**: opt-in per Simple configuration (on for the 200 m at Sola).
 
