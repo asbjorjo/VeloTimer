@@ -45,14 +45,17 @@ internal static class SprintBreakdown
         StatisticsDbContext storage, IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken, bool leadIn = true)
     {
         if (entryIds.Count == 0) return [];
-        var ids = entryIds.Distinct().Take(MaxEntries).ToArray();
+        // The cap applies after the configuration filter, so a session full of other items cannot crowd the sprints out.
+        var ids = entryIds.Distinct().ToArray();
         var configured = await (
                 from entry in storage.Set<StatisticsEntry>().AsNoTracking()
                 where ids.Contains(entry.Id)
                 join config in storage.Set<SimpleStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
                 where config.SprintBreakdown
+                orderby entry.TimeEnd, entry.Id
                 select new { entry.Id, entry.TransponderId, entry.FacilityKey, entry.SessionId, entry.TimeStart, entry.TimeEnd,
                     Points = config.IntermediateCoursePointIds })
+            .Take(MaxEntries)
             .ToListAsync(cancellationToken);
         if (configured.Count == 0) return [];
         TimeSpan Before(DateTime start, DateTime end) => LongestEntry + (leadIn ? (end - start) * LeadInThresholdFactor : TimeSpan.Zero);

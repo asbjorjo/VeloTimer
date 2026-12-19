@@ -12,7 +12,10 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 /// </summary>
 internal static class IntermediateTimes
 {
-    /// <summary>At most this many results are read per call; pages are smaller.</summary>
+    /// <summary>
+    /// At most this many results with intermediate points are read per call, the earliest first. The cap applies after the
+    /// configuration filter, so a session full of other items cannot crowd them out.
+    /// </summary>
     internal const int MaxEntries = 500;
 
     /// <summary>
@@ -24,13 +27,15 @@ internal static class IntermediateTimes
         StatisticsDbContext storage, IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken)
     {
         if (entryIds.Count == 0) return [];
-        var ids = entryIds.Distinct().Take(MaxEntries).ToArray();
+        var ids = entryIds.Distinct().ToArray();
         var configured = await (
                 from entry in storage.Set<StatisticsEntry>().AsNoTracking()
                 where ids.Contains(entry.Id)
                 join config in storage.Set<SimpleStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
                 where config.IntermediateCoursePointIds.Length > 0
+                orderby entry.TimeEnd, entry.Id
                 select new { entry.Id, entry.TimeStart, entry.TimeEnd, Points = config.IntermediateCoursePointIds })
+            .Take(MaxEntries)
             .ToListAsync(cancellationToken);
         if (configured.Count == 0) return [];
 

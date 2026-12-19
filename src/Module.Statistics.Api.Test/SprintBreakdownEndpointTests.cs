@@ -59,6 +59,44 @@ public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) :
     }
 
     [Fact]
+    public async Task Entries_KeepBreakdownAndIntermediatesWhenOtherItemsFillTheSession()
+    {
+        var (session, full, _, plain) = await SeedAsync();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            // More results of the plain configuration than the read cap, all ending before the sprint.
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var seeded = await storage.Set<StatisticsEntry>().Include(e => e.StatisticsItem).Include(e => e.StatisticsItemConfig)
+                .Include(e => e.StatsProfile).Include(e => e.Facility).SingleAsync(e => e.Id == plain.Id);
+            storage.AddRange(Enumerable.Range(0, 600).Select(i => new StatisticsEntry
+            {
+                Id = Guid.NewGuid(), StatisticsItem = seeded.StatisticsItem, StatisticsItemConfig = seeded.StatisticsItemConfig,
+                StatsProfile = seeded.StatsProfile, TransponderId = seeded.TransponderId, Facility = seeded.Facility, SessionId = session.Id,
+                TimeStart = At(-1000 + i), TimeEnd = At(-999 + i), Duration = TimeSpan.FromSeconds(1), Speed = 200, DistanceMetres = 200
+            }));
+            await storage.SaveChangesAsync();
+            // Write the sprint again, so it is read after the others when no order is asked for.
+            var sprint = await storage.Set<StatisticsEntry>().SingleAsync(e => e.Id == full.Id);
+            storage.Remove(sprint);
+            await storage.SaveChangesAsync();
+            storage.Add(new StatisticsEntry
+            {
+                Id = sprint.Id, StatisticsItemKey = sprint.StatisticsItemKey, StatisticsItemConfigKey = sprint.StatisticsItemConfigKey,
+                StatsProfileUserId = sprint.StatsProfileUserId, TransponderId = sprint.TransponderId, FacilityKey = sprint.FacilityKey,
+                SessionId = sprint.SessionId, TimeStart = sprint.TimeStart, TimeEnd = sprint.TimeEnd, Duration = sprint.Duration,
+                Speed = sprint.Speed, DistanceMetres = sprint.DistanceMetres, IsValid = sprint.IsValid
+            });
+            await storage.SaveChangesAsync();
+        }
+
+        using var client = RiderClient();
+        var entry = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"/api/statistics/me/sessions/{session.Id}/entries"))!
+            .Single(e => e.Id == full.Id);
+        Assert.NotNull(entry.Breakdown);
+        Assert.NotEmpty(entry.Intermediates);
+    }
+
+    [Fact]
     public void Merge_JoinsOverlappingTouchingAndNestedWindows()
     {
         (DateTime, DateTime) W(double from, double to) => (At(from), At(to));
