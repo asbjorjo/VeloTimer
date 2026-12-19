@@ -159,7 +159,7 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
     private static Contracts.StatisticsSprintBreakdownDTO? Map(StatisticsSprintBreakdownDTO? breakdown) =>
         breakdown is null ? null : new(Map(breakdown.LeadIn), Map(breakdown.Entry),
             (breakdown.Segments ?? []).Select(segment => Map(segment)!).ToList(), Map(breakdown.FirstPart), Map(breakdown.FinalPart),
-            breakdown.DropOff, OptionalDuration(breakdown.DropOffTime));
+            breakdown.DropOff, OptionalDifference(breakdown.DropOffTime));
 
     private static Contracts.StatisticsSprintSegmentDTO? Map(StatisticsSprintSegmentDTO? segment) =>
         segment is null ? null : new(segment.FromCoursePointId, segment.ToCoursePointId, segment.DistanceMetres, Duration(segment.Duration), segment.Speed);
@@ -176,4 +176,10 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
             ? duration : throw new InvalidDataException("A session duration was missing or invalid.");
 
     private static TimeSpan? OptionalDuration(string? value) => value is null ? null : Duration(value);
+
+    /// <summary>A time difference, negative when the later part was faster (the sprint drop-off time).</summary>
+    private static TimeSpan? OptionalDifference(string? value) =>
+        value is null ? null
+        : TimeSpan.TryParseExact(value, "c", CultureInfo.InvariantCulture, out var difference) ? difference
+        : throw new InvalidDataException("A time difference was invalid.");
 }
