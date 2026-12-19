@@ -17,10 +17,13 @@ internal static class SprintBreakdown
     internal const int MaxEntries = 500;
 
     /// <summary>
-    /// How far before a result's start the entry segment and lead-in lap are looked for: room for a lap at an easy pace.
-    /// A slower lead-in is left out.
+    /// A lead-in lap counts only up to this many times the effort threshold (owner 2026-12-19: a meaningful effort has no
+    /// easy lead-in): the rider's sprint threshold on the trend, otherwise the effort's own time.
     /// </summary>
-    internal const double LeadInWindowMinutes = 2;
+    internal const int LeadInThresholdFactor = 2;
+
+    /// <summary>Samples are read this many thresholds before a result's start: the entry segment plus the longest lead-in.</summary>
+    private const int ReadThresholdFactor = LeadInThresholdFactor + 1;
 
     /// <summary>A lead-in whose distance is further than this from the layout's closed loop is not one lap.</summary>
     private const double LapToleranceMetres = 1;
@@ -31,11 +34,11 @@ internal static class SprintBreakdown
     /// <summary>
     /// Breakdown per entry id, for the entries whose configuration has the switch on. Two queries: the entries with such a
     /// configuration, then the samples of all of them at once. Each entry needs its session's samples from
-    /// <see cref="LeadInWindowMinutes"/> before its start to its finish; overlapping windows in a session are merged, and the
+    /// <see cref="ReadThresholdFactor"/> thresholds before its start to its finish; overlapping windows in a session are merged, and the
     /// merged ranges are read on <c>(transponder, facility, time_end, time_start)</c> in one statement and sliced per entry.
     /// </summary>
     internal static async Task<Dictionary<Guid, StatisticsSprintBreakdownDTO>> ForEntriesAsync(
-        StatisticsDbContext storage, IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken)
+        StatisticsDbContext storage, IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken, TimeSpan? threshold = null)
     {
         if (entryIds.Count == 0) return [];
         var ids = entryIds.Distinct().Take(MaxEntries).ToArray();
@@ -48,10 +51,11 @@ internal static class SprintBreakdown
                     Points = config.IntermediateCoursePointIds })
             .ToListAsync(cancellationToken);
         if (configured.Count == 0) return [];
+        TimeSpan Limit(DateTime start, DateTime end) => threshold ?? end - start;
 
         var ranges = configured
             .GroupBy(entry => (entry.TransponderId, entry.FacilityKey, entry.SessionId))
-            .SelectMany(session => Merge(session.Select(entry => (entry.TimeStart.AddMinutes(-LeadInWindowMinutes), entry.TimeEnd)))
+            .SelectMany(session => Merge(session.Select(entry => (entry.TimeStart - Limit(entry.TimeStart, entry.TimeEnd) * ReadThresholdFactor, entry.TimeEnd)))
                 .Select(range => new SampleRange(session.Key.TransponderId, session.Key.FacilityKey, session.Key.SessionId, range.From, range.To)))
             .ToList();
         var samples = (await storage.Set<Sample>().AsNoTracking().Where(InAny(ranges))
@@ -62,10 +66,11 @@ internal static class SprintBreakdown
 
         return configured.ToDictionary(entry => entry.Id, entry =>
         {
-            var windowStart = entry.TimeStart.AddMinutes(-LeadInWindowMinutes);
+            var limit = Limit(entry.TimeStart, entry.TimeEnd);
+            var windowStart = entry.TimeStart - limit * ReadThresholdFactor;
             return Compute(entry.TimeStart, entry.TimeEnd, entry.Points,
                 samples[(entry.TransponderId, entry.FacilityKey, entry.SessionId)]
-                    .Where(sample => sample.TimeEnd > windowStart && sample.TimeEnd <= entry.TimeEnd));
+                    .Where(sample => sample.TimeEnd > windowStart && sample.TimeEnd <= entry.TimeEnd), limit * LeadInThresholdFactor);
         });
     }
 
@@ -113,10 +118,10 @@ internal static class SprintBreakdown
 
     /// <summary>
     /// Builds the breakdown of a result from <paramref name="start"/> to <paramref name="end"/>. The drop-off point is the last of <paramref name="intermediatePoints"/>; without
-    /// one there is no first or final part.
+    /// one there is no first or final part. A lead-in lap longer than <paramref name="maxLeadIn"/> is left out.
     /// </summary>
     internal static StatisticsSprintBreakdownDTO Compute(DateTime start, DateTime end,
-        IReadOnlyList<Guid> intermediatePoints, IEnumerable<SampleRow> samples)
+        IReadOnlyList<Guid> intermediatePoints, IEnumerable<SampleRow> samples, TimeSpan maxLeadIn)
     {
         var ordered = samples.OrderBy(sample => sample.TimeEnd).ThenBy(sample => sample.TimeStart).ToList();
         var inside = ordered.Where(sample => sample.TimeEnd > start && sample.TimeEnd <= end).ToList();
@@ -126,7 +131,7 @@ internal static class SprintBreakdown
         var entry = entrySample is not null && Usable(entrySample) ? Segment(entrySample) : null;
         // The lead-in lap ends where the entry segment begins (the finish line on a flying 200 m).
         var leadIn = entrySample is not null && entry is not null
-            ? LeadIn(entrySample.TimeStart, entrySample.CoursePointStartId, before.Where(sample => sample.TimeEnd <= entrySample.TimeStart).ToList())
+            ? LeadIn(entrySample.TimeStart, entrySample.CoursePointStartId, before.Where(sample => sample.TimeEnd <= entrySample.TimeStart).ToList(), maxLeadIn)
             : null;
 
         var segments = inside.Select(Segment).ToList();
@@ -157,14 +162,15 @@ internal static class SprintBreakdown
 
     /// <summary>The samples back from <paramref name="lapEnd"/>, end to start, until one that starts at
     /// <paramref name="lapPoint"/>: one closed loop of the layout when its length is known.</summary>
-    private static StatisticsSprintSegmentDTO? LeadIn(DateTime lapEnd, Guid lapPoint, IReadOnlyList<SampleRow> before)
+    private static StatisticsSprintSegmentDTO? LeadIn(DateTime lapEnd, Guid lapPoint, IReadOnlyList<SampleRow> before, TimeSpan maxLeadIn)
     {
         var expectedEnd = lapEnd;
         var lap = new List<SampleRow>();
         foreach (var sample in before)
         {
             if (sample.TimeEnd > expectedEnd) continue;
-            if (sample.TimeEnd < expectedEnd || !Usable(sample) || lap.Count >= MaxLeadInSamples) return null;
+            if (sample.TimeEnd < expectedEnd || !Usable(sample) || lap.Count >= MaxLeadInSamples
+                || lapEnd - sample.TimeStart > maxLeadIn) return null;
             lap.Add(sample);
             if (sample.CoursePointStartId == lapPoint)
             {

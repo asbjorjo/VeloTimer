@@ -524,7 +524,8 @@ internal static class RiderSessionEndpoints
         var chosen = sessions.ToDictionary(session => session.SessionId, session => bySession[session.SessionId]
             .OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).Take(perSession).ToList());
         var breakdowns = await SprintBreakdown.ForEntriesAsync(storage,
-            chosen.Values.SelectMany(efforts => efforts.Select(e => e.Id)).ToArray(), cancellationToken);
+            chosen.Values.SelectMany(efforts => efforts.Select(e => e.Id)).ToArray(), cancellationToken,
+            maxSeconds is { } effortThreshold ? TimeSpan.FromSeconds(effortThreshold) : null);
         var points = sessions.OrderBy(e => e.SessionStart).ThenBy(e => e.SessionId).Select(session =>
         {
             var efforts = chosen[session.SessionId];

@@ -59,6 +59,32 @@ public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) :
     }
 
     [Fact]
+    public async Task LeadIn_IsLeftOutWhenSlowerThanTwiceTheEffortThreshold()
+    {
+        var (session, full, _, _) = await SeedAsync();
+        using var client = RiderClient();
+
+        // The 20 s lead-in lap is within twice the 13.6 s effort.
+        var entries = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"/api/statistics/me/sessions/{session.Id}/entries"))!;
+        Assert.NotNull(entries.Single(entry => entry.Id == full.Id).Breakdown!.LeadIn);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            // Slow the lead-in lap down to 30 s: more than twice the effort's 13.6 s.
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var first = await storage.Set<Sample>().SingleAsync(sample => sample.SessionId == session.Id && sample.TimeStart == At(0));
+            first.TimeStart = At(-10);
+            first.Duration = At(4) - At(-10);
+            await storage.SaveChangesAsync();
+        }
+        var slow = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"/api/statistics/me/sessions/{session.Id}/entries"))!
+            .Single(entry => entry.Id == full.Id).Breakdown!;
+        Assert.Null(slow.LeadIn);
+        Assert.NotNull(slow.Entry);
+        Assert.Equal(1 - 6.7 / 6.9, slow.DropOff!.Value, 6);
+    }
+
+    [Fact]
     public async Task DropOffTrend_GivesMedianFastestAndEntrySpeedPerSession()
     {
         var (session, full, _, _) = await SeedAsync();

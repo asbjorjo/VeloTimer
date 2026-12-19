@@ -123,6 +123,9 @@ Confirmed 2026-12-18:
    2026-12-19: the rider sets the slowest effort time that counts as a sprint (`maxSeconds`, applied to the 200 m time,
    kept per rider and item on their device), so rolling laps stay out. Each session gets an equal share of the 500 breakdowns
    (its fastest efforts, so cool-down laps stay out of the median), and the switch needs an intermediate point.
+   Owner 2026-12-19: there is no easy lead-in to a meaningful effort, so a lead-in lap counts only up to twice the effort
+   threshold (the rider's sprint threshold on the trend, otherwise the effort's own time); samples are read three
+   thresholds back.
 4. **Who sees it**: the rider and their coaches (as sessions today), no public view.
 5. **Switch**: opt-in per Simple configuration (on for the 200 m at Sola).
 

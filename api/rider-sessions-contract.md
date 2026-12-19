@@ -44,7 +44,9 @@ Simple configuration has `SprintBreakdown` on; then it holds the sprint breakdow
 at the start), `Segments` (every passing pair inside), `FirstPart` and `FinalPart` (split at the configuration's last
 intermediate point), `DropOff` (`1 - final speed / first speed`, positive is slower) and `DropOffTime` (final minus
 first, only when both parts have the same distance). Each part is null when its passings are missing, do not join,
-or include a stop of two minutes or more. Distances are metres and speeds metres per second.
+or include a stop of two minutes or more. `LeadIn` is also null when the lap took more than twice the effort threshold
+(the effort's own time here; the rider's `maxSeconds` on the drop-off trend). Distances are metres and speeds metres
+per second.
 
 ## Samples
 
