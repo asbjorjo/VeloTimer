@@ -33,6 +33,9 @@ public sealed class RiderSessionHttpService(HttpClient httpClient) : IRiderSessi
         await httpClient.GetFromJsonAsync<RiderSessionSamplesDTO>(RiderSessionRoutes.SamplesUrl(id, riderId, from, to), cancellationToken)
         ?? new RiderSessionSamplesDTO([], false);
 
+    public async Task<IReadOnlyList<RiderSessionEntryDTO>> GetPartsAsync(Guid? riderId, Guid id, Guid entryId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<List<RiderSessionEntryDTO>>(RiderSessionRoutes.PartsUrl(id, entryId, riderId), cancellationToken) ?? [];
+
     public async Task<RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<RiderSessionSetsDTO>(RiderSessionRoutes.SetsUrl(id, riderId), cancellationToken)
         ?? new RiderSessionSetsDTO([], [], false);

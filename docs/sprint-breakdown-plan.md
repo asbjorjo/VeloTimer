@@ -109,7 +109,9 @@ Every result on the session page, with or without the switch, opens to its passi
 and to point, when, time since the result started, time, distance, speed. Point names come from the facility's course
 layout detail. Owner 2026-12-19: the page no longer reads every sample up front. Statistics returns the sets, their speed
 lines and the flying efforts (`sessions/{id}/sets`), and the page reads one set's samples (`samples?from&to`) when the
-set is opened, kept for the page's life; a result that started before its set reads its own range.
+set is opened, kept for the page's life; a result that started before its set reads its own range. Owner 2026-12-19: a
+Multi result (laps of a parent item) opens first to its parts (`entries/{id}/parts`, each with intermediate times),
+and each part opens to its passings.
 
 ### Not in scope
 

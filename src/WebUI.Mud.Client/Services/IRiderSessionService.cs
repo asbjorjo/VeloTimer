@@ -22,6 +22,9 @@ public interface IRiderSessionService
     /// <summary>The session's samples wholly inside <paramref name="from"/>–<paramref name="to"/> (one set), in time order.</summary>
     Task<RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
 
+    /// <summary>The parts of a Multi result (its parent item's results inside it) in time order, with intermediate times.</summary>
+    Task<IReadOnlyList<RiderSessionEntryDTO>> GetPartsAsync(Guid? riderId, Guid id, Guid entryId, CancellationToken cancellationToken = default);
+
     /// <summary>The session's sets with their speed lines and its fastest flying efforts, without the samples.</summary>
     Task<RiderSessionSetsDTO> GetSetsAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default);
 
@@ -95,6 +98,8 @@ public static class RiderSessionRoutes
     /// <summary>The session's samples, or with a range only those wholly inside it.</summary>
     public static string SamplesUrl(Guid sessionId, Guid? riderId = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
         $"{SessionsUrl(riderId)}/{sessionId:D}/samples" + (from is null && to is null ? "" : "?" + Range(from, to)[1..]);
+
+    public static string PartsUrl(Guid sessionId, Guid entryId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/entries/{entryId:D}/parts";
 
     public static string SetsUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/sets";
 

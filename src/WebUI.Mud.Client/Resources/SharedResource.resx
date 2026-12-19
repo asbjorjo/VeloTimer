@@ -2238,6 +2238,10 @@
   <data name="SprintSegmentFaster" xml:space="preserve"><value>Faster than the effort's average</value></data>
   <data name="SprintSegmentSlower" xml:space="preserve"><value>Slower than the effort's average</value></data>
   <data name="SprintSegmentsNote" xml:space="preserve"><value>Each segment is as wide as its distance. Blue segments are faster than the effort's average speed, brown ones slower.</value></data>
+  <data name="SessionPartsShow" xml:space="preserve"><value>Show parts</value></data>
+  <data name="SessionPartsHide" xml:space="preserve"><value>Hide parts</value></data>
+  <data name="SessionPartsLoadFailed" xml:space="preserve"><value>The parts could not be loaded.</value></data>
+  <data name="SessionPartsNone" xml:space="preserve"><value>No parts were found inside this result.</value></data>
   <data name="SessionPassings" xml:space="preserve"><value>Passings</value></data>
   <data name="SessionPassingsShow" xml:space="preserve"><value>Show passings</value></data>
   <data name="SessionPassingsHide" xml:space="preserve"><value>Hide passings</value></data>

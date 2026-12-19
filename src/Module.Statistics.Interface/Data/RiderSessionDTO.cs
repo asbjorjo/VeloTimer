@@ -94,6 +94,10 @@ public sealed record RiderSessionEntryDTO(
     /// <summary>Sprint breakdown of the result (see <see cref="StatisticsSprintBreakdownDTO"/>); null unless its
     /// configuration has the sprint breakdown switched on.</summary>
     public StatisticsSprintBreakdownDTO? Breakdown { get; init; }
+
+    /// <summary>For a result of a Multi configuration (laps of a parent item, such as a 4000 m of 16 laps), the number of
+    /// parts it is made of; its parts come from <c>entries/{id}/parts</c>. Null for other results.</summary>
+    public int? PartCount { get; init; }
 }
 
 /// <summary>The session's samples in time order; Truncated means the session had more than the limit.</summary>

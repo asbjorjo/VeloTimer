@@ -2238,6 +2238,10 @@
   <data name="SprintSegmentFaster" xml:space="preserve"><value>Raskere enn snittet for draget</value></data>
   <data name="SprintSegmentSlower" xml:space="preserve"><value>Saktere enn snittet for draget</value></data>
   <data name="SprintSegmentsNote" xml:space="preserve"><value>Hver etappe er like bred som distansen sin. Blå etapper er raskere enn snittfarten for draget, brune saktere.</value></data>
+  <data name="SessionPartsShow" xml:space="preserve"><value>Vis deler</value></data>
+  <data name="SessionPartsHide" xml:space="preserve"><value>Skjul deler</value></data>
+  <data name="SessionPartsLoadFailed" xml:space="preserve"><value>Kunne ikke laste delene.</value></data>
+  <data name="SessionPartsNone" xml:space="preserve"><value>Fant ingen deler inne i dette resultatet.</value></data>
   <data name="SessionPassings" xml:space="preserve"><value>Passeringer</value></data>
   <data name="SessionPassingsShow" xml:space="preserve"><value>Vis passeringer</value></data>
   <data name="SessionPassingsHide" xml:space="preserve"><value>Skjul passeringer</value></data>

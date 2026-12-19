@@ -189,6 +189,12 @@ internal static class RiderSessionEndpoints
                 ? await sessions.GetSamplesAsync(Rider(http), id, start, end, cancellationToken)
                 : await sessions.GetSamplesAsync(Rider(http), id, cancellationToken));
         });
+        group.MapGet("/sessions/{id:guid}/entries/{entryId:guid}/parts", async (Guid id, Guid entryId, HttpContext http,
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await sessions.GetPartsAsync(Rider(http), id, entryId, cancellationToken));
+        });
         group.MapGet("/sessions/{id:guid}/sets", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
