@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Statistics.Interface.Data;
@@ -85,6 +86,43 @@ public sealed class SprintBreakdownEndpointTests(StatisticsApiFactory factory) :
         stranger.DefaultRequestHeaders.Add("X-Test-Subject", "9fce7242-5061-4293-adef-4a5b6c7d8e9f");
         using var forbidden = await stranger.GetAsync($"/api/statistics/riders/{Rider}/items/{full.StatisticsItem.Id}/drop-off");
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task DropOffTrend_KeepsOlderSessionsWhenANewerOneHasManyResults()
+    {
+        var (session, full, _, _) = await SeedAsync();
+        // A later session with more results than the whole breakdown budget, all without samples.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var seeded = await storage.Set<StatisticsEntry>().Include(e => e.StatisticsItem).Include(e => e.StatisticsItemConfig)
+                .Include(e => e.StatsProfile).Include(e => e.Facility).SingleAsync(e => e.Id == full.Id);
+            var busy = new RidingSession
+            {
+                Id = Guid.NewGuid(), TransponderId = seeded.TransponderId, FacilityId = seeded.Facility.Id, StartPassingId = Guid.NewGuid(),
+                EndPassingId = Guid.NewGuid(), TimeStart = T0.AddDays(1), TimeEnd = T0.AddDays(1).AddHours(4), PassingCount = 3000,
+                SampleCount = 2999, DistanceMetres = 150000, MovingTime = TimeSpan.FromHours(4), MaxSpeed = 17, ValidEntryCount = 600,
+                StatsProfileUserId = Rider
+            };
+            storage.Add(busy);
+            storage.AddRange(Enumerable.Range(0, 600).Select(i => new StatisticsEntry
+            {
+                Id = Guid.NewGuid(), StatisticsItem = seeded.StatisticsItem, StatisticsItemConfig = seeded.StatisticsItemConfig,
+                StatsProfile = seeded.StatsProfile, TransponderId = seeded.TransponderId, Facility = seeded.Facility, SessionId = busy.Id,
+                TimeStart = busy.TimeStart.AddSeconds(20 * i), TimeEnd = busy.TimeStart.AddSeconds(20 * i + 14), Duration = TimeSpan.FromSeconds(14),
+                Speed = 200 / 14.0, DistanceMetres = 200
+            }));
+            await storage.SaveChangesAsync();
+        }
+
+        using var client = RiderClient();
+        var trend = (await client.GetFromJsonAsync<RiderDropOffTrendDTO>($"/api/statistics/me/items/{full.StatisticsItem.Id}/drop-off?limit=30"))!;
+
+        var older = trend.Sessions.Single(p => p.SessionId == session.Id);
+        Assert.Equal(1, older.Efforts);
+        Assert.Equal(1 - 6.7 / 6.9, older.MedianDropOff!.Value, 6);
+        Assert.Equal(TimeSpan.FromSeconds(13.5), older.FastestDuration);
     }
 
     private async Task<(RidingSession Session, StatisticsEntry Full, StatisticsEntry Missed, StatisticsEntry Plain)> SeedAsync()

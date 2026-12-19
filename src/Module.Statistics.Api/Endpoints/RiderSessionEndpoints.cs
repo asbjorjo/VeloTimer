@@ -480,8 +480,9 @@ internal static class RiderSessionEndpoints
 
     /// <summary>
     /// Drop-off per session (docs/sprint-breakdown-plan.md): the latest <paramref name="limit"/> sessions with valid results
-    /// of the item from configurations with the sprint breakdown on, and at most <see cref="SprintBreakdown.MaxEntries"/>
-    /// of their most recent results, each broken down at read time.
+    /// of the item from configurations with the sprint breakdown on. Each session gets an equal share of
+    /// <see cref="SprintBreakdown.MaxEntries"/>: its fastest valid result plus its latest ones, each broken down at read time,
+    /// so older sessions keep their points however many results the newest ones have.
     /// </summary>
     private static async Task<Results<Ok<RiderDropOffTrendDTO>, ProblemHttpResult, ForbidHttpResult>> DropOffTrendOf(
         Guid rider, FacilityScope scope, Guid statisticsItemId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken,
@@ -503,21 +504,29 @@ internal static class RiderSessionEndpoints
             .ToListAsync(cancellationToken);
         if (sessions.Count == 0) return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, []));
         var sessionIds = sessions.Select(e => e.SessionId).ToArray();
-        var results = await efforts.Where(e => sessionIds.Contains(e.SessionId))
-            .OrderByDescending(e => e.TimeEnd).ThenByDescending(e => e.Id).Take(SprintBreakdown.MaxEntries)
-            .Select(e => new { e.Id, e.SessionId, e.Duration, e.TimeEnd })
-            .ToListAsync(cancellationToken);
-        var breakdowns = await SprintBreakdown.ForEntriesAsync(storage, results.Select(e => e.Id).ToArray(), cancellationToken);
-        var bySession = results.ToLookup(e => e.SessionId);
+        // Ids and times only; the breakdowns below read samples for the chosen few per session.
+        var bySession = (await efforts.Where(e => sessionIds.Contains(e.SessionId))
+                .Select(e => new { e.Id, e.SessionId, e.Duration, e.TimeEnd })
+                .ToListAsync(cancellationToken))
+            .ToLookup(e => e.SessionId);
+        var latestPerSession = Math.Max(1, SprintBreakdown.MaxEntries / sessions.Count - 1);
+        var chosen = sessions.ToDictionary(session => session.SessionId, session =>
+        {
+            var all = bySession[session.SessionId].ToList();
+            var fastest = all.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).First();
+            var latest = all.OrderByDescending(e => e.TimeEnd).ThenByDescending(e => e.Id).Take(latestPerSession).ToList();
+            return (Fastest: fastest, Latest: latest);
+        });
+        var breakdowns = await SprintBreakdown.ForEntriesAsync(storage,
+            chosen.Values.SelectMany(c => c.Latest.Select(e => e.Id).Append(c.Fastest.Id)).Distinct().ToArray(), cancellationToken);
         var points = sessions.OrderBy(e => e.SessionStart).ThenBy(e => e.SessionId).Select(session =>
         {
-            var mine = bySession[session.SessionId].ToList();
-            var withDropOff = mine.Where(e => breakdowns.GetValueOrDefault(e.Id)?.DropOff is not null).ToList();
-            var fastest = mine.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
+            var (fastest, latest) = chosen[session.SessionId];
+            var withDropOff = latest.Where(e => breakdowns.GetValueOrDefault(e.Id)?.DropOff is not null).ToList();
             return new RiderSessionDropOffPointDTO(session.SessionId, Utc(session.SessionStart), withDropOff.Count,
                 Median(withDropOff.Select(e => breakdowns[e.Id].DropOff!.Value)),
-                fastest is null ? null : breakdowns.GetValueOrDefault(fastest.Id)?.DropOff, fastest?.Duration,
-                Median(mine.Select(e => breakdowns.GetValueOrDefault(e.Id)?.Entry?.Speed).OfType<double>()));
+                breakdowns.GetValueOrDefault(fastest.Id)?.DropOff, fastest.Duration,
+                Median(latest.Select(e => breakdowns.GetValueOrDefault(e.Id)?.Entry?.Speed).OfType<double>()));
         }).ToList();
         return TypedResults.Ok(new RiderDropOffTrendDTO(statisticsItemId, points));
     }

@@ -26,9 +26,9 @@ internal static class SprintBreakdown
     private const int MaxLeadInSamples = 64;
 
     /// <summary>
-    /// Breakdown per entry id, for the entries whose configuration has the switch on. Two bounded queries: the entries
-    /// with such a configuration, then their samples from <see cref="LeadInWindowMinutes"/> before the start to the finish,
-    /// read from <c>(transponder, facility, time_end, time_start)</c> within the entry's session.
+    /// Breakdown per entry id, for the entries whose configuration has the switch on. The entries with such a configuration
+    /// are read first; then each session's samples are read once, from <see cref="LeadInWindowMinutes"/> before its first
+    /// such entry to its last finish, on <c>(transponder, facility, time_end, time_start)</c>, and sliced per entry in memory.
     /// </summary>
     internal static async Task<Dictionary<Guid, StatisticsSprintBreakdownDTO>> ForEntriesAsync(
         StatisticsDbContext storage, IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken)
@@ -40,27 +40,35 @@ internal static class SprintBreakdown
                 where ids.Contains(entry.Id)
                 join config in storage.Set<SimpleStatisticsItemConfig>().AsNoTracking() on entry.StatisticsItemConfigKey equals config.Key
                 where config.SprintBreakdown
-                select new { entry.Id, entry.TimeStart, entry.TimeEnd, Points = config.IntermediateCoursePointIds })
+                select new { entry.Id, entry.TransponderId, entry.FacilityKey, entry.SessionId, entry.TimeStart, entry.TimeEnd,
+                    Points = config.IntermediateCoursePointIds })
             .ToListAsync(cancellationToken);
         if (configured.Count == 0) return [];
 
-        var configuredIds = configured.Select(entry => entry.Id).ToArray();
-        var samples = await (
-                from entry in storage.Set<StatisticsEntry>().AsNoTracking()
-                where configuredIds.Contains(entry.Id)
-                from sample in storage.Set<Sample>().AsNoTracking()
-                where sample.TransponderId == entry.TransponderId && sample.FacilityKey == entry.FacilityKey
-                    && sample.SessionId == entry.SessionId
-                    && sample.TimeEnd > entry.TimeStart.AddMinutes(-LeadInWindowMinutes) && sample.TimeEnd <= entry.TimeEnd
-                select new SampleRow(entry.Id, sample.TimeStart, sample.TimeEnd, sample.CoursePointStartId, sample.CoursePointEndId,
+        var result = new Dictionary<Guid, StatisticsSprintBreakdownDTO>(configured.Count);
+        foreach (var session in configured.GroupBy(entry => (entry.TransponderId, entry.FacilityKey, entry.SessionId)))
+        {
+            var (transponder, facility, sessionId) = session.Key;
+            var from = session.Min(entry => entry.TimeStart).AddMinutes(-LeadInWindowMinutes);
+            var to = session.Max(entry => entry.TimeEnd);
+            var samples = await storage.Set<Sample>().AsNoTracking()
+                .Where(sample => sample.TransponderId == transponder && sample.FacilityKey == facility && sample.SessionId == sessionId
+                    && sample.TimeEnd > from && sample.TimeEnd <= to)
+                .OrderBy(sample => sample.TimeEnd)
+                .Select(sample => new SampleRow(sample.TimeStart, sample.TimeEnd, sample.CoursePointStartId, sample.CoursePointEndId,
                     sample.Distance, sample.ClosedLoopDistanceMetres))
-            .ToListAsync(cancellationToken);
-        var byEntry = samples.ToLookup(sample => sample.EntryId);
-        return configured.ToDictionary(entry => entry.Id,
-            entry => Compute(entry.TimeStart, entry.TimeEnd, entry.Points, byEntry[entry.Id]));
+                .ToListAsync(cancellationToken);
+            foreach (var entry in session)
+            {
+                var windowStart = entry.TimeStart.AddMinutes(-LeadInWindowMinutes);
+                result[entry.Id] = Compute(entry.TimeStart, entry.TimeEnd, entry.Points,
+                    samples.Where(sample => sample.TimeEnd > windowStart && sample.TimeEnd <= entry.TimeEnd));
+            }
+        }
+        return result;
     }
 
-    internal sealed record SampleRow(Guid EntryId, DateTime TimeStart, DateTime TimeEnd, Guid CoursePointStartId,
+    internal sealed record SampleRow(DateTime TimeStart, DateTime TimeEnd, Guid CoursePointStartId,
         Guid CoursePointEndId, double Distance, double? ClosedLoopDistanceMetres);
 
     /// <summary>

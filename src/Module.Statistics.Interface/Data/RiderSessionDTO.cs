@@ -130,11 +130,12 @@ public sealed record RiderDropOffTrendDTO(Guid StatisticsItemId, IReadOnlyList<R
 /// One session's sprint drop-off for an item. Drop-offs are fractions (positive is slower at the end); speeds are metres
 /// per second.
 /// </summary>
-/// <param name="Efforts">Valid efforts in the session that have a drop-off.</param>
+/// <param name="Efforts">Of the session's latest valid efforts that were broken down (each session gets an equal share of
+/// 500), those with a drop-off.</param>
 /// <param name="MedianDropOff">Median drop-off of those efforts; null when none has one.</param>
 /// <param name="FastestDropOff">Drop-off of the session's fastest valid effort; null when it has none.</param>
 /// <param name="FastestDuration">Time of the session's fastest valid effort.</param>
-/// <param name="MedianEntrySpeed">Median entry speed (the passing pair ending at the start) of the session's efforts.</param>
+/// <param name="MedianEntrySpeed">Median entry speed (the passing pair ending at the start) of the latest efforts broken down.</param>
 public sealed record RiderSessionDropOffPointDTO(Guid SessionId, DateTimeOffset TimeStart, int Efforts, double? MedianDropOff,
     double? FastestDropOff, TimeSpan? FastestDuration, double? MedianEntrySpeed);
 

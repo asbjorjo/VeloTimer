@@ -70,7 +70,9 @@ Sprint drop-off per session (docs/sprint-breakdown-plan.md) as `RiderDropOffTren
 sessions (1-100) with valid results of the item from Simple configurations with `SprintBreakdown` on, oldest first.
 Each `RiderSessionDropOffPointDTO` has the number of efforts with a drop-off, their median drop-off, the drop-off and
 time of the session's fastest valid effort (null drop-off when that effort has none), and the median entry speed.
-Drop-offs are fractions, positive when the final part is slower. At most 500 of the latest efforts are broken down.
+Drop-offs are fractions, positive when the final part is slower. At most 500 efforts are broken down, shared equally
+between the sessions: each session's fastest effort plus its latest ones, so a busy recent session never crowds out older
+ones. The median and the entry speed cover those latest efforts; the fastest effort is the session's fastest overall.
 An item without switched-on configurations returns an empty list; an empty item ID or a bad limit returns 400.
 
 ## Personal bests

@@ -227,6 +227,8 @@ internal static class StatisticsDefinitionEndpoints
                     if (await points.GetFacilityAsync(pointId, cancellationToken) != startFacility)
                         return "All intermediate coursepoints must exist in the endpoints' facility.";
             }
+            if (request.SprintBreakdown == true && (request.IntermediateCoursePointIds?.Count ?? 0) == 0)
+                return "The sprint breakdown needs an intermediate coursepoint to split the drop-off at (the 100 m line on a 200 m).";
             if (request.RequiredCoursePoints is { } requirements)
             {
                 if (StatisticsRequiredPointsValidation.ValidateShape(requirements, request.CoursePointStart.Value, request.CoursePointEnd.Value) is { } shapeError)
@@ -337,6 +339,13 @@ internal static class StatisticsDefinitionEndpoints
                 ? request with { RequiredCoursePoints = new(existingSimple.RequiredCourseLayoutId, existingSimple.RequiredCoursePointIds.ToArray())
                     { Match = existingSimple.RequiredCoursePointsMatch } }
                 : request;
+            // The sprint breakdown is checked against the intermediate points it will have after the edit.
+            if (config is SimpleStatisticsItemConfig displayed)
+                proposedRequest = proposedRequest with
+                {
+                    SprintBreakdown = request.SprintBreakdown ?? displayed.SprintBreakdown,
+                    IntermediateCoursePointIds = request.IntermediateCoursePointIds ?? displayed.IntermediateCoursePointIds
+                };
             if (await ValidateConfiguration(proposedRequest, storage, points, layouts, cancellationToken, id) is { } error) return Invalid(error);
 
             // Every value is dated (plan §4.2): the edit applies from its effective instant and the recompute
