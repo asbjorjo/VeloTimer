@@ -20,6 +20,12 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
     IOptions<FrostOptions> options, TimeProvider clock, ILogger<FrostFetcher> logger)
 {
     private static readonly TimeSpan ClaimFor = TimeSpan.FromMinutes(15);
+    /// <summary>
+    /// The standard atmosphere's temperature fall with height (K/m). A station can sit hundreds of metres above or below
+    /// the track, so its temperature is moved to the track's elevation, as MET's <c>altitude</c> does for forecasts.
+    /// </summary>
+    public const double LapseRate = 0.0065;
+    private const int ReworkPage = 5000;
 
     /// <summary>Frost is configured: switched on and given a client id.</summary>
     public static bool Configured(FrostOptions settings) => settings.Enabled && !string.IsNullOrWhiteSpace(settings.ClientId);
@@ -28,9 +34,10 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
 
     /// <summary>
     /// Fetches observations for the facility from the start of <paramref name="from"/>'s hour onwards, at the next round.
-    /// Hours already stored are fetched again and replaced.
+    /// Hours already stored are fetched again and replaced. False while a replica is fetching the source: its progress
+    /// would overwrite the new start, so the admin tries again in a moment.
     /// </summary>
-    public async Task StartAsync(ConditionsFacility facility, DateTimeOffset from, CancellationToken cancellationToken)
+    public async Task<bool> StartAsync(ConditionsFacility facility, DateTimeOffset from, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var start = Hour(from);
@@ -46,15 +53,31 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
                 NextFetchAt = now,
                 Cursor = start,
             });
+            try
+            {
+                await storage.SaveChangesAsync(cancellationToken);
+                return true;
+            }
+            catch (DbUpdateException)
+            {
+                // Another request added the source a moment ago; start that one instead.
+                storage.ChangeTracker.Clear();
+                return await StartAsync(facility, from, cancellationToken);
+            }
+            finally
+            {
+                storage.ChangeTracker.Clear();
+            }
         }
-        else
-        {
-            source.Cursor = start;
-            source.NextFetchAt = now;
-            source.LastError = null;
-        }
-        await storage.SaveChangesAsync(cancellationToken);
+        // Only a source nobody holds is restarted, in one conditional update.
+        var started = await storage.Sources
+            .Where(candidate => candidate.Id == source.Id && (candidate.ClaimedUntil == null || candidate.ClaimedUntil < now))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(candidate => candidate.Cursor, start)
+                .SetProperty(candidate => candidate.NextFetchAt, now)
+                .SetProperty(candidate => candidate.LastError, (string?)null), cancellationToken) == 1;
         storage.ChangeTracker.Clear();
+        return started;
     }
 
     /// <summary>Fetches every due observation source; returns how many were fetched.</summary>
@@ -121,15 +144,16 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
         var place = Place(query);
         if (source.Station is null || source.LastQuery is null || Place(source.LastQuery) != place)
         {
+            var previous = source.Station;
             if (!await PickStationAsync(source, facility, cancellationToken))
                 return await FinishAsync(source, fetched: false, cancellationToken);
+            if (previous is not null && previous != source.Station)
+                await ForgetPreviousStationAsync(source, cancellationToken);
             await Task.Delay(settings.RequestSpacing, clock, cancellationToken);
         }
-        if (source.LastQuery is not null && source.LastQuery != query)
+        else if (source.LastQuery != query)
         {
-            // A new elevation: the stored hours' pressure at the track is worked out again, as for forecasts.
-            foreach (var reading in await storage.Readings.Where(reading => reading.SourceId == source.Id).ToListAsync(cancellationToken))
-                MetForecastFetcher.SetPressure(reading, facility.Elevation);
+            await ReworkElevationAsync(source, facility, Elevation(source.LastQuery), cancellationToken);
         }
         source.LastQuery = query;
 
@@ -144,7 +168,7 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
             if (chunk > 0) await Task.Delay(settings.RequestSpacing, clock, cancellationToken);
             var end = start + settings.Chunk < current ? start + settings.Chunk : current;
             var result = await frost.ObservationsAsync(source.Station!, start, end, clock.GetUtcNow(), cancellationToken);
-            if (result is FrostResult<IReadOnlyList<FrostHour>>.Failed failed)
+            if (result is FrostResult<FrostObservations>.Failed failed)
             {
                 source.LastError = Trim(failed.Error);
                 source.NextFetchAt = clock.GetUtcNow() + (failed.RetryAfter is { } retry && retry > settings.RetryAfterFailure ? retry : settings.RetryAfterFailure);
@@ -155,7 +179,21 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
                 storage.ChangeTracker.Clear();
                 return fetched;
             }
-            var hours = ((FrostResult<IReadOnlyList<FrostHour>>.Ok)result).Value;
+            IReadOnlyList<FrostHour> hours = [];
+            if (result is FrostResult<FrostObservations>.NoData noData)
+            {
+                // A gap in the station's record, or a query Frost rejected: the reason tells them apart.
+                logger.LogInformation("Frost has no observations from {Station} for {From:u} to {To:u}: {Reason}",
+                    source.Station, start, end, noData.Reason);
+            }
+            else
+            {
+                var observations = ((FrostResult<FrostObservations>.Ok)result).Value;
+                hours = observations.Hours;
+                if (observations.Series > 0 && hours.Count == 0)
+                    logger.LogWarning("Frost sent {Series} series from {Station} for {From:u} to {To:u} but no hour with temperature, humidity and pressure.",
+                        observations.Series, source.Station, start, end);
+            }
             await StoreAsync(source, facility, hours, clock.GetUtcNow(), cancellationToken);
             ConditionsInstrumentation.ObservationFetches.Add(1, new KeyValuePair<string, object?>("result", hours.Count > 0 ? "stored" : "empty"));
             if (end > cursor) source.Cursor = cursor = end;
@@ -167,6 +205,9 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
             start = end;
         }
         source.NextFetchAt = cursor >= current ? clock.GetUtcNow() + settings.FollowInterval : clock.GetUtcNow();
+        // A backfill that reached now without one complete hour is not a success, whatever each request said.
+        if (cursor >= current && !await storage.Readings.AnyAsync(reading => reading.SourceId == source.Id, cancellationToken))
+            source.LastError = $"MET Norway has no complete hourly observations (temperature, humidity and air pressure) from {source.Station} in this period.";
         return await FinishAsync(source, fetched, cancellationToken);
     }
 
@@ -190,12 +231,28 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
             source.NextFetchAt = now + (failed.RetryAfter is { } retry && retry > settings.RetryAfterFailure ? retry : settings.RetryAfterFailure);
             return false;
         }
-        var station = ((FrostResult<IReadOnlyList<FrostStation>>.Ok)result).Value
-            .FirstOrDefault(candidate => candidate.Distance <= settings.MaximumStationDistance);
+        var candidates = result is FrostResult<IReadOnlyList<FrostStation>>.Ok found
+            ? found.Value.Where(candidate => candidate.Distance <= settings.MaximumStationDistance).ToList()
+            : [];
+        FrostStation? station = null;
+        if (candidates.Count > 0)
+        {
+            // Pressure alone is not enough: a reading needs hourly temperature and humidity from the same station.
+            await Task.Delay(settings.RequestSpacing, clock, cancellationToken);
+            var available = await frost.CompleteStationsAsync(candidates.Select(candidate => candidate.Id).ToList(), now, cancellationToken);
+            if (available is FrostResult<IReadOnlySet<string>>.Failed unavailable)
+            {
+                source.LastError = Trim(unavailable.Error);
+                source.NextFetchAt = now + (unavailable.RetryAfter is { } wait && wait > settings.RetryAfterFailure ? wait : settings.RetryAfterFailure);
+                return false;
+            }
+            var complete = available is FrostResult<IReadOnlySet<string>>.Ok ok ? ok.Value : new HashSet<string>();
+            station = candidates.FirstOrDefault(candidate => complete.Contains(candidate.Id));
+        }
         if (station is null)
         {
             source.LastError = string.Create(CultureInfo.InvariantCulture,
-                $"No MET Norway weather station with air pressure within {settings.MaximumStationDistance / 1000:0} km.");
+                $"No MET Norway weather station within {settings.MaximumStationDistance / 1000:0} km observes hourly temperature, humidity and air pressure.");
             // Stations rarely open; look again tomorrow, or as soon as an admin starts again.
             source.NextFetchAt = now + TimeSpan.FromDays(1);
             return false;
@@ -213,6 +270,7 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
         if (hours.Count == 0) return;
         var first = hours[0].Time;
         var last = hours[^1].Time;
+        var lift = source.StationElevation is { } station && facility.Elevation is { } track ? LapseRate * (station - track) : 0;
         var stored = await storage.Readings.Where(reading => reading.SourceId == source.Id && reading.Time >= first && reading.Time <= last)
             .ToDictionaryAsync(reading => reading.Time, cancellationToken);
         foreach (var hour in hours)
@@ -222,7 +280,7 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
                 reading = new ConditionsReading { SourceId = source.Id, FacilityId = facility.Id, Time = hour.Time };
                 storage.Readings.Add(reading);
             }
-            reading.Temperature = hour.Temperature;
+            reading.Temperature = hour.Temperature + lift;
             reading.RelativeHumidity = hour.RelativeHumidity;
             reading.PressureSeaLevel = hour.PressureSeaLevel;
             reading.WindSpeed = hour.WindSpeed;
@@ -231,6 +289,47 @@ public sealed class FrostFetcher(ConditionsDbContext storage, ConditionsFaciliti
             MetForecastFetcher.SetPressure(reading, facility.Elevation);
         }
     }
+
+    /// <summary>
+    /// A moved pin chose another station: its readings would mix two places under one source, so they go, and the
+    /// backfill starts again from the first hour that was stored.
+    /// </summary>
+    private async Task ForgetPreviousStationAsync(ConditionsSource source, CancellationToken cancellationToken)
+    {
+        var first = await storage.Readings.Where(reading => reading.SourceId == source.Id)
+            .MinAsync(reading => (DateTimeOffset?)reading.Time, cancellationToken);
+        await storage.Readings.Where(reading => reading.SourceId == source.Id).ExecuteDeleteAsync(cancellationToken);
+        if (first is { } start && (source.Cursor is null || start < source.Cursor)) source.Cursor = start;
+    }
+
+    /// <summary>
+    /// A new elevation: each stored hour's temperature moves by the lapse rate and its pressure and density are worked
+    /// out again, a page at a time so a long backfill is never held in memory at once.
+    /// </summary>
+    private async Task ReworkElevationAsync(ConditionsSource source, ConditionsFacility facility, double? previous, CancellationToken cancellationToken)
+    {
+        var shift = previous is { } old && facility.Elevation is { } now && source.StationElevation is not null
+            ? LapseRate * (old - now) : 0;
+        DateTimeOffset? after = null;
+        while (true)
+        {
+            var page = await storage.Readings.Where(reading => reading.SourceId == source.Id && (after == null || reading.Time > after))
+                .OrderBy(reading => reading.Time).Take(ReworkPage).ToListAsync(cancellationToken);
+            if (page.Count == 0) break;
+            foreach (var reading in page)
+            {
+                reading.Temperature += shift;
+                MetForecastFetcher.SetPressure(reading, facility.Elevation);
+            }
+            await storage.SaveChangesAsync(cancellationToken);
+            foreach (var reading in page) storage.Entry(reading).State = EntityState.Detached;
+            after = page[^1].Time;
+        }
+    }
+
+    private static double? Elevation(string query) =>
+        query.Split("&altitude=") is [_, var metres] && double.TryParse(metres, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? value : null;
 
     /// <summary>The coordinates part of a forecast query; a new elevation alone keeps the station.</summary>
     private static string Place(string query) => query.Split("&altitude=")[0];

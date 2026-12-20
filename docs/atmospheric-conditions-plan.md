@@ -54,8 +54,12 @@ Where it differs from the design below:
 - Not limited to Norway by country: any facility with a MET station with pressure within 50 km can use it, which in
   practice is Norway (and Svalbard).
 - The station's sea-level pressure is used, worked out to the facility's elevation like the forecast, rather than its
-  `surface_air_pressure`, so both sources go through the same correction. Temperature and humidity are the station's
-  own, which outdoors can differ from the track by a few degrees when the station sits much higher or lower.
+  `surface_air_pressure`, so both sources go through the same correction. The station's temperature is moved to the
+  track's elevation at the standard 6.5 K/km; humidity is the station's own.
+- The station must observe temperature, humidity and pressure every hour (checked with `availableTimeSeries`), since
+  a reading needs all three.
+- MET's quality control can correct values days later; the follow-up re-fetches only the last day. A periodic re-fetch
+  of the last month can be added if corrections turn out to matter.
 - Needs a Frost client id in `Conditions:Frost:ClientId` (a secret in deployment, never in the repository); without one
   the admin section hides the backfill.
 

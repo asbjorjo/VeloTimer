@@ -71,8 +71,8 @@ public static class ConditionsEndpoints
 
     /// <summary>
     /// Starts fetching station observations from <see cref="ObservationBackfillRequest.From"/>: the worker fetches a month at
-    /// a time up to now and then keeps following. 409 when Frost is not configured, the facility has no pin, or its
-    /// conditions are switched off.
+    /// a time up to now and then keeps following. 409 when Frost is not configured, the facility has no pin, its
+    /// conditions are switched off, or a replica is fetching its observations at this moment.
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ForbidHttpResult, ProblemHttpResult>> StartObservations(Guid facilityId,
         ObservationBackfillRequest request, ClaimsPrincipal user, IAccessSnapshotResolver access, FacilityConditionsHistory history,
@@ -89,7 +89,10 @@ public static class ConditionsEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict,
                 detail: "Observations need Frost configured on the server, a map pin, and conditions switched on for the facility.",
                 extensions: new Dictionary<string, object?> { ["code"] = "conditions.observations_unavailable" });
-        await frost.StartAsync(facility, request.From, cancellationToken);
+        if (!await frost.StartAsync(facility, request.From, cancellationToken))
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict,
+                detail: "Observations are being fetched for this facility right now. Try again in a few minutes.",
+                extensions: new Dictionary<string, object?> { ["code"] = "conditions.observations_busy" });
         return TypedResults.NoContent();
     }
 

@@ -67,6 +67,33 @@ public sealed class ConditionsAdminEndpointTests(PostgresFixture database) : ICl
     }
 
     [PostgresFact]
+    public async Task Observations_start_only_where_they_can_and_only_in_the_past()
+    {
+        await database.ResetAsync();
+        await using var factory = Factory();
+        using var manager = factory.CreateClient([.. Manager(Managed), LegacyTestAccess.FacilityGrant(AccessPermissions.FacilityManage, Other)]);
+        var path = (Guid facility) => $"/api/conditions/admin/facilities/{facility}/observations";
+        var from = DateTimeOffset.UtcNow.AddDays(-10);
+
+        using var started = await manager.PostAsJsonAsync(path(Other), new ObservationBackfillRequest { From = from });
+        Assert.Equal(HttpStatusCode.NoContent, started.StatusCode);
+        using var future = await manager.PostAsJsonAsync(path(Other), new ObservationBackfillRequest { From = DateTimeOffset.UtcNow.AddDays(1) });
+        Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
+        // Conditions are switched off for this facility, so there is nothing to fetch for.
+        using var off = await manager.PostAsJsonAsync(path(Managed), new ObservationBackfillRequest { From = from });
+        Assert.Equal(HttpStatusCode.Conflict, off.StatusCode);
+        Assert.Contains("conditions.observations_unavailable", await off.Content.ReadAsStringAsync());
+
+        using var other = factory.CreateClient(Manager(Managed));
+        using var forbidden = await other.PostAsJsonAsync(path(Other), new ObservationBackfillRequest { From = from });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        await using var context = database.CreateContext();
+        var source = Assert.Single(context.Sources.Where(candidate => candidate.Kind == ConditionsSourceKind.MetObservation));
+        Assert.Equal(Other, source.FacilityId);
+    }
+
+    [PostgresFact]
     public async Task Every_route_requires_authorization_unless_listed_as_public()
     {
         await using var factory = Factory();

@@ -16,10 +16,24 @@ public class FrostTests
         ]}
         """;
 
-    /// <summary>Two complete hours, one without pressure, a bad-quality value and a parallel sensor.</summary>
+    /// <summary>Sola has all three hourly series; the far station has no hourly humidity; a closed series does not count.</summary>
+    public const string AvailableSample = """
+        {"data":[
+          {"sourceId":"SN44560:0","elementId":"air_temperature","timeResolution":"PT1H","timeSeriesId":0,"validFrom":"1935-01-01T00:00:00.000Z"},
+          {"sourceId":"SN44560:0","elementId":"relative_humidity","timeResolution":"PT1H","timeSeriesId":0,"validFrom":"1935-01-01T00:00:00.000Z"},
+          {"sourceId":"SN44560:0","elementId":"air_pressure_at_sea_level","timeResolution":"PT1H","timeSeriesId":0,"validFrom":"1935-01-01T00:00:00.000Z"},
+          {"sourceId":"SN44080:0","elementId":"air_temperature","timeResolution":"PT1H","timeSeriesId":0},
+          {"sourceId":"SN44080:0","elementId":"air_pressure_at_sea_level","timeResolution":"PT1H","timeSeriesId":0},
+          {"sourceId":"SN44080:0","elementId":"relative_humidity","timeResolution":"PT1H","timeSeriesId":0,"validTo":"2010-01-01T00:00:00.000Z"},
+          {"sourceId":"SN44080:1","elementId":"relative_humidity","timeResolution":"PT1H","timeSeriesId":0}
+        ]}
+        """;
+
+    /// <summary>Two complete hours, one without pressure, a bad-quality value, a parallel sensor and a second series.</summary>
     public const string ObservationsSample = """
         {"data":[
           {"sourceId":"SN44560:0","referenceTime":"2026-11-01T10:00:00.000Z","observations":[
+            {"elementId":"air_temperature","value":-3,"unit":"degC","timeOffset":"PT0H","timeResolution":"PT1H","qualityCode":0,"timeSeriesId":1},
             {"elementId":"air_temperature","value":6.5,"unit":"degC","timeOffset":"PT0H","timeResolution":"PT1H","qualityCode":0},
             {"elementId":"relative_humidity","value":81,"unit":"percent","timeOffset":"PT0H","timeResolution":"PT1H","qualityCode":0},
             {"elementId":"air_pressure_at_sea_level","value":1003.4,"unit":"hPa","timeOffset":"PT0H","timeResolution":"PT1H","qualityCode":0},
@@ -33,7 +47,7 @@ public class FrostTests
             {"elementId":"relative_humidity","value":80,"unit":"percent","timeOffset":"PT0H","timeResolution":"PT1H"},
             {"elementId":"air_pressure_at_sea_level","value":1003.9,"unit":"hPa","timeOffset":"PT0H","timeResolution":"PT1H"}]},
           {"sourceId":"SN44560:0","referenceTime":"2026-11-01T12:00:00.000Z","observations":[
-            {"elementId":"air_temperature","value":7.5,"unit":"degC","timeOffset":"PT0H","timeResolution":"PT1H","qualityCode":0},
+            {"elementId":"air_temperature","value":7.5,"unit":"degC","timeOffset":"PT6H","timeResolution":"PT1H","qualityCode":0},
             {"elementId":"relative_humidity","value":78,"unit":"percent","timeOffset":"PT0H","timeResolution":"PT1H","qualityCode":0},
             {"elementId":"air_pressure_at_sea_level","value":1004.2,"unit":"hPa","timeOffset":"PT0H","timeResolution":"PT1H","qualityCode":2}]}
         ]}
@@ -55,7 +69,8 @@ public class FrostTests
     {
         using var document = JsonDocument.Parse(ObservationsSample);
         var hours = FrostClient.Hours(document);
-        // 11:00 lost its temperature: one failed quality control, the other is a 10-minute series.
+        // 11:00 lost its temperature: one failed quality control, the other is a 10-minute series. The time offset on
+        // 12:00 is not added (below a day, referenceTime is the observation time), and series 1 at 10:00 is ignored.
         Assert.Equal([10, 12], hours.Select(hour => hour.Time.Hour).ToArray());
         var first = hours[0];
         Assert.Equal(new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero), first.Time);
@@ -65,6 +80,16 @@ public class FrostTests
         Assert.Equal(7.2, first.WindSpeed);
         Assert.Equal(210, first.WindFromDirection);
         Assert.Null(hours[1].WindSpeed);
+    }
+
+    [Fact]
+    public void Only_stations_with_every_hourly_series_in_service_count()
+    {
+        using var document = JsonDocument.Parse(AvailableSample);
+        Assert.Equal(["SN44560"], FrostClient.Complete(document, Now).ToArray());
+        Assert.Equal("observations/availableTimeSeries/v0.jsonld?sources=SN44560%2CSN44080"
+            + "&elements=air_temperature%2Crelative_humidity%2Cair_pressure_at_sea_level&timeresolutions=PT1H",
+            FrostClient.AvailableQuery(["SN44560", "SN44080"]));
     }
 
     [Fact]

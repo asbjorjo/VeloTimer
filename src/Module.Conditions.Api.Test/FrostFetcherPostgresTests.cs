@@ -21,7 +21,12 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
     private readonly MutableClock clock = new(new DateTimeOffset(2026, 12, 20, 14, 35, 0, TimeSpan.Zero));
     private readonly List<string> requests = [];
     private string stations = FrostTests.StationsSample;
+    private string available = FrostTests.AvailableSample;
+    private string observations = FrostTests.ObservationsSample;
+    private Func<string, HttpResponseMessage?> answer = _ => null;
     private double maximumDistance = 50_000;
+    private double latitude = 58.89999;
+    private double elevation = 40;
 
     [PostgresFact]
     public async Task Backfill_picks_the_nearest_station_fetches_a_month_at_a_time_and_then_follows()
@@ -30,9 +35,10 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         await StartAsync(clock.Now.AddDays(-70));
         Assert.Equal(1, await RunAsync());
 
-        // One station lookup, then 31 + 31 + 8 days of observations.
+        // Nearby stations, which of them observe all three hourly, then 31 + 31 + 8 days of observations.
         Assert.StartsWith("/sources/v0.jsonld", requests[0]);
-        Assert.Equal(3, requests.Count(request => request.StartsWith("/observations/", StringComparison.Ordinal)));
+        Assert.StartsWith("/observations/availableTimeSeries/v0.jsonld?sources=SN44560", requests[1]);
+        Assert.Equal(3, requests.Count(request => request.StartsWith("/observations/v0.jsonld", StringComparison.Ordinal)));
         await using (var context = database.CreateContext())
         {
             var source = await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.Kind == ConditionsSourceKind.MetObservation);
@@ -47,6 +53,9 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
             Assert.Equal(2, readings.Count);
             Assert.All(readings, reading => Assert.Equal(AirDensity.StationPressure(reading.PressureSeaLevel, 40, reading.Temperature),
                 reading.Pressure!.Value, 6));
+            // Sola's 7 m against the track's 40 m: the station's air is moved 33 m up.
+            Assert.Equal(6.5 + AirDensity.ZeroCelsius - FrostFetcher.LapseRate * 33,
+                readings.OrderBy(reading => reading.Time).First().Temperature, 6);
         }
 
         // Nothing is due until the follow-up, which fetches the last day again.
@@ -68,9 +77,123 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         await using var context = database.CreateContext();
         var source = await context.Sources.AsNoTracking().SingleAsync();
         Assert.Null(source.Station);
-        Assert.Equal("No MET Norway weather station with air pressure within 5 km.", source.LastError);
+        Assert.Equal("No MET Norway weather station within 5 km observes hourly temperature, humidity and air pressure.", source.LastError);
         Assert.Equal(clock.Now.AddDays(1), source.NextFetchAt);
         Assert.Single(requests);
+    }
+
+    [PostgresFact]
+    public async Task A_station_without_every_hourly_series_is_passed_over()
+    {
+        await database.ResetAsync();
+        maximumDistance = 100_000;
+        // Sola is not offered by the availability answer; the next station has all three.
+        available = FrostTests.AvailableSample.Replace("SN44560", "SN99999").Replace("\"SN44080:0\",\"elementId\":\"relative_humidity\",\"timeResolution\":\"PT1H\",\"timeSeriesId\":0,\"validTo\":\"2010-01-01T00:00:00.000Z\"",
+            "\"SN44080:0\",\"elementId\":\"relative_humidity\",\"timeResolution\":\"PT1H\",\"timeSeriesId\":0");
+        await StartAsync(clock.Now.AddDays(-3));
+        Assert.Equal(1, await RunAsync());
+        await using var context = database.CreateContext();
+        Assert.Equal("SN44080", (await context.Sources.AsNoTracking().SingleAsync()).Station);
+    }
+
+    [PostgresFact]
+    public async Task Data_without_a_complete_hour_is_reported_once_caught_up()
+    {
+        await database.ResetAsync();
+        observations = FrostTests.ObservationsSample.Replace("relative_humidity", "dew_point_temperature");
+        await StartAsync(clock.Now.AddDays(-3));
+        await RunAsync();
+        await using var context = database.CreateContext();
+        var source = await context.Sources.AsNoTracking().SingleAsync();
+        Assert.Equal(new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero), source.Cursor);
+        Assert.Equal("MET Norway has no complete hourly observations (temperature, humidity and air pressure) from SN44560 in this period.",
+            source.LastError);
+    }
+
+    [PostgresFact]
+    public async Task Refused_and_throttled_requests_keep_the_cursor_and_wait()
+    {
+        await database.ResetAsync();
+        await StartAsync(clock.Now.AddDays(-3));
+        answer = path => path.StartsWith("/observations/v0", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.Unauthorized) : null;
+        await RunAsync();
+        await using (var context = database.CreateContext())
+        {
+            var source = await context.Sources.AsNoTracking().SingleAsync();
+            Assert.Equal("Frost refused the client id.", source.LastError);
+            Assert.Equal(clock.Now.AddMinutes(30), source.NextFetchAt);
+            Assert.Equal(new DateTimeOffset(2026, 12, 17, 14, 0, 0, TimeSpan.Zero), source.Cursor);
+            Assert.Null(source.ClaimedUntil);
+        }
+
+        clock.Now = clock.Now.AddMinutes(30);
+        answer = path =>
+        {
+            if (!path.StartsWith("/observations/v0", StringComparison.Ordinal)) return null;
+            var throttled = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(2));
+            return throttled;
+        };
+        await RunAsync();
+        await using (var context = database.CreateContext())
+        {
+            var source = await context.Sources.AsNoTracking().SingleAsync();
+            Assert.Equal("Frost answered 429.", source.LastError);
+            Assert.Equal(clock.Now.AddHours(2), source.NextFetchAt);
+        }
+    }
+
+    [PostgresFact]
+    public async Task A_restart_waits_while_a_replica_holds_the_source()
+    {
+        await database.ResetAsync();
+        await StartAsync(clock.Now.AddDays(-3));
+        await using (var context = database.CreateContext())
+            await context.Sources.ExecuteUpdateAsync(update => update.SetProperty(source => source.ClaimedUntil, clock.Now.AddMinutes(5)));
+        Assert.False(await StartAsync(clock.Now.AddDays(-30), expect: false));
+        await using (var context = database.CreateContext())
+            Assert.Equal(new DateTimeOffset(2026, 12, 17, 14, 0, 0, TimeSpan.Zero), (await context.Sources.AsNoTracking().SingleAsync()).Cursor);
+    }
+
+    [PostgresFact]
+    public async Task A_moved_pin_forgets_the_old_station_and_fetches_again_from_the_start()
+    {
+        await database.ResetAsync();
+        await StartAsync(clock.Now.AddDays(-70));
+        await RunAsync();
+        stations = FrostTests.StationsSample.Replace("SN44560", "SN11111");
+        available = FrostTests.AvailableSample.Replace("SN44560", "SN11111");
+        observations = """{"data":[]}""";
+        latitude = 59.1;
+        clock.Now = clock.Now.AddHours(6);
+        requests.Clear();
+        await RunAsync();
+        await using var context = database.CreateContext();
+        var source = await context.Sources.AsNoTracking().SingleAsync();
+        Assert.Equal("SN11111", source.Station);
+        Assert.Empty(await context.Readings.AsNoTracking().Where(reading => reading.SourceId == source.Id).ToListAsync());
+        // The old station's first hour (1 November) is where the new station starts.
+        Assert.Contains(requests, request => request.Contains("referencetime=2026-11-01T10%3A00%3A00Z", StringComparison.Ordinal));
+    }
+
+    [PostgresFact]
+    public async Task A_new_elevation_moves_stored_temperatures_and_pressure()
+    {
+        await database.ResetAsync();
+        await StartAsync(clock.Now.AddDays(-3));
+        await RunAsync();
+        double before;
+        await using (var context = database.CreateContext())
+            before = (await context.Readings.AsNoTracking().OrderBy(reading => reading.Time).FirstAsync()).Temperature;
+        elevation = 140;
+        clock.Now = clock.Now.AddHours(6);
+        await RunAsync();
+        await using (var context = database.CreateContext())
+        {
+            var reading = await context.Readings.AsNoTracking().OrderBy(candidate => candidate.Time).FirstAsync();
+            Assert.Equal(before - FrostFetcher.LapseRate * 100, reading.Temperature, 6);
+            Assert.Equal(AirDensity.StationPressure(reading.PressureSeaLevel, 140, reading.Temperature), reading.Pressure!.Value, 6);
+        }
     }
 
     [PostgresFact]
@@ -115,7 +238,7 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         FetchedAt = time,
     };
 
-    private async Task StartAsync(DateTimeOffset from)
+    private async Task<bool> StartAsync(DateTimeOffset from, bool expect = true)
     {
         await using var provider = Services();
         await using var scope = provider.CreateAsyncScope();
@@ -123,7 +246,9 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         var frost = scope.ServiceProvider.GetRequiredService<FrostFetcher>();
         var facility = (await history.FacilityAsync(Outdoor, default))!;
         Assert.True(frost.Available(facility));
-        await frost.StartAsync(facility, from, default);
+        var started = await frost.StartAsync(facility, from, default);
+        Assert.Equal(expect, started);
+        return started;
     }
 
     private async Task<int> RunAsync()
@@ -154,16 +279,19 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         {
             var path = request.RequestUri!.PathAndQuery;
             lock (requests) requests.Add(path);
-            var body = path.StartsWith("/sources/", StringComparison.Ordinal) ? stations : FrostTests.ObservationsSample;
+            if (answer(path) is { } custom) return custom;
+            var body = path.StartsWith("/sources/", StringComparison.Ordinal) ? stations
+                : path.StartsWith("/observations/availableTimeSeries/", StringComparison.Ordinal) ? available
+                : observations;
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         })) { BaseAddress = FrostClient.BaseAddress }));
         services.AddSingleton(NullLoggerFactory.Instance);
         return services.BuildServiceProvider();
     }
 
-    private static IFacilitiesClient FacilitiesClient() => MetForecastFetcherPostgresTests.FacilitiesProxy.Create(
+    private IFacilitiesClient FacilitiesClient() => MetForecastFetcherPostgresTests.FacilitiesProxy.Create(
     [
-        new FacilityDTO { Id = Outdoor, Name = "Outdoor", Latitude = 58.89999, Longitude = 5.70001, Elevation = 40, TimeZone = "Europe/Oslo",
+        new FacilityDTO { Id = Outdoor, Name = "Outdoor", Latitude = latitude, Longitude = 5.70001, Elevation = elevation, TimeZone = "Europe/Oslo",
             Environment = FacilityEnvironment.Outdoor, AtmosphericConditions = true },
     ]);
 
