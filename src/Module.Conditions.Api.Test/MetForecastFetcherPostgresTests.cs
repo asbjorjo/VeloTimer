@@ -157,7 +157,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
     }
 
     [PostgresFact]
-    public async Task A_new_elevation_works_the_stored_hours_out_again()
+    public async Task A_new_elevation_is_fetched_at_once_and_works_the_stored_hours_out_again()
     {
         await database.ResetAsync();
         await RunAsync();
@@ -177,9 +177,12 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
             await context.SaveChangesAsync();
         }
 
+        // Not due for most of an hour, but a new elevation is a new request: fetched in the next round.
         outdoorElevation = 900;
-        clock.Now = clock.Now.AddMinutes(61);
-        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(5);
+        requests.Clear();
+        Assert.Equal(1, await RunAsync());
+        Assert.Contains("altitude=900", Assert.Single(requests).RequestUri!.Query);
 
         await using (var context = database.CreateContext())
         {

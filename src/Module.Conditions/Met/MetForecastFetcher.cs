@@ -27,10 +27,11 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
             .ToDictionary(facility => facility.Id);
         await AddMissingSourcesAsync(eligible.Keys, now, cancellationToken);
         var ids = eligible.Keys.ToList();
-        var due = await storage.Sources.AsNoTracking()
-            .Where(source => source.Kind == ConditionsSourceKind.MetForecast && ids.Contains(source.FacilityId) && source.NextFetchAt <= now)
-            .OrderBy(source => source.NextFetchAt)
+        var sources = await storage.Sources.AsNoTracking()
+            .Where(source => source.Kind == ConditionsSourceKind.MetForecast && ids.Contains(source.FacilityId))
             .ToListAsync(cancellationToken);
+        await DueNowWhenMovedAsync(sources, eligible, now, cancellationToken);
+        var due = sources.Where(source => source.NextFetchAt <= now).OrderBy(source => source.NextFetchAt).ToList();
         var fetched = 0;
         foreach (var source in due)
         {
@@ -38,6 +39,7 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
             try
             {
                 await FetchAsync(source.Id, eligible[source.FacilityId], cancellationToken);
+                fetched++;
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -46,10 +48,29 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
                 storage.ChangeTracker.Clear();
                 await ReleaseAfterFailureAsync(source.Id, exception.Message, cancellationToken);
             }
-            fetched++;
         }
         return fetched;
     }
+
+    /// <summary>
+    /// A facility whose pin or elevation changed is a new MET request, so it is fetched now rather than at the old
+    /// request's next time: until then Today would show the new elevation against a mean worked out for the old one.
+    /// </summary>
+    private async Task DueNowWhenMovedAsync(List<ConditionsSource> sources, IReadOnlyDictionary<Guid, ConditionsFacility> eligible,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var moved = sources.Where(source => source.NextFetchAt > now && source.LastQuery is not null
+                && !string.Equals(source.LastQuery, Query(eligible[source.FacilityId]), StringComparison.Ordinal))
+            .ToList();
+        if (moved.Count == 0) return;
+        var movedIds = moved.Select(source => source.Id).ToList();
+        await storage.Sources.Where(source => movedIds.Contains(source.Id) && source.NextFetchAt > now)
+            .ExecuteUpdateAsync(update => update.SetProperty(source => source.NextFetchAt, now), cancellationToken);
+        foreach (var source in moved) source.NextFetchAt = now;
+    }
+
+    private static string Query(ConditionsFacility facility) =>
+        MetForecastClient.Query(facility.Latitude!.Value, facility.Longitude!.Value, facility.Elevation);
 
     private async Task AddMissingSourcesAsync(IReadOnlyCollection<Guid> facilityIds, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -113,7 +134,7 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
     {
         var settings = options.Value;
         var source = await storage.Sources.SingleAsync(candidate => candidate.Id == sourceId, cancellationToken);
-        var query = MetForecastClient.Query(facility.Latitude!.Value, facility.Longitude!.Value, facility.Elevation);
+        var query = Query(facility);
         // A moved pin or a new elevation is a new request: the old Last-Modified says nothing about it.
         var sameRequest = string.Equals(source.LastQuery, query, StringComparison.Ordinal);
         var now = clock.GetUtcNow();

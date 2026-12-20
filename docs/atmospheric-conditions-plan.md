@@ -23,6 +23,11 @@ facility map line. Where it differs from the design below:
   gaps and a 304 never stands in for a new hour. The 30-day mean is summed in the database.
 - Saving a facility without the typical indoor values, or the pin without an elevation, clears them (environment and
   the conditions switch keep their value when left out). Fine while every client is the current WebUI.
+- A moved pin or new elevation is fetched in the next round, and that `200` works the stored hours' station pressure
+  and density out again for the new elevation. This reuses each hour's stored temperature, which MET corrected for
+  the old `altitude` (about 0.2 % density per 100 m of change), and a moved pin keeps the old place's weather in the
+  history. Good enough for phase 1's mean; before phase 3's analysis relies on history across such a change, either
+  re-fetch it (Frost) or start the history afresh at the change.
 
 ## Ask
 
