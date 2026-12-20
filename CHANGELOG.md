@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.8"></a>
+## [2.12.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.8) (2026-12-20)
+
+### Features
+
+* **conditions:** backfill MET station observations from Frost ([#502](https://www.github.com/asbjorjo/VeloTimer/issues/502)) ([7c98f08](https://www.github.com/asbjorjo/VeloTimer/commit/7c98f084594805e9fbf82bee5d7a41041c513943))
+
 <a name="2.12.0-alpha.7"></a>
 ## [2.12.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.7) (2026-12-20)
 
