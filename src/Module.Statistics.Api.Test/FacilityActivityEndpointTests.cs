@@ -108,6 +108,10 @@ public sealed class FacilityActivityEndpointTests
         Assert.Equal([(6, 22, 1d), (6, 23, 2d), (7, 8, 1d), (7, 9, 1d), (7, 11, 1d)],
             lastDay.Cells.Select(cell => (cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToArray());
 
+        // A session running past the end of the dated period still counts in the hours inside it.
+        var saturdayNight = (await client.GetFromJsonAsync<FacilityActivityHeatmapDTO>(Url(Facility, "/heatmap?from=2026-11-27T23:00:00Z&to=2026-11-28T23:00:00Z&timeZone=Europe/Oslo")))!;
+        Assert.Equal([(6, 23, 1d)], saturdayNight.Cells.Select(cell => (cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToArray());
+
         // Two weeks of dates ending today: each weekday falls in it twice (today only up to now), so one rider is 0.5.
         var twoWeeks = (await client.GetFromJsonAsync<FacilityActivityHeatmapDTO>(Url(Facility, "/heatmap?from=2026-11-15T23:00:00Z&to=2026-11-29T23:00:00Z&timeZone=Europe/Oslo")))!;
         Assert.Equal(Now, twoWeeks.To);

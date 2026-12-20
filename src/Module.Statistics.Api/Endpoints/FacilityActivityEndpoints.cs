@@ -9,7 +9,6 @@ using VeloTime.Module.Common;
 using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
-using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -28,6 +27,12 @@ internal static class FacilityActivityEndpoints
     internal const int MaximumHeatmapWeeks = 26;
     /// <summary>The longest heatmap period by dates or buckets: 60 weeks, as the longest series.</summary>
     internal static readonly TimeSpan MaximumHeatmapPeriod = TimeSpan.FromDays(7 * 60);
+    /// <summary>
+    /// The longest a riding session is assumed to run: bounds <c>time_end</c> above too, so the facility/time index
+    /// reads only the period even when it lies far in the past. Sessions end after a short gap between passings, so
+    /// real ones last hours.
+    /// </summary>
+    internal static readonly TimeSpan LongestSession = TimeSpan.FromDays(2);
     private static readonly string[] ReadPermissions =
         [AccessPermissions.FacilityManage, AccessPermissions.TimingView, AccessPermissions.TimingManage];
 
@@ -239,7 +244,8 @@ internal static class FacilityActivityEndpoints
                    coalesce(sum(s.distance_metres), 0) AS distance_metres,
                    coalesce(sum(s.moving_time), interval '0') AS ride_time
             FROM statistics.riding_session s
-            WHERE s.facility_id = {facilityId} AND s.time_end >= {fromUtc} AND s.time_start >= {fromUtc} AND s.time_start < {toUtc}
+            WHERE s.facility_id = {facilityId} AND s.time_end >= {fromUtc} AND s.time_end < {toUtc + LongestSession}
+              AND s.time_start >= {fromUtc} AND s.time_start < {toUtc}
             GROUP BY 1
             """).ToListAsync(cancellationToken);
 
@@ -247,7 +253,8 @@ internal static class FacilityActivityEndpoints
         string bucket, TimeZoneInfo zone, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken)
     {
         var sessions = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(session => session.FacilityId == facilityId && session.TimeEnd >= fromUtc && session.TimeStart >= fromUtc && session.TimeStart < toUtc)
+            .Where(session => session.FacilityId == facilityId && session.TimeEnd >= fromUtc && session.TimeEnd < toUtc + LongestSession
+                && session.TimeStart >= fromUtc && session.TimeStart < toUtc)
             .Select(session => new { session.TimeStart, Rider = session.StatsProfileUserId ?? session.TransponderId, session.DistanceMetres, session.MovingTime })
             .ToListAsync(cancellationToken);
         return sessions
@@ -272,7 +279,7 @@ internal static class FacilityActivityEndpoints
                        time_start AT TIME ZONE {timeZone} AS local_start,
                        time_end AT TIME ZONE {timeZone} AS local_end
                 FROM statistics.riding_session
-                WHERE facility_id = {facilityId} AND time_end >= {fromUtc} AND time_start < {toUtc}
+                WHERE facility_id = {facilityId} AND time_end >= {fromUtc} AND time_end < {toUtc + LongestSession} AND time_start < {toUtc}
             ), h AS (
                 SELECT DISTINCT s.rider, g.hour_start
                 FROM s CROSS JOIN LATERAL generate_series(date_trunc('hour', s.local_start), s.local_end, interval '1 hour') AS g(hour_start)
@@ -293,7 +300,7 @@ internal static class FacilityActivityEndpoints
         TimeZoneInfo zone, DateTime fromUtc, DateTime toUtc, DateTime fromLocal, DateTime toLocal, CancellationToken cancellationToken)
     {
         var sessions = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(session => session.FacilityId == facilityId && session.TimeEnd >= fromUtc && session.TimeStart < toUtc)
+            .Where(session => session.FacilityId == facilityId && session.TimeEnd >= fromUtc && session.TimeEnd < toUtc + LongestSession && session.TimeStart < toUtc)
             .Select(session => new { Rider = session.StatsProfileUserId ?? session.TransponderId, session.TimeStart, session.TimeEnd })
             .ToListAsync(cancellationToken);
         var hours = new HashSet<(Guid Rider, DateTime Hour)>();
@@ -408,8 +415,8 @@ internal static class LocalBuckets
 /// <summary>
 /// Reuse of the facility activity series and heatmap rows (api/statistics-facility-activity-contract.md, Caching).
 /// A period running up to now is reused for <see cref="LiveSecondsSetting"/> (default 60 s); a period wholly in the
-/// past for <see cref="PastSecondsSetting"/> (default 1 h), since only replays and recomputes still change it. Statistics
-/// configuration changes evict both (<see cref="StatisticsCacheTags.ConfigurationDefinitions"/>). 0 disables reuse.
+/// past for <see cref="PastSecondsSetting"/> (default 1 h). Nothing evicts them: after a recompute, a replay or an
+/// agent's backlog the rows may be that old. 0 disables reuse.
 /// </summary>
 internal static class FacilityActivityCache
 {
@@ -431,7 +438,6 @@ internal static class FacilityActivityCache
                 Expiration = TimeSpan.FromSeconds(seconds),
                 LocalCacheExpiration = TimeSpan.FromSeconds(Math.Min(seconds, 60))
             },
-            [StatisticsCacheTags.ConfigurationDefinitions],
-            cancellationToken);
+            cancellationToken: cancellationToken);
     }
 }

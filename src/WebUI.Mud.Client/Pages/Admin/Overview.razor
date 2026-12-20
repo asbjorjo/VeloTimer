@@ -334,6 +334,8 @@
 
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _cards;
+    /// <summary>The activity loads for the selected range; a range change cancels the ones still running.</summary>
+    private CancellationTokenSource? _rangeLoads;
     private FacilityAccess? _access;
     private List<FacilityData.FacilityDTO> _facilities = [];
     private bool _facilitiesLoaded;
@@ -410,6 +412,7 @@
         if (_facilityId is not { } facility || _access is not { } access) return;
         _cards?.Cancel();
         _cards = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _rangeLoads = null;
         var token = _cards.Token;
         _canActivity = access.OnFacility(AccessPermissions.TimingView, facility) || access.OnFacility(AccessPermissions.TimingManage, facility)
             || access.OnFacility(AccessPermissions.FacilityManage, facility);
@@ -476,23 +479,35 @@
     private async Task LoadSeries()
     {
         if (_facilityId is not { } facility) return;
-        var token = _cards?.Token ?? _lifetime.Token;
+        var token = RangeToken;
         _seriesFailed = false;
         if (Period is not { } period) return;
-        try { _series = await Activity.GetSeriesAsync(facility, period, ZoneId, token); }
+        try
+        {
+            var result = await Activity.GetSeriesAsync(facility, period, ZoneId, token);
+            // A slower answer for a range that is no longer selected must not replace the current one.
+            if (Period == period) _series = result;
+        }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { _seriesFailed = true; }
+        catch (Exception) when (Period == period) { _seriesFailed = true; }
+        catch (Exception) { }
     }
 
     private async Task LoadHeatmap()
     {
         if (_facilityId is not { } facility) return;
-        var token = _cards?.Token ?? _lifetime.Token;
+        var token = RangeToken;
         _heatmapFailed = false;
         if (Period is not { } period) return;
-        try { _heatmap = await Activity.GetHeatmapAsync(facility, period, ZoneId, token); }
+        try
+        {
+            var result = await Activity.GetHeatmapAsync(facility, period, ZoneId, token);
+            // A slower answer for a range that is no longer selected must not replace the current one.
+            if (Period == period) _heatmap = result;
+        }
         catch (OperationCanceledException) { throw; }
-        catch (Exception) { _heatmapFailed = true; }
+        catch (Exception) when (Period == period) { _heatmapFailed = true; }
+        catch (Exception) { }
     }
 
     private async Task RangeChanged(ActivityRange range)
@@ -526,6 +541,8 @@
     /// <summary>The chart and the heatmap always cover the same period, so a range change reloads both.</summary>
     private async Task ReloadRange()
     {
+        _rangeLoads?.Cancel();
+        _rangeLoads = CancellationTokenSource.CreateLinkedTokenSource(_cards?.Token ?? _lifetime.Token);
         _series = null;
         _heatmap = null;
         try { await Task.WhenAll(LoadSeries(), LoadHeatmap()); } catch (OperationCanceledException) { }
@@ -546,12 +563,20 @@
         {
             if (_customDates is not { Start: { } start, End: { } end } || CustomTooLong) return null;
             var days = (end.Date - start.Date).Days + 1;
-            var bucket = days == 1 ? FacilityActivityBuckets.Hour : days <= FacilityActivityBuckets.MaximumCount(FacilityActivityBuckets.Day)
-                ? FacilityActivityBuckets.Day : FacilityActivityBuckets.Week;
-            var (from, to) = SessionDateFilter.Instants(_customDates, Zone);
-            return new FacilityActivityPeriod(bucket, days, from, to);
+            if (days == 1)
+                return new FacilityActivityPeriod(FacilityActivityBuckets.Hour, 24, StartOfDay(start), StartOfDay(start.AddDays(1)));
+            if (days <= FacilityActivityBuckets.MaximumCount(FacilityActivityBuckets.Day))
+                return new FacilityActivityPeriod(FacilityActivityBuckets.Day, days, StartOfDay(start), StartOfDay(end.AddDays(1)));
+            // Weekly buckets are whole Monday weeks, so the chart and the heatmap both cover the weeks holding the dates.
+            var monday = start.Date.AddDays(-(((int)start.DayOfWeek + 6) % 7));
+            var nextMonday = end.Date.AddDays(7 - (((int)end.DayOfWeek + 6) % 7));
+            return new FacilityActivityPeriod(FacilityActivityBuckets.Week, (nextMonday - monday).Days / 7, StartOfDay(monday), StartOfDay(nextMonday));
         }
     }
+
+    private CancellationToken RangeToken => _rangeLoads?.Token ?? _cards?.Token ?? _lifetime.Token;
+
+    private DateTimeOffset StartOfDay(DateTime day) => SessionDateFilter.Instants(new DateRange(day, null), Zone).From!.Value;
 
     private FacilityActivityPeriod? Period => _custom ? CustomPeriod : new FacilityActivityPeriod(_range.Bucket, _range.Count);
 
@@ -731,6 +756,7 @@
     public void Dispose()
     {
         _cards?.Cancel();
+        _rangeLoads?.Cancel();
         _lifetime.Cancel();
         _lifetime.Dispose();
     }

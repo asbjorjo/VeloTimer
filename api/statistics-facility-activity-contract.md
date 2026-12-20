@@ -53,7 +53,8 @@ Limits (400 otherwise): `count` (or the dated buckets) 1-168 for hours, 1-92 for
   WebUI sends it any more.
 
 Returns `FacilityActivityHeatmapDTO(FacilityId, TimeZone, Weeks, From, To, Cells)`. `From` and `To` are the period as
-UTC instants (`To` is now when capped); `Weeks` is the given weeks, else the whole weeks the period spans. Each cell is
+UTC instants (`To` is now when capped); `Weeks` is only meaningful for the `weeks` read (the given weeks); for the
+others it is the whole weeks the period spans, rounded down, and clients should use `From` and `To`. Each cell is
 `FacilityActivityHeatmapCellDTO(DayOfWeek, Hour, AverageRiders)`, ISO weekday (1 = Monday) and local hour: the riders
 on track in that hour (a session counts in every local hour it overlaps, each rider once per hour), summed over the
 period and divided by how many times that local weekday and hour starts in it (by `weeks` for the whole-weeks read).
@@ -77,8 +78,9 @@ LowBatteryTransponders, RecomputeRequests, LastPassingAt, AsOfUtc)`:
 ## Implementation
 
 On PostgreSQL both reads are one SQL statement each over `ix_riding_session_facility_time` (`facility_id`,
-`time_end`), grouping with `date_trunc` and `AT TIME ZONE`; the heatmap spreads sessions over hours with
-`generate_series`. Other providers (SQLite test hosts) group the same rows in memory; the tests run the same
+`time_end`), bounded on `time_end` below by the period's start and above by its end plus two days (the longest a
+session is assumed to run), so a period far in the past reads only its own sessions. They group with `date_trunc`
+and `AT TIME ZONE`; the heatmap spreads sessions over hours with `generate_series`. Other providers (SQLite test hosts) group the same rows in memory; the tests run the same
 expectations on both.
 
 ## Caching
@@ -89,8 +91,8 @@ and "on track now" never come from the cache.
 
 - A period running up to now: `Statistics:FacilityActivityCacheSeconds` (default 60 s). The heatmap keys such a period
   without its end, so it is reused for that window even though now moves.
-- A period wholly in the past: `Statistics:FacilityActivityPastCacheSeconds` (default 1 h); only replays and
-  recomputes still change it.
-- Statistics configuration changes evict both (`Statistics.ConfigurationDefinitions` tag). 0 disables reuse.
+- A period wholly in the past: `Statistics:FacilityActivityPastCacheSeconds` (default 1 h).
+- Nothing evicts the rows: after a recompute, a passing replay or an agent's backlog they may be up to that old.
+  0 disables reuse.
 
 Responses stay `no-store` for browsers and the BFF.

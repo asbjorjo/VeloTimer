@@ -86,7 +86,7 @@ full width in the order below (`phone-light.png`).
 A bar chart of **riders per bucket** (track blue), a line for **distance** on the right axis (sprinter red), and a
 dashed line for the **previous period** of riders (muted), so busy and quiet weeks read at a glance. Range switch:
 24 h (hourly), 7 days (daily), 30 days (daily, default), 12 months (weekly), and Custom: any whole local days up to
-366 (hourly for one day, daily up to 92 days, weekly beyond), compared with as many days before. Buckets are in the
+366 (hourly for one day, daily up to 92 days, whole Monday weeks beyond, which the heatmap then covers too), compared with as many days before. Buckets are in the
 facility's time zone.
 Hover shows riders, sessions, distance and ride time for the bucket.
 
