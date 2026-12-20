@@ -7891,11 +7891,17 @@
             ]
           },
           "outsideTemperature": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           },
           "outsideRelativeHumidity": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           }
         }

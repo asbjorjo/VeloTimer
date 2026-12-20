@@ -5,7 +5,7 @@ using VeloTime.Module.Conditions.Storage;
 
 namespace VeloTime.Module.Conditions.Service;
 
-/// <summary>Current conditions for facilities, from the stored MET readings and the facilities' settings.</summary>
+/// <summary>Current conditions for facilities, from the stored MET and sensor readings and the facilities' settings.</summary>
 public sealed class FacilityConditionsReader(ConditionsDbContext storage, ConditionsFacilities facilities, TimeProvider clock)
 {
     /// <summary>The conditions now at each facility that shows them and has a recent reading; others are left out.</summary>
@@ -29,7 +29,8 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
             .ToListAsync(cancellationToken);
         var latest = candidates.GroupBy(reading => reading.FacilityId).ToDictionary(group => group.Key,
             group => group.Where(reading => reading.Time <= now).MaxBy(reading => reading.Time) ?? group.MinBy(reading => reading.Time)!);
-        if (latest.Count == 0) return [];
+        var sensors = await LatestSensorsAsync(ids, now, cancellationToken);
+        if (latest.Count == 0 && sensors.Count == 0) return [];
 
         // The 30-day mean is summed in the database, not read row by row (about 720 rows a facility).
         var from = now - EffectiveConditions.MeanWindow;
@@ -43,13 +44,21 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
                 Count = group.Count(),
                 MeanPressure = group.Average(reading => reading.Pressure!.Value),
                 MeanOutdoorDensity = group.Average(reading => reading.AirDensity),
+                MeanTemperature = group.Average(reading => reading.Temperature),
+                MeanRelativeHumidity = group.Average(reading => reading.RelativeHumidity),
             })
             .ToDictionaryAsync(window => window.FacilityId, cancellationToken);
+        var sensorWindows = await SensorWindowsAsync(sensors.SelectMany(group => group.Value).Select(sensor => sensor.SourceId).ToList(),
+            from, now, cancellationToken);
 
         var result = new List<FacilityConditionsDTO>();
-        foreach (var (facilityId, reading) in latest)
+        foreach (var facilityId in ids)
         {
-            if (EffectiveConditions.Compute(settings[facilityId], reading, means.GetValueOrDefault(facilityId), now) is { } conditions)
+            var reading = latest.GetValueOrDefault(facilityId);
+            var facilitySensors = sensors.GetValueOrDefault(facilityId) ?? [];
+            if (reading is null && facilitySensors.Count == 0) continue;
+            if (EffectiveConditions.Compute(settings[facilityId], reading, facilitySensors, means.GetValueOrDefault(facilityId),
+                    sensorWindows, now) is { } conditions)
                 result.Add(conditions);
         }
         return result;
@@ -57,8 +66,9 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
 
     /// <summary>
     /// The effective conditions of every hour in [<paramref name="from"/>, <paramref name="to"/>) that has started, for
-    /// every facility that shows conditions, ordered by facility and hour. Hours ahead are forecasts that later fetches
-    /// overwrite, so they are left out until they begin.
+    /// every facility that shows conditions, ordered by facility and hour: the hour's MET forecast and each facility
+    /// sensor's mean over the hour. Hours ahead are forecasts that later fetches overwrite, so they are left out until
+    /// they begin.
     /// </summary>
     public async Task<IReadOnlyList<FacilityConditionsHourDTO>> HoursAsync(DateTimeOffset from, DateTimeOffset to,
         CancellationToken cancellationToken)
@@ -73,13 +83,104 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
         // A forecast counts for an hour only when it was fetched or confirmed at most MaximumAge before the hour began,
         // as for the conditions now: during a fetch outage the hours stored ahead stay in, older guesses do not.
         var maximumAge = EffectiveConditions.MaximumAge.TotalHours;
-        var readings = await storage.Readings.AsNoTracking()
-            .Where(reading => ids.Contains(reading.FacilityId) && reading.Time >= from && reading.Time < to
-                && reading.FetchedAt >= reading.Time.AddHours(-maximumAge)
-                && storage.Sources.Any(source => source.Id == reading.SourceId && source.Kind == ConditionsSourceKind.MetForecast))
-            .OrderBy(reading => reading.FacilityId).ThenBy(reading => reading.Time)
+        var forecasts = (await storage.Readings.AsNoTracking()
+                .Where(reading => ids.Contains(reading.FacilityId) && reading.Time >= from && reading.Time < to
+                    && reading.FetchedAt >= reading.Time.AddHours(-maximumAge)
+                    && storage.Sources.Any(source => source.Id == reading.SourceId && source.Kind == ConditionsSourceKind.MetForecast))
+                .ToListAsync(cancellationToken))
+            .ToDictionary(reading => (reading.FacilityId, reading.Time));
+        var sensors = (await SensorHoursAsync(ids, from, to, cancellationToken))
+            .ToLookup(sensor => (sensor.FacilityId, sensor.Hour));
+
+        var hours = forecasts.Keys.Concat(sensors.Select(group => group.Key)).Distinct()
+            .OrderBy(key => key.FacilityId).ThenBy(key => key.Item2);
+        var result = new List<FacilityConditionsHourDTO>();
+        foreach (var (facilityId, hour) in hours)
+        {
+            var hourSensors = sensors[(facilityId, hour)].Select(sensor => new SensorConditions
+            {
+                SourceId = sensor.SourceId,
+                Placement = Enum.TryParse<ConditionsEnvironment>(sensor.Placement, out var placement) ? placement : ConditionsEnvironment.Indoor,
+                Time = hour,
+                Temperature = sensor.Temperature,
+                RelativeHumidity = sensor.RelativeHumidity,
+                Pressure = sensor.Pressure,
+            }).ToList();
+            if (EffectiveConditions.Hour(settings[facilityId], hour, forecasts.GetValueOrDefault((facilityId, hour)), hourSensors) is { } conditions)
+                result.Add(conditions);
+        }
+        return result;
+    }
+
+    /// <summary>Each facility sensor's mean per hour (per-minute rows and rolled-up hourly means alike), summed in the database.</summary>
+    private async Task<List<SensorHour>> SensorHoursAsync(List<Guid> facilityIds, DateTimeOffset from, DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var ids = facilityIds.ToArray();
+        var kind = nameof(ConditionsSourceKind.FacilitySensor);
+        return await storage.Database.SqlQuery<SensorHour>($"""
+                SELECT reading.facility_id AS facility_id,
+                    reading.source_id AS source_id,
+                    source.placement AS placement,
+                    date_trunc('hour', reading.time, 'UTC') AS hour,
+                    avg(reading.temperature) AS temperature,
+                    avg(reading.relative_humidity) AS relative_humidity,
+                    avg(reading.pressure) AS pressure
+                FROM conditions.reading reading
+                JOIN conditions.source source ON source.id = reading.source_id
+                WHERE source.kind = {kind} AND reading.facility_id = ANY({ids}) AND reading.time >= {from} AND reading.time < {to}
+                GROUP BY reading.facility_id, reading.source_id, source.placement, date_trunc('hour', reading.time, 'UTC')
+                """)
             .ToListAsync(cancellationToken);
-        return readings.Select(reading => EffectiveConditions.Hour(settings[reading.FacilityId], reading)).ToList();
+    }
+
+    /// <summary>Each facility sensor's newest reading of the last <see cref="EffectiveConditions.SensorMaximumAge"/>.</summary>
+    private async Task<Dictionary<Guid, List<SensorConditions>>> LatestSensorsAsync(List<Guid> facilityIds, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var since = now - EffectiveConditions.SensorMaximumAge;
+        // A sensor clock a little ahead is still read; Timing drops readings over 5 minutes ahead.
+        var until = now.AddMinutes(5);
+        var recent = await (
+                from reading in storage.Readings.AsNoTracking()
+                join source in storage.Sources.AsNoTracking() on reading.SourceId equals source.Id
+                where source.Kind == ConditionsSourceKind.FacilitySensor && facilityIds.Contains(reading.FacilityId)
+                    && reading.Time >= since && reading.Time <= until && !reading.RolledUp
+                select new { reading.FacilityId, reading.SourceId, source.Placement, reading.Time, reading.Temperature,
+                    reading.RelativeHumidity, reading.Pressure })
+            .ToListAsync(cancellationToken);
+        return recent.GroupBy(reading => reading.SourceId)
+            .Select(group => group.MaxBy(reading => reading.Time)!)
+            .GroupBy(reading => reading.FacilityId)
+            .ToDictionary(group => group.Key, group => group.Select(reading => new SensorConditions
+            {
+                SourceId = reading.SourceId,
+                Placement = reading.Placement ?? ConditionsEnvironment.Indoor,
+                // Counted as now when slightly ahead, so its age is never negative.
+                Time = reading.Time > now ? now : reading.Time,
+                Temperature = reading.Temperature,
+                RelativeHumidity = reading.RelativeHumidity,
+                Pressure = reading.Pressure,
+            }).ToList());
+    }
+
+    /// <summary>The sensors' means over the window and how many hours they cover, summed in the database.</summary>
+    private async Task<Dictionary<Guid, SensorWindow>> SensorWindowsAsync(List<Guid> sourceIds, DateTimeOffset from, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (sourceIds.Count == 0) return [];
+        var ids = sourceIds.Distinct().ToArray();
+        return await storage.Database.SqlQuery<SensorWindow>($"""
+                SELECT source_id AS source_id,
+                    count(DISTINCT date_trunc('hour', time, 'UTC'))::int AS hours,
+                    avg(temperature) AS mean_temperature,
+                    avg(relative_humidity) AS mean_relative_humidity,
+                    avg(pressure) AS mean_pressure
+                FROM conditions.reading
+                WHERE source_id = ANY({ids}) AND time >= {from} AND time <= {now}
+                GROUP BY source_id
+                """)
+            .ToDictionaryAsync(window => window.SourceId, cancellationToken);
     }
 }
 
@@ -90,4 +191,18 @@ public sealed class ConditionsWindow
     public int Count { get; set; }
     public double MeanPressure { get; set; }
     public double? MeanOutdoorDensity { get; set; }
+    public double? MeanTemperature { get; set; }
+    public double? MeanRelativeHumidity { get; set; }
+}
+
+/// <summary>A facility sensor's mean over one hour.</summary>
+public sealed class SensorHour
+{
+    public Guid FacilityId { get; set; }
+    public Guid SourceId { get; set; }
+    public string? Placement { get; set; }
+    public DateTimeOffset Hour { get; set; }
+    public double? Temperature { get; set; }
+    public double? RelativeHumidity { get; set; }
+    public double? Pressure { get; set; }
 }

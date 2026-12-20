@@ -14,6 +14,9 @@ public static class AgentCapabilities
 
     /// <summary>The agent handles <see cref="Messages.Control.PauseAgentCommand"/> and <see cref="Messages.Control.ResumeAgentCommand"/>.</summary>
     public const string PauseResume = "control.pause-resume";
+
+    /// <summary>The agent sends <see cref="Messages.Events.AtmosphericReadingV1"/> from at least one sensor at the track.</summary>
+    public const string AtmosphericSensor = "atmospheric-sensor";
 }
 
 /// <summary>Values of <see cref="Messages.Events.PassingReplayCapability.Mode"/> and <see cref="Messages.Control.ReplayPassingsCommandV1.Mode"/>.</summary>
@@ -89,4 +92,16 @@ public static class AgentControl
     /// Timing's deduplication are unaffected.
     /// </summary>
     public const string ReplayRequestIdHeader = "ReplayRequestId";
+}
+
+/// <summary>Values of <see cref="Messages.Events.AtmosphericReadingV1.Placement"/>: where the sensor measures.</summary>
+public static class AtmosphericSensorPlacements
+{
+    /// <summary>Inside the hall, where riders are.</summary>
+    public const string Indoor = "Indoor";
+
+    /// <summary>Outdoors, next to an outdoor track or outside a hall.</summary>
+    public const string Outdoor = "Outdoor";
+
+    public static bool IsKnown(string? placement) => placement is Indoor or Outdoor;
 }

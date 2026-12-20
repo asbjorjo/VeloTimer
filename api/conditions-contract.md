@@ -1,7 +1,7 @@
 # Conditions API contract
 
 Current atmospheric conditions and air density per facility
-([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phase 1). OpenAPI:
+([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phases 1 and 4). OpenAPI:
 [VeloTime.Module.Conditions.Api.json](VeloTime.Module.Conditions.Api.json). DTOs and routes live in
 `Module.Conditions.Interface` (`ConditionsRoutes`, `FacilityConditionsDTO`, `AirDensity`).
 
@@ -17,7 +17,7 @@ Statistics reads); the facility list is read through the Facilities client and f
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/conditions/facilities/{facilityId}/current` | `200` `FacilityConditionsDTO`; `402` problem with `code` `facility.subscription_inactive` when the facility is not published; `404` when there is no recent reading (no pin, conditions off, nothing fetched yet, or the last reading is over 3 hours old). |
+| `GET /api/conditions/facilities/{facilityId}/current` | `200` `FacilityConditionsDTO`; `402` problem with `code` `facility.subscription_inactive` when the facility is not published; `404` when there is no recent reading (conditions off, or neither a MET reading under 3 hours old nor a sensor reading under 15 minutes old). |
 | `GET /api/conditions/facilities/current?ids={id}&ids={id}…` | `200` array of `FacilityConditionsDTO` in the order asked, leaving out facilities that are hidden or have no reading; `400` for more than 200 ids. |
 
 ### Hourly conditions for Statistics
@@ -32,24 +32,25 @@ age limit), so a fetch outage leaves a gap rather than old guesses. The Statisti
 ([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phase 3); facility visibility is
 applied there. Fields: `facilityId`, `time`, `environment`, `pressure`, `temperature`, `relativeHumidity`,
 `temperatureSource`, `outsideTemperature`, `outsideRelativeHumidity`, `airDensity`, `airDensityEstimated`, with the
-meanings below.
+meanings below. Each hour combines the hour's MET forecast with each facility sensor's mean over the hour by the same
+precedence as the conditions now; outside values are null in an hour with sensor readings only.
 
 ## FacilityConditionsDTO
 
 | Field | Meaning |
 | --- | --- |
 | `facilityId`, `environment` | The facility and `Indoor` / `Outdoor` (its Facilities setting). |
-| `time` | The hour the reading describes (MET's timestep at or just before now). |
-| `updatedAt` | When the reading was last fetched or confirmed (`304`). |
-| `pressure` | Station pressure at the track, from MET's sea-level pressure and the facility elevation; `null` without an elevation. |
-| `pressureSeaLevel` | MET's sea-level pressure. |
-| `temperature`, `relativeHumidity`, `temperatureSource` | What riders meet: outdoors MET's values (`MetForecast`); indoors the admin's typical hall values (`Typical`, humidity defaults to 0.5 when only a temperature is set); all `null` for a hall without a typical temperature. |
-| `outsideTemperature`, `outsideRelativeHumidity` | MET's values outside. |
+| `time` | The newest sensor reading used, else the hour the MET reading describes (MET's timestep at or just before now). |
+| `updatedAt` | When the newest value shown was measured, fetched or confirmed (`304`). |
+| `pressure`, `pressureSource` | Pressure at the track: a sensor's (`FacilitySensor`, one placed where riders are first, then one on the other side of the wall), else station pressure from MET's sea-level pressure and the facility elevation (`MetForecast`); `null` with neither. |
+| `pressureSeaLevel` | MET's sea-level pressure; `null` without a recent MET reading. |
+| `temperature`, `relativeHumidity`, `temperatureSource` | What riders meet: a sensor placed where riders are (`FacilitySensor`: inside for a hall, outside for an outdoor track); else outdoors MET's values (`MetForecast`) and indoors the admin's typical hall values (`Typical`); all `null` for a hall with neither. Humidity the source lacks comes from MET outdoors and from the typical value (default 0.5) indoors. |
+| `outsideTemperature`, `outsideRelativeHumidity` | MET's values outside; `null` without a recent MET reading. |
 | `windSpeed`, `windFromDirection` | MET's wind; the UI shows it for outdoor facilities only. |
 | `airDensity` | Humid-air density from `pressure`, `temperature` and `relativeHumidity`; `null` when any is missing. |
-| `airDensityEstimated` | `true` when the density uses typical indoor values. |
-| `airDensityMean` | Mean density over the facility's hourly readings in the last 30 days (at least 24 with a station pressure), summed in the database: outdoors the stored densities, indoors the density at the mean station pressure with today's typical values (exact, since density is linear in pressure at a fixed temperature and humidity); `null` otherwise or when `airDensity` is. |
-| `attribution` | Text, URL and licence to credit (MET Norway, CC BY 4.0). Every view of the data shows it. |
+| `airDensityEstimated` | `true` when the density uses a typical or assumed indoor value: the typical temperature, or the typical (or default) humidity for a hall sensor without humidity. |
+| `airDensityMean` | Mean density over the last 30 days from the same sources as `airDensity`, summed in the database. With MET alone outdoors: the mean stored density (at least 24 hourly readings with a station pressure). Otherwise the density of the sources' mean pressure, temperature and humidity: a sensor's means over its readings (at least 24 hours of them), MET's hourly means, or today's typical values (exact indoors, since density is linear in pressure at a fixed temperature and humidity). `null` when a source has too little history or when `airDensity` is. |
+| `attribution` | Text, URL and licence to credit (MET Norway, CC BY 4.0); `null` when no MET value is shown. Every view of MET data shows it. |
 
 ## Fetching
 
@@ -74,3 +75,18 @@ the newest timestep at or before now.
 `true`), `indoorTemperature` (K, 253.15..323.15) and `indoorRelativeHumidity` (0..1). `SaveFacilityRequest` takes the
 same; `environment` and `atmosphericConditions` keep their value when left out, the indoor values are cleared when
 `null`. `PUT .../facility/{id}/location` takes `elevation` (−500..9000 m), cleared with the pin.
+
+## Facility sensors
+
+Agents send `AtmosphericReadingV1` (`Agent.Interface`: time, sensor id, placement `Indoor`/`Outdoor`, temperature K,
+relative humidity 0..1, pressure Pa as measured; each value optional) on `velotime-agent`, subscription
+`infrastructure`. The Timing processor lets through only registered agents, drops values outside −80..+60 °C, 0..1 and
+300..1100 hPa (the reading when none is left, an unknown placement, a time over 5 minutes ahead, or a time over a day old), resolves the
+installation's facility at the reading's time and enqueues `FacilityAtmosphericReadingV1` (`Module.Timing.Interface`)
+on `velotime-timing` through its outbox (message id installation:sensor:ticks, time to live one day). The Conditions API
+consumes it from subscription `conditions` when `ConnectionStrings:MessageBus` (or the Azure identity) is configured,
+and stores one `FacilitySensor` source per installation and sensor (`sensor_key` `{installation}/{sensor}`) and one row
+per reading, density included when all three values are there. A redelivery overwrites the same row. An hourly job
+replaces each sensor's readings older than 30 days with one hourly mean per value (`rolled_up`), density worked out
+again from the means; a reading arriving later for a rolled-up hour is dropped.
+

@@ -105,11 +105,11 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("environment");
 
-                    b.Property<double>("OutsideRelativeHumidity")
+                    b.Property<double?>("OutsideRelativeHumidity")
                         .HasColumnType("double precision")
                         .HasColumnName("outside_relative_humidity");
 
-                    b.Property<double>("OutsideTemperature")
+                    b.Property<double?>("OutsideTemperature")
                         .HasColumnType("double precision")
                         .HasColumnName("outside_temperature");
 

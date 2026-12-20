@@ -48,8 +48,34 @@ Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/co
   conditions-adjusted time is `t · (ρ_ref / ρ)^(1/3)` with `ρ_ref` the facility's mean density over the analysed
   period when it covers at least 30 days and 24 hours, else the mean of the points' own densities. Density bands are
   0.01 kg/m³ wide. Adjusted times show only on that page, behind a switch, with the caveat; Hall of Fame stays raw.
-- The Frost backfill moves to phase 2's history work; the hourly endpoint lists whatever hours Conditions holds, so
-  backfilled and sensor hours reach the analysis with the next full read.
+- Each hour takes the hour's MET forecast and each facility sensor's mean over the hour, with the same precedence as
+  the conditions now, so sensor hours (phase 4) reach the analysis; outside values are empty for sensor-only hours.
+- The Frost backfill moves to phase 2's history work; once its hours are in Conditions, the hourly endpoint should
+  prefer them over forecasts and they reach the analysis with the next full read.
+
+**Phase 4 implemented** (2026-12-20, facility sensors through the agent). Where it differs from the design below:
+
+- **Timing forwards the readings.** Agents send `AtmosphericReadingV1` on `velotime-agent` (subscription
+  `infrastructure`, like loop status). The Timing processor checks the agent is registered (the agent gate), resolves
+  the facility its installation served at the reading's time, drops values outside physical ranges and enqueues
+  `FacilityAtmosphericReadingV1` on `velotime-timing` through its outbox. Conditions never needs Timing's agent or
+  installation data.
+- **No Conditions Processor.** The Conditions API consumes `FacilityAtmosphericReadingV1` (subscription `conditions`)
+  when a message bus is configured, as Export's API consumes session events; the hourly rollup runs there too. A
+  reading a minute per sensor does not justify another deployment.
+- Each sensor (installation and sensor id) is its own `FacilitySensor` source with its placement; per-minute rows are
+  kept 30 days and then replaced by hourly means (`rolled_up`).
+- Precedence as in [Effective conditions](#effective-conditions), with two details: a sensor counts only while its
+  latest reading is under 15 minutes old, and pressure may come from a sensor on either side of the wall (indoor
+  first for a hall, outdoor first for an outdoor track), since pressure is the same in and out. A sensor without
+  humidity takes the humidity the facility would otherwise use. Conditions show from a sensor alone (no MET reading);
+  then the outside values and the MET credit are left out, so `pressureSeaLevel`, `outsideTemperature`,
+  `outsideRelativeHumidity` and `attribution` became nullable, and `pressureSource` was added.
+- The 30-day mean uses the same sources as the value now: a sensor's own means (from at least 24 hours of its
+  readings), otherwise the MET and typical-value rules of phase 1.
+- The **device-token ingestion endpoint** for stations without an agent is left for later; nothing asked for it yet.
+- Agents register `IAtmosphericSensor` implementations (read every `Agent:AtmosphericSensor:Interval`, default one
+  minute) and advertise the `atmospheric-sensor` capability; the dummy agent has a pretend hall sensor.
 
 ## Ask
 

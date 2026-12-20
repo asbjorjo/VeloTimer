@@ -26,6 +26,7 @@
               { "name": "InstallationLayoutEvent", "sqlFilter": "MessageName = 'InstallationLayoutEvent'" },
               { "name": "LoopStatusV1", "sqlFilter": "MessageName = 'LoopStatusV1'" },
               { "name": "AgentCapabilitiesV1", "sqlFilter": "MessageName = 'AgentCapabilitiesV1'" },
+              { "name": "AtmosphericReadingV1", "sqlFilter": "MessageName = 'AtmosphericReadingV1'" },
               { "name": "PassingReplayStatusV1", "sqlFilter": "MessageName = 'PassingReplayStatusV1'" }
             ]
           }
@@ -53,6 +54,13 @@
             "requiresSession": false,
             "rules": [
               { "name": "PassingRecordedV1", "sqlFilter": "MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL" }
+            ]
+          },
+          {
+            "name": "conditions",
+            "requiresSession": false,
+            "rules": [
+              { "name": "FacilityAtmosphericReadingV1", "sqlFilter": "MessageName = 'FacilityAtmosphericReadingV1'" }
             ]
           }
         ]

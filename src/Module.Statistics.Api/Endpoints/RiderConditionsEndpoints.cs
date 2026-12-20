@@ -122,7 +122,7 @@ internal static class RiderConditionsEndpoints
             hours.Any(h => h.AirDensity is not null && h.AirDensityEstimated),
             densities.Count > 0 && reference is { Count: >= ReferenceMinimumHours } ? reference.Mean : null,
             Mean(hours, h => h.Pressure), Mean(hours, h => h.Temperature), Mean(hours, h => h.RelativeHumidity),
-            last.TemperatureSource, hours.Average(h => h.OutsideTemperature), hours.Average(h => h.OutsideRelativeHumidity)));
+            last.TemperatureSource, Mean(hours, h => h.OutsideTemperature), Mean(hours, h => h.OutsideRelativeHumidity)));
     }
 
     private static async Task<Results<Ok<RiderConditionsAnalysisDTO>, ProblemHttpResult, ForbidHttpResult>> AnalysisOf(

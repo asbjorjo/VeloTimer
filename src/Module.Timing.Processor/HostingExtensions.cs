@@ -89,6 +89,11 @@ public static class StartupExtensions
                     .SubscriptionName("infrastructure")
                     .SubscriptionSqlFilter($"MessageName = '{nameof(LoopStatusV1)}'")
                     .WithConsumer<LoopStatusHandler>());
+                mbb.Consume<AtmosphericReadingV1>(x => x
+                    .Topic("velotime-agent")
+                    .SubscriptionName("infrastructure")
+                    .SubscriptionSqlFilter($"MessageName = '{nameof(AtmosphericReadingV1)}'")
+                    .WithConsumer<AtmosphericReadingHandler>());
                 mbb.Consume<AgentCapabilitiesV1>(x => x
                     .Topic("velotime-agent")
                     .SubscriptionName("infrastructure")
@@ -108,6 +113,7 @@ public static class StartupExtensions
         services.AddAgentGate<PassingObservedV1>();
         services.AddAgentGate<InstallationLayoutEvent>();
         services.AddAgentGate<LoopStatusV1>();
+        services.AddAgentGate<AtmosphericReadingV1>();
         services.AddAgentGate<AgentCapabilitiesV1>();
         services.AddAgentGate<PassingReplayStatusV1>();
         builder.AddModuleTiming();

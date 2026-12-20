@@ -16,8 +16,8 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// <param name="OutsideTemperature">The weather outside the facility.</param>
 public sealed record RiderSessionConditionsDTO(Guid SessionId, Guid FacilityId, string Environment, int Hours,
     double? AirDensity, double? AirDensityMin, double? AirDensityMax, bool AirDensityEstimated, double? AirDensityReference,
-    double? Pressure, double? Temperature, double? RelativeHumidity, string? TemperatureSource, double OutsideTemperature,
-    double OutsideRelativeHumidity);
+    double? Pressure, double? Temperature, double? RelativeHumidity, string? TemperatureSource, double? OutsideTemperature,
+    double? OutsideRelativeHumidity);
 
 /// <summary>
 /// A rider's results for one statistics item against the air density they were set in (docs/atmospheric-conditions-plan.md,

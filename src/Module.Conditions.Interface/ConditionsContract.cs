@@ -23,6 +23,8 @@ public enum ConditionsSourceKind
     MetForecast,
     /// <summary>Typical hall values a facility admin entered.</summary>
     Typical,
+    /// <summary>A sensor at the track, reporting through the facility's timing agent.</summary>
+    FacilitySensor,
 }
 
 /// <summary>Whether the facility rides indoors; mirrors the Facilities setting.</summary>
@@ -41,36 +43,39 @@ public sealed class FacilityConditionsDTO
 {
     public Guid FacilityId { get; set; }
     public ConditionsEnvironment Environment { get; set; }
-    /// <summary>The hour the reading describes.</summary>
+    /// <summary>The hour the MET reading describes, or the time of the newest sensor reading used.</summary>
     public DateTimeOffset Time { get; set; }
-    /// <summary>When the reading was last fetched from its source.</summary>
+    /// <summary>When the newest value shown was fetched or measured.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
-    /// <summary>Pressure at the track; null when the facility has no elevation.</summary>
+    /// <summary>Pressure at the track; null without a sensor and without an elevation.</summary>
     public double? Pressure { get; set; }
-    /// <summary>Pressure reduced to sea level, as weather services report it.</summary>
-    public double PressureSeaLevel { get; set; }
+    /// <summary>Where <see cref="Pressure"/> came from: a sensor, or MET brought up to the elevation; null when unknown.</summary>
+    public ConditionsSourceKind? PressureSource { get; set; }
+    /// <summary>Pressure reduced to sea level, as weather services report it; null without a recent MET reading.</summary>
+    public double? PressureSeaLevel { get; set; }
     /// <summary>
-    /// The temperature riders meet: outdoors the weather's, indoors the hall's typical value. Null for a hall without one.
+    /// The temperature riders meet: a sensor's where riders are, else outdoors the weather's and indoors the hall's
+    /// typical value. Null for a hall with neither.
     /// </summary>
     public double? Temperature { get; set; }
     public double? RelativeHumidity { get; set; }
     /// <summary>Where <see cref="Temperature"/> and <see cref="RelativeHumidity"/> came from; null when unknown.</summary>
     public ConditionsSourceKind? TemperatureSource { get; set; }
-    /// <summary>The weather outside the facility.</summary>
-    public double OutsideTemperature { get; set; }
-    public double OutsideRelativeHumidity { get; set; }
+    /// <summary>The weather outside the facility (MET); null without a recent MET reading.</summary>
+    public double? OutsideTemperature { get; set; }
+    public double? OutsideRelativeHumidity { get; set; }
     /// <summary>Wind outside, m/s; null when the source has none.</summary>
     public double? WindSpeed { get; set; }
     /// <summary>Where the wind comes from, degrees clockwise from north.</summary>
     public double? WindFromDirection { get; set; }
-    /// <summary>Air density at the track; null without elevation, or indoors without hall values.</summary>
+    /// <summary>Air density at the track; null when pressure, temperature or humidity is unknown.</summary>
     public double? AirDensity { get; set; }
     /// <summary>The density rests on typical hall values rather than a measurement.</summary>
     public bool AirDensityEstimated { get; set; }
     /// <summary>The mean density over the last 30 days, worked out the same way; null with too little history.</summary>
     public double? AirDensityMean { get; set; }
-    /// <summary>The credit the data's licence asks for, to show wherever it is shown.</summary>
-    public ConditionsAttributionDTO Attribution { get; set; } = ConditionsAttributionDTO.MetNorway;
+    /// <summary>The credit the MET data's licence asks for, to show wherever it is shown; null when no MET value is.</summary>
+    public ConditionsAttributionDTO? Attribution { get; set; } = ConditionsAttributionDTO.MetNorway;
 }
 
 /// <summary>A credit line with its links.</summary>
@@ -105,8 +110,8 @@ public sealed class FacilityConditionsHourDTO
     public double? Temperature { get; set; }
     public double? RelativeHumidity { get; set; }
     public ConditionsSourceKind? TemperatureSource { get; set; }
-    public double OutsideTemperature { get; set; }
-    public double OutsideRelativeHumidity { get; set; }
+    public double? OutsideTemperature { get; set; }
+    public double? OutsideRelativeHumidity { get; set; }
     /// <summary>Air density at the track; null when pressure, temperature or humidity is unknown.</summary>
     public double? AirDensity { get; set; }
     public bool AirDensityEstimated { get; set; }

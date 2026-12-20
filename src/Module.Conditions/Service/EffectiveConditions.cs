@@ -5,13 +5,21 @@ namespace VeloTime.Module.Conditions.Service;
 
 /// <summary>
 /// Combines a facility's readings and settings into what riders meet (docs/atmospheric-conditions-plan.md, "Effective
-/// conditions"). Outdoors the weather is the conditions. Indoors pressure comes from the weather, temperature and
-/// humidity from the hall's typical values; without them indoor density is unknown.
+/// conditions"). Per quantity the most local source wins:
+/// <list type="bullet">
+/// <item>Temperature and humidity: a sensor placed where riders are (inside a hall, outside at an outdoor track); else
+/// outdoors the MET forecast and indoors the hall's typical values; else unknown. A sensor without humidity takes the
+/// humidity the facility would otherwise use.</item>
+/// <item>Pressure: a sensor placed where riders are, then a sensor placed on the other side of the wall (pressure is
+/// the same in and out), then MET's sea-level pressure brought up to the facility's elevation.</item>
+/// </list>
 /// </summary>
 public static class EffectiveConditions
 {
-    /// <summary>A reading older than this is not shown.</summary>
+    /// <summary>A MET reading older than this is not shown.</summary>
     public static readonly TimeSpan MaximumAge = TimeSpan.FromHours(3);
+    /// <summary>A sensor whose latest reading is older than this is not used: the next source takes over.</summary>
+    public static readonly TimeSpan SensorMaximumAge = TimeSpan.FromMinutes(15);
     /// <summary>The window of the mean density.</summary>
     public static readonly TimeSpan MeanWindow = TimeSpan.FromDays(30);
     /// <summary>Hours of readings the mean needs before it is shown.</summary>
@@ -19,94 +27,178 @@ public static class EffectiveConditions
     /// <summary>Hall humidity assumed when an admin gave a temperature but no humidity; humidity moves density little.</summary>
     public const double DefaultIndoorRelativeHumidity = 0.5;
 
+    /// <summary>The conditions now from MET alone (no sensor).</summary>
+    public static FacilityConditionsDTO? Compute(ConditionsFacility facility, ConditionsReading? latest,
+        ConditionsWindow? window, DateTimeOffset now) =>
+        Compute(facility, latest, [], window, null, now);
+
     /// <summary>
-    /// The conditions now from the latest reading and the sums of the last 30 days; null when the facility shows none,
-    /// or the latest reading is too old.
+    /// The conditions now from the latest MET reading, each sensor's latest reading and the sums of the last 30 days;
+    /// null when the facility shows none, or no source is recent enough.
     /// </summary>
     public static FacilityConditionsDTO? Compute(ConditionsFacility facility, ConditionsReading? latest,
-        ConditionsWindow? window, DateTimeOffset now)
+        IReadOnlyCollection<SensorConditions> sensors, ConditionsWindow? window,
+        IReadOnlyDictionary<Guid, SensorWindow>? sensorWindows, DateTimeOffset now)
     {
-        if (facility.ConditionsOff || latest is null || now - latest.FetchedAt > MaximumAge) return null;
-        var (temperature, humidity, source) = Air(facility, latest);
-        var pressure = StationPressure(facility, latest);
-        var density = Density(facility, latest);
+        if (facility.ConditionsOff) return null;
+        var met = latest is not null && now - latest.FetchedAt <= MaximumAge ? latest : null;
+        var recent = sensors.Where(sensor => now - sensor.Time <= SensorMaximumAge).ToList();
+        if (met is null && recent.Count == 0) return null;
+
+        var air = Air(facility, met, recent);
+        var pressure = Pressure(facility, met, recent);
+        double? density = pressure.Value is { } p && air.Temperature is { } t && air.Humidity is { } h ? AirDensity.Of(p, t, h) : null;
+        var used = new[] { air.Sensor, pressure.Sensor }.OfType<SensorConditions>().ToList();
+        var updated = used.Select(sensor => sensor.Time).Append(met?.FetchedAt ?? DateTimeOffset.MinValue).Max();
         return new FacilityConditionsDTO
         {
             FacilityId = facility.Id,
             Environment = facility.Environment,
-            Time = latest.Time,
-            UpdatedAt = latest.FetchedAt,
-            Pressure = pressure,
-            PressureSeaLevel = latest.PressureSeaLevel,
-            Temperature = temperature,
-            RelativeHumidity = humidity,
-            TemperatureSource = source,
-            OutsideTemperature = latest.Temperature,
-            OutsideRelativeHumidity = latest.RelativeHumidity,
-            WindSpeed = latest.WindSpeed,
-            WindFromDirection = latest.WindFromDirection,
+            Time = used.Count > 0 ? used.Max(sensor => sensor.Time) : met!.Time,
+            UpdatedAt = updated,
+            Pressure = pressure.Value,
+            PressureSource = pressure.Source,
+            PressureSeaLevel = met?.PressureSeaLevel,
+            Temperature = air.Temperature,
+            RelativeHumidity = air.Humidity,
+            TemperatureSource = air.Source,
+            OutsideTemperature = met?.Temperature,
+            OutsideRelativeHumidity = met?.RelativeHumidity,
+            WindSpeed = met?.WindSpeed,
+            WindFromDirection = met?.WindFromDirection,
             AirDensity = density,
-            AirDensityEstimated = density is not null && source == ConditionsSourceKind.Typical,
-            AirDensityMean = density is null ? null : Mean(facility, window),
+            AirDensityEstimated = density is not null && air.Estimated,
+            AirDensityMean = density is null ? null : Mean(air, pressure, window, sensorWindows),
+            Attribution = met is null ? null : ConditionsAttributionDTO.MetNorway,
         };
     }
 
     /// <summary>
-    /// The conditions riders met during the hour of <paramref name="reading"/>, with the facility's settings today (the
-    /// same rule as <see cref="Compute"/>, without the age limit and the mean).
+    /// The conditions riders met during <paramref name="hour"/>, from that hour's MET reading and each sensor's mean over
+    /// the hour, with the facility's settings today: the rule of <see cref="Compute(ConditionsFacility, ConditionsReading?, IReadOnlyCollection{SensorConditions}, ConditionsWindow?, IReadOnlyDictionary{Guid, SensorWindow}?, DateTimeOffset)"/>
+    /// evaluated at the start of the hour, without the mean. A MET forecast counts when it was fetched or confirmed at most
+    /// <see cref="MaximumAge"/> before the hour began. Null when no source covers the hour.
     /// </summary>
-    public static FacilityConditionsHourDTO Hour(ConditionsFacility facility, ConditionsReading reading)
+    public static FacilityConditionsHourDTO? Hour(ConditionsFacility facility, DateTimeOffset hour, ConditionsReading? met,
+        IReadOnlyCollection<SensorConditions> sensors)
     {
-        var (temperature, humidity, source) = Air(facility, reading);
-        var density = Density(facility, reading);
+        var atHour = sensors.Select(sensor => new SensorConditions
+        {
+            SourceId = sensor.SourceId, Placement = sensor.Placement, Time = hour, Temperature = sensor.Temperature,
+            RelativeHumidity = sensor.RelativeHumidity, Pressure = sensor.Pressure,
+        }).ToList();
+        if (Compute(facility, met, atHour, null, null, hour) is not { } conditions) return null;
         return new FacilityConditionsHourDTO
         {
             FacilityId = facility.Id,
-            Time = reading.Time,
+            Time = hour,
             Environment = facility.Environment,
-            Pressure = StationPressure(facility, reading),
-            Temperature = temperature,
-            RelativeHumidity = humidity,
-            TemperatureSource = source,
-            OutsideTemperature = reading.Temperature,
-            OutsideRelativeHumidity = reading.RelativeHumidity,
-            AirDensity = density,
-            AirDensityEstimated = density is not null && source == ConditionsSourceKind.Typical,
+            Pressure = conditions.Pressure,
+            Temperature = conditions.Temperature,
+            RelativeHumidity = conditions.RelativeHumidity,
+            TemperatureSource = conditions.TemperatureSource,
+            OutsideTemperature = conditions.OutsideTemperature,
+            OutsideRelativeHumidity = conditions.OutsideRelativeHumidity,
+            AirDensity = conditions.AirDensity,
+            AirDensityEstimated = conditions.AirDensityEstimated,
         };
     }
 
     /// <summary>
-    /// The mean density over the window, from at least a day of readings. Outdoors it is the mean of the stored densities.
-    /// Indoors the typical temperature and humidity are fixed, so density is linear in pressure and the density at the
-    /// mean pressure is the mean density.
+    /// The mean density over the window, from at least a day of readings, worked out from the same sources as the
+    /// density now. With MET alone outdoors it is the mean of the stored densities. Otherwise it is the density of the
+    /// mean pressure, temperature and humidity of those sources (exact indoors with typical values, where density is
+    /// linear in pressure; within about 0.1 % otherwise).
     /// </summary>
-    public static double? Mean(ConditionsFacility facility, ConditionsWindow? window)
+    private static double? Mean(AirChoice air, PressureChoice pressure, ConditionsWindow? window,
+        IReadOnlyDictionary<Guid, SensorWindow>? sensorWindows)
     {
-        if (window is null || window.Count < MeanMinimumReadings) return null;
-        if (facility.Environment == ConditionsEnvironment.Outdoor) return window.MeanOutdoorDensity;
-        return facility.IndoorTemperature is { } indoor
-            ? AirDensity.Of(window.MeanPressure, indoor, facility.IndoorRelativeHumidity ?? DefaultIndoorRelativeHumidity)
-            : null;
-    }
+        var metWindow = window is { Count: >= MeanMinimumReadings } ? window : null;
+        SensorWindow? Of(SensorConditions? sensor) =>
+            sensor is not null && sensorWindows?.GetValueOrDefault(sensor.SourceId) is { Hours: >= MeanMinimumReadings } found ? found : null;
 
-    /// <summary>The density riders met at the time of <paramref name="reading"/>; null when it cannot be known.</summary>
-    public static double? Density(ConditionsFacility facility, ConditionsReading reading)
-    {
-        var (temperature, humidity, _) = Air(facility, reading);
-        return StationPressure(facility, reading) is { } pressure && temperature is { } kelvin && humidity is { } fraction
-            ? AirDensity.Of(pressure, kelvin, fraction)
-            : null;
+        if (air.Source == ConditionsSourceKind.MetForecast && pressure.Source == ConditionsSourceKind.MetForecast)
+            return metWindow?.MeanOutdoorDensity;
+
+        double? meanPressure = pressure.Source switch
+        {
+            ConditionsSourceKind.FacilitySensor => Of(pressure.Sensor)?.MeanPressure,
+            ConditionsSourceKind.MetForecast => metWindow?.MeanPressure,
+            _ => null,
+        };
+        var (meanTemperature, meanHumidity) = air.Source switch
+        {
+            ConditionsSourceKind.FacilitySensor when Of(air.Sensor) is { } sensor =>
+                (sensor.MeanTemperature, air.Sensor!.RelativeHumidity is null ? air.Humidity : sensor.MeanRelativeHumidity),
+            ConditionsSourceKind.Typical => (air.Temperature, air.Humidity),
+            ConditionsSourceKind.MetForecast => (metWindow?.MeanTemperature, metWindow?.MeanRelativeHumidity),
+            _ => ((double?)null, (double?)null),
+        };
+        return meanPressure is { } p && meanTemperature is { } t && meanHumidity is { } h ? AirDensity.Of(p, t, h) : null;
     }
 
     /// <summary>The pressure at the track: the sea-level pressure brought up the outside air column to the elevation.</summary>
     public static double? StationPressure(ConditionsFacility facility, ConditionsReading reading) =>
-        facility.Elevation is { } elevation ? AirDensity.StationPressure(reading.PressureSeaLevel, elevation, reading.Temperature) : null;
+        facility.Elevation is { } elevation && reading is { PressureSeaLevel: { } seaLevel, Temperature: { } temperature }
+            ? AirDensity.StationPressure(seaLevel, elevation, temperature) : null;
 
-    private static (double? Temperature, double? Humidity, ConditionsSourceKind? Source) Air(ConditionsFacility facility,
-        ConditionsReading reading) =>
-        facility.Environment == ConditionsEnvironment.Outdoor
-            ? (reading.Temperature, reading.RelativeHumidity, ConditionsSourceKind.MetForecast)
-            : facility.IndoorTemperature is { } indoor
-                ? (indoor, facility.IndoorRelativeHumidity ?? DefaultIndoorRelativeHumidity, ConditionsSourceKind.Typical)
-                : (null, null, null);
+    /// <param name="Estimated">The temperature or humidity is a typical or assumed hall value, not a measurement.</param>
+    private sealed record AirChoice(double? Temperature, double? Humidity, ConditionsSourceKind? Source, SensorConditions? Sensor,
+        bool Estimated = false);
+
+    private sealed record PressureChoice(double? Value, ConditionsSourceKind? Source, SensorConditions? Sensor);
+
+    private static AirChoice Air(ConditionsFacility facility, ConditionsReading? met, IReadOnlyCollection<SensorConditions> sensors)
+    {
+        var outdoor = facility.Environment == ConditionsEnvironment.Outdoor;
+        double? fallbackHumidity = outdoor
+            ? met?.RelativeHumidity
+            : facility.IndoorRelativeHumidity ?? DefaultIndoorRelativeHumidity;
+        var sensor = sensors.Where(candidate => candidate.Placement == facility.Environment && candidate.Temperature is not null)
+            .MaxBy(candidate => candidate.Time);
+        if (sensor is not null)
+            // Indoors a missing sensor humidity is the typical or default hall value; outdoors it is MET's.
+            return new AirChoice(sensor.Temperature, sensor.RelativeHumidity ?? fallbackHumidity, ConditionsSourceKind.FacilitySensor, sensor,
+                Estimated: sensor.RelativeHumidity is null && !outdoor);
+        if (outdoor)
+            return met is null
+                ? new AirChoice(null, null, null, null)
+                : new AirChoice(met.Temperature, met.RelativeHumidity, ConditionsSourceKind.MetForecast, null);
+        return facility.IndoorTemperature is { } indoor
+            ? new AirChoice(indoor, fallbackHumidity, ConditionsSourceKind.Typical, null, Estimated: true)
+            : new AirChoice(null, null, null, null);
+    }
+
+    private static PressureChoice Pressure(ConditionsFacility facility, ConditionsReading? met, IReadOnlyCollection<SensorConditions> sensors)
+    {
+        var sensor = sensors.Where(candidate => candidate.Pressure is not null)
+            .OrderByDescending(candidate => candidate.Placement == facility.Environment)
+            .ThenByDescending(candidate => candidate.Time)
+            .FirstOrDefault();
+        if (sensor is not null) return new PressureChoice(sensor.Pressure, ConditionsSourceKind.FacilitySensor, sensor);
+        return met is not null && StationPressure(facility, met) is { } station
+            ? new PressureChoice(station, ConditionsSourceKind.MetForecast, null)
+            : new PressureChoice(null, null, null);
+    }
+}
+
+/// <summary>A facility sensor's latest reading (or, for an hour in the past, its mean over the hour).</summary>
+public sealed class SensorConditions
+{
+    public Guid SourceId { get; set; }
+    public ConditionsEnvironment Placement { get; set; }
+    public DateTimeOffset Time { get; set; }
+    public double? Temperature { get; set; }
+    public double? RelativeHumidity { get; set; }
+    public double? Pressure { get; set; }
+}
+
+/// <summary>A facility sensor's readings of the last 30 days, summed: the hours it covered and its mean values.</summary>
+public sealed class SensorWindow
+{
+    public Guid SourceId { get; set; }
+    public int Hours { get; set; }
+    public double? MeanTemperature { get; set; }
+    public double? MeanRelativeHumidity { get; set; }
+    public double? MeanPressure { get; set; }
 }

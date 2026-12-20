@@ -20,8 +20,8 @@ public class FacilityConditionsHour
     public double? RelativeHumidity { get; set; }
     /// <summary>Where the temperature and humidity came from (<c>MetForecast</c>, <c>Typical</c>); null when unknown.</summary>
     public string? TemperatureSource { get; set; }
-    public double OutsideTemperature { get; set; }
-    public double OutsideRelativeHumidity { get; set; }
+    public double? OutsideTemperature { get; set; }
+    public double? OutsideRelativeHumidity { get; set; }
     public double? AirDensity { get; set; }
     /// <summary>The density rests on typical hall values rather than a measurement.</summary>
     public bool AirDensityEstimated { get; set; }

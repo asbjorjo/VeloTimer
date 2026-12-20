@@ -23,8 +23,8 @@ namespace VeloTime.Module.Statistics.Migrations
                     temperature = table.Column<double>(type: "double precision", nullable: true),
                     relative_humidity = table.Column<double>(type: "double precision", nullable: true),
                     temperature_source = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
-                    outside_temperature = table.Column<double>(type: "double precision", nullable: false),
-                    outside_relative_humidity = table.Column<double>(type: "double precision", nullable: false),
+                    outside_temperature = table.Column<double>(type: "double precision", nullable: true),
+                    outside_relative_humidity = table.Column<double>(type: "double precision", nullable: true),
                     air_density = table.Column<double>(type: "double precision", nullable: true),
                     air_density_estimated = table.Column<bool>(type: "boolean", nullable: false),
                     synced_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)

@@ -37,10 +37,10 @@
                               Caption="@(conditions.RelativeHumidity is { } humidity ? L["ConditionsHumidityCaption", ConditionsFormat.Humidity(humidity, culture)].Value : null)"
                               TestId="session-conditions-temperature" />
                 }
-                @if (indoor)
+                @if (indoor && conditions.OutsideTemperature is { } outside)
                 {
-                    <StatTile Label="@L["ConditionsOutside"]" Value="@ConditionsFormat.Temperature(conditions.OutsideTemperature, culture)" Unit="°C"
-                              Caption="@L["ConditionsHumidityCaption", ConditionsFormat.Humidity(conditions.OutsideRelativeHumidity, culture)]"
+                    <StatTile Label="@L["ConditionsOutside"]" Value="@ConditionsFormat.Temperature(outside, culture)" Unit="°C"
+                              Caption="@(conditions.OutsideRelativeHumidity is { } outsideHumidity ? L["ConditionsHumidityCaption", ConditionsFormat.Humidity(outsideHumidity, culture)].Value : null)"
                               TestId="session-conditions-outside" />
                 }
             </div>

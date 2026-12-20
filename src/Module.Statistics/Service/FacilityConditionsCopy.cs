@@ -7,8 +7,8 @@ namespace VeloTime.Module.Statistics.Service;
 
 /// <summary>One hour of a facility's effective conditions as the Conditions API reports it (SI units, UTC hour).</summary>
 public sealed record FacilityConditionsHourRow(Guid FacilityId, DateTime HourStart, string Environment, double? Pressure,
-    double? Temperature, double? RelativeHumidity, string? TemperatureSource, double OutsideTemperature,
-    double OutsideRelativeHumidity, double? AirDensity, bool AirDensityEstimated);
+    double? Temperature, double? RelativeHumidity, string? TemperatureSource, double? OutsideTemperature,
+    double? OutsideRelativeHumidity, double? AirDensity, bool AirDensityEstimated);
 
 /// <summary>
 /// Keeps <c>statistics.facility_conditions_hour</c> equal to what Conditions reports (docs/atmospheric-conditions-plan.md,
@@ -40,8 +40,8 @@ public sealed class FacilityConditionsCopy(StatisticsDbContext storage, TimeProv
             Array("temperature", NpgsqlDbType.Double, inRange.Select(h => (object?)h.Temperature)),
             Array("humidity", NpgsqlDbType.Double, inRange.Select(h => (object?)h.RelativeHumidity)),
             Array("source", NpgsqlDbType.Varchar, inRange.Select(h => (object?)h.TemperatureSource)),
-            Array("outside_temperature", NpgsqlDbType.Double, inRange.Select(h => h.OutsideTemperature)),
-            Array("outside_humidity", NpgsqlDbType.Double, inRange.Select(h => h.OutsideRelativeHumidity)),
+            Array("outside_temperature", NpgsqlDbType.Double, inRange.Select(h => (object?)h.OutsideTemperature)),
+            Array("outside_humidity", NpgsqlDbType.Double, inRange.Select(h => (object?)h.OutsideRelativeHumidity)),
             Array("density", NpgsqlDbType.Double, inRange.Select(h => (object?)h.AirDensity)),
             Array("estimated", NpgsqlDbType.Boolean, inRange.Select(h => h.AirDensityEstimated)),
         ];
