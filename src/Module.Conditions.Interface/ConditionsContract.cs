@@ -1,0 +1,86 @@
+using System.Text.Json.Serialization;
+
+namespace VeloTime.Module.Conditions.Interface;
+
+/// <summary>Routes of the Conditions API (api/conditions-contract.md).</summary>
+public static class ConditionsRoutes
+{
+    public const string FacilityCurrent = "/api/conditions/facilities/{facilityId:guid}/current";
+    public const string FacilitiesCurrent = "/api/conditions/facilities/current";
+    /// <summary>The most facilities one batch read may ask for.</summary>
+    public const int MaximumBatch = 200;
+}
+
+/// <summary>Where a value came from.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ConditionsSourceKind>))]
+public enum ConditionsSourceKind
+{
+    /// <summary>MET Norway Locationforecast, the forecast for the current hour.</summary>
+    MetForecast,
+    /// <summary>Typical hall values a facility admin entered.</summary>
+    Typical,
+}
+
+/// <summary>Whether the facility rides indoors; mirrors the Facilities setting.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ConditionsEnvironment>))]
+public enum ConditionsEnvironment
+{
+    Indoor,
+    Outdoor,
+}
+
+/// <summary>
+/// The conditions at a facility now (docs/atmospheric-conditions-plan.md, "Effective conditions"). SI units throughout:
+/// pascal, kelvin, relative humidity as a fraction, m/s, degrees, kg/m³; times in UTC.
+/// </summary>
+public sealed class FacilityConditionsDTO
+{
+    public Guid FacilityId { get; set; }
+    public ConditionsEnvironment Environment { get; set; }
+    /// <summary>The hour the reading describes.</summary>
+    public DateTimeOffset Time { get; set; }
+    /// <summary>When the reading was last fetched from its source.</summary>
+    public DateTimeOffset UpdatedAt { get; set; }
+    /// <summary>Pressure at the track; null when the facility has no elevation.</summary>
+    public double? Pressure { get; set; }
+    /// <summary>Pressure reduced to sea level, as weather services report it.</summary>
+    public double PressureSeaLevel { get; set; }
+    /// <summary>
+    /// The temperature riders meet: outdoors the weather's, indoors the hall's typical value. Null for a hall without one.
+    /// </summary>
+    public double? Temperature { get; set; }
+    public double? RelativeHumidity { get; set; }
+    /// <summary>Where <see cref="Temperature"/> and <see cref="RelativeHumidity"/> came from; null when unknown.</summary>
+    public ConditionsSourceKind? TemperatureSource { get; set; }
+    /// <summary>The weather outside the facility.</summary>
+    public double OutsideTemperature { get; set; }
+    public double OutsideRelativeHumidity { get; set; }
+    /// <summary>Wind outside, m/s; null when the source has none.</summary>
+    public double? WindSpeed { get; set; }
+    /// <summary>Where the wind comes from, degrees clockwise from north.</summary>
+    public double? WindFromDirection { get; set; }
+    /// <summary>Air density at the track; null without elevation, or indoors without hall values.</summary>
+    public double? AirDensity { get; set; }
+    /// <summary>The density rests on typical hall values rather than a measurement.</summary>
+    public bool AirDensityEstimated { get; set; }
+    /// <summary>The mean density over the last 30 days, worked out the same way; null with too little history.</summary>
+    public double? AirDensityMean { get; set; }
+    /// <summary>The credit the data's licence asks for, to show wherever it is shown.</summary>
+    public ConditionsAttributionDTO Attribution { get; set; } = ConditionsAttributionDTO.MetNorway;
+}
+
+/// <summary>A credit line with its links.</summary>
+public sealed class ConditionsAttributionDTO
+{
+    public string Text { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string LicenseUrl { get; set; } = "";
+
+    /// <summary>MET Norway data is CC BY 4.0 (https://docs.api.met.no/doc/TermsOfService).</summary>
+    public static ConditionsAttributionDTO MetNorway => new()
+    {
+        Text = "MET Norway",
+        Url = "https://www.met.no/en",
+        LicenseUrl = "https://creativecommons.org/licenses/by/4.0/",
+    };
+}

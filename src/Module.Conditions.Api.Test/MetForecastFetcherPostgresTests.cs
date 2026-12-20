@@ -1,0 +1,219 @@
+using System.Net;
+using System.Reflection;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using VeloTime.Module.Conditions.Interface;
+using VeloTime.Module.Conditions.Met;
+using VeloTime.Module.Conditions.Service;
+using VeloTime.Module.Facilities.Client;
+
+namespace VeloTime.Module.Conditions.Api.Test;
+
+/// <summary>The fetch round and the reader against PostgreSQL: scheduling, claims, 304s and the hourly history.</summary>
+public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : IClassFixture<PostgresFixture>
+{
+    private static readonly Guid Outdoor = Guid.Parse("c0de0000-0000-4000-8000-0000000000a1");
+    private static readonly Guid Hall = Guid.Parse("c0de0000-0000-4000-8000-0000000000a2");
+    private static readonly Guid NoPin = Guid.Parse("c0de0000-0000-4000-8000-0000000000a3");
+    private static readonly Guid Off = Guid.Parse("c0de0000-0000-4000-8000-0000000000a4");
+
+    private readonly MutableClock clock = new(new DateTimeOffset(2026, 12, 20, 14, 35, 0, TimeSpan.Zero));
+    private readonly List<HttpRequestMessage> requests = [];
+    private Func<HttpRequestMessage, HttpResponseMessage> answer = _ => Forecast();
+
+    [PostgresFact]
+    public async Task First_round_schedules_sources_and_the_next_round_fetches_each_facility_once()
+    {
+        await database.ResetAsync();
+        Assert.Equal(0, await RunAsync());
+        await using (var context = database.CreateContext())
+        {
+            var sources = await context.Sources.AsNoTracking().ToListAsync();
+            Assert.Equal(new[] { Outdoor, Hall }.Order().ToArray(), sources.Select(source => source.FacilityId).Order().ToArray());
+            Assert.All(sources, source => Assert.InRange(source.NextFetchAt, clock.Now, clock.Now.AddMinutes(2)));
+        }
+
+        clock.Now = clock.Now.AddMinutes(3);
+        Assert.Equal(2, await RunAsync());
+        Assert.Equal(2, requests.Count);
+        Assert.Contains(requests, request => request.RequestUri!.Query == "?lat=58.8999&lon=5.7&altitude=40");
+        Assert.Equal(0, await RunAsync());
+
+        await using (var context = database.CreateContext())
+        {
+            var reading = await context.Readings.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor);
+            Assert.Equal(new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero), reading.Time);
+            Assert.Equal(100240, reading.PressureSeaLevel, 6);
+            Assert.Equal(AirDensity.StationPressure(100240, 40, reading.Temperature), reading.Pressure!.Value, 6);
+            Assert.NotNull(reading.AirDensity);
+            var source = await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor);
+            Assert.Null(source.ClaimedUntil);
+            Assert.Null(source.LastError);
+            Assert.Equal("compact?lat=58.8999&lon=5.7&altitude=40", source.LastQuery);
+            // Expires is sooner than the minimum refresh, so the minimum wins (plus up to 5 minutes of jitter).
+            Assert.InRange(source.NextFetchAt, clock.Now.AddMinutes(55), clock.Now.AddMinutes(60));
+        }
+
+        var conditions = await ReaderAsync([Outdoor, Hall, NoPin, Off]);
+        Assert.Equal(new[] { Outdoor, Hall }.Order().ToArray(), conditions.Select(item => item.FacilityId).Order().ToArray());
+        var hall = conditions.Single(item => item.FacilityId == Hall);
+        Assert.Equal(294.15, hall.Temperature);
+        Assert.True(hall.AirDensityEstimated);
+        Assert.Equal(2.1 + AirDensity.ZeroCelsius, hall.OutsideTemperature, 6);
+    }
+
+    [PostgresFact]
+    public async Task Not_modified_carries_the_reading_into_the_new_hour_with_if_modified_since()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        requests.Clear();
+
+        answer = _ => new HttpResponseMessage(HttpStatusCode.NotModified) { Content = new ByteArrayContent([]) };
+        clock.Now = clock.Now.AddMinutes(61);
+        Assert.Equal(2, await RunAsync());
+        Assert.All(requests, request => Assert.NotNull(request.Headers.IfModifiedSince));
+
+        await using var context = database.CreateContext();
+        var readings = await context.Readings.AsNoTracking().Where(reading => reading.FacilityId == Outdoor)
+            .OrderBy(reading => reading.Time).ToListAsync();
+        Assert.Equal([14, 15], readings.Select(reading => reading.Time.Hour).ToArray());
+        Assert.Equal(readings[0].PressureSeaLevel, readings[1].PressureSeaLevel);
+        Assert.Equal(clock.Now, readings[1].FetchedAt);
+    }
+
+    [PostgresFact]
+    public async Task Failures_are_kept_and_retried_later()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        answer = _ => new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        clock.Now = clock.Now.AddMinutes(3);
+        Assert.Equal(2, await RunAsync());
+        await using var context = database.CreateContext();
+        var source = await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor);
+        Assert.Equal("MET answered 429.", source.LastError);
+        Assert.Equal(clock.Now.AddHours(1), source.NextFetchAt);
+        Assert.Null(source.ClaimedUntil);
+        Assert.Empty(await context.Readings.ToListAsync());
+        Assert.Empty(await ReaderAsync([Outdoor]));
+    }
+
+    [PostgresFact]
+    public async Task Replicas_running_at_once_fetch_each_facility_once()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        var gate = new TaskCompletionSource();
+        answer = _ =>
+        {
+            gate.Task.Wait(TimeSpan.FromSeconds(5));
+            return Forecast();
+        };
+        var first = Task.Run(RunAsync);
+        var second = Task.Run(RunAsync);
+        await Task.Delay(500);
+        gate.SetResult();
+        var fetched = await Task.WhenAll(first, second);
+        Assert.Equal(2, fetched.Sum());
+        lock (requests) Assert.Equal(2, requests.Count);
+    }
+
+    private async Task<int> RunAsync()
+    {
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MetForecastFetcher>().RunAsync(default);
+    }
+
+    private async Task<IReadOnlyList<FacilityConditionsDTO>> ReaderAsync(IReadOnlyCollection<Guid> ids)
+    {
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>().CurrentAsync(ids, default);
+    }
+
+    private ServiceProvider Services()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHybridCache();
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddSingleton(Options.Create(new MetForecastOptions { Contact = "test@example.invalid" }));
+        services.AddScoped(_ => database.CreateContext());
+        services.AddSingleton(FacilitiesClient());
+        services.AddScoped<ConditionsFacilities>();
+        services.AddScoped<FacilityConditionsReader>();
+        services.AddScoped<MetForecastFetcher>();
+        services.AddSingleton(new MetForecastClient(new HttpClient(new StubHandler(request =>
+        {
+            lock (requests) requests.Add(request);
+            return answer(request);
+        })) { BaseAddress = MetForecastClient.BaseAddress }));
+        services.AddSingleton(NullLoggerFactory.Instance);
+        return services.BuildServiceProvider();
+    }
+
+    private static IFacilitiesClient FacilitiesClient()
+    {
+        ICollection<FacilityDTO> facilities =
+        [
+            new() { Id = Outdoor, Name = "Outdoor", Latitude = 58.89999, Longitude = 5.70001, Elevation = 40,
+                Environment = FacilityEnvironment.Outdoor, AtmosphericConditions = true },
+            new() { Id = Hall, Name = "Hall", Latitude = 59.9, Longitude = 10.7, Elevation = 100,
+                Environment = FacilityEnvironment.Indoor, AtmosphericConditions = true, IndoorTemperature = 294.15 },
+            new() { Id = NoPin, Name = "No pin", Environment = FacilityEnvironment.Indoor, AtmosphericConditions = true },
+            new() { Id = Off, Name = "Off", Latitude = 60, Longitude = 11, Environment = FacilityEnvironment.Indoor,
+                AtmosphericConditions = false },
+        ];
+        return FacilitiesProxy.Create(facilities);
+    }
+
+    private static HttpResponseMessage Forecast()
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(MetForecastTests.Sample, Encoding.UTF8, "application/json"),
+        };
+        response.Content.Headers.Expires = new DateTimeOffset(2026, 12, 20, 15, 0, 0, TimeSpan.Zero);
+        response.Content.Headers.LastModified = new DateTimeOffset(2026, 12, 20, 14, 12, 0, TimeSpan.Zero);
+        return response;
+    }
+
+    private sealed class MutableClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(answer(request));
+    }
+
+    /// <summary>Answers <see cref="IFacilitiesClient.FacilityAllAsync"/> only.</summary>
+    public class FacilitiesProxy : DispatchProxy
+    {
+        private ICollection<FacilityDTO> facilities = [];
+
+        public static IFacilitiesClient Create(ICollection<FacilityDTO> facilities)
+        {
+            var client = DispatchProxy.Create<IFacilitiesClient, FacilitiesProxy>();
+            ((FacilitiesProxy)(object)client).facilities = facilities;
+            return client;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod?.Name == nameof(IFacilitiesClient.FacilityAllAsync)
+                ? Task.FromResult(facilities)
+                : throw new NotSupportedException(targetMethod?.Name);
+    }
+}

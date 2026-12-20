@@ -1,0 +1,75 @@
+using VeloTime.Module.Conditions.Interface;
+using VeloTime.Module.Conditions.Model;
+
+namespace VeloTime.Module.Conditions.Service;
+
+/// <summary>
+/// Combines a facility's readings and settings into what riders meet (docs/atmospheric-conditions-plan.md, "Effective
+/// conditions"). Outdoors the weather is the conditions. Indoors pressure comes from the weather, temperature and
+/// humidity from the hall's typical values; without them indoor density is unknown.
+/// </summary>
+public static class EffectiveConditions
+{
+    /// <summary>A reading older than this is not shown.</summary>
+    public static readonly TimeSpan MaximumAge = TimeSpan.FromHours(3);
+    /// <summary>The window of the mean density.</summary>
+    public static readonly TimeSpan MeanWindow = TimeSpan.FromDays(30);
+    /// <summary>Hours of readings the mean needs before it is shown.</summary>
+    public const int MeanMinimumReadings = 24;
+    /// <summary>Hall humidity assumed when an admin gave a temperature but no humidity; humidity moves density little.</summary>
+    public const double DefaultIndoorRelativeHumidity = 0.5;
+
+    /// <summary>
+    /// The conditions now from the latest reading and the readings of the last 30 days; null when the facility shows
+    /// none, or the latest reading is too old.
+    /// </summary>
+    public static FacilityConditionsDTO? Compute(ConditionsFacility facility, ConditionsReading? latest,
+        IReadOnlyCollection<ConditionsReading> window, DateTimeOffset now)
+    {
+        if (facility.ConditionsOff || latest is null || now - latest.FetchedAt > MaximumAge) return null;
+        var (temperature, humidity, source) = Air(facility, latest);
+        var pressure = StationPressure(facility, latest);
+        var density = Density(facility, latest);
+        var densities = window.Select(reading => Density(facility, reading)).OfType<double>().ToList();
+        return new FacilityConditionsDTO
+        {
+            FacilityId = facility.Id,
+            Environment = facility.Environment,
+            Time = latest.Time,
+            UpdatedAt = latest.FetchedAt,
+            Pressure = pressure,
+            PressureSeaLevel = latest.PressureSeaLevel,
+            Temperature = temperature,
+            RelativeHumidity = humidity,
+            TemperatureSource = source,
+            OutsideTemperature = latest.Temperature,
+            OutsideRelativeHumidity = latest.RelativeHumidity,
+            WindSpeed = latest.WindSpeed,
+            WindFromDirection = latest.WindFromDirection,
+            AirDensity = density,
+            AirDensityEstimated = density is not null && source == ConditionsSourceKind.Typical,
+            AirDensityMean = densities.Count >= MeanMinimumReadings ? densities.Average() : null,
+        };
+    }
+
+    /// <summary>The density riders met at the time of <paramref name="reading"/>; null when it cannot be known.</summary>
+    public static double? Density(ConditionsFacility facility, ConditionsReading reading)
+    {
+        var (temperature, humidity, _) = Air(facility, reading);
+        return StationPressure(facility, reading) is { } pressure && temperature is { } kelvin && humidity is { } fraction
+            ? AirDensity.Of(pressure, kelvin, fraction)
+            : null;
+    }
+
+    /// <summary>The pressure at the track: the sea-level pressure brought up the outside air column to the elevation.</summary>
+    public static double? StationPressure(ConditionsFacility facility, ConditionsReading reading) =>
+        facility.Elevation is { } elevation ? AirDensity.StationPressure(reading.PressureSeaLevel, elevation, reading.Temperature) : null;
+
+    private static (double? Temperature, double? Humidity, ConditionsSourceKind? Source) Air(ConditionsFacility facility,
+        ConditionsReading reading) =>
+        facility.Environment == ConditionsEnvironment.Outdoor
+            ? (reading.Temperature, reading.RelativeHumidity, ConditionsSourceKind.MetForecast)
+            : facility.IndoorTemperature is { } indoor
+                ? (indoor, facility.IndoorRelativeHumidity ?? DefaultIndoorRelativeHumidity, ConditionsSourceKind.Typical)
+                : (null, null, null);
+}

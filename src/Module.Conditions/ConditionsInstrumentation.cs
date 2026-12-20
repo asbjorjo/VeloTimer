@@ -1,0 +1,14 @@
+using System.Diagnostics.Metrics;
+
+namespace VeloTime.Module.Conditions;
+
+/// <summary>The <c>VeloTime.Module.Conditions</c> meter.</summary>
+public static class ConditionsInstrumentation
+{
+    public const string Name = "VeloTime.Module.Conditions";
+    private static readonly Meter Meter = new(Name);
+
+    /// <summary>MET forecast requests by result: updated, not_modified, failed.</summary>
+    public static readonly Counter<long> Fetches = Meter.CreateCounter<long>("velotime.conditions.met.fetches", "{request}",
+        "MET Locationforecast requests by result.");
+}
