@@ -59,7 +59,11 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
     private async Task DueNowWhenMovedAsync(List<ConditionsSource> sources, IReadOnlyDictionary<Guid, ConditionsFacility> eligible,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
+        // Right after a fetch, a replica whose cached settings are older than the fetcher's would see the new query as a
+        // change and fetch the old one again; a change is only acted on once every replica's cache has caught up.
+        var settled = now - 2 * ConditionsFacilities.CacheFor;
         var moved = sources.Where(source => source.NextFetchAt > now && source.LastQuery is not null
+                && (source.LastFetchedAt is null || source.LastFetchedAt < settled)
                 && !string.Equals(source.LastQuery, Query(eligible[source.FacilityId]), StringComparison.Ordinal))
             .ToList();
         if (moved.Count == 0) return;

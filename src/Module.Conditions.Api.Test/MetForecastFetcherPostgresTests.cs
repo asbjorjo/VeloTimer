@@ -178,9 +178,12 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         }
 
         // Not due for most of an hour, but a new elevation is a new request: fetched in the next round.
+        // Within two cache lifetimes of the last fetch the change waits: another replica may still hold old settings.
         outdoorElevation = 900;
-        clock.Now = clock.Now.AddMinutes(5);
+        clock.Now = clock.Now.AddMinutes(1);
         requests.Clear();
+        Assert.Equal(0, await RunAsync());
+        clock.Now = clock.Now.AddMinutes(4);
         Assert.Equal(1, await RunAsync());
         Assert.Contains("altitude=900", Assert.Single(requests).RequestUri!.Query);
 

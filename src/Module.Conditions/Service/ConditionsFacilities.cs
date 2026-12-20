@@ -32,10 +32,12 @@ public sealed class ConditionsFacilityList
 public sealed class ConditionsFacilities(IFacilitiesClient facilities, HybridCache cache)
 {
     private const string Key = "conditions:facilities";
+    /// <summary>How stale a replica's facility settings can be.</summary>
+    public static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(1);
     private static readonly HybridCacheEntryOptions Options = new()
     {
-        Expiration = TimeSpan.FromMinutes(1),
-        LocalCacheExpiration = TimeSpan.FromMinutes(1),
+        Expiration = CacheFor,
+        LocalCacheExpiration = CacheFor,
     };
 
     public async Task<IReadOnlyList<ConditionsFacility>> GetAsync(CancellationToken cancellationToken) =>
