@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-20",
+      "title": {
+        "en": "Best today and laps today on info screens",
+        "nb": "Dagens beste og runder i dag på infoskjermer"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Latest results panels on info screens can show two new columns: each rider's best time of the day for the panel's result, and how many laps the rider had ridden today when that result was set, so a rider shown several times counts up. Turn them on under Columns in the panel settings.",
+          "nb": "Paneler med siste resultater på infoskjermer kan vise to nye kolonner: hver rytters beste tid i dag for panelets resultat, og hvor mange runder rytteren hadde kjørt i dag da resultatet ble satt, så en rytter som vises flere ganger teller oppover. Slå dem på under Kolonner i panelinnstillingene."
+        }
+      ]
+    },
+    {
       "date": "2026-12-19",
       "title": {
         "en": "Sprint breakdown for 200 m training",

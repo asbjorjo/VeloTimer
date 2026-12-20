@@ -65,7 +65,8 @@ need. Policies live in `AccessPolicies` (`Module.Access.Interface`) and are regi
 Enums travel as string codes: theme `light`/`dark`; language `en`/`nb-NO`; layout `single`, `twoColumns`,
 `threeColumns`, `grid2x2`; panel kind `latestResults`, `leaderboard`, `lapTotals`, `activity`, `text`, `image`;
 period `today`, `thisWeek`, `thisMonth`, `season`, `previousSeason`, `allTime`, `lastNDays`, `fixedWindow`; column
-`time`, `speed` (speed or pace, by the facility's sport), `split`, `clockTime`; measure `laps`/`distance`; fit
+`time`, `speed` (speed or pace, by the facility's sport), `split`, `clockTime`, `dayBest` (the rider's best time of
+the item today), `lapsToday` (the rider's laps today up to the result); both show a dash on results from before today; measure `laps`/`distance`; fit
 `fit`/`fill`.
 
 `DisplayDraftDTO` is the editable configuration and the body of create, preview and (inside `UpdateDisplayRequest`)
@@ -97,7 +98,7 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | Kind | Settings |
 | --- | --- |
 | `latestResults` | `itemId` required; `rows` 5–40 (default 20); `columns` non-empty, distinct (default `time`, `speed`); `highlightSeconds` 1–3600 or null (0 means off); `threshold` optional; `excludeDernyPaced` optional; `hideBestOfDay` optional |
-| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`; `threshold` optional; `excludeDernyPaced` optional |
+| `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`, `dayBest` and `lapsToday`; `threshold` optional; `excludeDernyPaced` optional |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
@@ -194,6 +195,10 @@ Panel data by kind, all for the display's facility and only public riders, from 
   names those distances. Intermediate times always render before the `time` column, wherever `split` is configured.
   `isBestOfDay` comes from Statistics (the fastest public time of the item
   at the facility today in the display's time zone) and is cleared per request when `hideBestOfDay` is set.
+  `riderDayBest` (init property) is the rider's best time of the item at the facility today in the display's time
+  zone; `riderLapCount` is a running count of the rider's laps there today up to the result. Both are null on results
+from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount`) only when the
+  panel shows the `dayBest`/`lapsToday` column, and are null otherwise; the screen shows a dash for a null value.
 - Birthday and best-of-day flags (issue #406): every Statistics read passes `timeZone` = the display's zone, and
   `isBirthday` on latest, leaderboard and lap totals rows comes from Statistics' `IsBirthday`. The screen shows a cake
   after the rider's name, and a gold star after the name, a gold time and a gold row marker on the day's best time. Panel data is cached

@@ -199,6 +199,40 @@ public sealed class DisplayScreenTests
     }
 
     [Fact]
+    public async Task Frame_LatestResultsShowEachRidersBestAndLapsToday()
+    {
+        DisplayLatestResultRowDTO Row(string name, double? best, long? laps) =>
+            new(Guid.NewGuid(), name, TimeSpan.FromSeconds(12.5), 16, 200, Now, [], false)
+            {
+                RiderDayBest = best is { } seconds ? TimeSpan.FromSeconds(seconds) : null, RiderLapCount = laps
+            };
+        DisplayContentDTO With(DisplayLanguage language) => DisplaySamples.Content(Now, language: language) with
+        {
+            Pages =
+            [
+                new(Guid.NewGuid(), 0, null, 10, DisplayPageLayout.Single,
+                [
+                    new(Guid.NewGuid(), 0, DisplayPanelKind.LatestResults, null,
+                        new(Columns: [DisplayResultColumn.Time, DisplayResultColumn.DayBest, DisplayResultColumn.LapsToday]), DisplayPanelStatus.Ok,
+                        LatestResults: new([Row("Ada", 11.25, 1234), Row("Bea", null, null)]))
+                ])
+            ]
+        };
+
+        var html = WebUtility.HtmlDecode(await RenderFrame(With(DisplayLanguage.English)));
+        Assert.Contains(">Best today<", html);
+        Assert.Contains(">Laps today<", html);
+        Assert.Contains(">11.250<", html);
+        Assert.Contains(">1,234<", html);
+        Assert.Contains("vt-display-cell-daybest\" role=\"cell\">–<", html);
+        Assert.Contains("vt-display-cell-lapstoday\" role=\"cell\">–<", html);
+
+        var norwegian = WebUtility.HtmlDecode(await RenderFrame(With(DisplayLanguage.NorwegianBokmal)));
+        Assert.Contains(">Dagens beste<", norwegian);
+        Assert.Contains(">Runder i dag<", norwegian);
+    }
+
+    [Fact]
     public async Task Frame_PanelsWithoutDataShowAMutedMessageNeverAnException()
     {
         var html = await RenderFrame(DisplaySamples.Content(Now), page: 3);
