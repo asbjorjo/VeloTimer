@@ -1036,6 +1036,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "riderDayBest",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "riderLapCount",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6240,6 +6254,20 @@
             "items": {
               "$ref": "#/components/schemas/StatisticsIntermediateTimeDTO"
             }
+          },
+          "riderDayBest": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "riderLapCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },

@@ -11,6 +11,8 @@ public static class DisplayColumns
         DisplayResultColumn.Speed => format.SpeedUnit,
         DisplayResultColumn.Split => format["ScreenColumnSplit"],
         DisplayResultColumn.ClockTime => format["ScreenColumnClockTime"],
+        DisplayResultColumn.DayBest => format["ScreenColumnDayBest"],
+        DisplayResultColumn.LapsToday => format["ScreenColumnLapsToday"],
         _ => ""
     };
 }

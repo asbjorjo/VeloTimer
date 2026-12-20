@@ -4,7 +4,8 @@
 @* Newest results first: rider, then the configured columns in order. The split column shows a Multi item's splits or
    a Simple item's intermediate times (time from the start), and is left out when no row has either. When every row's
    intermediate times are at the same distances, the header names them ("100 m"). Rows newer than the panel's
-   highlight window are marked, and so is the day's best time. Rows that do not fit are cut. *@
+   highlight window are marked, and so is the day's best time. The day-best and laps-today columns show the rider's own
+   best time and lap count today. Rows that do not fit are cut. *@
 @if (Data.Rows.Count == 0)
 {
     <p class="vt-display-panel-status" role="status">@Format["ScreenNoResults"]</p>
@@ -101,6 +102,8 @@ else
             : row.Intermediates is { Count: > 0 } intermediates
                 ? string.Join(" · ", intermediates.Select(Intermediate)) : "–",
         DisplayResultColumn.ClockTime => Format.ClockWithSeconds(row.TimeEndUtc),
+        DisplayResultColumn.DayBest => row.RiderDayBest is { } best ? Format.Duration(best) : "–",
+        DisplayResultColumn.LapsToday => row.RiderLapCount is { } laps ? Format.Count(laps) : "–",
         _ => ""
     };
 

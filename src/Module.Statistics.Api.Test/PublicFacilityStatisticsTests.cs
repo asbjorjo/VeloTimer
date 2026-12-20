@@ -500,6 +500,10 @@ public sealed class PublicFacilityStatisticsTests
             LatestUrl(facility, $"itemId={item}&durationAbove=86401"),
             LatestUrl(facility, $"itemId={item}&durationAbove="),
             LatestUrl(facility, $"itemId={item}&durationAbove=12&durationBelow=12"),
+            LatestUrl(facility, $"itemId={item}&riderDayBest=true"),
+            LatestUrl(facility, $"itemId={item}&riderLapCount=true"),
+            LatestUrl(facility, $"itemId={item}&riderLapCount=yes&timeZone=Europe%2FOslo"),
+            Board($"itemId={item}&riderDayBest=true&timeZone=Europe%2FOslo"),
             Board(""),
             Board($"itemId={item}&from=2026-01-01"),
             Board($"itemId={item}&from=2026-01-01T00:00:00"),
@@ -734,6 +738,64 @@ public sealed class PublicFacilityStatisticsTests
 
         Assert.Equal(HttpStatusCode.BadRequest, await Status(client, Latest(config.StatisticsItemId, "&timeZone=Mars%2FOlympus")));
         Assert.Equal(HttpStatusCode.BadRequest, await Status(client, Leaderboard(config.StatisticsItemId, "&timeZone=")));
+    }
+
+    // ---- each rider's best time and laps today ----
+
+    [Fact]
+    public async Task Latest_RiderDayBestAndLapCountInTheRequestedZone() => await AssertRiderToday(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_Latest_RiderDayBestAndLapCountInTheRequestedZone() => await AssertRiderToday(true);
+
+    private static async Task AssertRiderToday(bool postgres)
+    {
+        // 22:30 UTC on 15 June is 00:30 on 16 June in Oslo: "today" there starts at 15 June 22:00Z.
+        var now = new DateTime(2026, 6, 15, 22, 30, 0, DateTimeKind.Utc);
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres, services =>
+        {
+            foreach (var clock in services.Where(service => service.ServiceType == typeof(TimeProvider)).ToArray())
+                services.Remove(clock);
+            services.AddSingleton<TimeProvider>(new FixedClock(now));
+        });
+        var config = Config("200m");
+        var lap = Config("Lap");
+        var fast = Profile("Fast");
+        var steady = Profile("Steady");
+        var invalid = Entry(lap, steady, 20, now.AddMinutes(-3), distance: 250);
+        invalid.IsValid = false;
+        invalid.InvalidReason = StatisticsEntryInvalidReason.BelowMinimumDuration;
+        var paced = Entry(config, fast, 10, now.AddMinutes(-12));
+        paced.DernyPaced = true;
+        await host.SeedAsync(
+            // Yesterday in Oslo: faster, but neither the best nor a lap today.
+            Entry(config, fast, 9, now.AddMinutes(-40)), Entry(lap, fast, 20, now.AddMinutes(-35), distance: 250),
+            paced,
+            Entry(config, fast, 12, now.AddMinutes(-20)),
+            Entry(config, fast, 13, now.AddMinutes(-10)),
+            Entry(config, steady, 14, now.AddMinutes(-8)),
+            Entry(lap, fast, 20, now.AddMinutes(-6), distance: 250), Entry(lap, fast, 20, now.AddMinutes(-5), distance: 250),
+            Entry(lap, fast, 20, now.AddMinutes(-4), distance: 250, facility: PublicStatisticsTestHost.OtherFacility),
+            invalid);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        const string asked = "&timeZone=Europe%2FOslo&riderDayBest=true&riderLapCount=true";
+
+        // Not asked for: neither value is filled in.
+        var plain = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, "&timeZone=Europe%2FOslo"))).Entries;
+        Assert.All(plain, entry => Assert.True(entry.RiderDayBest is null && entry.RiderLapCount is null));
+
+        var latest = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, asked))).Entries;
+        var byRider = latest.GroupBy(entry => entry.ProfileName).ToDictionary(group => group.Key, group => group.ToList());
+        // Every row of a rider carries the same values, also the row from yesterday; the paced 10 s counts.
+        Assert.All(byRider["Fast"], entry => Assert.Equal(TimeSpan.FromSeconds(10), entry.RiderDayBest));
+        Assert.All(byRider["Fast"], entry => Assert.Equal(2L, entry.RiderLapCount));
+        Assert.All(byRider["Steady"], entry => Assert.Equal(TimeSpan.FromSeconds(14), entry.RiderDayBest));
+        Assert.All(byRider["Steady"], entry => Assert.Equal(0L, entry.RiderLapCount));
+
+        // Without derny-paced times the rider's best is the unpaced 12 s; a threshold hides rows but not the best.
+        var unpaced = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, asked + "&excludeDernyPaced=true&durationAbove=12.5"))).Entries;
+        Assert.All(unpaced.Where(entry => entry.ProfileName == "Fast"), entry => Assert.Equal(TimeSpan.FromSeconds(12), entry.RiderDayBest));
+        Assert.DoesNotContain(unpaced, entry => entry.Duration <= TimeSpan.FromSeconds(12.5));
     }
 
     [Fact]

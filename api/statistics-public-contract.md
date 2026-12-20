@@ -132,6 +132,17 @@ send the display's time zone.
   ended today is faster (ties all count). It honours `excludeDernyPaced` and ignores the duration thresholds. One
   `MIN(duration)` over today's slice of the `(facility, item, time)` index, asked only when a row is from today.
 
+`latest` also takes `riderDayBest` and `riderLapCount` (`true` or `false`, default `false`; any other value, or `true`
+without `timeZone`, is a 400). They fill in each shown rider's day on every row of that rider, also on rows from
+before today; info screens ask for them when a latest results panel shows the `dayBest` or `lapsToday` column.
+
+- `RiderDayBest`: the rider's fastest valid entry of the item at the facility that ended today (official start
+  applies, `excludeDernyPaced` applies, the thresholds do not); null when the rider has none today. One grouped
+  `MIN(duration)` over today's slice of the index for the riders on the page.
+- `RiderLapCount`: the rider's valid entries of the facility's lap item (its course-layout item, as lap totals count)
+  at the facility that ended today; 0 when none. Derny-paced laps count, as in lap totals. Null when the facility's
+  lap cannot be resolved (no lap item or Facilities unavailable); the rest of the response is unaffected.
+
 - `GET latest?itemId&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLatestEntries`, default limit
   15) returns `PublicLatestEntriesDTO(Entries)`, newest first across all the item's configurations at the facility
   (`TimeEnd` descending, then entry UUID descending). Thresholds filter the entries before the limit, so a page

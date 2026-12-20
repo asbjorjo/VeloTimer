@@ -1278,6 +1278,8 @@
   <data name="ScreenColumnTime" xml:space="preserve"><value>Time</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>At</value></data>
+  <data name="ScreenColumnDayBest" xml:space="preserve"><value>Best today</value></data>
+  <data name="ScreenColumnLapsToday" xml:space="preserve"><value>Laps today</value></data>
   <data name="ScreenColumnLaps" xml:space="preserve"><value>Laps</value></data>
   <data name="ScreenColumnDistance" xml:space="preserve"><value>Distance</value></data>
   <data name="ScreenSpeedUnit" xml:space="preserve"><value>km/h</value></data>
@@ -1474,6 +1476,8 @@
   <data name="DisplaysColumnSpeed" xml:space="preserve"><value>Speed or pace</value></data>
   <data name="DisplaysColumnSplit" xml:space="preserve"><value>Split</value></data>
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Clock time</value></data>
+  <data name="DisplaysColumnDayBest" xml:space="preserve"><value>Rider's best today</value></data>
+  <data name="DisplaysColumnLapsToday" xml:space="preserve"><value>Rider's laps today</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Highlight new results (seconds)</value></data>
   <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Mark the day's best time</value></data>
   <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>The fastest time of the day at this facility gets a gold star and a gold time. Riders also get a cake on their birthday unless they turned it off.</value></data>

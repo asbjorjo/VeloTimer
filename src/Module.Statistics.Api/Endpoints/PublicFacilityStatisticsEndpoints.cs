@@ -37,9 +37,9 @@ internal static class PublicFacilityStatisticsEndpoints
     // single-valued query so malformed or duplicate values produce a 400 ValidationProblem.
     private static async Task<Results<Ok<PublicLatestEntriesDTO>, ValidationProblem, ProblemHttpResult>> GetLatest(
         HttpContext http, StatisticsDbContext storage, StatisticsKeyCache keys, FacilityGate gate, OfficialStartGate official,
-        TimeProvider clock, CancellationToken cancellationToken,
+        FacilityLaps laps, ILoggerFactory loggerFactory, TimeProvider clock, CancellationToken cancellationToken,
         string facilityId, string? itemId = null, string? limit = null, string? durationBelow = null, string? durationAbove = null,
-        string? excludeDernyPaced = null, string? timeZone = null)
+        string? excludeDernyPaced = null, string? timeZone = null, string? riderDayBest = null, string? riderLapCount = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (Duplicates(http) is { } duplicates) return duplicates;
@@ -55,7 +55,8 @@ internal static class PublicFacilityStatisticsEndpoints
         // A threshold and the derny filter are residual filters on the same index walk.
         var scoped = PublicEntries(storage).Where(entry => entry.FacilityKey == facilityKey && entry.StatisticsItemKey == itemKey);
         if (request.ExcludeDernyPaced) scoped = scoped.Where(entry => !entry.DernyPaced);
-        scoped = (await official.StartsAsync(storage, cancellationToken)).Official(scoped);
+        var starts = await official.StartsAsync(storage, cancellationToken);
+        scoped = starts.Official(scoped);
         var rows = await Inside(scoped, request.Threshold)
             .OrderByDescending(entry => entry.TimeEnd).ThenByDescending(entry => entry.Id)
             .Take(request.Limit)
@@ -76,13 +77,52 @@ internal static class PublicFacilityStatisticsEndpoints
         if (today is { } day && rows.Any(row => row.TimeEnd >= day.StartUtc && row.TimeEnd < day.EndUtc))
             dayBest = await scoped.Where(entry => entry.TimeEnd >= day.StartUtc && entry.TimeEnd < day.EndUtc)
                 .MinAsync(entry => (TimeSpan?)entry.Duration, cancellationToken);
+        var riders = rows.Select(row => row.UserId).Distinct().ToArray();
+        // Each shown rider's best today: the same filters as the day's best, grouped over the riders on the page.
+        Dictionary<Guid, TimeSpan>? riderBests = null;
+        if (request.RiderDayBest && today is { } bestDay && riders.Length > 0)
+            riderBests = await scoped
+                .Where(entry => entry.TimeEnd >= bestDay.StartUtc && entry.TimeEnd < bestDay.EndUtc && riders.Contains(entry.StatsProfileUserId!.Value))
+                .GroupBy(entry => entry.StatsProfileUserId!.Value)
+                .Select(group => new { UserId = group.Key, Best = group.Min(entry => entry.Duration) })
+                .ToDictionaryAsync(row => row.UserId, row => row.Best, cancellationToken);
+        var riderLaps = request.RiderLapCount && today is { } lapDay && riders.Length > 0
+            ? await RiderLapsTodayAsync(storage, laps, starts, request.FacilityId, lapDay, riders,
+                loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.PublicFacilityStatistics"), cancellationToken)
+            : null;
         return TypedResults.Ok(new PublicLatestEntriesDTO(rows.Select(row => new PublicLatestEntryDTO(
             row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), row.DistanceMetres, Utc(row.TimeEnd),
             splits.GetValueOrDefault(row.Id, []), birthdays.Contains(row.UserId),
             dayBest is { } best && row.Duration <= best && today is { } shown && row.TimeEnd >= shown.StartUtc && row.TimeEnd < shown.EndUtc)
         {
-            Intermediates = intermediates.GetValueOrDefault(row.Id, [])
+            Intermediates = intermediates.GetValueOrDefault(row.Id, []),
+            RiderDayBest = riderBests is not null && riderBests.TryGetValue(row.UserId, out var riderBest) ? riderBest : null,
+            RiderLapCount = riderLaps?.GetValueOrDefault(row.UserId, 0L)
         }).ToList()));
+    }
+
+    /// <summary>
+    /// Valid laps (the facility's lap item) per shown rider at the facility today, counted like lap totals (official
+    /// start applies, derny-paced laps count). Null when the facility's lap cannot be resolved; the panel still loads.
+    /// </summary>
+    private static async Task<Dictionary<Guid, long>?> RiderLapsTodayAsync(StatisticsDbContext storage, FacilityLaps laps,
+        OfficialStarts official, Guid facilityId, PublicHighlights.LocalDay day, Guid[] riders, ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        StatisticsItem? item;
+        try { item = await LapDistance.LapItemAsync(laps, facilityId, FacilityScope.All, cancellationToken); }
+        catch (FacilityLapsUnavailableException exception)
+        {
+            logger.LogWarning(exception, "Latest entries could not resolve the facility lap for rider lap counts.");
+            return null;
+        }
+        if (item is null) return null;
+        return await official.Official(PublicEntries(storage, facilityId)
+                .Where(entry => entry.StatisticsItem.Id == item.Id && entry.TimeEnd >= day.StartUtc && entry.TimeEnd < day.EndUtc &&
+                    riders.Contains(entry.StatsProfileUserId!.Value)))
+            .GroupBy(entry => entry.StatsProfileUserId!.Value)
+            .Select(group => new { UserId = group.Key, Count = group.LongCount() })
+            .ToDictionaryAsync(row => row.UserId, row => row.Count, cancellationToken);
     }
 
     private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem, ProblemHttpResult>> GetLeaderboard(

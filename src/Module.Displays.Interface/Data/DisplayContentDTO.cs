@@ -108,6 +108,14 @@ public sealed record DisplayLatestResultRowDTO(
     /// <summary>A Simple item's intermediate times in passing order (the 100 m of a 200 m); empty for Multi items and
     /// items without intermediate points.</summary>
     public IReadOnlyList<DisplayIntermediateTimeDTO> Intermediates { get; init; } = [];
+
+    /// <summary>The rider's best time of the item at the facility today in the display's time zone (derny filter applies,
+    /// threshold does not), when the panel shows the <c>dayBest</c> column; otherwise null.</summary>
+    public TimeSpan? RiderDayBest { get; init; }
+
+    /// <summary>The rider's laps at the facility today in the display's time zone, when the panel shows the
+    /// <c>lapsToday</c> column and the facility's lap is known; otherwise null.</summary>
+    public long? RiderLapCount { get; init; }
 }
 
 /// <summary>Time from a result's start to an intermediate point, and the distance ridden to it in metres when known.</summary>

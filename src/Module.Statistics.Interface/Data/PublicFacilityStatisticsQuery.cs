@@ -25,14 +25,22 @@ public static class PublicFacilityStatisticsQuery
     public static bool TryParseLatest(string? facilityId, IReadOnlyDictionary<string, string?> query,
         out PublicLatestRequest? request, out Dictionary<string, string[]> errors)
     {
-        errors = Unsupported(query, "itemId", "limit", "durationBelow", "durationAbove", "excludeDernyPaced", "timeZone");
+        errors = Unsupported(query, "itemId", "limit", "durationBelow", "durationAbove", "excludeDernyPaced", "timeZone",
+            "riderDayBest", "riderLapCount");
         var facility = Facility(facilityId, errors);
         var item = Item(query, errors);
         var limit = Limit(query, DefaultLatestLimit, errors);
         var threshold = Threshold(query, errors);
         var excludeDernyPaced = ExcludeDernyPaced(query, errors);
         var timeZone = TimeZone(query, errors);
-        request = errors.Count == 0 ? new PublicLatestRequest(facility, item, limit, threshold, excludeDernyPaced, timeZone) : null;
+        var riderDayBest = Flag(query, "riderDayBest", errors);
+        var riderLapCount = Flag(query, "riderLapCount", errors);
+        // "Today" needs a zone: the rider's best and laps today are only answered for one.
+        foreach (var (name, on) in new[] { ("riderDayBest", riderDayBest), ("riderLapCount", riderLapCount) })
+            if (on && !query.ContainsKey("timeZone") && !errors.ContainsKey(name)) errors[name] = ["Supply timeZone with this parameter."];
+        request = errors.Count == 0
+            ? new PublicLatestRequest(facility, item, limit, threshold, excludeDernyPaced, timeZone, riderDayBest, riderLapCount)
+            : null;
         return request is not null;
     }
 
@@ -101,6 +109,8 @@ public static class PublicFacilityStatisticsQuery
         AddThreshold(values, request.Threshold);
         if (request.ExcludeDernyPaced) values["excludeDernyPaced"] = "true";
         if (request.TimeZone is { } latestZone) values["timeZone"] = latestZone;
+        if (request.RiderDayBest) values["riderDayBest"] = "true";
+        if (request.RiderLapCount) values["riderLapCount"] = "true";
         return Checked(values, query => TryParseLatest(request.FacilityId.ToString("D"), query, out _, out _));
     }
 
@@ -218,12 +228,16 @@ public static class PublicFacilityStatisticsQuery
     }
 
     /// <summary><c>excludeDernyPaced</c>: optional <c>true</c> or <c>false</c> (default false).</summary>
-    private static bool ExcludeDernyPaced(IReadOnlyDictionary<string, string?> query, Dictionary<string, string[]> errors)
+    private static bool ExcludeDernyPaced(IReadOnlyDictionary<string, string?> query, Dictionary<string, string[]> errors) =>
+        Flag(query, "excludeDernyPaced", errors);
+
+    /// <summary>An optional <c>true</c>/<c>false</c> query value; absent is false.</summary>
+    private static bool Flag(IReadOnlyDictionary<string, string?> query, string name, Dictionary<string, string[]> errors)
     {
-        if (!query.TryGetValue("excludeDernyPaced", out var text)) return false;
+        if (!query.TryGetValue(name, out var text)) return false;
         if (text == "true") return true;
         if (text == "false") return false;
-        errors["excludeDernyPaced"] = ["Use true or false."];
+        errors[name] = ["Use true or false."];
         return false;
     }
 

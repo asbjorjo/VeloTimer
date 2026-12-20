@@ -96,14 +96,20 @@ public enum DisplayPeriodKind
     [JsonStringEnumMemberName("fixedWindow")] FixedWindow = 8
 }
 
-/// <summary>Result table columns. <c>speed</c> shows speed or pace, following the facility's sport.</summary>
+/// <summary>
+/// Result table columns. <c>speed</c> shows speed or pace, following the facility's sport. <c>dayBest</c> (the rider's
+/// best time of the panel's item today) and <c>lapsToday</c> (the rider's laps today) are for latest results only; "today"
+/// is the day in the display's time zone.
+/// </summary>
 [JsonConverter(typeof(DisplayEnumConverter<DisplayResultColumn>))]
 public enum DisplayResultColumn
 {
     [JsonStringEnumMemberName("time")] Time = 1,
     [JsonStringEnumMemberName("speed")] Speed = 2,
     [JsonStringEnumMemberName("split")] Split = 3,
-    [JsonStringEnumMemberName("clockTime")] ClockTime = 4
+    [JsonStringEnumMemberName("clockTime")] ClockTime = 4,
+    [JsonStringEnumMemberName("dayBest")] DayBest = 5,
+    [JsonStringEnumMemberName("lapsToday")] LapsToday = 6
 }
 
 /// <summary>Result threshold: <c>better</c> keeps times strictly below the value, <c>worse</c> strictly above.</summary>
@@ -151,6 +157,14 @@ public enum DisplayPanelStatusReason
     [JsonStringEnumMemberName("noDefaultLapItem")] NoDefaultLapItem = 3,
     /// <summary>notConfigured: activity over more than 31 days (or all time), which Statistics does not summarise.</summary>
     [JsonStringEnumMemberName("periodTooLong")] PeriodTooLong = 4
+}
+
+/// <summary>Which result columns a panel kind may show.</summary>
+public static class DisplayColumnRules
+{
+    /// <summary>Columns only latest results may show: splits and the rider's day (best time and laps today).</summary>
+    public static bool LatestResultsOnly(DisplayResultColumn column) =>
+        column is DisplayResultColumn.Split or DisplayResultColumn.DayBest or DisplayResultColumn.LapsToday;
 }
 
 public static class DisplayRoutes

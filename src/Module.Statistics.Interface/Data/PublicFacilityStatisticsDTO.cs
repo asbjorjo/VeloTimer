@@ -24,6 +24,15 @@ public sealed record PublicLatestEntryDTO(
     /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
     /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
     public IReadOnlyList<StatisticsIntermediateTimeDTO> Intermediates { get; init; } = [];
+
+    /// <summary>The rider's fastest valid time of the item at the facility today (request time zone), when the request
+    /// asks for <c>riderDayBest</c>; the derny filter applies, the threshold does not. Null when not asked for or when
+    /// the rider has no time today.</summary>
+    public TimeSpan? RiderDayBest { get; init; }
+
+    /// <summary>The rider's valid laps (the facility's lap item) at the facility today (request time zone), when the
+    /// request asks for <c>riderLapCount</c>. Null when not asked for or when the facility's lap cannot be resolved.</summary>
+    public long? RiderLapCount { get; init; }
 }
 
 /// <summary>Newest entries first (TimeEnd, then entry ID, both descending).</summary>
@@ -78,9 +87,11 @@ public sealed record PublicDurationThreshold(double? Below = null, double? Above
 /// <summary>
 /// Validated latest-entries selection; Threshold keeps only entries inside it; ExcludeDernyPaced leaves out entries
 /// that overlap a derny on track. TimeZone (IANA) turns on the birthday and best-of-day flags for today there.
+/// RiderDayBest and RiderLapCount (both need TimeZone) add each shown rider's best time and lap count today.
 /// </summary>
 public sealed record PublicLatestRequest(Guid FacilityId, Guid StatisticsItemId, int Limit,
-    PublicDurationThreshold? Threshold = null, bool ExcludeDernyPaced = false, string? TimeZone = null);
+    PublicDurationThreshold? Threshold = null, bool ExcludeDernyPaced = false, string? TimeZone = null,
+    bool RiderDayBest = false, bool RiderLapCount = false);
 
 /// <summary>
 /// Validated leaderboard selection; the window is [From, To) in UTC, each bound optional. Threshold keeps only riders
