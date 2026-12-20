@@ -122,6 +122,8 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
         switch (result)
         {
             case MetForecastResult.Updated updated:
+                if (!sameRequest && source.LastQuery is not null)
+                    await RecomputePressureAsync(source, facility, cancellationToken);
                 foreach (var hour in updated.Hours)
                     await StoreAsync(source, facility, hour, now, cancellationToken);
                 source.LastModified = updated.LastModified;
@@ -167,10 +169,27 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
         reading.WindSpeed = hour.WindSpeed;
         reading.WindFromDirection = hour.WindFromDirection;
         reading.FetchedAt = now;
+        SetPressure(reading, facility.Elevation);
+    }
+
+    /// <summary>
+    /// The stored station pressure and density follow the elevation they were worked out with. When the request changes
+    /// (a new elevation, or a moved pin) the stored hours are worked out again from their sea-level pressure, so the
+    /// 30-day mean and later analysis never mix two elevations.
+    /// </summary>
+    private async Task RecomputePressureAsync(ConditionsSource source, ConditionsFacility facility, CancellationToken cancellationToken)
+    {
+        var readings = await storage.Readings.Where(reading => reading.SourceId == source.Id).ToListAsync(cancellationToken);
+        foreach (var reading in readings)
+            SetPressure(reading, facility.Elevation);
+    }
+
+    private static void SetPressure(ConditionsReading reading, double? elevation)
+    {
         // The outside air at the facility's elevation; indoor density is worked out when read.
-        reading.Pressure = facility.Elevation is { } elevation
-            ? AirDensity.StationPressure(hour.PressureSeaLevel, elevation, hour.Temperature) : null;
-        reading.AirDensity = reading.Pressure is { } pressure ? AirDensity.Of(pressure, hour.Temperature, hour.RelativeHumidity) : null;
+        reading.Pressure = elevation is { } metres
+            ? AirDensity.StationPressure(reading.PressureSeaLevel, metres, reading.Temperature) : null;
+        reading.AirDensity = reading.Pressure is { } pressure ? AirDensity.Of(pressure, reading.Temperature, reading.RelativeHumidity) : null;
     }
 
     /// <summary>

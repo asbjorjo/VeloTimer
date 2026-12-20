@@ -24,6 +24,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
     private readonly MutableClock clock = new(new DateTimeOffset(2026, 12, 20, 14, 35, 0, TimeSpan.Zero));
     private readonly List<HttpRequestMessage> requests = [];
     private Func<HttpRequestMessage, HttpResponseMessage> answer = _ => Forecast();
+    private double? outdoorElevation = 40;
 
     [PostgresFact]
     public async Task First_round_schedules_sources_and_the_next_round_fetches_each_facility_once()
@@ -156,6 +157,40 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
     }
 
     [PostgresFact]
+    public async Task A_new_elevation_works_the_stored_hours_out_again()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        Guid source;
+        await using (var context = database.CreateContext())
+        {
+            source = (await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor)).Id;
+            var pressure = AirDensity.StationPressure(101000, 40, 280);
+            context.Readings.Add(new VeloTime.Module.Conditions.Model.ConditionsReading
+            {
+                SourceId = source, FacilityId = Outdoor, Time = new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero),
+                Temperature = 280, RelativeHumidity = 0.5, PressureSeaLevel = 101000, Pressure = pressure,
+                AirDensity = AirDensity.Of(pressure, 280, 0.5), FetchedAt = clock.Now.AddHours(-4),
+            });
+            await context.SaveChangesAsync();
+        }
+
+        outdoorElevation = 900;
+        clock.Now = clock.Now.AddMinutes(61);
+        await RunAsync();
+
+        await using (var context = database.CreateContext())
+        {
+            var old = await context.Readings.AsNoTracking().SingleAsync(reading => reading.SourceId == source && reading.Time.Hour == 10);
+            var expected = AirDensity.StationPressure(101000, 900, 280);
+            Assert.Equal(expected, old.Pressure!.Value, 6);
+            Assert.Equal(AirDensity.Of(expected, 280, 0.5), old.AirDensity!.Value, 9);
+        }
+    }
+
+    [PostgresFact]
     public async Task Failures_are_kept_and_retried_later()
     {
         await database.ResetAsync();
@@ -228,11 +263,11 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         return services.BuildServiceProvider();
     }
 
-    private static IFacilitiesClient FacilitiesClient()
+    private IFacilitiesClient FacilitiesClient()
     {
         ICollection<FacilityDTO> facilities =
         [
-            new() { Id = Outdoor, Name = "Outdoor", Latitude = 58.89999, Longitude = 5.70001, Elevation = 40,
+            new() { Id = Outdoor, Name = "Outdoor", Latitude = 58.89999, Longitude = 5.70001, Elevation = outdoorElevation,
                 Environment = FacilityEnvironment.Outdoor, AtmosphericConditions = true },
             new() { Id = Hall, Name = "Hall", Latitude = 59.9, Longitude = 10.7, Elevation = 100,
                 Environment = FacilityEnvironment.Indoor, AtmosphericConditions = true, IndoorTemperature = 294.15 },

@@ -48,7 +48,9 @@ body is a failure like any other, and one facility's failure never stops the rou
 Configuration (section `Conditions:Met`): `Enabled` (default `true`), `Contact` (required by MET's terms; an e-mail or
 URL in the `User-Agent`; the worker stays off while empty), `Interval`, `MinimumRefresh`, `Jitter`, `RetryAfterFailure`.
 Each `200` stores the current hour's timestep and the hourly ones up to 3 hours ahead (`conditions.reading`, unique
-per source and hour, later forecasts overwrite), so every hour has its own values even when a fetch runs late. A `304`
+per source and hour, later forecasts overwrite), so every hour has its own values even when a fetch runs late. When the
+facility's elevation or pin changes, the next `200` works every stored hour's `pressure` and `air_density` out again
+from its sea-level pressure at the new elevation, so means never mix two elevations. A `304`
 only marks this hour's and later rows as fresh; nothing is copied into an hour the forecast did not cover. Reads show
 the newest timestep at or before now.
 
