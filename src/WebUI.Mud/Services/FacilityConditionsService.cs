@@ -6,7 +6,7 @@ namespace VeloTime.WebUI.Mud.Services;
 
 /// <summary>
 /// Conditions from the Conditions API (api/conditions-contract.md). Its reads are anonymous and already hide
-/// facilities without the Website subscription, so no token is sent. A missing reading, a hidden facility or an
+/// facilities without the Website subscription; the answer is the same with or without the user's token. A missing reading, a hidden facility or an
 /// unreachable API gives no conditions: the section and the map line simply stay away.
 /// </summary>
 public sealed class FacilityConditionsService(IConditionsClient client, ILogger<FacilityConditionsService> logger)

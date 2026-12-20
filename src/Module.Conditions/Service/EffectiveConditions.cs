@@ -137,6 +137,17 @@ public static class EffectiveConditions
         return meanPressure is { } p && meanTemperature is { } t && meanHumidity is { } h ? AirDensity.Of(p, t, h) : null;
     }
 
+    /// <summary>
+    /// The density riders met at the time of a MET <paramref name="reading"/>, from MET and the facility's settings alone
+    /// (no sensor); null when it cannot be known.
+    /// </summary>
+    public static double? Density(ConditionsFacility facility, ConditionsReading reading)
+    {
+        var air = Air(facility, reading, []);
+        return StationPressure(facility, reading) is { } pressure && air.Temperature is { } t && air.Humidity is { } h
+            ? AirDensity.Of(pressure, t, h) : null;
+    }
+
     /// <summary>The pressure at the track: the sea-level pressure brought up the outside air column to the elevation.</summary>
     public static double? StationPressure(ConditionsFacility facility, ConditionsReading reading) =>
         facility.Elevation is { } elevation && reading is { PressureSeaLevel: { } seaLevel, Temperature: { } temperature }

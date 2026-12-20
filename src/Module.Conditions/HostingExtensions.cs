@@ -24,6 +24,7 @@ public static class HostingExtensions
         builder.Services.AddFacilityVisibility();
         builder.Services.AddScoped<ConditionsFacilities>();
         builder.Services.AddScoped<FacilityConditionsReader>();
+        builder.Services.AddScoped<FacilityConditionsHistory>();
         builder.Services.AddScoped<SensorReadingStore>();
         builder.Services.AddScoped<SensorRollup>();
         builder.Services.AddOptions<MetForecastOptions>().BindConfiguration(MetForecastOptions.Section);

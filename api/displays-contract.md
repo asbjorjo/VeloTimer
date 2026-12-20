@@ -63,7 +63,7 @@ need. Policies live in `AccessPolicies` (`Module.Access.Interface`) and are regi
 ## Model
 
 Enums travel as string codes: theme `light`/`dark`; language `en`/`nb-NO`; layout `single`, `twoColumns`,
-`threeColumns`, `grid2x2`; panel kind `latestResults`, `leaderboard`, `lapTotals`, `activity`, `text`, `image`;
+`threeColumns`, `grid2x2`; panel kind `latestResults`, `leaderboard`, `lapTotals`, `activity`, `conditions`, `text`, `image`;
 period `today`, `thisWeek`, `thisMonth`, `season`, `previousSeason`, `allTime`, `lastNDays`, `fixedWindow`; column
 `time`, `speed` (speed or pace, by the facility's sport), `split`, `clockTime`, `dayBest` (the rider's best time of
 the item today), `lapsToday` (the rider's laps today up to the result); both show a dash on results from before today; measure `laps`/`distance`; fit
@@ -101,6 +101,7 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | `leaderboard` | `itemId` and `period` required; `rows` 3–25 (default 10); `columns` as above without `split`, `dayBest` and `lapsToday`; `threshold` optional; `excludeDernyPaced` optional |
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
+| `conditions` | none (only `hideTitle`) |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
 
@@ -175,11 +176,12 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | `DisplayNoticeDTO` | `id`, `severity` (`info`, `warning`, `error`), `title`, `body`: the facility's notices addressed to everyone that are active at composition time, in the display's language, most severe first. Read anonymously from Notifications (`GET /api/notifications/active?facilityId=`), cached per facility for the panel lifetime with a 12-hour last good list. Empty when `footer.showNotices` is off or nothing is known; null on an inactive screen. The frame shows at most 3 in the footer in place of its text, or in a footer bar of their own when the footer is off |
 | `DisplayContentFacilityDTO` | `id`, `name` and `sport` (the facility's current Facilities `SportType` name; the screen's participant words follow it). `name` and `sport` are null when Facilities is unreachable or no longer knows it |
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
-| `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?` |
+| `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?`, `conditions?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
 | `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew, isBirthday, isBestOfDay)` with `intermediates` (`DisplayIntermediateTimeDTO(distanceMetres?, elapsed)`), newest first |
 | `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc, isBirthday)`, competition ranks (1, 1, 3) |
 | `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres, isBirthday)` ranked by `measure` |
+| `DisplayConditionsDTO` | `indoor`, `updatedAt`, `airDensity?`, `airDensityEstimated`, `airDensityMean?`, `pressure?`, `pressureSeaLevel?`, `temperature?`, `relativeHumidity?`, `outsideTemperature?`, `windSpeed?`, `windFromDirection?`, `credit?`, `creditUrl?`: the facility's `FacilityConditionsDTO` ([conditions-contract.md](conditions-contract.md)) in SI units; the MET values and the credit are `null` when only facility sensors are recent, and the screen shows the credit (CC BY 4.0) whenever it is set |
 | `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
 | `DisplayTextDTO` | `text` (bold `**`, italic `*`, line breaks; rendered by the UI) |
 | `DisplayImageDTO` | `assetId` (served by `GET /api/displays/assets/{id}`), `fit` |
@@ -211,6 +213,10 @@ from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount
   longer than 31 days plus one hour (the DST hour of a calendar month), and allTime, is
   `notConfigured`/`periodTooLong` (season and previousSeason always are). The window ends at the earlier of the
   period end and now, and starts at most 31 days before that. A period that has not started is all zeros.
+- `conditions`: `GET /api/conditions/facilities/{facilityId}/current` (anonymous). `404` (conditions off, no pin,
+  nothing recent) and `402` (no Website subscription) are `notConfigured`/`noConditions`; other failures are
+  `unavailable` like a Statistics failure. Halls show the estimated density, pressure, hall and outside temperature;
+  outdoor tracks the weather's temperature and the wind.
 - `text`, `image`: from the settings, always `ok`.
 - `latestResults` and `leaderboard` also check the item against Statistics discovery (`GET public/discovery`): an item
   without a public configuration at the facility is `notConfigured`/`itemNotAtFacility`, and `itemName` is the

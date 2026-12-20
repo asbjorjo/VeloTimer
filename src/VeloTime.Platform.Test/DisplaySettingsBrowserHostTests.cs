@@ -165,6 +165,8 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, FakeFacilityMapService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService>(HarnessConditions());
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsAdminService>(
+            FakeFacilityConditionsAdminService.Hall(FacilityId, DateTimeOffset.UtcNow));
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, HarnessRiderConditionsService>();
         builder.Services.AddSingleton<IExportService, FakeExportService>();

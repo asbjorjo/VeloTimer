@@ -83,6 +83,7 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 .vt-display-panel-period { flex: none; font-size: 1.9vmin; font-size: 1.9cqmin; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--vt-display-muted); }
 .vt-display-panel-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .vt-display-panel-status { margin: auto; padding: 2vmin; padding: 2cqmin; font-size: 2.2vmin; font-size: 2.2cqmin; color: var(--vt-display-muted); text-align: center; }
+.vt-display-panel-credit { margin: 1vmin 0 0; margin: 1cqmin 0 0; font-size: 1.6vmin; font-size: 1.6cqmin; color: var(--vt-display-muted); text-align: right; }
 
 /* Result rows: flex rows with fixed-width value cells so columns line up; rows wrap into a hidden second column
    when they do not fit, which cuts whole rows instead of showing half a row. */

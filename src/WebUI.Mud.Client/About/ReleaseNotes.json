@@ -9,6 +9,16 @@
       },
       "items": [
         {
+          "audience": "admins",
+          "en": "The admin facility page has an Atmospheric conditions section: whether riders see the conditions, what is still missing (map pin, elevation, typical hall temperature), when the weather was last fetched, and charts of air density, pressure and temperature over the last 30 days or 12 months.",
+          "nb": "Administrasjonssiden for anlegget har en del for atmosfæriske forhold: om utøverne ser forholdene, hva som mangler (kartnål, høyde over havet, vanlig temperatur i hallen), når været sist ble hentet, og grafer over lufttetthet, lufttrykk og temperatur de siste 30 dagene eller 12 månedene."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens have a new Conditions now panel with the facility's air density, pressure and temperature.",
+          "nb": "Infoskjermer har et nytt panel, Forhold nå, med lufttetthet, lufttrykk og temperatur på anlegget."
+        },
+        {
           "audience": "everyone",
           "en": "Today shows the conditions at the selected facility right now: air density, air pressure and temperature, with how the air density compares to the last 30 days (thinner air is faster). Outdoor tracks also show the wind. The facilities map shows the same on each facility's card. Weather data comes from MET Norway.",
           "nb": "I dag viser forholdene på valgt anlegg akkurat nå: lufttetthet, lufttrykk og temperatur, og hvordan lufttettheten er mot de siste 30 dagene (tynnere luft går raskere). Utendørsbaner viser også vinden. Anleggskartet viser det samme på kortet til hvert anlegg. Værdata kommer fra Meteorologisk institutt."

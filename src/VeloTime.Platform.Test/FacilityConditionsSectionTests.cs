@@ -119,10 +119,52 @@ public class FacilityConditionsSectionTests
         }
     }
 
-    private static async Task<string> Render(FacilityConditionsDTO? conditions)
+    [Fact]
+    public async Task Admin_section_shows_the_source_what_is_missing_and_the_charts()
+    {
+        var admin = FakeFacilityConditionsAdminService.Hall(Hall, Hour);
+        admin.Status[Hall].IndoorTemperature = null;
+        admin.Status[Hall].Sources[0].LastError = "MET answered 429.";
+        var html = await Render<FacilityConditionsAdminSection>(new FakeFacilityConditionsService(), admin);
+        Assert.Contains("data-testid=\"facility-conditions\"", html);
+        Assert.Contains("Shown to riders", html);
+        Assert.Contains("MET Norway forecast", html);
+        Assert.Contains("721", html);
+        Assert.Contains("MET answered 429.", html);
+        Assert.Contains("Enter the hall's typical temperature", html);
+        Assert.DoesNotContain("Set the map pin", html);
+        Assert.Contains("Air density (g/m³)", html);
+        Assert.Contains("Air pressure at the track (hPa)", html);
+        Assert.Contains("https://creativecommons.org/licenses/by/4.0/", html);
+        Assert.Equal([(Hall, "hour")], admin.HistoryCalls);
+    }
+
+    [Fact]
+    public async Task Admin_section_asks_for_the_pin_and_shows_hidden_conditions()
+    {
+        var admin = new FakeFacilityConditionsAdminService();
+        admin.Status[Hall] = new FacilityConditionsStatusDTO
+        {
+            FacilityId = Hall, Enabled = false, HasLocation = false, Environment = ConditionsEnvironment.Outdoor,
+        };
+        var html = await Render<FacilityConditionsAdminSection>(new FakeFacilityConditionsService(), admin);
+        Assert.Contains("Hidden from riders", html);
+        Assert.Contains("Set the map pin to start fetching the weather.", html);
+        Assert.Contains("No source yet.", html);
+        Assert.Contains("No stored conditions in this period.", html);
+        Assert.Contains("Air pressure at sea level (hPa)", html);
+    }
+
+    private static Task<string> Render(FacilityConditionsDTO? conditions)
     {
         var fake = new FakeFacilityConditionsService();
         if (conditions is not null) fake.Conditions[Hall] = conditions;
+        return Render<FacilityConditionsSection>(fake, new FakeFacilityConditionsAdminService());
+    }
+
+    private static async Task<string> Render<TSection>(FakeFacilityConditionsService fake, FakeFacilityConditionsAdminService admin)
+        where TSection : IComponent
+    {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddLocalization(options => options.ResourcesPath = "Resources");
@@ -130,6 +172,7 @@ public class FacilityConditionsSectionTests
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<IFacilityConditionsService>(fake);
+        services.AddSingleton<IFacilityConditionsAdminService>(admin);
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
@@ -141,7 +184,7 @@ public class FacilityConditionsSectionTests
             {
                 RenderFragment section = b =>
                 {
-                    b.OpenComponent<FacilityConditionsSection>(0);
+                    b.OpenComponent<TSection>(0);
                     b.AddComponentParameter(1, nameof(FacilityConditionsSection.FacilityId), Hall);
                     b.CloseComponent();
                 };

@@ -5,6 +5,8 @@ metadata:
 data:
   # Conditions are fetched for facilities with a map pin, and shown only for facilities with Website in effect.
   services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  # Permission snapshots for the facility admin routes (Module.Common AdministrationAuthorization).
+  services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
   # MET Norway's terms ask for a contact (an e-mail or URL) in the User-Agent; the fetcher stays off without one.
   # Keep it out of public repositories: set met.contact, or Conditions__Met__Contact in existingSecret.
   Conditions__Met__Enabled: {{ .Values.met.enabled | quote }}

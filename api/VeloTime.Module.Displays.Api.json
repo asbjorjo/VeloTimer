@@ -1180,6 +1180,130 @@
           }
         }
       },
+      "DisplayConditionsDTO": {
+        "required": [
+          "indoor",
+          "updatedAt",
+          "airDensity",
+          "airDensityEstimated",
+          "airDensityMean",
+          "pressure",
+          "pressureSeaLevel",
+          "temperature",
+          "relativeHumidity",
+          "outsideTemperature",
+          "windSpeed",
+          "windFromDirection",
+          "credit",
+          "creditUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "indoor": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "airDensity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "airDensityEstimated": {
+            "type": "boolean"
+          },
+          "airDensityMean": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "pressure": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "pressureSeaLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "temperature": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "relativeHumidity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "outsideTemperature": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "windSpeed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "windFromDirection": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "credit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DisplayContentDTO": {
         "required": [
           "id",
@@ -1388,6 +1512,7 @@
               "itemNotAtFacility",
               "noDefaultLapItem",
               "periodTooLong",
+              "noConditions",
               null
             ],
             "type": [
@@ -1468,6 +1593,16 @@
               },
               {
                 "$ref": "#/components/schemas/DisplayImageDTO"
+              }
+            ]
+          },
+          "conditions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayConditionsDTO"
               }
             ]
           }
@@ -2063,7 +2198,8 @@
           "lapTotals",
           "activity",
           "text",
-          "image"
+          "image",
+          "conditions"
         ],
         "type": "string"
       },

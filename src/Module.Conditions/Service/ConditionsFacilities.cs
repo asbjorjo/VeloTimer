@@ -19,6 +19,8 @@ public sealed class ConditionsFacility
     public bool ConditionsOff { get; set; }
     public double? IndoorTemperature { get; set; }
     public double? IndoorRelativeHumidity { get; set; }
+    /// <summary>The facility's IANA time zone, for day buckets.</summary>
+    public string TimeZone { get; set; } = "UTC";
 
     public bool HasLocation => Latitude is not null && Longitude is not null;
 }
@@ -54,6 +56,7 @@ public sealed class ConditionsFacilities(IFacilitiesClient facilities, HybridCac
                     ConditionsOff = !facility.AtmosphericConditions,
                     IndoorTemperature = facility.IndoorTemperature,
                     IndoorRelativeHumidity = facility.IndoorRelativeHumidity,
+                    TimeZone = string.IsNullOrWhiteSpace(facility.TimeZone) ? "UTC" : facility.TimeZone,
                 }).ToList(),
         }, Options, cancellationToken: cancellationToken)).Facilities;
 }

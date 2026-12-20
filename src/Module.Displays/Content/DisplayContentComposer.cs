@@ -75,6 +75,7 @@ public sealed class DisplayContentComposer(
     StatisticsClient.IStatisticsClient statistics,
     FacilitiesClient.IFacilitiesClient facilities,
     NotificationsClient.INotificationsClient notifications,
+    VeloTime.Module.Conditions.Client.IConditionsClient conditions,
     HybridCache cache,
     TimeProvider clock,
     ILogger<DisplayContentComposer> logger)
@@ -204,6 +205,7 @@ public sealed class DisplayContentComposer(
             },
             DisplayPanelKind.Leaderboard => result with { Leaderboard = data.Leaderboard },
             DisplayPanelKind.Activity => result with { Activity = data.Activity },
+            DisplayPanelKind.Conditions => result with { Conditions = data.Conditions },
             _ => result
         };
     }
@@ -216,7 +218,8 @@ public sealed class DisplayContentComposer(
         IReadOnlyList<DisplayLatestResultRowDTO>? Latest = null,
         DisplayLeaderboardDTO? Leaderboard = null,
         DisplayLapTotalsDTO? LapTotals = null,
-        DisplayActivityDTO? Activity = null)
+        DisplayActivityDTO? Activity = null,
+        DisplayConditionsDTO? Conditions = null)
     {
         public bool Failed => Status == DisplayPanelStatus.Unavailable;
     }
@@ -284,6 +287,8 @@ public sealed class DisplayContentComposer(
                 }
                 case DisplayPanelKind.Activity:
                     return await ActivityAsync(facilityId, period, token);
+                case DisplayPanelKind.Conditions:
+                    return await ConditionsAsync(facilityId, token);
                 default:
                     return new PanelData(DisplayPanelStatus.NotConfigured);
             }
@@ -310,6 +315,27 @@ public sealed class DisplayContentComposer(
             response.DistanceMetres, Duration(response.ActiveWindow)));
     }
 
+    /// <summary>
+    /// The facility's conditions now. The Conditions API answers 404 when the facility shows none and 402 when it does not
+    /// publish data: both are notConfigured/noConditions rather than a failure.
+    /// </summary>
+    private async Task<PanelData> ConditionsAsync(Guid facilityId, CancellationToken ct)
+    {
+        try
+        {
+            var now = await conditions.GetFacilityConditionsAsync(facilityId, ct);
+            if (now is null) return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions);
+            return new(DisplayPanelStatus.Ok, Conditions: new DisplayConditionsDTO(
+                now.Environment == VeloTime.Module.Conditions.Interface.ConditionsEnvironment.Indoor, now.UpdatedAt, now.AirDensity,
+                now.AirDensityEstimated, now.AirDensityMean, now.Pressure, now.PressureSeaLevel, now.Temperature, now.RelativeHumidity,
+                now.OutsideTemperature, now.WindSpeed, now.WindFromDirection, now.Attribution?.Text, now.Attribution?.Url));
+        }
+        catch (VeloTime.Module.Conditions.Client.ApiException e) when (e.StatusCode is 402 or 404)
+        {
+            return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions);
+        }
+    }
+
     private async Task<PanelData> CallAsync(DisplayPanelKind kind, Func<CancellationToken, Task<PanelData>> call, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -320,7 +346,7 @@ public sealed class DisplayContentComposer(
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(e, "Statistics read for a {Kind} display panel failed.", kind);
+            logger.LogWarning(e, "The read for a {Kind} display panel failed.", kind);
             return new(DisplayPanelStatus.Unavailable, DisplayPanelStatusReason.DependencyFailed);
         }
     }
