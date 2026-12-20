@@ -29,7 +29,7 @@ no recompute.
 | Route | Authorization | Response |
 | --- | --- | --- |
 | `PUT /api/facilities/facility/{facilityId}/layouts/{id}/outline` | `Facilities.Admin` plus `facility.manage` on the facility | body `SetCourseLayoutOutlineRequest(outline?, source?)`; 200 `CourseLayoutDTO`; 404 for an unknown layout or one of another facility |
-| `PUT /api/facilities/facility/{facilityId}/location` | `Facilities.Admin` plus `facility.manage` on the facility | body `SetFacilityLocationRequest(latitude?, longitude?)`; 200 `FacilityDTO`; 404 for an unknown facility |
+| `PUT /api/facilities/facility/{facilityId}/location` | `Facilities.Admin` plus `facility.manage` on the facility | body `SetFacilityLocationRequest(latitude?, longitude?, elevation?)` (elevation in metres, see [conditions-contract.md](conditions-contract.md)); 200 `FacilityDTO`; 404 for an unknown facility |
 
 Outline rules:
 

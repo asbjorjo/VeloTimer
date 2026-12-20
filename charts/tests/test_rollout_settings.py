@@ -7,7 +7,7 @@ from test_messagebus_topology import render
 class RolloutSettingsTests(unittest.TestCase):
     HTTP_SERVICES = ("webui", "module-timing-api", "module-statistics-api", "module-facilities-api",
                      "module-profiles-api", "module-notifications-api", "module-displays-api", "module-access-api",
-                     "module-export-api")
+                     "module-export-api", "module-conditions-api")
     PROCESSORS = ("module-timing-processor", "module-statistics-processor")
 
     @classmethod
@@ -63,7 +63,7 @@ class RolloutSettingsTests(unittest.TestCase):
         # Every VeloTime Deployment; the bundled Valkey (cache-service, off in the clusters) is a third-party chart.
         deployments = [d for d in self.documents
                        if d["kind"] == "Deployment" and d["metadata"]["name"] != "cache-service"]
-        self.assertEqual(13, len(deployments))
+        self.assertEqual(14, len(deployments))
         for deployment in deployments:
             with self.subTest(deployment=deployment["metadata"]["name"]):
                 self.assertEqual("true", deployment["metadata"]["annotations"]["reloader.stakater.com/auto"])

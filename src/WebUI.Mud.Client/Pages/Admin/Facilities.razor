@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = AdministrationPolicies.Facilities)]
 @using VeloTime.Module.Facilities.Interface
 @using VeloTime.Module.Facilities.Interface.Data
+@using VeloTime.Module.Conditions.Interface
 @using VeloTime.Module.Access.Interface
 @inject IInfrastructureAdministrationService Service
 @inject IDialogService Dialogs
@@ -84,6 +85,29 @@
                     <MudSwitch T="bool" @bind-Value="_liveTiming" Color="Color.Primary" Disabled="_busy" Class="mt-6"
                                Label="@L["FacilityLiveTiming"]" data-testid="facility-live-timing" />
                     <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@L["FacilityLiveTimingHelp"]</MudText>
+                    @* Atmospheric conditions (docs/atmospheric-conditions-plan.md). Stored in SI; edited in °C and %. *@
+                    <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mt-6">@L["FacilityConditions"]</MudText>
+                    <MudSwitch T="bool" @bind-Value="_conditions" Color="Color.Primary" Disabled="_busy" Class="mt-2"
+                               Label="@L["FacilityConditionsShow"]" data-testid="facility-conditions" />
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@L["FacilityConditionsHelp"]</MudText>
+                    <MudSelect T="FacilityEnvironment" @bind-Value="_environment" Label="@L["FacilityEnvironment"]" Variant="Variant.Outlined"
+                               Disabled="_busy" Class="mt-4" data-testid="facility-environment"
+                               ToStringFunc="@(value => L[$"FacilityEnvironment_{value}"])">
+                        <MudSelectItem T="FacilityEnvironment" Value="FacilityEnvironment.Indoor">@L["FacilityEnvironment_Indoor"]</MudSelectItem>
+                        <MudSelectItem T="FacilityEnvironment" Value="FacilityEnvironment.Outdoor">@L["FacilityEnvironment_Outdoor"]</MudSelectItem>
+                    </MudSelect>
+                    @if (_environment == FacilityEnvironment.Indoor)
+                    {
+                        <div class="d-flex gap-4 mt-4">
+                            <MudNumericField T="double?" @bind-Value="_indoorCelsius" Label="@L["FacilityIndoorTemperature"]" Variant="Variant.Outlined"
+                                             Min="-20" Max="50" Step="0.5" Clearable="true" Disabled="_busy" Adornment="Adornment.End" AdornmentText="°C"
+                                             data-testid="facility-indoor-temperature" />
+                            <MudNumericField T="double?" @bind-Value="_indoorHumidityPercent" Label="@L["FacilityIndoorHumidity"]" Variant="Variant.Outlined"
+                                             Min="0" Max="100" Step="1" Clearable="true" Disabled="_busy" Adornment="Adornment.End" AdornmentText="%"
+                                             data-testid="facility-indoor-humidity" />
+                        </div>
+                        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@L["FacilityIndoorHelp"]</MudText>
+                    }
                 </MudForm>
             }
         </ChildContent>
@@ -114,10 +138,13 @@
     private string? _timeZone = FacilityTimeZone.Default;
     private bool _liveTiming = true;
     private DateTime? _opening;
+    private bool _conditions = true;
+    private FacilityEnvironment _environment = FacilityEnvironment.Indoor;
+    private double? _indoorCelsius, _indoorHumidityPercent;
     private string? _error;
     private IDisposable? _unsavedRegistration;
     private string _formStart = "";
-    private string FormState => FormSnapshot.Of(_name, _timeZone, _liveTiming, _opening);
+    private string FormState => FormSnapshot.Of(_name, _timeZone, _liveTiming, _opening, _conditions, _environment, _indoorCelsius, _indoorHumidityPercent);
     private bool Dirty => _editing && FormState != _formStart;
     protected override async Task OnInitializedAsync()
     {
@@ -149,13 +176,21 @@
     private void OpenSubscription(FacilityDTO facility) { _editing = false; _subscriptionFacility = facility; }
     private void Open(TableRowClickEventArgs<FacilityDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{item.Id}/layouts"); }
     private void Edit(FacilityDTO? facility) { _id = facility?.Id; _name = facility?.Name ?? ""; _timeZone = facility?.TimeZone ?? FacilityTimeZone.Default; _liveTiming = facility?.LiveTiming ?? true;
-        _opening = facility?.OpeningDate?.ToDateTime(TimeOnly.MinValue); _formStart = FormState; _editing = true; _error = null; }
+        _opening = facility?.OpeningDate?.ToDateTime(TimeOnly.MinValue); _conditions = facility?.AtmosphericConditions ?? true;
+        _environment = facility?.Environment ?? FacilityEnvironment.Indoor;
+        _indoorCelsius = facility?.IndoorTemperature is { } kelvin ? Math.Round(kelvin - AirDensity.ZeroCelsius, 1) : null;
+        _indoorHumidityPercent = facility?.IndoorRelativeHumidity is { } humidity ? Math.Round(humidity * 100) : null;
+        _formStart = FormState; _editing = true; _error = null; }
     private async Task Save()
     {
         await _form!.ValidateAsync();
         if (!_form.IsValid || _busy) return;
+        // Typical hall values only mean something indoors; an outdoor facility clears them.
+        var indoor = _environment == FacilityEnvironment.Indoor;
         await Mutate(async () => { await Service.SaveFacilityAsync(_id, new(_name, _timeZone!.Trim(), _liveTiming,
-            _opening is { } opening ? DateOnly.FromDateTime(opening) : null), _lifetime.Token); _editing = false; });
+            _opening is { } opening ? DateOnly.FromDateTime(opening) : null, _environment, _conditions,
+            indoor && _indoorCelsius is { } celsius ? Math.Clamp(celsius, -20, 50) + AirDensity.ZeroCelsius : null,
+            indoor && _indoorHumidityPercent is { } percent ? Math.Clamp(percent, 0, 100) / 100 : null), _lifetime.Token); _editing = false; });
     }
     /// <summary>Today at the facility, so a facility shows as opened from local midnight of its opening date.</summary>
     private static DateOnly FacilityToday(FacilityDTO facility) =>

@@ -34,6 +34,7 @@ builder.Services.AddScoped(_ =>
 builder.Services.AddScoped<IFacilityService, FacilityHttpService>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Maps.IMapBasemapService, VeloTime.WebUI.Mud.Client.Maps.MapBasemapHttpService>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, VeloTime.WebUI.Mud.Client.Maps.FacilityMapHttpService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService, VeloTime.WebUI.Mud.Client.Conditions.FacilityConditionsHttpService>();
 builder.Services.AddScoped<ITimingService, TimingHttpService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsHttpService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionHttpService>();

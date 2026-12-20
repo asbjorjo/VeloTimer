@@ -22,6 +22,16 @@ internal sealed record FacilityLookupSnapshot
     /// <summary>The facility's map pin (WGS84 degrees); null when not set.</summary>
     public double? Latitude { get; init; }
     public double? Longitude { get; init; }
+    /// <summary>Metres above sea level; null when not set.</summary>
+    public double? Elevation { get; init; }
+    /// <summary>A Facilities <c>FacilityEnvironment</c> name; older snapshots read as indoor.</summary>
+    public string Environment { get; init; } = nameof(VeloTime.Module.Facilities.Interface.FacilityEnvironment.Indoor);
+    /// <summary>Inverted so snapshots cached before the switch existed read as conditions on.</summary>
+    public bool AtmosphericConditionsOff { get; init; }
+    /// <summary>The hall's typical temperature in kelvin; null when unknown.</summary>
+    public double? IndoorTemperature { get; init; }
+    /// <summary>The hall's typical relative humidity, 0 to 1; null when unknown.</summary>
+    public double? IndoorRelativeHumidity { get; init; }
     public FacilityLookupSnapshot() { }
     public FacilityLookupSnapshot(Guid id, string name, string timeZone, Guid[] layoutIds, bool liveTimingOff = false) =>
         (Id, Name, TimeZone, LayoutIds, LiveTimingOff) = (id, name, timeZone, layoutIds, liveTimingOff);
@@ -152,7 +162,12 @@ internal static class FacilityLookupSnapshots
             Sport = facility.CurrentSport.ToString(),
             Latitude = facility.Latitude,
             Longitude = facility.Longitude,
-            OpeningDate = facility.OpeningDate is { } opening ? DateOnly.FromDateTime(opening.Date) : null
+            OpeningDate = facility.OpeningDate is { } opening ? DateOnly.FromDateTime(opening.Date) : null,
+            Elevation = facility.Elevation,
+            Environment = facility.Environment.ToString(),
+            AtmosphericConditionsOff = !facility.AtmosphericConditions,
+            IndoorTemperature = facility.IndoorTemperature,
+            IndoorRelativeHumidity = facility.IndoorRelativeHumidity
         };
     }
 
@@ -199,7 +214,11 @@ internal static class FacilityLookupSnapshots
 
     public static FacilitiesContract.FacilityDTO ToContract(FacilityLookupSnapshot facility) =>
         new() { Id = facility.Id, Name = facility.Name, TimeZone = facility.TimeZone, LiveTiming = !facility.LiveTimingOff, OpeningDate = facility.OpeningDate, Layouts = facility.LayoutIds.ToList(),
-            Latitude = facility.Latitude, Longitude = facility.Longitude,
+            Latitude = facility.Latitude, Longitude = facility.Longitude, Elevation = facility.Elevation,
+            Environment = Enum.TryParse<VeloTime.Module.Facilities.Interface.FacilityEnvironment>(facility.Environment, out var environment) ? environment
+                : VeloTime.Module.Facilities.Interface.FacilityEnvironment.Indoor,
+            AtmosphericConditions = !facility.AtmosphericConditionsOff, IndoorTemperature = facility.IndoorTemperature,
+            IndoorRelativeHumidity = facility.IndoorRelativeHumidity,
             CurrentSport = Enum.TryParse<VeloTime.Module.Facilities.Interface.Sports.SportType>(facility.Sport, out var sport) ? sport
                 : VeloTime.Module.Facilities.Interface.Sports.SportProfiles.DefaultSport };
 

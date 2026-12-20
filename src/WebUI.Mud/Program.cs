@@ -170,6 +170,9 @@ builder.Services
     .AddDefaultAccessTokenResiliency()
     .AddSignedInUserAccessTokenHandler();
 
+// Conditions reads are anonymous (Website-visible facilities only): no token.
+builder.Services.AddConditionsClient();
+
 builder.Services
     .AddExportClient()
     .AddDefaultAccessTokenResiliency()
@@ -196,6 +199,7 @@ builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>
 builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService>(services => (FacilityService)services.GetRequiredService<IFacilityService>());
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService, FacilityConditionsService>();
 builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IMapBasemapService, VeloTime.WebUI.Mud.Client.Maps.ConfiguredMapBasemapService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();

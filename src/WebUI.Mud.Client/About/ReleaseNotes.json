@@ -9,6 +9,16 @@
       },
       "items": [
         {
+          "audience": "everyone",
+          "en": "Today shows the conditions at the selected facility right now: air density, air pressure and temperature, with how the air density compares to the last 30 days (thinner air is faster). Outdoor tracks also show the wind. The facilities map shows the same on each facility's card. Weather data comes from MET Norway.",
+          "nb": "I dag viser forholdene på valgt anlegg akkurat nå: lufttetthet, lufttrykk og temperatur, og hvordan lufttettheten er mot de siste 30 dagene (tynnere luft går raskere). Utendørsbaner viser også vinden. Anleggskartet viser det samme på kortet til hvert anlegg. Værdata kommer fra Meteorologisk institutt."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility settings have a new Atmospheric conditions part: switch conditions on or off, say whether the track is indoors or outdoors, and give an indoor hall's typical temperature and humidity. The map pin now also takes the elevation, which air density needs.",
+          "nb": "Anleggsinnstillingene har en ny del for atmosfæriske forhold: slå forholdene av eller på, velg om banen er innendørs eller utendørs, og oppgi vanlig temperatur og luftfuktighet i hallen. Kartnålen tar nå også høyde over havet, som lufttettheten trenger."
+        },
+        {
           "audience": "admins",
           "en": "Latest results panels on info screens can show two new columns: each rider's best time of the day for the panel's result, and how many laps the rider had ridden today when that result was set, so a rider shown several times counts up. Turn them on under Columns in the panel settings.",
           "nb": "Paneler med siste resultater på infoskjermer kan vise to nye kolonner: hver rytters beste tid i dag for panelets resultat, og hvor mange runder rytteren hadde kjørt i dag da resultatet ble satt, så en rytter som vises flere ganger teller oppover. Slå dem på under Kolonner i panelinnstillingene."

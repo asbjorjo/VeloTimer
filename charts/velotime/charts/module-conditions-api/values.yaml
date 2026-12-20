@@ -1,0 +1,42 @@
+# When set, this Secret replaces the chart-managed Secret. It must include
+# ConnectionStrings__velotimedb and ConnectionStrings__cache.
+existingSecret: ""
+oidcAudience: ""
+replicaCount: 1
+# MET Norway Locationforecast (docs/atmospheric-conditions-plan.md). Hourly per facility with a map pin; one replica
+# claims each fetch, so several replicas never fetch twice.
+met:
+  enabled: true
+  # Contact for the User-Agent (an e-mail or URL), required by MET's terms of service. Empty keeps the fetcher off.
+  contact: ""
+cache:
+  host: cache-service
+  port: 6379
+  user: default
+  password: ""
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+image:
+  pullPolicy: IfNotPresent
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.12.0-alpha.2
+  oidcAudience: ""
+  oidcAuthority: ""
+  imagePullSecrets:
+    - name: ghcr
