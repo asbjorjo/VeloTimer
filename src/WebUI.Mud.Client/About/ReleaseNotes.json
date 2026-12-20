@@ -14,6 +14,11 @@
           "nb": "I dag viser forholdene på valgt anlegg akkurat nå: lufttetthet, lufttrykk og temperatur, og hvordan lufttettheten er mot de siste 30 dagene (tynnere luft går raskere). Utendørsbaner viser også vinden. Anleggskartet viser det samme på kortet til hvert anlegg. Værdata kommer fra Meteorologisk institutt."
         },
         {
+          "audience": "riders",
+          "en": "Your session pages show the conditions you rode in: air density against the facility's last 30 days, air pressure and the hall's temperature. The new Results and conditions page under My riding plots your results for one distance against air density, lists your best result in each density band, and can show times adjusted to the facility's usual air (a rough guide that assumes the same effort). Coaches see the same for their riders.",
+          "nb": "Øktsidene dine viser forholdene du syklet i: lufttetthet mot anleggets siste 30 dager, lufttrykk og temperaturen i hallen. Den nye siden Resultater og forhold under Min sykling viser resultatene dine på én distanse mot lufttetthet, ditt beste resultat i hvert tetthetsintervall, og kan vise tider justert til anleggets vanlige luft (en grov pekepinn som forutsetter samme innsats). Trenere ser det samme for rytterne sine."
+        },
+        {
           "audience": "admins",
           "en": "Facility settings have a new Atmospheric conditions part: switch conditions on or off, say whether the track is indoors or outdoors, and give an indoor hall's typical temperature and humidity. The map pin now also takes the elevation, which air density needs.",
           "nb": "Anleggsinnstillingene har en ny del for atmosfæriske forhold: slå forholdene av eller på, velg om banen er innendørs eller utendørs, og oppgi vanlig temperatur og luftfuktighet i hallen. Kartnålen tar nå også høyde over havet, som lufttettheten trenger."
