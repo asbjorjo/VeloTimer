@@ -50,8 +50,9 @@ processor and no Service Bus topic: the API fetches MET Norway's Locationforecas
 facility with a map pin (one replica claims each fetch).
 
 MET's terms of service need a contact (an e-mail address or URL) in the User-Agent. Set
-`module-conditions-api.met.contact` in the deployment's values; while it is empty the fetcher stays
-off and logs a warning. `module-conditions-api.met.enabled: false` turns fetching off altogether.
+`module-conditions-api.met.contact` in the deployment's values, or, where the values are public, put
+`Conditions__Met__Contact` in the `existingSecret` (the pod reads the Secret as environment; infra
+uses the vault secret `velotime-met-contact`). While it is empty the fetcher stays off and logs a warning. `module-conditions-api.met.enabled: false` turns fetching off altogether.
 Pods need egress to `https://api.met.no`.
 
 The API is internal only (`ClusterIP`, no HTTPRoute). WebUI discovers it through
