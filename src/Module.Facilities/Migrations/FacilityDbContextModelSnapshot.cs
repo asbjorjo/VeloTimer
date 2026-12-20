@@ -196,6 +196,28 @@ namespace VeloTime.Module.Facilities.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AtmosphericConditions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("atmospheric_conditions");
+
+                    b.Property<double?>("Elevation")
+                        .HasColumnType("double precision")
+                        .HasColumnName("elevation");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("environment");
+
+                    b.Property<double?>("IndoorRelativeHumidity")
+                        .HasColumnType("double precision")
+                        .HasColumnName("indoor_relative_humidity");
+
+                    b.Property<double?>("IndoorTemperature")
+                        .HasColumnType("double precision")
+                        .HasColumnName("indoor_temperature");
+
                     b.Property<bool>("LiveTiming")
                         .HasColumnType("boolean")
                         .HasColumnName("live_timing");

@@ -81,6 +81,11 @@ internal static class FacilityEndpoints
                                 TimeZone = f.TimeZone,
                                 LiveTiming = f.LiveTiming,
                                 OpeningDate = f.OpeningDate,
+                                Elevation = f.Elevation,
+                                Environment = f.Environment,
+                                AtmosphericConditions = f.AtmosphericConditions,
+                                IndoorTemperature = f.IndoorTemperature,
+                                IndoorRelativeHumidity = f.IndoorRelativeHumidity,
                                 Layouts = f.Layouts.Select(l => l.Id).ToList()
                             },
                             f.Location
@@ -115,7 +120,9 @@ internal static class FacilityEndpoints
             return FacilityAccess.Forbidden("Creating a facility needs facility.manage on the platform.");
         if (Invalid(request) is { } problem) return problem;
         var facility = new Facility { Id = Guid.NewGuid(), Name = request.Name.Trim(), TimeZone = request.TimeZone.Trim(), LiveTiming = request.LiveTiming ?? true,
-            OpeningDate = request.OpeningDate };
+            OpeningDate = request.OpeningDate, Environment = request.Environment ?? FacilityEnvironment.Indoor,
+            AtmosphericConditions = request.AtmosphericConditions ?? true, IndoorTemperature = request.IndoorTemperature,
+            IndoorRelativeHumidity = request.IndoorRelativeHumidity };
         storage.Add(facility);
         // A new facility starts as track cycling for all time; admins date other sports with the sport endpoint.
         var sport = FacilitySportService.Initial(facility.Id);
@@ -144,6 +151,10 @@ internal static class FacilityEndpoints
         var liveTiming = request.LiveTiming ?? facility.LiveTiming;
         var liveTimingChanged = facility.LiveTiming != liveTiming;
         facility.LiveTiming = liveTiming;
+        facility.Environment = request.Environment ?? facility.Environment;
+        facility.AtmosphericConditions = request.AtmosphericConditions ?? facility.AtmosphericConditions;
+        facility.IndoorTemperature = request.IndoorTemperature;
+        facility.IndoorRelativeHumidity = request.IndoorRelativeHumidity;
         await storage.SaveChangesAsync(cancellationToken);
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
         // Live streams read the switch, and public statistics the official start, from the visibility snapshot.
@@ -161,7 +172,12 @@ internal static class FacilityEndpoints
         CurrentSport = currentSport,
         Layouts = facility.Layouts.Select(layout => layout.Id).ToList(),
         Latitude = facility.Location?.Y,
-        Longitude = facility.Location?.X
+        Longitude = facility.Location?.X,
+        Elevation = facility.Elevation,
+        Environment = facility.Environment,
+        AtmosphericConditions = facility.AtmosphericConditions,
+        IndoorTemperature = facility.IndoorTemperature,
+        IndoorRelativeHumidity = facility.IndoorRelativeHumidity
     };
 
     internal static async Task<FacilityDTO> ToDtoAsync(FacilityDbContext storage, TimeProvider clock, Facility facility,
@@ -181,6 +197,9 @@ internal static class FacilityEndpoints
         : string.IsNullOrWhiteSpace(request.TimeZone) ? TypedResults.Problem(detail: "Facility time zone is required.", statusCode: 400)
         : !FacilityTimeZone.IsValid(request.TimeZone.Trim()) ? TypedResults.Problem(detail: "Facility time zone must be an IANA time zone id, for example Europe/Oslo.", statusCode: 400)
         : !FacilityOpening.IsValid(request.OpeningDate) ? TypedResults.Problem(detail: "Facility opening date must be between 2000-01-01 and 2100-12-31.", statusCode: 400)
+        : request.Environment is { } environment && !Enum.IsDefined(environment) ? TypedResults.Problem(detail: "Facility environment must be Indoor or Outdoor.", statusCode: 400)
+        : !FacilityAtmosphere.IsValidIndoorTemperature(request.IndoorTemperature) ? TypedResults.Problem(detail: "Indoor temperature must be between 253.15 and 323.15 kelvin.", statusCode: 400)
+        : !FacilityAtmosphere.IsValidRelativeHumidity(request.IndoorRelativeHumidity) ? TypedResults.Problem(detail: "Indoor relative humidity must be between 0 and 1.", statusCode: 400)
         : null;
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFacility(Guid id, FacilityDbContext storage, IAdministrationReferences references,

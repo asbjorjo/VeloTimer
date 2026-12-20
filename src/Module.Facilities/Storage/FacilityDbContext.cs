@@ -35,6 +35,8 @@ public class FacilityDbContext : BaseDbContext
         modelBuilder.HasDefaultSchema("facility");
 
         modelBuilder.Entity<Facility>().Property(facility => facility.TimeZone).HasMaxLength(FacilityTimeZone.MaximumLength);
+        // Atmospheric conditions (docs/atmospheric-conditions-plan.md); the migration makes existing facilities indoor halls.
+        modelBuilder.Entity<Facility>().Property(facility => facility.Environment).HasConversion<string>().HasMaxLength(16);
 
         var subscription = modelBuilder.Entity<FacilitySubscription>();
         subscription.ToTable("facility_subscription");

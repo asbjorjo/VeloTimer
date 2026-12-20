@@ -5,7 +5,14 @@ namespace VeloTime.Module.Facilities.Interface.Data;
 /// facility has it on and an update keeps the current setting.</param>
 /// <param name="OpeningDate">The official opening as a local date at the facility. Null or left out: no opening date
 /// (always open), so an update without it clears it.</param>
-public sealed record SaveFacilityRequest(string Name, string TimeZone, bool? LiveTiming = null, DateOnly? OpeningDate = null);
+/// <param name="Environment">Indoor or outdoor. Left out, a new facility is indoor and an update keeps the current value.</param>
+/// <param name="AtmosphericConditions">Whether atmospheric conditions are shown. Left out, a new facility has them on and an
+/// update keeps the current setting.</param>
+/// <param name="IndoorTemperature">The hall's typical temperature in kelvin (253.15 to 323.15). Null or left out clears it.</param>
+/// <param name="IndoorRelativeHumidity">The hall's typical relative humidity, 0 to 1. Null or left out clears it.</param>
+public sealed record SaveFacilityRequest(string Name, string TimeZone, bool? LiveTiming = null, DateOnly? OpeningDate = null,
+    FacilityEnvironment? Environment = null, bool? AtmosphericConditions = null, double? IndoorTemperature = null,
+    double? IndoorRelativeHumidity = null);
 public sealed record SaveCoursePointRequest(Guid Id, string Name);
 public sealed record SaveCourseSegmentRequest(Guid Id, Guid StartId, Guid EndId, double Length);
 public sealed record SaveCourseLayoutRequest(IReadOnlyList<SaveCoursePointRequest> Points, IReadOnlyList<SaveCourseSegmentRequest> Segments);
@@ -19,7 +26,9 @@ public sealed record SetCoursePointTimingLinkRequest(Guid? TimingPointId);
 public sealed record SetCourseLayoutOutlineRequest(IReadOnlyList<double[]>? Outline, CourseLayoutOutlineSourceDTO? Source = null);
 
 /// <summary>Sets or clears the facility's map pin. Both null clears it; otherwise both are required (WGS84 degrees).</summary>
-public sealed record SetFacilityLocationRequest(double? Latitude, double? Longitude);
+/// <param name="Elevation">Metres above sea level at the track (−500 to 9000). Null or left out clears it; clearing the pin
+/// clears it too.</param>
+public sealed record SetFacilityLocationRequest(double? Latitude, double? Longitude, double? Elevation = null);
 
 /// <summary>How a layout outline was made.</summary>
 /// <param name="Kind"><c>Oval</c>, <c>Drawn</c> or <c>Imported</c>.</param>
