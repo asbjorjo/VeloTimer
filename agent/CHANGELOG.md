@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.10.0-alpha.2"></a>
+## [2.10.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.2) (2026-12-20)
+
+### Features
+
+* **conditions:** read conditions from track sensors through the agent ([#499](https://www.github.com/asbjorjo/VeloTimer/issues/499)) ([eb71fdb](https://www.github.com/asbjorjo/VeloTimer/commit/eb71fdb81da40c5cd4b627bba0b859f93aec15c5))
+
 <a name="2.10.0-alpha.1"></a>
 ## [2.10.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.1) (2026-12-16)
 

@@ -2601,4 +2601,41 @@
   <data name="ConditionsRange" xml:space="preserve"><value>Periode for forholdene</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Forhold nå</value></data>
   <data name="ScreenPanelNoConditions" xml:space="preserve"><value>Anlegget viser ingen forhold ennå: det trenger kartnål, bryteren for forhold slått på og et aktivt Nettsted-abonnement.</value></data>
+  <data name="SessionConditionsTitle" xml:space="preserve"><value>Forhold</value></data>
+  <data name="SessionConditionsSubtitle" xml:space="preserve"><value>Lufta under denne økta. Tynnere luft går raskere.</value></data>
+  <data name="SessionConditionsRange" xml:space="preserve"><value>{0}–{1} i løpet av økta</value></data>
+  <data name="RiderConditionsLink" xml:space="preserve"><value>Resultater og forhold</value></data>
+  <data name="RiderConditionsTitle" xml:space="preserve"><value>Resultater og forhold</value></data>
+  <data name="CoachRiderConditions" xml:space="preserve"><value>{0}: resultater og forhold</value></data>
+  <data name="RiderConditionsDescription" xml:space="preserve"><value>Ditt beste resultat i hver økt mot lufttettheten det ble satt i.</value></data>
+  <data name="RiderConditionsNoResults" xml:space="preserve"><value>Ingen resultater ennå</value></data>
+  <data name="RiderConditionsItem" xml:space="preserve"><value>Distanse</value></data>
+  <data name="RiderConditionsRange" xml:space="preserve"><value>Periode</value></data>
+  <data name="RiderConditionsRange90d" xml:space="preserve"><value>Siste 90 dager</value></data>
+  <data name="RiderConditionsRange12m" xml:space="preserve"><value>Siste 12 måneder</value></data>
+  <data name="RiderConditionsRangeAll" xml:space="preserve"><value>Hele tiden</value></data>
+  <data name="RiderConditionsShowAdjusted" xml:space="preserve"><value>Vis tider justert for forholdene</value></data>
+  <data name="RiderConditionsLoadFailed" xml:space="preserve"><value>Resultater og forhold kunne ikke lastes.</value></data>
+  <data name="RiderConditionsNone" xml:space="preserve"><value>Ingen forhold registrert for disse resultatene</value></data>
+  <data name="RiderConditionsNoneHelp" xml:space="preserve"><value>Forhold registreres fra anlegget har kartnål og høyde over havet. Eldre resultater har ingen ennå.</value></data>
+  <data name="RiderConditionsSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="RiderConditionsLatestOnly" xml:space="preserve"><value>Bare de siste {0} øktene</value></data>
+  <data name="RiderConditionsWithout" xml:space="preserve"><value>{0} til uten forhold</value></data>
+  <data name="RiderConditionsDensityRange" xml:space="preserve"><value>Lufttetthet</value></data>
+  <data name="RiderConditionsBest" xml:space="preserve"><value>Beste tid</value></data>
+  <data name="RiderConditionsAtDensity" xml:space="preserve"><value>Ved {0} kg/m³</value></data>
+  <data name="RiderConditionsBestAdjusted" xml:space="preserve"><value>Beste justerte tid</value></data>
+  <data name="RiderConditionsRaw" xml:space="preserve"><value>Faktisk {0}</value></data>
+  <data name="RiderConditionsChart" xml:space="preserve"><value>Tid mot lufttetthet</value></data>
+  <data name="RiderConditionsChartAdjusted" xml:space="preserve"><value>Justert tid mot lufttetthet</value></data>
+  <data name="RiderConditionsChartNote" xml:space="preserve"><value>Ett punkt per økt: din beste tid. Raskere er høyere, tynnere luft er til venstre. Den stiplede linjen er anleggets snitt.</value></data>
+  <data name="RiderConditionsAxis" xml:space="preserve"><value>Lufttetthet (kg/m³)</value></data>
+  <data name="RiderConditionsCaveat" xml:space="preserve"><value>Justerte tider anslår hva hvert resultat ville vært ved anleggets gjennomsnittlige lufttetthet. De forutsetter jevn innsats der luftmotstanden bestemmer farten, så bruk dem som en pekepinn. Rekorder og Hall of Fame bruker alltid de faktiske tidene.</value></data>
+  <data name="RiderConditionsBands" xml:space="preserve"><value>Beste etter lufttetthet</value></data>
+  <data name="RiderConditionsBandsNote" xml:space="preserve"><value>Din beste tid i hvert intervall på 0,01 kg/m³, tettest luft først.</value></data>
+  <data name="RiderConditionsResults" xml:space="preserve"><value>Økter</value></data>
+  <data name="RiderConditionsBestTime" xml:space="preserve"><value>Beste tid</value></data>
+  <data name="RiderConditionsTop" xml:space="preserve"><value>Dine {0} beste resultater og forholdene</value></data>
+  <data name="RiderConditionsAdjusted" xml:space="preserve"><value>Justert</value></data>
+  <data name="RiderConditionsAdjustedNote" xml:space="preserve"><value>Justert = tiden ved anleggets gjennomsnittlige lufttetthet i perioden (et anslag).</value></data>
 </root>

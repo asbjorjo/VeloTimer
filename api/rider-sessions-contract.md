@@ -104,6 +104,32 @@ stay out of the median. The median and the entry speed cover those efforts; the 
 what counts as a sprint effort (so rolling laps drop out); sessions with no such effort are left out. Out of range is 400.
 An item without switched-on configurations returns an empty list; an empty item ID or a bad limit returns 400.
 
+## Conditions
+
+Phase 3 of [docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md). Both read Statistics' hourly
+copy of each facility's effective conditions (`statistics.facility_conditions_hour`, copied from the Conditions API by
+the live processor, see [conditions-contract.md](conditions-contract.md)), joined by the session's facility and hour.
+Nothing here changes a result, and Hall of Fame and records stay on raw times. SI units: kg/m³, Pa, K, fraction.
+
+`GET /api/statistics/me/sessions/{id}/conditions` (`GetOwnRidingSessionConditions`)
+
+The conditions during the session as `RiderSessionConditionsDTO`: the means over the hours from the one the session
+started in to the one it ended in (`Hours`), the lowest and highest hourly density, whether the density is estimated
+(typical hall values), and `AirDensityReference`, the facility's mean density over the 30 days before the session ended
+(null with fewer than 24 hours). 404 for a session the rider does not own or one with no conditions hour; 402 for a
+hidden facility, as the session detail.
+
+`GET /api/statistics/me/items/{statisticsItemId}/conditions?limit=200&from&to` (`GetOwnItemConditionsAnalysis`)
+
+The best valid result of each of the rider's latest `limit` sessions (1-500) with the item, `from`/`to` as in the
+trend, against the density in the hour the result ended (else the nearest earlier hour of its session, up to 6), as
+`RiderConditionsAnalysisDTO`. Results without a density count in `SessionsWithoutConditions` and are left out of `Points`. Each point carries `ReferenceAirDensity`, the mean
+density of its facility over the analysed period (from `from` or the earliest result, at least 30 days, to `to` or now;
+the points' own mean when that has fewer than 24 hours), and `AdjustedDuration = Duration · (ReferenceAirDensity /
+AirDensity)^(1/3)`: the time at the reference density if speed is set by air drag at steady effort, an estimate the UI
+labels as such. `Bands` holds the best result per 0.01 kg/m³ band (`[AirDensityFrom, AirDensityTo)`), densest first.
+An empty item ID, a bad limit or `from >= to` returns 400.
+
 ## Personal bests
 
 `GET /api/statistics/me/personal-bests` (`GetOwnPersonalBests`)
@@ -162,6 +188,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30&from&to` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/drop-off?limit=30&maxSeconds&from&to` | `GetRiderItemDropOffTrend` | `GetOwnItemDropOffTrend` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/conditions?limit=200&from&to` | `GetRiderItemConditionsAnalysis` | `GetOwnItemConditionsAnalysis` |
 | `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
 | `GET /riders/{riderId}/activity?from&to&bucket&timeZone` | `GetRiderActivity` | `GetOwnActivity` |
@@ -171,6 +198,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/riding-sessions/{id}/samples?from&to` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
 | `GET /riders/{riderId}/riding-sessions/{id}/entries/{entryId}/parts` | `ListRiderRidingSessionEntryParts` | `ListOwnRidingSessionEntryParts` |
 | `GET /riders/{riderId}/riding-sessions/{id}/sets` | `ListRiderRidingSessionSets` | `ListOwnRidingSessionSets` |
+| `GET /riders/{riderId}/riding-sessions/{id}/conditions` | `GetRiderRidingSessionConditions` | `GetOwnRidingSessionConditions` |
 
 A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
 caller without access gets 403 whether or not the session exists.

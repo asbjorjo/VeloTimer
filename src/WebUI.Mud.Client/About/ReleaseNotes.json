@@ -24,6 +24,11 @@
           "nb": "I dag viser forholdene på valgt anlegg akkurat nå: lufttetthet, lufttrykk og temperatur, og hvordan lufttettheten er mot de siste 30 dagene (tynnere luft går raskere). Utendørsbaner viser også vinden. Anleggskartet viser det samme på kortet til hvert anlegg. Værdata kommer fra Meteorologisk institutt."
         },
         {
+          "audience": "riders",
+          "en": "Your session pages show the conditions you rode in: air density against the facility's last 30 days, air pressure and the hall's temperature. The new Results and conditions page under My riding plots your results for one distance against air density, lists your best result in each density band, and can show times adjusted to the facility's usual air (a rough guide that assumes the same effort). Coaches see the same for their riders.",
+          "nb": "Øktsidene dine viser forholdene du syklet i: lufttetthet mot anleggets siste 30 dager, lufttrykk og temperaturen i hallen. Den nye siden Resultater og forhold under Min sykling viser resultatene dine på én distanse mot lufttetthet, ditt beste resultat i hvert tetthetsintervall, og kan vise tider justert til anleggets vanlige luft (en grov pekepinn som forutsetter samme innsats). Trenere ser det samme for rytterne sine."
+        },
+        {
           "audience": "admins",
           "en": "Timing agents can now send readings from a temperature, humidity or pressure sensor at the track. Measured values replace the hall's typical values and the forecast pressure on Today and the facilities map, marked \"Measured at the track\". If the sensor goes quiet for 15 minutes, the typical values and the forecast take over again.",
           "nb": "Tidtakeragenter kan nå sende målinger fra en sensor for temperatur, luftfuktighet eller lufttrykk ved banen. Målte verdier erstatter hallens vanlige verdier og varslet lufttrykk på I dag og anleggskartet, merket «Målt ved banen». Blir sensoren stille i 15 minutter, tar de vanlige verdiene og varselet over igjen."
