@@ -71,7 +71,7 @@ class AzureIdentityTests(unittest.TestCase):
             render(ENABLED[0], ENABLED[1])
 
     def test_timing_and_facilities_services_get_their_own_service_accounts(self):
-        for chart in ("module-timing-processor", "module-timing-api", "module-facilities-api"):
+        for chart in ("module-timing-processor", "module-timing-api", "module-facilities-api", "module-conditions-api"):
             with self.subTest(chart=chart):
                 name = f"topology-test-{chart}"
                 documents = render(

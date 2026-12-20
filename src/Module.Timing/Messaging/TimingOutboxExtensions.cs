@@ -54,6 +54,15 @@ public static class TimingOutboxExtensions
                 transportMessage.SessionId = message.InstallationId.ToString();
                 transportMessage.MessageId = message.EventId.ToString();
             }));
+        // Sensor readings for Conditions (docs/atmospheric-conditions-plan.md, phase 4): no session, any order is fine.
+        mbb.Produce<FacilityAtmosphericReadingV1>(producer => producer
+            .DefaultTopic(Topic)
+            .WithModifier((message, transportMessage) =>
+            {
+                transportMessage.MessageId = $"{message.InstallationId}:{message.SensorId}:{message.Time.Ticks}";
+                // Superseded within minutes; an old reading is not worth delivering after an outage of a day.
+                transportMessage.TimeToLive = TimeSpan.FromDays(1);
+            }));
         // Commands to agents go to the control topic. Each agent's subscription filters on the AgentId property.
         mbb.Produce<ReportCapabilitiesCommandV1>(producer => producer
             .DefaultTopic(AgentControl.Topic)

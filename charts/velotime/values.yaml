@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.12.0-alpha.3
+    tag: 2.12.0-alpha.4
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
@@ -112,6 +112,8 @@ messageBusTopology:
               sqlFilter: MessageName = 'LoopStatusV1'
             - name: AgentCapabilitiesV1
               sqlFilter: MessageName = 'AgentCapabilitiesV1'
+            - name: AtmosphericReadingV1
+              sqlFilter: MessageName = 'AtmosphericReadingV1'
             - name: PassingReplayStatusV1
               sqlFilter: MessageName = 'PassingReplayStatusV1'
     # Commands to agents. Each agent provisions its own subscription at runtime, named
@@ -135,6 +137,12 @@ messageBusTopology:
           rules:
             - name: PassingRecordedV1
               sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL
+        # Track sensor readings for the Conditions API (docs/atmospheric-conditions-plan.md, phase 4).
+        - name: conditions
+          requiresSession: false
+          rules:
+            - name: FacilityAtmosphericReadingV1
+              sqlFilter: MessageName = 'FacilityAtmosphericReadingV1'
     - name: velotime-facilities
       subscriptions:
         - name: statistics

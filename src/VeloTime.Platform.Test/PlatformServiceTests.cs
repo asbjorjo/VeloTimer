@@ -152,8 +152,10 @@ public sealed class PlatformServiceTests
         Assert.All(snapshot.Permissions, entry => Assert.Equal(AccessObjectTypes.Platform, entry.ObjectType));
         Assert.Equal(timingStatus, (await client.GetAsync("/timing")).StatusCode);
         // Every human caller's grants are looked up, the break-glass role too (coach grants an admin gave themselves);
-        // the realm role alone still makes the platform admin, so an unavailable Access never locks it out.
-        Assert.True(source.Calls > 0, "The caller's grants were never loaded.");
+        // the realm role alone still makes the platform admin, so an unavailable Access never locks it out. A service
+        // role marks a service account (pod-token clients carry no preferred_username), which has no grants to load.
+        if (AccessRealmRoles.ServicePermissions.ContainsKey(role)) Assert.Equal(0, source.Calls);
+        else Assert.True(source.Calls > 0, "The caller's grants were never loaded.");
 
         foreach (var invalidAudience in new[] { "untrusted-api", "velotime.api", "https://another-environment.example", audience + "/", null })
         {
@@ -288,6 +290,22 @@ public sealed class PlatformServiceTests
             Assert.NotNull(client.GetPolicy(name));
             Assert.NotNull(await server.GetPolicyAsync(name));
         }
+    }
+
+    [Theory]
+    [InlineData("service-account-velotime.export.api", null, true)]
+    // Pod-token service clients keep only the service_account and velotime scopes: no preferred_username.
+    [InlineData(null, "export-api", true)]
+    [InlineData(null, "statistics-processor", true)]
+    [InlineData("rider", "velotime-admin", false)]
+    [InlineData(null, null, false)]
+    public void IsServiceAccount_FollowsTheUsernameOrAServiceRole(string? username, string? realmRole, bool expected)
+    {
+        List<Claim> claims = [new("sub", AccessUserId.ToString())];
+        if (username is not null) claims.Add(new Claim("preferred_username", username));
+        if (realmRole is not null)
+            claims.Add(new Claim("realm_access", System.Text.Json.JsonSerializer.Serialize(new { roles = new[] { realmRole } })));
+        Assert.Equal(expected, AdministrationAuthorization.IsServiceAccount(new ClaimsPrincipal(new ClaimsIdentity(claims, "test"))));
     }
 
     [Theory]

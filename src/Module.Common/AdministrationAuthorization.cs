@@ -90,9 +90,15 @@ public static class AdministrationAuthorization
         return snapshot;
     }
 
-    /// <summary>Whether the token belongs to a Keycloak service account (no human grants to look up).</summary>
+    /// <summary>
+    /// Whether the token belongs to a Keycloak service account (no human grants to look up): its username says so, or
+    /// it holds a service-client realm role. Service clients that sign in with their pod's token keep only the
+    /// service_account and velotime scopes, so their tokens carry no <c>preferred_username</c>; only service accounts
+    /// are given the service roles.
+    /// </summary>
     public static bool IsServiceAccount(ClaimsPrincipal principal) =>
-        principal.FindFirstValue("preferred_username")?.StartsWith("service-account-", StringComparison.Ordinal) == true;
+        principal.FindFirstValue("preferred_username")?.StartsWith("service-account-", StringComparison.Ordinal) == true
+        || RealmRoles(principal).Any(AccessRealmRoles.ServicePermissions.ContainsKey);
 }
 
 public sealed class AccessPolicyRequirement(AccessPolicyDefinition policy) : IAuthorizationRequirement

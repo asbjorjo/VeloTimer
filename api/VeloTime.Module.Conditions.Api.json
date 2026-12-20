@@ -328,6 +328,7 @@
           "pressureSeaLevel": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -345,6 +346,7 @@
           "outsideTemperature": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -353,6 +355,7 @@
           "outsideRelativeHumidity": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -390,6 +393,7 @@
         "enum": [
           "MetForecast",
           "Typical",
+          "FacilitySensor",
           "MetObservation",
           null
         ],
@@ -513,9 +517,20 @@
             ],
             "format": "double"
           },
+          "pressureSource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConditionsSourceKind"
+              }
+            ]
+          },
           "pressureSeaLevel": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -552,6 +567,7 @@
           "outsideTemperature": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -560,6 +576,7 @@
           "outsideRelativeHumidity": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -605,7 +622,14 @@
             "format": "double"
           },
           "attribution": {
-            "$ref": "#/components/schemas/ConditionsAttributionDTO"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConditionsAttributionDTO"
+              }
+            ]
           }
         }
       },

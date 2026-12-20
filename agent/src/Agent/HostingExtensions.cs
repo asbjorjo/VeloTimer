@@ -16,6 +16,7 @@ using SlimMessageBus.Host.Outbox;
 using SlimMessageBus.Host.Outbox.PostgreSql;
 using SlimMessageBus.Host.Outbox.PostgreSql.DbContext;
 using SlimMessageBus.Host.Serialization.SystemTextJson;
+using VeloTime.Agent.Atmosphere;
 using VeloTime.Agent.Capabilities;
 using VeloTime.Agent.Configuration;
 using VeloTime.Agent.Enrollment;
@@ -325,6 +326,10 @@ public static class StartupExtensions
         services.AddScoped<MessagingService>();
         services.AddSingleton<Metrics>();
         services.AddSingleton<IAgentCapabilityProvider, PauseResumeCapabilityProvider>();
+        // Sensors at the track (docs/atmospheric-conditions-plan.md, phase 4): read and sent when an agent registers one.
+        services.AddOptions<AtmosphericSensorOptions>().Bind(configuration.GetSection(AtmosphericSensorOptions.Section));
+        services.AddSingleton<IAgentCapabilityProvider, AtmosphericSensorCapabilityProvider>();
+        services.AddHostedService<AtmosphericSensorWorker>();
         services.AddSingleton<AgentPauseState>();
         services.AddSingleton<CapabilityReporter>();
         services.AddHostedService(provider => provider.GetRequiredService<CapabilityReporter>());
@@ -377,6 +382,7 @@ public static class StartupExtensions
         ProduceForAgent<InstallationLayoutEvent>(mbb, topic, agentId);
         ProduceForAgent<LoopConfigEvent>(mbb, topic, agentId);
         ProduceForAgent<LoopStatusV1>(mbb, topic, agentId);
+        ProduceForAgent<AtmosphericReadingV1>(mbb, topic, agentId);
         mbb.Produce<PassingObservedV1>(x => x
             .DefaultTopic(topic)
             .WithModifier((message, sbMessage) =>

@@ -51,11 +51,11 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
             Assert.Equal(clock.Now.AddHours(6), source.NextFetchAt);
             var readings = await context.Readings.AsNoTracking().Where(reading => reading.SourceId == source.Id).ToListAsync();
             Assert.Equal(2, readings.Count);
-            Assert.All(readings, reading => Assert.Equal(AirDensity.StationPressure(reading.PressureSeaLevel, 40, reading.Temperature),
+            Assert.All(readings, reading => Assert.Equal(AirDensity.StationPressure(reading.PressureSeaLevel!.Value, 40, reading.Temperature!.Value),
                 reading.Pressure!.Value, 6));
             // Sola's 7 m against the track's 40 m: the station's air is moved 33 m up.
             Assert.Equal(6.5 + AirDensity.ZeroCelsius - FrostFetcher.LapseRate * 33,
-                readings.OrderBy(reading => reading.Time).First().Temperature, 6);
+                readings.OrderBy(reading => reading.Time).First().Temperature!.Value, 6);
         }
 
         // Nothing is due until the follow-up, which fetches the last day again.
@@ -184,15 +184,15 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         await RunAsync();
         double before;
         await using (var context = database.CreateContext())
-            before = (await context.Readings.AsNoTracking().OrderBy(reading => reading.Time).FirstAsync()).Temperature;
+            before = (await context.Readings.AsNoTracking().OrderBy(reading => reading.Time).FirstAsync()).Temperature!.Value;
         elevation = 140;
         clock.Now = clock.Now.AddHours(6);
         await RunAsync();
         await using (var context = database.CreateContext())
         {
             var reading = await context.Readings.AsNoTracking().OrderBy(candidate => candidate.Time).FirstAsync();
-            Assert.Equal(before - FrostFetcher.LapseRate * 100, reading.Temperature, 6);
-            Assert.Equal(AirDensity.StationPressure(reading.PressureSeaLevel, 140, reading.Temperature), reading.Pressure!.Value, 6);
+            Assert.Equal(before - FrostFetcher.LapseRate * 100, reading.Temperature!.Value, 6);
+            Assert.Equal(AirDensity.StationPressure(reading.PressureSeaLevel!.Value, 140, reading.Temperature!.Value), reading.Pressure!.Value, 6);
         }
     }
 

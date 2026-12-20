@@ -50,6 +50,12 @@ class ConditionsPlatformTests(unittest.TestCase):
         self.assertEqual("false", self.named(documents, "ConfigMap", "module-conditions-api")["data"]["Conditions__Frost__Enabled"])
         self.assertNotIn("Conditions__Frost__ClientId", self.named(documents, "Secret", "module-conditions-api")["stringData"])
 
+    def test_sensor_readings_need_a_message_bus_connection_only_when_given(self):
+        def secret(*values):
+            return self.named(render(*values), "Secret", "module-conditions-api")["stringData"]
+        self.assertNotIn("ConnectionStrings__MessageBus", secret())
+        self.assertEqual("Endpoint=sb://bus/", secret("module-conditions-api.secrets.MessageBus=Endpoint=sb://bus/")["ConnectionStrings__MessageBus"])
+
     def test_api_is_internal_only_and_webui_discovers_it(self):
         documents = render()
         self.assertFalse(any(

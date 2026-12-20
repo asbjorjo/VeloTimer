@@ -212,9 +212,10 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
     internal static void SetPressure(ConditionsReading reading, double? elevation)
     {
         // The outside air at the facility's elevation; indoor density is worked out when read.
-        reading.Pressure = elevation is { } metres
-            ? AirDensity.StationPressure(reading.PressureSeaLevel, metres, reading.Temperature) : null;
-        reading.AirDensity = reading.Pressure is { } pressure ? AirDensity.Of(pressure, reading.Temperature, reading.RelativeHumidity) : null;
+        reading.Pressure = elevation is { } metres && reading is { PressureSeaLevel: { } seaLevel, Temperature: { } temperature }
+            ? AirDensity.StationPressure(seaLevel, metres, temperature) : null;
+        reading.AirDensity = reading is { Pressure: { } pressure, Temperature: { } kelvin, RelativeHumidity: { } humidity }
+            ? AirDensity.Of(pressure, kelvin, humidity) : null;
     }
 
     /// <summary>

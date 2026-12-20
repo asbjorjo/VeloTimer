@@ -15,4 +15,7 @@ public static class ConditionsInstrumentation
     /// <summary>Frost observation requests by result: stored, empty, failed.</summary>
     public static readonly Counter<long> ObservationFetches = Meter.CreateCounter<long>("velotime.conditions.frost.fetches", "{request}",
         "MET Frost observation requests by result.");
+    /// <summary>Facility sensor readings received, by result: stored, unchanged (a redelivery).</summary>
+    public static readonly Counter<long> SensorReadings = Meter.CreateCounter<long>("velotime.conditions.sensor.readings", "{reading}",
+        "Facility sensor readings received by result.");
 }

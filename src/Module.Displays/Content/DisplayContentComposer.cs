@@ -328,7 +328,7 @@ public sealed class DisplayContentComposer(
             return new(DisplayPanelStatus.Ok, Conditions: new DisplayConditionsDTO(
                 now.Environment == VeloTime.Module.Conditions.Interface.ConditionsEnvironment.Indoor, now.UpdatedAt, now.AirDensity,
                 now.AirDensityEstimated, now.AirDensityMean, now.Pressure, now.PressureSeaLevel, now.Temperature, now.RelativeHumidity,
-                now.OutsideTemperature, now.WindSpeed, now.WindFromDirection, now.Attribution.Text, now.Attribution.Url));
+                now.OutsideTemperature, now.WindSpeed, now.WindFromDirection, now.Attribution?.Text, now.Attribution?.Url));
         }
         catch (VeloTime.Module.Conditions.Client.ApiException e) when (e.StatusCode is 402 or 404)
         {

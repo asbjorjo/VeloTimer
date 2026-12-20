@@ -49,15 +49,19 @@ namespace VeloTime.Module.Conditions.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("pressure");
 
-                    b.Property<double>("PressureSeaLevel")
+                    b.Property<double?>("PressureSeaLevel")
                         .HasColumnType("double precision")
                         .HasColumnName("pressure_sea_level");
 
-                    b.Property<double>("RelativeHumidity")
+                    b.Property<double?>("RelativeHumidity")
                         .HasColumnType("double precision")
                         .HasColumnName("relative_humidity");
 
-                    b.Property<double>("Temperature")
+                    b.Property<bool>("RolledUp")
+                        .HasColumnType("boolean")
+                        .HasColumnName("rolled_up");
+
+                    b.Property<double?>("Temperature")
                         .HasColumnType("double precision")
                         .HasColumnName("temperature");
 
@@ -125,6 +129,19 @@ namespace VeloTime.Module.Conditions.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_fetch_at");
 
+                    b.Property<string>("Placement")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("placement");
+
+                    b.Property<string>("SensorKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasDefaultValue("")
+                        .HasColumnName("sensor_key");
+
                     b.Property<string>("Station")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -149,9 +166,9 @@ namespace VeloTime.Module.Conditions.Migrations
                     b.HasIndex("NextFetchAt")
                         .HasDatabaseName("ix_source_next_fetch_at");
 
-                    b.HasIndex("FacilityId", "Kind")
+                    b.HasIndex("FacilityId", "Kind", "SensorKey")
                         .IsUnique()
-                        .HasDatabaseName("ix_source_facility_id_kind");
+                        .HasDatabaseName("ix_source_facility_id_kind_sensor_key");
 
                     b.ToTable("source", "conditions");
                 });

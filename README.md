@@ -997,6 +997,17 @@ decoder's own units. Apply the agent `AddPassingStrengthAndHits` EF migration
 before storing strength and hits in the agent passing store. See
 [docs/loop-health-plan.md](docs/loop-health-plan.md).
 
+Agents with a temperature, humidity or pressure sensor at the track register an
+`IAtmosphericSensor` (`VeloTime.Agent.Atmosphere`); the library reads it every
+`Agent:AtmosphericSensor:Interval` (default one minute) and sends `AtmosphericReadingV1`
+on the `infrastructure` subscription. The Timing processor forwards readings from
+registered agents to the Conditions API as `FacilityAtmosphericReadingV1` on
+`velotime-timing` (subscription `conditions`), with the installation's facility at the
+reading's time. The Conditions API needs a Service Bus connection (Listen on
+`velotime-timing`, or its Azure identity) to consume them; without one, conditions
+come from MET only. Run the topology job before agents send readings. See
+[api/conditions-contract.md](api/conditions-contract.md#facility-sensors).
+
 Loop status travels as `LoopStatusV1` (formerly `LoopStatusEvent`). Agents and the
 Timing processor must be upgraded together, and the `infrastructure` subscription
 rule on `velotime-agent` is renamed to match; status samples sent under the old

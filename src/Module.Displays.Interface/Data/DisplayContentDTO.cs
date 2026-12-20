@@ -161,14 +161,14 @@ public sealed record DisplayConditionsDTO(
     bool AirDensityEstimated,
     double? AirDensityMean,
     double? Pressure,
-    double PressureSeaLevel,
+    double? PressureSeaLevel,
     double? Temperature,
     double? RelativeHumidity,
-    double OutsideTemperature,
+    double? OutsideTemperature,
     double? WindSpeed,
     double? WindFromDirection,
-    string Credit,
-    string CreditUrl);
+    string? Credit,
+    string? CreditUrl);
 
 /// <summary>Panel text: bold (**), italic (*) and line breaks are rendered by the UI.</summary>
 public sealed record DisplayTextDTO(string Text);

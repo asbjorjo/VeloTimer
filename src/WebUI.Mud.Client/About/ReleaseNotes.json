@@ -30,6 +30,11 @@
         },
         {
           "audience": "admins",
+          "en": "Timing agents can now send readings from a temperature, humidity or pressure sensor at the track. Measured values replace the hall's typical values and the forecast pressure on Today and the facilities map, marked \"Measured at the track\". If the sensor goes quiet for 15 minutes, the typical values and the forecast take over again.",
+          "nb": "Tidtakeragenter kan nå sende målinger fra en sensor for temperatur, luftfuktighet eller lufttrykk ved banen. Målte verdier erstatter hallens vanlige verdier og varslet lufttrykk på I dag og anleggskartet, merket «Målt ved banen». Blir sensoren stille i 15 minutter, tar de vanlige verdiene og varselet over igjen."
+        },
+        {
+          "audience": "admins",
           "en": "Facility settings have a new Atmospheric conditions part: switch conditions on or off, say whether the track is indoors or outdoors, and give an indoor hall's typical temperature and humidity. The map pin now also takes the elevation, which air density needs.",
           "nb": "Anleggsinnstillingene har en ny del for atmosfæriske forhold: slå forholdene av eller på, velg om banen er innendørs eller utendørs, og oppgi vanlig temperatur og luftfuktighet i hallen. Kartnålen tar nå også høyde over havet, som lufttettheten trenger."
         },

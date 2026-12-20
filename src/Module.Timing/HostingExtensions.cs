@@ -32,6 +32,7 @@ public static class StartupExtensions
         services.AddOptions<TimingOptions>().Bind(configuration.GetSection(TimingOptions.SectionName));
         services.AddScoped<InstallationService>();
         services.AddScoped<LoopStatusService>();
+        services.AddScoped<AtmosphericReadingService>();
         services.AddScoped<LoopHealthQuery>();
         services.AddScoped<LoopHealthService>();
         services.AddScoped<TranspondersSeenService>();
