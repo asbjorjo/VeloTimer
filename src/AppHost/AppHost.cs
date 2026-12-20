@@ -173,8 +173,8 @@ foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "Webh
 statisticsapi.WithReference(facilityapi);
 exportapi.WithReference(statisticsapi).WithReference(facilityapi).WithReference(notificationsapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
-// Info screens show their facility's notices; facility notices check that the facility exists.
-displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi);
+// Info screens show their facility's notices and conditions; facility notices check that the facility exists.
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi).WithReference(conditionsapi);
 notificationsapi.WithReference(facilityapi);
 // Conditions are fetched for facilities with a map pin and shown only for those with Website in effect.
 conditionsapi.WithReference(facilityapi);

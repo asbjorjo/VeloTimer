@@ -1,0 +1,38 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Conditions
+@* The facility's conditions now as stat tiles: density against the 30-day mean, pressure, the hall's or the weather's
+   temperature, outside temperature (halls) or wind (outdoor), and the MET Norway credit the licence requires. *@
+<div class="vt-display-tiles">
+    @if (Data.AirDensity is { } density)
+    {
+        <StatTile Class="vt-display-tile" Tone="StatusTone.Info" Label="@Format["ConditionsAirDensity"]" Value="@ConditionsFormat.Density(density, Format.Culture)" Unit="kg/m³"
+                  Delta="@(Deviation is { } percent ? Format.Text("ConditionsDensityDeviation", ConditionsFormat.Signed(percent, Format.Culture)) : null)"
+                  DeltaPositive="@(Deviation is { } sign ? sign <= 0 : null)"
+                  Caption="@(Data.AirDensityEstimated ? Format["ConditionsDensityEstimated"] : null)" TestId="screen-conditions-density" />
+    }
+    <StatTile Class="vt-display-tile" Label="@Format["ConditionsPressure"]" Value="@ConditionsFormat.Pressure(Data.Pressure ?? Data.PressureSeaLevel, Format.Culture)" Unit="hPa"
+              Caption="@(Data.Pressure is null ? Format["ConditionsPressureSeaLevel"] : null)" />
+    @if (Data.Temperature is { } temperature)
+    {
+        <StatTile Class="vt-display-tile" Label="@Format[Data.Indoor ? "ConditionsHallTemperature" : "ConditionsTemperature"]"
+                  Value="@ConditionsFormat.Temperature(temperature, Format.Culture)" Unit="°C" />
+    }
+    @if (Data.Indoor)
+    {
+        <StatTile Class="vt-display-tile" Label="@Format["ConditionsOutside"]" Value="@ConditionsFormat.Temperature(Data.OutsideTemperature, Format.Culture)" Unit="°C" />
+    }
+    else if (Data.WindSpeed is { } wind)
+    {
+        <StatTile Class="vt-display-tile" Label="@Format["ConditionsWind"]" Value="@ConditionsFormat.Wind(wind, Format.Culture)" Unit="m/s"
+                  Caption="@(Data.WindFromDirection is { } direction ? Format.Text("ConditionsWindFrom", ConditionsFormat.Compass(direction)) : null)" />
+    }
+</div>
+<p class="vt-display-panel-credit" data-testid="screen-conditions-credit">@Format["ConditionsCreditPrefix"] @Data.Credit (CC BY 4.0)</p>
+
+@code {
+    [Parameter, EditorRequired] public DisplayConditionsDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+
+    private double? Deviation => Data is { AirDensity: { } now, AirDensityMean: { } mean } && mean > 0 ? (now / mean - 1) * 100 : null;
+}
