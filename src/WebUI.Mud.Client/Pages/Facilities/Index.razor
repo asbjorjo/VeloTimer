@@ -124,28 +124,7 @@
         }
     }
 
-    /// <summary>"1.196 kg/m³ · 1004 hPa · Outside 3.0 °C", or with the weather's temperature and wind outdoors.</summary>
-    private string ConditionsLine(FacilityConditionsDTO conditions)
-    {
-        var culture = Display.NumberCulture;
-        var parts = new List<string>();
-        if (conditions.AirDensity is { } density) parts.Add($"{ConditionsFormat.Density(density, culture)} kg/m³");
-        parts.Add($"{ConditionsFormat.Pressure(conditions.Pressure ?? conditions.PressureSeaLevel, culture)} hPa");
-        if (conditions.Environment == ConditionsEnvironment.Indoor)
-        {
-            if (conditions.Temperature is { } hall) parts.Add(L["ConditionsHallShort", ConditionsFormat.Temperature(hall, culture)]);
-            parts.Add(L["ConditionsOutsideShort", ConditionsFormat.Temperature(conditions.OutsideTemperature, culture)]);
-        }
-        else
-        {
-            parts.Add($"{ConditionsFormat.Temperature(conditions.OutsideTemperature, culture)} °C");
-            if (conditions.WindSpeed is { } wind)
-                parts.Add(conditions.WindFromDirection is { } direction
-                    ? $"{ConditionsFormat.Wind(wind, culture)} m/s {ConditionsFormat.Compass(direction)}"
-                    : $"{ConditionsFormat.Wind(wind, culture)} m/s");
-        }
-        return string.Join(" · ", parts);
-    }
+    private string ConditionsLine(FacilityConditionsDTO conditions) => ConditionsFormat.Summary(conditions, Display.NumberCulture, L);
 
     /// <summary>Every pin and outline; course points, arrows and lap line for the chosen facility only.</summary>
     private TrackMapOverlay Overlay()

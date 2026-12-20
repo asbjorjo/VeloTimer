@@ -2569,4 +2569,5 @@
   <data name="FacilityIndoorHelp" xml:space="preserve"><value>Weather forecasts give the outside temperature only. Air density indoors is estimated from the outside air pressure and these typical values. Leave the humidity empty to use 50 %.</value></data>
   <data name="FacilityElevation" xml:space="preserve"><value>Elevation</value></data>
   <data name="FacilityElevationHelp" xml:space="preserve"><value>Metres above sea level. Needed to turn sea-level pressure into the pressure at the track, and so for air density.</value></data>
+  <data name="ConditionsPressureSeaLevelShort" xml:space="preserve"><value>{0} hPa at sea level</value></data>
 </root>

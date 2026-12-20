@@ -65,6 +65,36 @@ public class FacilityConditionsSectionTests
         Assert.DoesNotContain("facility-conditions", await Render(null));
     }
 
+    [Fact]
+    public void Map_card_line_labels_sea_level_pressure_when_the_elevation_is_unknown()
+    {
+        var services = new ServiceCollection().AddLogging().AddLocalization(options => options.ResourcesPath = "Resources");
+        using var provider = services.BuildServiceProvider();
+        var localizer = provider.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<VeloTime.WebUI.Mud.Client.SharedResource>>();
+        var culture = CultureInfo.GetCultureInfo("en-US");
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = culture;
+        try
+        {
+            var outdoor = new FacilityConditionsDTO
+            {
+                FacilityId = Hall, Environment = ConditionsEnvironment.Outdoor, PressureSeaLevel = 101380,
+                OutsideTemperature = 266.35, WindSpeed = 2.6, WindFromDirection = 20,
+            };
+            Assert.Equal("1,014 hPa at sea level · -6.8 °C · 2.6 m/s NNE", ConditionsFormat.Summary(outdoor, culture, localizer));
+            var hall = new FacilityConditionsDTO
+            {
+                FacilityId = Hall, Environment = ConditionsEnvironment.Indoor, Pressure = 99790, PressureSeaLevel = 100240,
+                Temperature = 295.15, OutsideTemperature = 275.25, AirDensity = 1.172,
+            };
+            Assert.Equal("1.172 kg/m³ · 998 hPa · Hall 22.0 °C · Outside 2.1 °C", ConditionsFormat.Summary(hall, culture, localizer));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
     private static async Task<string> Render(FacilityConditionsDTO? conditions)
     {
         var fake = new FakeFacilityConditionsService();

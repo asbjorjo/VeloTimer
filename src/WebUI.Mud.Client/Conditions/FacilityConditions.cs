@@ -64,6 +64,34 @@ public static class ConditionsFormat
         return points[index];
     }
 
+    /// <summary>
+    /// One line for a facility card: "1.172 kg/m³ · 998 hPa · Hall 22.0 °C · Outside 2.1 °C" indoors, the weather's
+    /// temperature and the wind outdoors. Sea-level pressure is labelled as such when the elevation is unknown.
+    /// </summary>
+    public static string Summary(FacilityConditionsDTO conditions, IFormatProvider culture,
+        Microsoft.Extensions.Localization.IStringLocalizer<SharedResource> L)
+    {
+        var parts = new List<string>();
+        if (conditions.AirDensity is { } density) parts.Add($"{Density(density, culture)} kg/m³");
+        parts.Add(conditions.Pressure is { } pressure
+            ? $"{Pressure(pressure, culture)} hPa"
+            : L["ConditionsPressureSeaLevelShort", Pressure(conditions.PressureSeaLevel, culture)]);
+        if (conditions.Environment == ConditionsEnvironment.Indoor)
+        {
+            if (conditions.Temperature is { } hall) parts.Add(L["ConditionsHallShort", Temperature(hall, culture)]);
+            parts.Add(L["ConditionsOutsideShort", Temperature(conditions.OutsideTemperature, culture)]);
+        }
+        else
+        {
+            parts.Add($"{Temperature(conditions.OutsideTemperature, culture)} °C");
+            if (conditions.WindSpeed is { } wind)
+                parts.Add(conditions.WindFromDirection is { } direction
+                    ? $"{Wind(wind, culture)} m/s {Compass(direction)}"
+                    : $"{Wind(wind, culture)} m/s");
+        }
+        return string.Join(" · ", parts);
+    }
+
     public static string Signed(double value, IFormatProvider culture) =>
         (value > 0 ? "+" : value < 0 ? "−" : "") + Math.Abs(value).ToString("N1", culture);
 }

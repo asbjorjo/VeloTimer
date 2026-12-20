@@ -2569,4 +2569,5 @@
   <data name="FacilityIndoorHelp" xml:space="preserve"><value>Værvarsler gir bare temperaturen ute. Lufttettheten inne anslås fra lufttrykket ute og disse vanlige verdiene. La luftfuktigheten stå tom for å bruke 50 %.</value></data>
   <data name="FacilityElevation" xml:space="preserve"><value>Høyde over havet</value></data>
   <data name="FacilityElevationHelp" xml:space="preserve"><value>Meter over havet. Trengs for å regne om lufttrykket ved havnivå til trykket ved banen, og dermed for lufttettheten.</value></data>
+  <data name="ConditionsPressureSeaLevelShort" xml:space="preserve"><value>{0} hPa ved havnivå</value></data>
 </root>
