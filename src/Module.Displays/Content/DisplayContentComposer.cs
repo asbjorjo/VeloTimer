@@ -250,13 +250,16 @@ public sealed class DisplayContentComposer(
                 case DisplayPanelKind.LatestResults:
                 {
                     var response = await statistics.GetPublicFacilityLatestEntriesAsync(facility, settings.ItemId!.Value.ToString("D"), limit,
-                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone, token);
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone,
+                        Shows(settings, DisplayResultColumn.DayBest), Shows(settings, DisplayResultColumn.LapsToday), token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
                             e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false,
                             e.IsBirthday, e.IsBestOfDay)
                         {
-                            Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray()
+                            Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray(),
+                            RiderDayBest = e.RiderDayBest is { } best ? Duration(best) : null,
+                            RiderLapCount = e.RiderLapCount
                         }).ToArray());
                 }
                 case DisplayPanelKind.Leaderboard:
@@ -498,6 +501,10 @@ public sealed class DisplayContentComposer(
 
     /// <summary>Statistics' excludeDernyPaced: sent only when the panel hides derny-paced times.</summary>
     private static string? ExcludeDernyPaced(DisplayPanelSettingsDTO settings) => settings.ExcludeDernyPaced == true ? "true" : null;
+
+    /// <summary>"true" when the panel shows the column (Statistics then adds the rider's value), otherwise left out.</summary>
+    private static string? Shows(DisplayPanelSettingsDTO settings, DisplayResultColumn column) =>
+        settings.Columns?.Contains(column) == true ? "true" : null;
 
     private static string Seconds(double seconds) => seconds.ToString("0.###", CultureInfo.InvariantCulture);
 

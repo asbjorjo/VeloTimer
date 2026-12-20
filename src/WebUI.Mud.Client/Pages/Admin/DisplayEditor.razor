@@ -390,6 +390,10 @@
                                     var c = column;
                                     <MudCheckBox T="bool" Value="panel.Columns.Contains(c)" ValueChanged="on => panel.Toggle(c, on)" Label="@L["DisplaysColumn" + c]" />
                                 }
+                                @if (panel.Kind == DisplayPanelKind.LatestResults)
+                                {
+                                    <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysColumnsRiderTodayHelp"]</MudText>
+                                }
                                 @if (PanelErr("settings.columns") is { } columnsError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@columnsError</MudText> }
                             </fieldset>
                         }

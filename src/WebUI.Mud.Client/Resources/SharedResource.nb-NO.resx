@@ -1278,6 +1278,8 @@
   <data name="ScreenColumnTime" xml:space="preserve"><value>Tid</value></data>
   <data name="ScreenColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
   <data name="ScreenColumnClockTime" xml:space="preserve"><value>Kl.</value></data>
+  <data name="ScreenColumnDayBest" xml:space="preserve"><value>Dagens beste</value></data>
+  <data name="ScreenColumnLapsToday" xml:space="preserve"><value>Runder i dag</value></data>
   <data name="ScreenColumnLaps" xml:space="preserve"><value>Runder</value></data>
   <data name="ScreenColumnDistance" xml:space="preserve"><value>Distanse</value></data>
   <data name="ScreenSpeedUnit" xml:space="preserve"><value>km/t</value></data>
@@ -1474,6 +1476,9 @@
   <data name="DisplaysColumnSpeed" xml:space="preserve"><value>Fart eller tempo</value></data>
   <data name="DisplaysColumnSplit" xml:space="preserve"><value>Mellomtid</value></data>
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Klokkeslett</value></data>
+  <data name="DisplaysColumnDayBest" xml:space="preserve"><value>Rytterens beste i dag</value></data>
+  <data name="DisplaysColumnLapsToday" xml:space="preserve"><value>Rytterens runder i dag</value></data>
+  <data name="DisplaysColumnsRiderTodayHelp" xml:space="preserve"><value>Rytterens beste i dag og runder i dag gjelder bare i dag (eldre resultater viser en strek). Med mange kolonner passer de best i oppsett med én eller to kolonner.</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Fremhev nye resultater (sekunder)</value></data>
   <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Marker dagens beste tid</value></data>
   <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>Dagens raskeste tid på dette anlegget får en gullstjerne og gull bak tiden. Utøvere får også en kake på bursdagen sin, med mindre de har slått det av.</value></data>

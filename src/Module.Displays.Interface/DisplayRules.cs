@@ -217,7 +217,7 @@ public static partial class DisplayRules
             if (columns.Count == 0) e[path + ".columns"] = [Required];
             else if (columns.Any(c => !Enum.IsDefined(c))) e[path + ".columns"] = [Invalid];
             else if (columns.Distinct().Count() != columns.Count) e[path + ".columns"] = [Duplicate];
-            else if (kind == DisplayPanelKind.Leaderboard && columns.Contains(DisplayResultColumn.Split)) e[path + ".columns"] = [NotAllowed];
+            else if (kind == DisplayPanelKind.Leaderboard && columns.Any(DisplayColumnRules.LatestResultsOnly)) e[path + ".columns"] = [NotAllowed];
             normalised = normalised with
             {
                 Columns = columns.ToArray(), Threshold = Threshold(e, path + ".threshold", settings.Threshold),
