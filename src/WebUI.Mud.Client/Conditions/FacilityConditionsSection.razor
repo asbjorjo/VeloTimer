@@ -1,5 +1,6 @@
 @* Atmospheric conditions at one facility (docs/atmospheric-conditions-plan.md, phase 1): air density against the facility's
-   30-day mean, pressure, the hall's or the weather's temperature and humidity, wind outdoors, and the MET Norway credit.
+   30-day mean, pressure, the hall's or the weather's temperature and humidity (from a sensor at the track when there is one,
+   phase 4), wind outdoors, and the MET Norway credit when MET data is shown.
    Hidden when the facility shows no conditions or they cannot be read. *@
 @inherits PresentationComponentBase
 @using VeloTime.Module.Conditions.Interface
@@ -20,19 +21,25 @@
                           DeltaPositive="@(deviation is { } sign ? sign <= 0 : null)"
                           Caption="@(conditions.AirDensityEstimated ? L["ConditionsDensityEstimated"].Value : null)" TestId="conditions-density" />
             }
-            <StatTile Label="@L["ConditionsPressure"]" Value="@ConditionsFormat.Pressure(conditions.Pressure ?? conditions.PressureSeaLevel, culture)" Unit="hPa"
-                      Caption="@(conditions.Pressure is null ? L["ConditionsPressureSeaLevel"].Value : null)" TestId="conditions-pressure" />
+            @if ((conditions.Pressure ?? conditions.PressureSeaLevel) is { } pressure)
+            {
+                <StatTile Label="@L["ConditionsPressure"]" Value="@ConditionsFormat.Pressure(pressure, culture)" Unit="hPa"
+                          Caption="@(conditions.Pressure is null ? L["ConditionsPressureSeaLevel"].Value
+                              : conditions.PressureSource == ConditionsSourceKind.FacilitySensor ? L["ConditionsMeasuredAtTrack"].Value : null)"
+                          TestId="conditions-pressure" />
+            }
             @if (conditions.Temperature is { } temperature)
             {
                 <StatTile Label="@L[conditions.Environment == ConditionsEnvironment.Indoor ? "ConditionsHallTemperature" : "ConditionsTemperature"]"
                           Value="@ConditionsFormat.Temperature(temperature, culture)" Unit="°C"
-                          Caption="@(conditions.RelativeHumidity is { } humidity ? L["ConditionsHumidityCaption", ConditionsFormat.Humidity(humidity, culture)].Value : null)"
+                          Caption="@TemperatureCaption(conditions, culture)"
                           TestId="conditions-temperature" />
             }
-            @if (conditions.Environment == ConditionsEnvironment.Indoor)
+            @if (conditions.Environment == ConditionsEnvironment.Indoor && conditions.OutsideTemperature is { } outside)
             {
-                <StatTile Label="@L["ConditionsOutside"]" Value="@ConditionsFormat.Temperature(conditions.OutsideTemperature, culture)" Unit="°C"
-                          Caption="@L["ConditionsHumidityCaption", ConditionsFormat.Humidity(conditions.OutsideRelativeHumidity, culture)]" TestId="conditions-outside" />
+                <StatTile Label="@L["ConditionsOutside"]" Value="@ConditionsFormat.Temperature(outside, culture)" Unit="°C"
+                          Caption="@(conditions.OutsideRelativeHumidity is { } outsideHumidity ? L["ConditionsHumidityCaption", ConditionsFormat.Humidity(outsideHumidity, culture)].Value : null)"
+                          TestId="conditions-outside" />
             }
             else if (conditions.WindSpeed is { } wind)
             {
@@ -42,9 +49,12 @@
             }
         </div>
         <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-2" data-testid="conditions-credit">
-            @L["ConditionsUpdated", Display.ShortDateAndTime(conditions.UpdatedAt).Time] ·
-            @L["ConditionsCreditPrefix"] <MudLink Href="@conditions.Attribution.Url" Target="_blank" rel="noopener" Typo="Typo.caption">@conditions.Attribution.Text</MudLink>
-            (<MudLink Href="@conditions.Attribution.LicenseUrl" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink>)
+            @L["ConditionsUpdated", Display.ShortDateAndTime(conditions.UpdatedAt).Time]
+            @if (conditions.Attribution is { } attribution)
+            {
+                <text> · @L["ConditionsCreditPrefix"] </text><MudLink Href="@attribution.Url" Target="_blank" rel="noopener" Typo="Typo.caption">@attribution.Text</MudLink>
+                <text>(</text><MudLink Href="@attribution.LicenseUrl" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink><text>)</text>
+            }
         </MudText>
     </PageSection>
 }
@@ -58,6 +68,15 @@
     private FacilityConditionsDTO? _conditions;
     private Guid? _loaded;
     private PeriodicTimer? _refresh;
+
+    /// <summary>The humidity, and "Measured at the track" when a sensor gave the temperature.</summary>
+    private string? TemperatureCaption(FacilityConditionsDTO conditions, IFormatProvider culture)
+    {
+        var parts = new List<string>();
+        if (conditions.RelativeHumidity is { } humidity) parts.Add(L["ConditionsHumidityCaption", ConditionsFormat.Humidity(humidity, culture)]);
+        if (conditions.TemperatureSource == ConditionsSourceKind.FacilitySensor) parts.Add(L["ConditionsMeasuredAtTrack"]);
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
 
     protected override async Task OnParametersSetAsync()
     {

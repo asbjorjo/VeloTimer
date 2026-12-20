@@ -2557,6 +2557,7 @@
   <data name="ConditionsCreditPrefix" xml:space="preserve"><value>Weather data from</value></data>
   <data name="ConditionsMapCredit" xml:space="preserve"><value>Conditions use weather data from</value></data>
   <data name="ConditionsHallShort" xml:space="preserve"><value>Hall {0} °C</value></data>
+  <data name="ConditionsMeasuredAtTrack" xml:space="preserve"><value>Measured at the track</value></data>
   <data name="ConditionsOutsideShort" xml:space="preserve"><value>Outside {0} °C</value></data>
   <data name="FacilityConditions" xml:space="preserve"><value>Atmospheric conditions</value></data>
   <data name="FacilityConditionsShow" xml:space="preserve"><value>Show conditions</value></data>

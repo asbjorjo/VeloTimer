@@ -52,8 +52,8 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
             Assert.Equal([14, 15], readings.Select(candidate => candidate.Time.Hour).ToArray());
             var reading = readings[0];
             Assert.Equal(new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero), reading.Time);
-            Assert.Equal(100240, reading.PressureSeaLevel, 6);
-            Assert.Equal(AirDensity.StationPressure(100240, 40, reading.Temperature), reading.Pressure!.Value, 6);
+            Assert.Equal(100240, reading.PressureSeaLevel!.Value, 6);
+            Assert.Equal(AirDensity.StationPressure(100240, 40, reading.Temperature!.Value), reading.Pressure!.Value, 6);
             Assert.NotNull(reading.AirDensity);
             var source = await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor);
             Assert.Null(source.ClaimedUntil);
@@ -68,7 +68,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         var hall = conditions.Single(item => item.FacilityId == Hall);
         Assert.Equal(294.15, hall.Temperature);
         Assert.True(hall.AirDensityEstimated);
-        Assert.Equal(2.1 + AirDensity.ZeroCelsius, hall.OutsideTemperature, 6);
+        Assert.Equal(2.1 + AirDensity.ZeroCelsius, hall.OutsideTemperature!.Value, 6);
     }
 
     [PostgresFact]
@@ -99,11 +99,11 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
             Assert.Equal([14, 15], readings.Select(reading => reading.Time.Hour).ToArray());
             Assert.NotEqual(clock.Now, readings[0].FetchedAt);
             Assert.Equal(clock.Now, readings[1].FetchedAt);
-            Assert.Equal(100300, readings[1].PressureSeaLevel, 6);
+            Assert.Equal(100300, readings[1].PressureSeaLevel!.Value, 6);
         }
         var outdoor = Assert.Single(await ReaderAsync([Outdoor]));
         Assert.Equal(15, outdoor.Time.Hour);
-        Assert.Equal(100300, outdoor.PressureSeaLevel, 6);
+        Assert.Equal(100300, outdoor.PressureSeaLevel!.Value, 6);
     }
 
     [PostgresFact]
@@ -234,6 +234,130 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         lock (requests) Assert.Equal(2, requests.Count);
     }
 
+    // Facility sensors (phase 4).
+
+    private static readonly Guid Installation = Guid.Parse("c0de0000-0000-4000-8000-0000000000b1");
+
+    private async Task<bool> SensorAsync(Guid facility, DateTimeOffset time, double? temperature, double? humidity, double? pressure,
+        ConditionsEnvironment placement = ConditionsEnvironment.Indoor, string sensor = "hall")
+    {
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<VeloTime.Module.Conditions.Sensors.SensorReadingStore>().StoreAsync(
+            new VeloTime.Module.Conditions.Sensors.SensorReading(facility, Installation, sensor, placement, time, temperature, humidity, pressure),
+            default);
+    }
+
+    [PostgresFact]
+    public async Task A_hall_sensor_wins_over_typical_values_and_the_forecast_pressure_until_it_goes_quiet()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        Assert.True(await SensorAsync(Hall, clock.Now.AddMinutes(-2), 291.15, 0.45, 99_000));
+        // Redelivered: stored once.
+        Assert.True(await SensorAsync(Hall, clock.Now.AddMinutes(-2), 291.15, 0.45, 99_000));
+        Assert.True(await SensorAsync(Hall, clock.Now.AddMinutes(-1), 291.25, 0.46, 99_010));
+
+        var hall = Assert.Single(await ReaderAsync([Hall]));
+        Assert.Equal(291.25, hall.Temperature);
+        Assert.Equal(0.46, hall.RelativeHumidity);
+        Assert.Equal(ConditionsSourceKind.FacilitySensor, hall.TemperatureSource);
+        Assert.Equal(99_010, hall.Pressure);
+        Assert.Equal(ConditionsSourceKind.FacilitySensor, hall.PressureSource);
+        Assert.False(hall.AirDensityEstimated);
+        Assert.Equal(AirDensity.Of(99_010, 291.25, 0.46), hall.AirDensity!.Value, 9);
+        Assert.Equal(clock.Now.AddMinutes(-1), hall.Time);
+        // The weather outside still comes from MET, with its credit.
+        Assert.Equal(2.1 + AirDensity.ZeroCelsius, hall.OutsideTemperature!.Value, 6);
+        Assert.NotNull(hall.Attribution);
+
+        await using (var context = database.CreateContext())
+        {
+            var source = await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.Kind == ConditionsSourceKind.FacilitySensor);
+            Assert.Equal($"{Installation}/hall", source.SensorKey);
+            Assert.Equal(ConditionsEnvironment.Indoor, source.Placement);
+            Assert.Equal(2, await context.Readings.CountAsync(reading => reading.SourceId == source.Id));
+        }
+
+        // Quiet for over 15 minutes: back to the typical hall values and MET's pressure.
+        clock.Now = clock.Now.AddMinutes(16);
+        hall = Assert.Single(await ReaderAsync([Hall]));
+        Assert.Equal(ConditionsSourceKind.Typical, hall.TemperatureSource);
+        Assert.Equal(ConditionsSourceKind.MetForecast, hall.PressureSource);
+        Assert.True(hall.AirDensityEstimated);
+    }
+
+    [PostgresFact]
+    public async Task A_sensor_alone_shows_conditions_without_the_MET_credit()
+    {
+        await database.ResetAsync();
+        // A temperature-only probe in a hall MET has not been fetched for: no pressure, so no density.
+        Assert.True(await SensorAsync(Hall, clock.Now.AddMinutes(-1), 292.15, null, null));
+        var hall = Assert.Single(await ReaderAsync([Hall]));
+        Assert.Equal(292.15, hall.Temperature);
+        Assert.Equal(EffectiveConditions.DefaultIndoorRelativeHumidity, hall.RelativeHumidity);
+        Assert.Null(hall.Pressure);
+        Assert.Null(hall.AirDensity);
+        Assert.Null(hall.OutsideTemperature);
+        Assert.Null(hall.Attribution);
+
+        // A barometer outside the hall gives the pressure.
+        Assert.True(await SensorAsync(Hall, clock.Now.AddMinutes(-1), null, null, 98_500, ConditionsEnvironment.Outdoor, "roof"));
+        hall = Assert.Single(await ReaderAsync([Hall]));
+        Assert.Equal(98_500, hall.Pressure);
+        Assert.Equal(AirDensity.Of(98_500, 292.15, EffectiveConditions.DefaultIndoorRelativeHumidity), hall.AirDensity!.Value, 9);
+        // Hidden facilities stay hidden.
+        Assert.True(await SensorAsync(Off, clock.Now.AddMinutes(-1), 292.15, 0.4, 99_000));
+        Assert.Empty(await ReaderAsync([Off]));
+    }
+
+    [PostgresFact]
+    public async Task The_mean_uses_the_sensor_history()
+    {
+        await database.ResetAsync();
+        for (var hour = 1; hour <= 30; hour++)
+            await SensorAsync(Hall, clock.Now.AddHours(-hour), 290.15, 0.4, 100_000);
+        await SensorAsync(Hall, clock.Now.AddMinutes(-1), 290.15, 0.4, 101_000);
+        var hall = Assert.Single(await ReaderAsync([Hall]));
+        Assert.Equal(AirDensity.Of((30 * 100_000 + 101_000) / 31.0, 290.15, 0.4), hall.AirDensityMean!.Value, 9);
+    }
+
+    [PostgresFact]
+    public async Task Sensor_readings_older_than_30_days_become_hourly_means()
+    {
+        await database.ResetAsync();
+        var old = new DateTimeOffset(2026, 11, 19, 10, 0, 0, TimeSpan.Zero);
+        await SensorAsync(Hall, old, 290, 0.40, 100_000);
+        await SensorAsync(Hall, old.AddMinutes(20), 291, null, 100_100);
+        await SensorAsync(Hall, old.AddMinutes(40), 292, 0.50, 100_200);
+        await SensorAsync(Hall, clock.Now.AddMinutes(-1), 293, 0.45, 99_000);
+
+        await using var provider = Services();
+        async Task<int> RollUpAsync()
+        {
+            await using var scope = provider.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<VeloTime.Module.Conditions.Sensors.SensorRollup>().RunAsync(default);
+        }
+        Assert.Equal(3, await RollUpAsync());
+        Assert.Equal(0, await RollUpAsync());
+
+        await using var context = database.CreateContext();
+        var readings = await context.Readings.AsNoTracking().OrderBy(reading => reading.Time).ToListAsync();
+        Assert.Equal(2, readings.Count);
+        var hour = readings[0];
+        Assert.True(hour.RolledUp);
+        Assert.Equal(old, hour.Time);
+        Assert.Equal(291, hour.Temperature!.Value, 9);
+        Assert.Equal(0.45, hour.RelativeHumidity!.Value, 9);
+        Assert.Equal(100_100, hour.Pressure!.Value, 9);
+        Assert.Equal(AirDensity.Of(100_100, 291, 0.45), hour.AirDensity!.Value, 9);
+        Assert.False(readings[1].RolledUp);
+        // A late reading for a rolled-up hour does not overwrite the mean.
+        Assert.False(await SensorAsync(Hall, old, 280, 0.4, 100_000));
+    }
+
     private async Task<int> RunAsync()
     {
         await using var provider = Services();
@@ -260,6 +384,8 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         services.AddScoped<ConditionsFacilities>();
         services.AddScoped<FacilityConditionsReader>();
         services.AddScoped<MetForecastFetcher>();
+        services.AddScoped<VeloTime.Module.Conditions.Sensors.SensorReadingStore>();
+        services.AddScoped<VeloTime.Module.Conditions.Sensors.SensorRollup>();
         services.AddSingleton(new MetForecastClient(new HttpClient(new StubHandler(request =>
         {
             lock (requests) requests.Add(request);
