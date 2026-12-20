@@ -36,6 +36,14 @@ public class OidcEvents : OpenIdConnectEvents
         await base.RedirectToIdentityProvider(context);
     }
 
+    public override Task TicketReceived(TicketReceivedContext context)
+    {
+        // A persistent cookie survives closing the browser or the phone dropping the tab; without it every new
+        // browser session meant signing in again. The cookie handler sets the expiry from ExpireTimeSpan.
+        context.Properties!.IsPersistent = true;
+        return base.TicketReceived(context);
+    }
+
     public override async Task TokenValidated(TokenValidatedContext context)
     {
         var exp = DateTimeOffset.UtcNow.AddSeconds(double.Parse(context.TokenEndpointResponse!.ExpiresIn));

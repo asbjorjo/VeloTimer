@@ -74,6 +74,9 @@ builder.Services.AddAuthentication(options =>
     {
         options.AccessDeniedPath = "/access-denied";
         options.Cookie.IsEssential = true;
+        // Sliding: a visit past half the lifetime renews it. OidcEvents marks the sign-in persistent.
+        options.ExpireTimeSpan = VeloTime.WebUI.Mud.Client.Privacy.CookieRegister.SignInLifetime;
+        options.SlidingExpiration = true;
     });
 
 builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
