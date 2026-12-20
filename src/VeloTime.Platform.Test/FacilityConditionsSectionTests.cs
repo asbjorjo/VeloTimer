@@ -65,6 +65,14 @@ public class FacilityConditionsSectionTests
         Assert.DoesNotContain("facility-conditions", await Render(null));
     }
 
+    [Theory]
+    [InlineData(266.35, "en-US", "−6.8")]
+    [InlineData(266.35, "nb-NO", "−6,8")]
+    [InlineData(273.11, "en-US", "0.0")]
+    [InlineData(273.20, "en-US", "0.1")]
+    public void Temperatures_use_a_true_minus_and_never_show_minus_zero(double kelvin, string culture, string expected) =>
+        Assert.Equal(expected, ConditionsFormat.Temperature(kelvin, CultureInfo.GetCultureInfo(culture)));
+
     [Fact]
     public void Map_card_line_labels_sea_level_pressure_when_the_elevation_is_unknown()
     {
@@ -81,7 +89,7 @@ public class FacilityConditionsSectionTests
                 FacilityId = Hall, Environment = ConditionsEnvironment.Outdoor, PressureSeaLevel = 101380,
                 OutsideTemperature = 266.35, WindSpeed = 2.6, WindFromDirection = 20,
             };
-            Assert.Equal("1,014 hPa at sea level · -6.8 °C · 2.6 m/s NNE", ConditionsFormat.Summary(outdoor, culture, localizer));
+            Assert.Equal("1,014 hPa at sea level · −6.8 °C · 2.6 m/s NNE", ConditionsFormat.Summary(outdoor, culture, localizer));
             var hall = new FacilityConditionsDTO
             {
                 FacilityId = Hall, Environment = ConditionsEnvironment.Indoor, Pressure = 99790, PressureSeaLevel = 100240,

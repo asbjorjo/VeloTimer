@@ -45,8 +45,12 @@ public static class ConditionsFormat
 
     public static string Pressure(double pascal, IFormatProvider culture) => (pascal / 100).ToString("N0", culture);
 
-    public static string Temperature(double kelvin, IFormatProvider culture) =>
-        (kelvin - AirDensity.ZeroCelsius).ToString("N1", culture);
+    /// <summary>Celsius with one decimal and a true minus sign; a value that rounds to zero shows as 0.0, not −0.0.</summary>
+    public static string Temperature(double kelvin, IFormatProvider culture)
+    {
+        var celsius = Math.Round(kelvin - AirDensity.ZeroCelsius, 1, MidpointRounding.AwayFromZero);
+        return (celsius < 0 ? "−" : "") + Math.Abs(celsius).ToString("N1", culture);
+    }
 
     public static string Humidity(double fraction, IFormatProvider culture) => (fraction * 100).ToString("N0", culture);
 
