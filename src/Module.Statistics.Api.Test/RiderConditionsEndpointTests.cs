@@ -17,7 +17,11 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
     private readonly StatisticsItem flying = new() { Id = Guid.NewGuid(), Name = "Flying 200 m", Distance = 200 };
 
     public Task InitializeAsync() => factory.InitializeDatabaseAsync();
-    public Task DisposeAsync() => Task.CompletedTask;
+    public Task DisposeAsync()
+    {
+        factory.Visibility.Reset();
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task Session_conditions_average_the_hours_the_session_touched()
@@ -75,6 +79,74 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
             await (await coach.GetAsync($"/api/statistics/riders/{rider}/items/{flying.Id}/conditions")).Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/me/items/{flying.Id}/conditions?limit=0")).StatusCode);
         Assert.Empty((await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{Guid.NewGuid()}/conditions"))!.Points);
+    }
+
+    [Fact]
+    public async Task Analysis_falls_back_to_an_earlier_hour_of_the_session_and_to_the_points_mean()
+    {
+        // A session over two hours whose result ends in an hour without conditions: the hour before stands in.
+        var session = Session(Now.Date.AddDays(-5).AddHours(9).AddMinutes(30));
+        session.TimeEnd = session.TimeStart.AddMinutes(90);
+        var config = new SimpleStatisticsItemConfig
+        {
+            Id = Guid.NewGuid(), StatisticsItem = flying, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
+        };
+        var profile = new StatsProfile { UserId = rider, ProfileName = "Me", IsPublic = false };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(session);
+            storage.Add(Entry(session, config, profile, 11.9, minutes: 50)); // ends 10:20, the 10:00 hour has no row
+            storage.Add(ConditionsHour(Now.Date.AddDays(-5).AddHours(9), 1.19));
+            await storage.SaveChangesAsync();
+        }
+        using var client = RiderClient();
+
+        var analysis = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions"))!;
+        var point = Assert.Single(analysis.Points);
+        Assert.Equal(1.19, point.AirDensity, 9);
+        // One hour of conditions is under the 24 hours a facility reference needs: the points' own mean stands in.
+        Assert.Equal(1.19, point.ReferenceAirDensity, 9);
+        Assert.Equal(point.Duration, point.AdjustedDuration);
+        Assert.Equal(0, analysis.SessionsWithoutConditions);
+    }
+
+    [Theory]
+    [InlineData("limit=0")]
+    [InlineData("limit=501")]
+    [InlineData("from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z")]
+    public async Task Analysis_rejects_bad_limits_and_periods(string query)
+    {
+        using var client = RiderClient();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/me/items/{flying.Id}/conditions?{query}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Analysis_limits_to_the_period_and_the_latest_sessions()
+    {
+        var (thin, dense, _) = await SeedAsync();
+        using var client = RiderClient();
+        var since = Uri.EscapeDataString(new DateTimeOffset(Now.Date.AddHours(1), TimeSpan.Zero).ToString("o"));
+        var today = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions?from={since}"))!;
+        Assert.Equal([thin.Id], today.Points.Select(p => p.SessionId));
+        var latest = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions?limit=1"))!;
+        Assert.Equal(1, latest.Sessions);
+        Assert.Equal([thin.Id], latest.Points.Select(p => p.SessionId));
+        Assert.DoesNotContain(dense.Id, latest.Points.Select(p => p.SessionId));
+    }
+
+    [Fact]
+    public async Task Strangers_and_hidden_facilities_get_nothing()
+    {
+        var (thin, _, _) = await SeedAsync();
+        using var stranger = StrangerClient();
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await stranger.GetAsync($"/api/statistics/riders/{rider}/items/{flying.Id}/conditions")).StatusCode);
+
+        using var client = RiderClient();
+        factory.Visibility.Hide(Facility);
+        Assert.Equal(HttpStatusCode.PaymentRequired, (await client.GetAsync($"/api/statistics/me/sessions/{thin.Id}/conditions")).StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions"))!.Points);
     }
 
     [Theory]

@@ -147,7 +147,9 @@ internal static class RiderConditionsEndpoints
             return TypedResults.Ok(new RiderConditionsAnalysisDTO(statisticsItemId, 0, 0, [], [], BandWidth));
 
         var facilityIds = bests.Select(b => b.FacilityId).Distinct().ToList();
-        var hourStarts = bests.Select(b => Hour(b.TimeEnd)).Distinct().ToList();
+        // A result's hour, else the nearest earlier hour of its session (a gap in the conditions at that hour).
+        var candidates = bests.ToDictionary(b => b.SessionId, b => SessionHours(b.TimeStart, b.TimeEnd));
+        var hourStarts = candidates.Values.SelectMany(c => c).Distinct().ToList();
         var hours = (await storage.Set<FacilityConditionsHour>().AsNoTracking()
                 .Where(h => facilityIds.Contains(h.FacilityId) && hourStarts.Contains(h.HourStart) && h.AirDensity != null)
                 .ToListAsync(cancellationToken))
@@ -165,7 +167,8 @@ internal static class RiderConditionsEndpoints
             .Select(g => new { FacilityId = g.Key, Count = g.Count(), Mean = g.Average(h => h.AirDensity!.Value) })
             .ToDictionaryAsync(r => r.FacilityId, cancellationToken);
 
-        var matched = bests.Select(b => (Best: b, Hour: hours.GetValueOrDefault((b.FacilityId, Hour(b.TimeEnd)))))
+        var matched = bests.Select(b => (Best: b, Hour: candidates[b.SessionId]
+                .Select(start => hours.GetValueOrDefault((b.FacilityId, start))).FirstOrDefault(h => h is not null)))
             .Where(m => m.Hour is not null).ToList();
         var pointMeans = matched.GroupBy(m => m.Best.FacilityId)
             .ToDictionary(g => g.Key, g => g.Average(m => m.Hour!.AirDensity!.Value));
@@ -191,6 +194,20 @@ internal static class RiderConditionsEndpoints
             .OrderByDescending(b => b.AirDensityFrom)
             .ToList();
         return TypedResults.Ok(new RiderConditionsAnalysisDTO(statisticsItemId, bests.Count, bests.Count - points.Count, points, bands, BandWidth));
+    }
+
+    /// <summary>How many earlier hours of the session stand in when a result's own hour has no conditions.</summary>
+    internal const int FallbackHours = 6;
+
+    /// <summary>The hour a result ended in, then the session's earlier hours, newest first.</summary>
+    internal static IReadOnlyList<DateTime> SessionHours(DateTime sessionStart, DateTime resultEnd)
+    {
+        var first = Hour(sessionStart);
+        var hour = Hour(resultEnd);
+        var result = new List<DateTime>();
+        for (var i = 0; i <= FallbackHours && hour >= first; i++, hour = hour.AddHours(-1)) result.Add(hour);
+        if (result.Count == 0) result.Add(Hour(resultEnd));
+        return result;
     }
 
     /// <summary>

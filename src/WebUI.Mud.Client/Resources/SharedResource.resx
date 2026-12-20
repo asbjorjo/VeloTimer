@@ -2587,6 +2587,7 @@
   <data name="RiderConditionsNone" xml:space="preserve"><value>No conditions recorded for these results</value></data>
   <data name="RiderConditionsNoneHelp" xml:space="preserve"><value>Conditions are recorded from when a facility has a map pin and an elevation. Older results have none yet.</value></data>
   <data name="RiderConditionsSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="RiderConditionsLatestOnly" xml:space="preserve"><value>Latest {0} sessions only</value></data>
   <data name="RiderConditionsWithout" xml:space="preserve"><value>{0} more without conditions</value></data>
   <data name="RiderConditionsDensityRange" xml:space="preserve"><value>Air density</value></data>
   <data name="RiderConditionsBest" xml:space="preserve"><value>Best time</value></data>

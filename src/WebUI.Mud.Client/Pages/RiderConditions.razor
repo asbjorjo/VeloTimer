@@ -87,7 +87,7 @@
             var fastestAdjusted = analysis.Points.MinBy(p => p.AdjustedDuration)!;
             <div class="vt-tiles" data-testid="conditions-tiles">
                 <StatTile Label="@L["RiderConditionsSessions"]" Value="@analysis.Points.Count.ToString("N0", culture)"
-                          Caption="@(analysis.SessionsWithoutConditions > 0 ? L["RiderConditionsWithout", analysis.SessionsWithoutConditions.ToString("N0", culture)].Value : null)" />
+                          Caption="@SessionsCaption(analysis, culture)" />
                 <StatTile Label="@L["RiderConditionsDensityRange"]" Unit="kg/m³" TestId="conditions-density-range"
                           Value="@($"{ConditionsFormat.Density(analysis.Points.Min(p => p.AirDensity), culture)}–{ConditionsFormat.Density(analysis.Points.Max(p => p.AirDensity), culture)}")" />
                 <StatTile Label="@L["RiderConditionsBest"]" Value="@RiderSessionFormat.Result(fastest.Duration)" Tone="StatusTone.Info"
@@ -300,5 +300,16 @@
     {
         _lifetime.Cancel();
         _lifetime.Dispose();
+    }
+
+    /// <summary>Sessions without conditions, and that only the latest sessions are read when the period has more.</summary>
+    private string? SessionsCaption(RiderConditionsAnalysisDTO analysis, System.Globalization.CultureInfo culture)
+    {
+        var parts = new List<string>();
+        if (analysis.SessionsWithoutConditions > 0)
+            parts.Add(L["RiderConditionsWithout", analysis.SessionsWithoutConditions.ToString("N0", culture)]);
+        if (analysis.Sessions >= RiderConditionsRoutes.AnalysisSessions)
+            parts.Add(L["RiderConditionsLatestOnly", RiderConditionsRoutes.AnalysisSessions.ToString("N0", culture)]);
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 }

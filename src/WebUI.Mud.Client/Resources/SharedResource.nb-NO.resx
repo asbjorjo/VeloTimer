@@ -2587,6 +2587,7 @@
   <data name="RiderConditionsNone" xml:space="preserve"><value>Ingen forhold registrert for disse resultatene</value></data>
   <data name="RiderConditionsNoneHelp" xml:space="preserve"><value>Forhold registreres fra anlegget har kartnål og høyde over havet. Eldre resultater har ingen ennå.</value></data>
   <data name="RiderConditionsSessions" xml:space="preserve"><value>Økter</value></data>
+  <data name="RiderConditionsLatestOnly" xml:space="preserve"><value>Bare de siste {0} øktene</value></data>
   <data name="RiderConditionsWithout" xml:space="preserve"><value>{0} til uten forhold</value></data>
   <data name="RiderConditionsDensityRange" xml:space="preserve"><value>Lufttetthet</value></data>
   <data name="RiderConditionsBest" xml:space="preserve"><value>Beste tid</value></data>

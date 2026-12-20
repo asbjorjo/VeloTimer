@@ -70,8 +70,12 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
             .ToDictionary(facility => facility.Id);
         if (settings.Count == 0) return [];
         var ids = settings.Keys.ToList();
+        // A forecast counts for an hour only when it was fetched or confirmed at most MaximumAge before the hour began,
+        // as for the conditions now: during a fetch outage the hours stored ahead stay in, older guesses do not.
+        var maximumAge = EffectiveConditions.MaximumAge.TotalHours;
         var readings = await storage.Readings.AsNoTracking()
             .Where(reading => ids.Contains(reading.FacilityId) && reading.Time >= from && reading.Time < to
+                && reading.FetchedAt >= reading.Time.AddHours(-maximumAge)
                 && storage.Sources.Any(source => source.Id == reading.SourceId && source.Kind == ConditionsSourceKind.MetForecast))
             .OrderBy(reading => reading.FacilityId).ThenBy(reading => reading.Time)
             .ToListAsync(cancellationToken);

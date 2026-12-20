@@ -268,6 +268,31 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         Assert.Empty(await reader.HoursAsync(clock.Now.AddHours(-5), clock.Now.AddHours(-1), default));
     }
 
+    [Fact]
+    public async Task Hours_leave_out_forecasts_made_long_before_the_hour()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        var fetched = clock.Now;
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>();
+
+        // No fetch since: at 15:40 the 15:00 forecast, fetched at 14:xx, still counts.
+        clock.Now = new DateTimeOffset(2026, 12, 20, 15, 40, 0, TimeSpan.Zero);
+        Assert.Contains(await reader.HoursAsync(fetched.AddHours(-2), clock.Now, default), hour => hour.Time.Hour == 15);
+
+        // A forecast made more than three hours before its hour is an old guess, not the conditions of that hour.
+        await using (var context = database.CreateContext())
+            await context.Readings.Where(reading => reading.Time.Hour == 15)
+                .ExecuteUpdateAsync(update => update.SetProperty(reading => reading.FetchedAt, fetched.AddHours(-4)));
+        var hours = await reader.HoursAsync(fetched.AddHours(-2), clock.Now, default);
+        Assert.DoesNotContain(hours, hour => hour.Time.Hour == 15);
+        Assert.Contains(hours, hour => hour.Time.Hour == 14);
+    }
+
     private async Task<IReadOnlyList<FacilityConditionsDTO>> ReaderAsync(IReadOnlyCollection<Guid> ids)
     {
         await using var provider = Services();

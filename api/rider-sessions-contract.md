@@ -122,8 +122,8 @@ hidden facility, as the session detail.
 `GET /api/statistics/me/items/{statisticsItemId}/conditions?limit=200&from&to` (`GetOwnItemConditionsAnalysis`)
 
 The best valid result of each of the rider's latest `limit` sessions (1-500) with the item, `from`/`to` as in the
-trend, against the density in the hour the result ended, as `RiderConditionsAnalysisDTO`. Results without a density
-count in `SessionsWithoutConditions` and are left out of `Points`. Each point carries `ReferenceAirDensity`, the mean
+trend, against the density in the hour the result ended (else the nearest earlier hour of its session, up to 6), as
+`RiderConditionsAnalysisDTO`. Results without a density count in `SessionsWithoutConditions` and are left out of `Points`. Each point carries `ReferenceAirDensity`, the mean
 density of its facility over the analysed period (from `from` or the earliest result, at least 30 days, to `to` or now;
 the points' own mean when that has fewer than 24 hours), and `AdjustedDuration = Duration · (ReferenceAirDensity /
 AirDensity)^(1/3)`: the time at the reference density if speed is set by air drag at steady effort, an estimate the UI
