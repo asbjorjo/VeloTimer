@@ -41,6 +41,21 @@ differs from the design below:
   check a facility before it publishes; the public history keeps the Website rule.
 - The public history has no WebUI route yet; the first rider-facing use (phase 3) adds one.
 
+**Frost backfill implemented** (2026-12-20, ahead of phase 3 so the analysis has measured history): a facility admin
+picks a start date on the admin facility page; the Conditions API then fetches hourly observations from the nearest MET
+station with sea-level pressure (within 50 km) a month per request up to now, and keeps following (the last day again
+every 6 hours). They are stored as a `MetObservation` source in `conditions.reading` and win over the forecast for any
+hour both cover, in history and (phase 3) analysis. Details in [the contract](../api/conditions-contract.md#station-observations-frost).
+Where it differs from the design below:
+
+- Not limited to Norway by country: any facility with a MET station with pressure within 50 km can use it, which in
+  practice is Norway (and Svalbard).
+- The station's sea-level pressure is used, worked out to the facility's elevation like the forecast, rather than its
+  `surface_air_pressure`, so both sources go through the same correction. Temperature and humidity are the station's
+  own, which outdoors can differ from the track by a few degrees when the station sits much higher or lower.
+- Needs a Frost client id in `Conditions:Frost:ClientId` (a secret in deployment, never in the repository); without one
+  the admin section hides the backfill.
+
 ## Ask
 
 Owner request (2026-12-20):

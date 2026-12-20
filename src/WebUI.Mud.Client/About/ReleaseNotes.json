@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "admins",
+          "en": "Facility admins in Norway can fetch measured weather from the nearest MET Norway station back to a chosen date. It is kept up to date afterwards and replaces the forecast in the conditions charts wherever it exists.",
+          "nb": "Anleggsadministratorer i Norge kan hente målt vær fra nærmeste stasjon hos Meteorologisk institutt tilbake til en valgt dato. Det holdes oppdatert etterpå og erstatter varselet i grafene over forholdene der det finnes."
+        },
+        {
+          "audience": "admins",
           "en": "The admin facility page has an Atmospheric conditions section: whether riders see the conditions, what is still missing (map pin, elevation, typical hall temperature), when the weather was last fetched, and charts of air density, pressure and temperature over the last 30 days or 12 months.",
           "nb": "Administrasjonssiden for anlegget har en del for atmosfæriske forhold: om utøverne ser forholdene, hva som mangler (kartnål, høyde over havet, vanlig temperatur i hallen), når været sist ble hentet, og grafer over lufttetthet, lufttrykk og temperatur de siste 30 dagene eller 12 månedene."
         },
