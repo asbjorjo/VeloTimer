@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
+using VeloTime.Module.Conditions.Frost;
 using VeloTime.Module.Conditions.Interface;
 using VeloTime.Module.Conditions.Service;
 using VeloTime.Module.Facilities.Interface;
@@ -35,6 +36,10 @@ public static class ConditionsEndpoints
             .Produces(StatusCodes.Status403Forbidden);
         admin.MapGet(ConditionsRoutes.AdminFacilityHistory, AdminHistory).WithName("GetFacilityConditionsAdminHistory")
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+        admin.MapPost(ConditionsRoutes.AdminFacilityObservations, StartObservations).WithName("StartFacilityObservations")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status403Forbidden);
         return app;
     }
@@ -74,6 +79,30 @@ public static class ConditionsEndpoints
         var facility = await history.FacilityAsync(facilityId, cancellationToken);
         if (facility is null) return TypedResults.NotFound();
         return TypedResults.Ok(await history.ReadAsync(facility, range.Bucket, range.From, range.To, cancellationToken));
+    }
+
+    /// <summary>
+    /// Starts fetching station observations from <see cref="ObservationBackfillRequest.From"/>: the worker fetches a month at
+    /// a time up to now and then keeps following. 409 when Frost is not configured, the facility has no pin, or its
+    /// conditions are switched off.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ForbidHttpResult, ProblemHttpResult>> StartObservations(Guid facilityId,
+        ObservationBackfillRequest request, ClaimsPrincipal user, IAccessSnapshotResolver access, FacilityConditionsHistory history,
+        FrostFetcher frost, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (!await ManagesAsync(user, access, facilityId, cancellationToken)) return TypedResults.Forbid();
+        var facility = await history.FacilityAsync(facilityId, cancellationToken);
+        if (facility is null) return TypedResults.NotFound();
+        var now = clock.GetUtcNow();
+        if (request.From >= now || request.From < now - ConditionsRoutes.MaximumBackfill)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                detail: $"Start in the past, at most {ConditionsRoutes.MaximumBackfill.TotalDays / 366:0} years back.");
+        if (!frost.Available(facility))
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict,
+                detail: "Observations need Frost configured on the server, a map pin, and conditions switched on for the facility.",
+                extensions: new Dictionary<string, object?> { ["code"] = "conditions.observations_unavailable" });
+        await frost.StartAsync(facility, request.From, cancellationToken);
+        return TypedResults.NoContent();
     }
 
     /// <summary>

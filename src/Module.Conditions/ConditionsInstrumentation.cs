@@ -11,4 +11,8 @@ public static class ConditionsInstrumentation
     /// <summary>MET forecast requests by result: updated, not_modified, failed.</summary>
     public static readonly Counter<long> Fetches = Meter.CreateCounter<long>("velotime.conditions.met.fetches", "{request}",
         "MET Locationforecast requests by result.");
+
+    /// <summary>Frost observation requests by result: stored, empty, failed.</summary>
+    public static readonly Counter<long> ObservationFetches = Meter.CreateCounter<long>("velotime.conditions.frost.fetches", "{request}",
+        "MET Frost observation requests by result.");
 }

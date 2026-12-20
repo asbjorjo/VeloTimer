@@ -10,6 +10,7 @@ builder.AddConditionsApi();
 builder.AddModuleConditions();
 // Fetches MET forecasts for every facility that shows conditions (docs/atmospheric-conditions-plan.md, "Fetch worker").
 builder.Services.AddHostedService<MetForecastWorker>();
+builder.Services.AddHostedService<FrostWorker>();
 builder.Services.AddHealthChecks()
     .AddCheck<ConditionsDatabaseHealthCheck>("conditions-storage", tags: ["ready"]);
 
