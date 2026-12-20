@@ -15,8 +15,8 @@
         },
         {
           "audience": "admins",
-          "en": "On the admin Overview, \"When the track is busy\" now follows the period chosen for the activity chart, and a new Custom choice shows the chart and the heatmap for any dates up to a year. Hours outside a short period are shaded.",
-          "nb": "På admin-oversikten følger «Når banen er full» nå perioden som er valgt for aktivitetsgrafen, og det nye valget Egendefinert viser grafen og varmekartet for valgfrie datoer opptil ett år. Timer utenfor en kort periode er skravert."
+          "en": "On the admin Overview, \"When the track is busy\" now follows the period chosen for the activity chart, and a new Custom choice shows the chart and the heatmap for any dates up to a year. Hours outside a short period are shaded. The 30 days choice is now 28 days, four whole weeks, so every weekday counts the same in the heatmap.",
+          "nb": "På admin-oversikten følger «Når banen er full» nå perioden som er valgt for aktivitetsgrafen, og det nye valget Egendefinert viser grafen og varmekartet for valgfrie datoer opptil ett år. Timer utenfor en kort periode er skravert. Valget 30 dager er nå 28 dager, fire hele uker, så alle ukedager teller like mye i varmekartet."
         }
       ]
     },
