@@ -33,7 +33,7 @@ Statistics reads); the facility list is read through the Facilities client and f
 | `outsideTemperature`, `outsideRelativeHumidity` | MET's values outside; `null` without a recent MET reading. |
 | `windSpeed`, `windFromDirection` | MET's wind; the UI shows it for outdoor facilities only. |
 | `airDensity` | Humid-air density from `pressure`, `temperature` and `relativeHumidity`; `null` when any is missing. |
-| `airDensityEstimated` | `true` when the density uses typical indoor values. |
+| `airDensityEstimated` | `true` when the density uses a typical or assumed indoor value: the typical temperature, or the typical (or default) humidity for a hall sensor without humidity. |
 | `airDensityMean` | Mean density over the last 30 days from the same sources as `airDensity`, summed in the database. With MET alone outdoors: the mean stored density (at least 24 hourly readings with a station pressure). Otherwise the density of the sources' mean pressure, temperature and humidity: a sensor's means over its readings (at least 24 hours of them), MET's hourly means, or today's typical values (exact indoors, since density is linear in pressure at a fixed temperature and humidity). `null` when a source has too little history or when `airDensity` is. |
 | `attribution` | Text, URL and licence to credit (MET Norway, CC BY 4.0); `null` when no MET value is shown. Every view of MET data shows it. |
 
@@ -66,7 +66,7 @@ same; `environment` and `atmosphericConditions` keep their value when left out, 
 Agents send `AtmosphericReadingV1` (`Agent.Interface`: time, sensor id, placement `Indoor`/`Outdoor`, temperature K,
 relative humidity 0..1, pressure Pa as measured; each value optional) on `velotime-agent`, subscription
 `infrastructure`. The Timing processor lets through only registered agents, drops values outside −80..+60 °C, 0..1 and
-300..1100 hPa (the reading when none is left, an unknown placement, or a time over 5 minutes ahead), resolves the
+300..1100 hPa (the reading when none is left, an unknown placement, a time over 5 minutes ahead, or a time over a day old), resolves the
 installation's facility at the reading's time and enqueues `FacilityAtmosphericReadingV1` (`Module.Timing.Interface`)
 on `velotime-timing` through its outbox (message id installation:sensor:ticks, time to live one day). The Conditions API
 consumes it from subscription `conditions` when `ConnectionStrings:MessageBus` (or the Azure identity) is configured,

@@ -35,6 +35,11 @@ public sealed class AtmosphericReadingService(InstallationService installations,
     public const int MaxSensorIdLength = 64;
     /// <summary>Readings stamped further ahead than this are a clock error.</summary>
     public static readonly TimeSpan MaxClockSkew = TimeSpan.FromMinutes(5);
+    /// <summary>
+    /// Readings older than this are dropped, the time to live of the forwarded message: conditions are about now, and
+    /// an agent must not rewrite days of stored readings or reach a facility its installation left long ago.
+    /// </summary>
+    public static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
 
     // Plausible air anywhere a track can be: −80..+60 °C, 300..1100 hPa.
     public const double MinTemperature = 193.15, MaxTemperature = 333.15;
@@ -55,6 +60,7 @@ public sealed class AtmosphericReadingService(InstallationService installations,
         if (string.IsNullOrWhiteSpace(observation.SensorId) || observation.SensorId.Length > MaxSensorIdLength
             || !AtmosphericSensorPlacements.IsKnown(observation.Placement)
             || time > _time.GetUtcNow().UtcDateTime + MaxClockSkew
+            || time < _time.GetUtcNow().UtcDateTime - MaxAge
             || temperature is null && humidity is null && pressure is null)
         {
             _logger.LogWarning("Dropped atmospheric reading from agent {AgentId}, sensor {SensorId}: invalid.",

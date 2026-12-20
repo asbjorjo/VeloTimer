@@ -156,6 +156,21 @@ public class EffectiveConditionsTests
         Assert.Equal(0.8, conditions.RelativeHumidity);
         Assert.Equal(99_600, conditions.Pressure);
         Assert.Equal(AirDensity.Of(99_600, 274.15, 0.8), conditions.AirDensity!.Value, 9);
+        Assert.False(conditions.AirDensityEstimated);
+    }
+
+    [Fact]
+    public void Hall_sensor_without_humidity_gives_an_estimated_density()
+    {
+        var facility = Facility(ConditionsEnvironment.Indoor, indoorHumidity: 0.35);
+        var sensor = Sensor(ConditionsEnvironment.Indoor, 292.15, null, 99_800);
+        var conditions = EffectiveConditions.Compute(facility, null, [sensor], null, null, Now)!;
+        Assert.Equal(ConditionsSourceKind.FacilitySensor, conditions.TemperatureSource);
+        Assert.Equal(0.35, conditions.RelativeHumidity);
+        Assert.True(conditions.AirDensityEstimated);
+
+        sensor = Sensor(ConditionsEnvironment.Indoor, 292.15, 0.42, 99_800);
+        Assert.False(EffectiveConditions.Compute(facility, null, [sensor], null, null, Now)!.AirDensityEstimated);
     }
 
     [Fact]

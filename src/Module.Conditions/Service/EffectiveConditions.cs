@@ -67,7 +67,7 @@ public static class EffectiveConditions
             WindSpeed = met?.WindSpeed,
             WindFromDirection = met?.WindFromDirection,
             AirDensity = density,
-            AirDensityEstimated = density is not null && air.Source == ConditionsSourceKind.Typical,
+            AirDensityEstimated = density is not null && air.Estimated,
             AirDensityMean = density is null ? null : Mean(air, pressure, window, sensorWindows),
             Attribution = met is null ? null : ConditionsAttributionDTO.MetNorway,
         };
@@ -111,7 +111,9 @@ public static class EffectiveConditions
         facility.Elevation is { } elevation && reading is { PressureSeaLevel: { } seaLevel, Temperature: { } temperature }
             ? AirDensity.StationPressure(seaLevel, elevation, temperature) : null;
 
-    private sealed record AirChoice(double? Temperature, double? Humidity, ConditionsSourceKind? Source, SensorConditions? Sensor);
+    /// <param name="Estimated">The temperature or humidity is a typical or assumed hall value, not a measurement.</param>
+    private sealed record AirChoice(double? Temperature, double? Humidity, ConditionsSourceKind? Source, SensorConditions? Sensor,
+        bool Estimated = false);
 
     private sealed record PressureChoice(double? Value, ConditionsSourceKind? Source, SensorConditions? Sensor);
 
@@ -124,13 +126,15 @@ public static class EffectiveConditions
         var sensor = sensors.Where(candidate => candidate.Placement == facility.Environment && candidate.Temperature is not null)
             .MaxBy(candidate => candidate.Time);
         if (sensor is not null)
-            return new AirChoice(sensor.Temperature, sensor.RelativeHumidity ?? fallbackHumidity, ConditionsSourceKind.FacilitySensor, sensor);
+            // Indoors a missing sensor humidity is the typical or default hall value; outdoors it is MET's.
+            return new AirChoice(sensor.Temperature, sensor.RelativeHumidity ?? fallbackHumidity, ConditionsSourceKind.FacilitySensor, sensor,
+                Estimated: sensor.RelativeHumidity is null && !outdoor);
         if (outdoor)
             return met is null
                 ? new AirChoice(null, null, null, null)
                 : new AirChoice(met.Temperature, met.RelativeHumidity, ConditionsSourceKind.MetForecast, null);
         return facility.IndoorTemperature is { } indoor
-            ? new AirChoice(indoor, fallbackHumidity, ConditionsSourceKind.Typical, null)
+            ? new AirChoice(indoor, fallbackHumidity, ConditionsSourceKind.Typical, null, Estimated: true)
             : new AirChoice(null, null, null, null);
     }
 

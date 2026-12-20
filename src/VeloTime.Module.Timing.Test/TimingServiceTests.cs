@@ -42,7 +42,7 @@ public sealed class TimingServiceTests
         await using var database = await TestDatabase.CreateAsync();
         var oldFacility = Guid.NewGuid();
         var facility = Guid.NewGuid();
-        var moved = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var moved = new DateTime(2026, 12, 20, 8, 0, 0, DateTimeKind.Utc);
         var installation = new Installation { Id = Guid.NewGuid(), AgentId = "sensor-agent" };
         installation.FacilityAssignments.Add(new InstallationFacilityAssignment
             { Id = Guid.NewGuid(), InstallationId = installation.Id, FacilityId = oldFacility, ValidToUtc = moved });
@@ -77,13 +77,15 @@ public sealed class TimingServiceTests
             CancellationToken.None);
         Assert.Equal(oldFacility, Assert.IsType<FacilityAtmosphericReadingV1>(database.Bus.Published[^1]).FacilityId);
 
-        // Nothing valid, an unknown placement or a clock far ahead: dropped.
+        // Nothing valid, an unknown placement, a clock far ahead or a reading over a day old: dropped.
         Assert.Equal(AtmosphericReadingOutcome.Invalid, await readings.ForwardAsync(
             new AtmosphericObservation("sensor-agent", "hall", "Indoor", now, 500, -1, 10), CancellationToken.None));
         Assert.Equal(AtmosphericReadingOutcome.Invalid, await readings.ForwardAsync(
             new AtmosphericObservation("sensor-agent", "hall", "Attic", now, 293.15, null, null), CancellationToken.None));
         Assert.Equal(AtmosphericReadingOutcome.Invalid, await readings.ForwardAsync(
             new AtmosphericObservation("sensor-agent", "hall", "Indoor", now.AddMinutes(10), 293.15, null, null), CancellationToken.None));
+        Assert.Equal(AtmosphericReadingOutcome.Invalid, await readings.ForwardAsync(
+            new AtmosphericObservation("sensor-agent", "hall", "Indoor", now.AddDays(-1).AddMinutes(-1), 293.15, null, null), CancellationToken.None));
         Assert.Equal(2, database.Bus.Published.Count);
     }
 
