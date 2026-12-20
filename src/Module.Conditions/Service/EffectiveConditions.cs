@@ -20,17 +20,16 @@ public static class EffectiveConditions
     public const double DefaultIndoorRelativeHumidity = 0.5;
 
     /// <summary>
-    /// The conditions now from the latest reading and the readings of the last 30 days; null when the facility shows
-    /// none, or the latest reading is too old.
+    /// The conditions now from the latest reading and the sums of the last 30 days; null when the facility shows none,
+    /// or the latest reading is too old.
     /// </summary>
     public static FacilityConditionsDTO? Compute(ConditionsFacility facility, ConditionsReading? latest,
-        IReadOnlyCollection<ConditionsReading> window, DateTimeOffset now)
+        ConditionsWindow? window, DateTimeOffset now)
     {
         if (facility.ConditionsOff || latest is null || now - latest.FetchedAt > MaximumAge) return null;
         var (temperature, humidity, source) = Air(facility, latest);
         var pressure = StationPressure(facility, latest);
         var density = Density(facility, latest);
-        var densities = window.Select(reading => Density(facility, reading)).OfType<double>().ToList();
         return new FacilityConditionsDTO
         {
             FacilityId = facility.Id,
@@ -48,8 +47,22 @@ public static class EffectiveConditions
             WindFromDirection = latest.WindFromDirection,
             AirDensity = density,
             AirDensityEstimated = density is not null && source == ConditionsSourceKind.Typical,
-            AirDensityMean = densities.Count >= MeanMinimumReadings ? densities.Average() : null,
+            AirDensityMean = density is null ? null : Mean(facility, window),
         };
+    }
+
+    /// <summary>
+    /// The mean density over the window, from at least a day of readings. Outdoors it is the mean of the stored densities.
+    /// Indoors the typical temperature and humidity are fixed, so density is linear in pressure and the density at the
+    /// mean pressure is the mean density.
+    /// </summary>
+    public static double? Mean(ConditionsFacility facility, ConditionsWindow? window)
+    {
+        if (window is null || window.Count < MeanMinimumReadings) return null;
+        if (facility.Environment == ConditionsEnvironment.Outdoor) return window.MeanOutdoorDensity;
+        return facility.IndoorTemperature is { } indoor
+            ? AirDensity.Of(window.MeanPressure, indoor, facility.IndoorRelativeHumidity ?? DefaultIndoorRelativeHumidity)
+            : null;
     }
 
     /// <summary>The density riders met at the time of <paramref name="reading"/>; null when it cannot be known.</summary>

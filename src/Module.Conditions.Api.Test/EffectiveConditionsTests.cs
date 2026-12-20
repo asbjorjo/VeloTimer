@@ -37,7 +37,7 @@ public class EffectiveConditionsTests
     public void Outdoor_facility_uses_the_weather()
     {
         var latest = Reading(Now.AddMinutes(-35));
-        var conditions = EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor), latest, [latest], Now)!;
+        var conditions = EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor), latest, null, Now)!;
         Assert.Equal(275.15, conditions.Temperature);
         Assert.Equal(0.8, conditions.RelativeHumidity);
         Assert.Equal(ConditionsSourceKind.MetForecast, conditions.TemperatureSource);
@@ -51,7 +51,7 @@ public class EffectiveConditionsTests
     public void Indoor_hall_never_shows_the_outside_temperature_as_its_own()
     {
         var latest = Reading(Now.AddMinutes(-35));
-        var conditions = EffectiveConditions.Compute(Facility(ConditionsEnvironment.Indoor), latest, [latest], Now)!;
+        var conditions = EffectiveConditions.Compute(Facility(ConditionsEnvironment.Indoor), latest, null, Now)!;
         Assert.Null(conditions.Temperature);
         Assert.Null(conditions.AirDensity);
         Assert.Equal(275.15, conditions.OutsideTemperature);
@@ -63,7 +63,7 @@ public class EffectiveConditionsTests
     {
         var latest = Reading(Now.AddMinutes(-35));
         var hall = Facility(ConditionsEnvironment.Indoor, indoorTemperature: 295.15);
-        var conditions = EffectiveConditions.Compute(hall, latest, [latest], Now)!;
+        var conditions = EffectiveConditions.Compute(hall, latest, null, Now)!;
         Assert.Equal(295.15, conditions.Temperature);
         Assert.Equal(EffectiveConditions.DefaultIndoorRelativeHumidity, conditions.RelativeHumidity);
         Assert.Equal(ConditionsSourceKind.Typical, conditions.TemperatureSource);
@@ -75,7 +75,7 @@ public class EffectiveConditionsTests
     public void Without_elevation_only_sea_level_pressure_and_no_density()
     {
         var latest = Reading(Now.AddMinutes(-35));
-        var conditions = EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor, elevation: null), latest, [latest], Now)!;
+        var conditions = EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor, elevation: null), latest, null, Now)!;
         Assert.Null(conditions.Pressure);
         Assert.Null(conditions.AirDensity);
         Assert.Equal(101325, conditions.PressureSeaLevel);
@@ -85,24 +85,42 @@ public class EffectiveConditionsTests
     public void Old_readings_and_switched_off_facilities_show_nothing()
     {
         var stale = Reading(Now.AddHours(-4));
-        Assert.Null(EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor), stale, [stale], Now));
+        Assert.Null(EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor), stale, null, Now));
         var latest = Reading(Now.AddMinutes(-35));
         var off = Facility(ConditionsEnvironment.Outdoor);
         off.ConditionsOff = true;
-        Assert.Null(EffectiveConditions.Compute(off, latest, [latest], Now));
-        Assert.Null(EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor), null, [], Now));
+        Assert.Null(EffectiveConditions.Compute(off, latest, null, Now));
+        Assert.Null(EffectiveConditions.Compute(Facility(ConditionsEnvironment.Outdoor), null, null, Now));
     }
 
     [Fact]
     public void Mean_needs_a_day_of_readings()
     {
         var facility = Facility(ConditionsEnvironment.Outdoor);
-        var window = Enumerable.Range(0, EffectiveConditions.MeanMinimumReadings - 1)
-            .Select(hours => Reading(Now.AddHours(-hours - 1), 100000 + hours * 50)).ToList();
-        Assert.Null(EffectiveConditions.Compute(facility, window[0], window, Now)!.AirDensityMean);
-        window.Add(Reading(Now.AddHours(-30), 102000));
-        var conditions = EffectiveConditions.Compute(facility, window[0], window, Now)!;
-        var expected = window.Select(reading => EffectiveConditions.Density(facility, reading)!.Value).Average();
-        Assert.Equal(expected, conditions.AirDensityMean!.Value, 9);
+        var latest = Reading(Now.AddMinutes(-35));
+        var window = new ConditionsWindow { FacilityId = facility.Id, Count = EffectiveConditions.MeanMinimumReadings - 1, MeanPressure = 100000, MeanOutdoorDensity = 1.25 };
+        Assert.Null(EffectiveConditions.Compute(facility, latest, window, Now)!.AirDensityMean);
+        window.Count = EffectiveConditions.MeanMinimumReadings;
+        Assert.Equal(1.25, EffectiveConditions.Compute(facility, latest, window, Now)!.AirDensityMean);
+    }
+
+    [Fact]
+    public void Indoor_mean_is_the_density_at_the_mean_pressure_with_the_typical_values()
+    {
+        var hall = Facility(ConditionsEnvironment.Indoor, indoorTemperature: 295.15, indoorHumidity: 0.4);
+        var latest = Reading(Now.AddMinutes(-35));
+        var window = new ConditionsWindow { FacilityId = hall.Id, Count = 100, MeanPressure = 100500, MeanOutdoorDensity = 1.3 };
+        var conditions = EffectiveConditions.Compute(hall, latest, window, Now)!;
+        Assert.Equal(AirDensity.Of(100500, 295.15, 0.4), conditions.AirDensityMean!.Value, 9);
+        // Density is linear in pressure at a fixed temperature and humidity, so this is the mean of the hourly densities.
+        var hourly = new[] { 99500.0, 101500.0 }.Select(pressure => AirDensity.Of(pressure, 295.15, 0.4)).Average();
+        Assert.Equal(hourly, AirDensity.Of(100500, 295.15, 0.4), 12);
+    }
+
+    [Fact]
+    public void Hall_without_typical_values_has_no_mean()
+    {
+        var window = new ConditionsWindow { Count = 100, MeanPressure = 100500, MeanOutdoorDensity = 1.3 };
+        Assert.Null(EffectiveConditions.Compute(Facility(ConditionsEnvironment.Indoor), Reading(Now.AddMinutes(-35)), window, Now)!.AirDensityMean);
     }
 }

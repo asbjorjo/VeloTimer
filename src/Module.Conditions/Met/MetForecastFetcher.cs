@@ -35,7 +35,17 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
         foreach (var source in due)
         {
             if (!await ClaimAsync(source.Id, now, cancellationToken)) continue;
-            await FetchAsync(source.Id, eligible[source.FacilityId], cancellationToken);
+            try
+            {
+                await FetchAsync(source.Id, eligible[source.FacilityId], cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // One facility's failure (a database error, say) must not end the round for the others.
+                logger.LogError(exception, "Conditions fetch for facility {FacilityId} failed.", source.FacilityId);
+                storage.ChangeTracker.Clear();
+                await ReleaseAfterFailureAsync(source.Id, exception.Message, cancellationToken);
+            }
             fetched++;
         }
         return fetched;
@@ -80,6 +90,25 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
                 && (source.ClaimedUntil == null || source.ClaimedUntil < now))
             .ExecuteUpdateAsync(update => update.SetProperty(source => source.ClaimedUntil, now + ClaimFor), cancellationToken) == 1;
 
+    /// <summary>Frees the claim and waits <see cref="MetForecastOptions.RetryAfterFailure"/> before the next try.</summary>
+    private async Task ReleaseAfterFailureAsync(Guid sourceId, string error, CancellationToken cancellationToken)
+    {
+        var retryAt = clock.GetUtcNow() + options.Value.RetryAfterFailure;
+        var message = error.Length > 500 ? error[..500] : error;
+        try
+        {
+            await storage.Sources.Where(source => source.Id == sourceId).ExecuteUpdateAsync(update => update
+                .SetProperty(source => source.ClaimedUntil, (DateTimeOffset?)null)
+                .SetProperty(source => source.NextFetchAt, retryAt)
+                .SetProperty(source => source.LastError, message), cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The claim then simply runs out.
+            logger.LogWarning(exception, "Could not release the conditions source {SourceId}.", sourceId);
+        }
+    }
+
     private async Task FetchAsync(Guid sourceId, ConditionsFacility facility, CancellationToken cancellationToken)
     {
         var settings = options.Value;
@@ -93,7 +122,8 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
         switch (result)
         {
             case MetForecastResult.Updated updated:
-                await StoreAsync(source, facility, updated.Hour, now, cancellationToken);
+                foreach (var hour in updated.Hours)
+                    await StoreAsync(source, facility, hour, now, cancellationToken);
                 source.LastModified = updated.LastModified;
                 source.LastQuery = query;
                 source.LastFetchedAt = now;
@@ -105,7 +135,7 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
                 source.LastFetchedAt = now;
                 source.LastError = null;
                 source.NextFetchAt = Next(now, notModified.Expires, settings);
-                // The stored reading still holds; keep it current for this hour.
+                // The stored timesteps still hold: the current hour's and the ones ahead were stored with the last 200.
                 await TouchAsync(source, now, cancellationToken);
                 ConditionsInstrumentation.Fetches.Add(1, new KeyValuePair<string, object?>("result", "not_modified"));
                 break;
@@ -144,27 +174,15 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
     }
 
     /// <summary>
-    /// After a 304 the newest stored reading still describes now; when the hour has turned it is carried into this hour,
-    /// so history stays hourly.
+    /// After a 304 the stored forecast still holds, so the readings for this hour and the hours ahead are confirmed as
+    /// fresh. Nothing is copied into a new hour: the last 200 stored the hours ahead (<see cref="MetForecastClient.HoursAhead"/>),
+    /// and a 304 is no evidence about an hour that forecast did not cover.
     /// </summary>
     private async Task TouchAsync(ConditionsSource source, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var latest = await storage.Readings.Where(reading => reading.SourceId == source.Id)
-            .OrderByDescending(reading => reading.Time).FirstOrDefaultAsync(cancellationToken);
-        if (latest is null) return;
         var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
-        if (latest.Time >= hour)
-        {
-            latest.FetchedAt = now;
-            return;
-        }
-        storage.Readings.Add(new ConditionsReading
-        {
-            SourceId = latest.SourceId, FacilityId = latest.FacilityId, Time = hour,
-            Temperature = latest.Temperature, RelativeHumidity = latest.RelativeHumidity, PressureSeaLevel = latest.PressureSeaLevel,
-            Pressure = latest.Pressure, AirDensity = latest.AirDensity, WindSpeed = latest.WindSpeed,
-            WindFromDirection = latest.WindFromDirection, FetchedAt = now,
-        });
+        await storage.Readings.Where(reading => reading.SourceId == source.Id && reading.Time >= hour)
+            .ExecuteUpdateAsync(update => update.SetProperty(reading => reading.FetchedAt, now), cancellationToken);
     }
 
     private static DateTimeOffset Next(DateTimeOffset now, DateTimeOffset? expires, MetForecastOptions settings)

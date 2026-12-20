@@ -34,7 +34,7 @@ Statistics reads); the facility list is read through the Facilities client and f
 | `windSpeed`, `windFromDirection` | MET's wind; the UI shows it for outdoor facilities only. |
 | `airDensity` | Humid-air density from `pressure`, `temperature` and `relativeHumidity`; `null` when any is missing. |
 | `airDensityEstimated` | `true` when the density uses typical indoor values. |
-| `airDensityMean` | Mean density over the facility's readings in the last 30 days (at least 24 hourly readings), computed with today's settings; `null` otherwise. |
+| `airDensityMean` | Mean density over the facility's hourly readings in the last 30 days (at least 24 with a station pressure), summed in the database: outdoors the stored densities, indoors the density at the mean station pressure with today's typical values (exact, since density is linear in pressure at a fixed temperature and humidity); `null` otherwise or when `airDensity` is. |
 | `attribution` | Text, URL and licence to credit (MET Norway, CC BY 4.0). Every view of the data shows it. |
 
 ## Fetching
@@ -42,9 +42,15 @@ Statistics reads); the facility list is read through the Facilities client and f
 `MetForecastWorker` in the API host polls MET Locationforecast 2.0 `compact` for every facility with conditions on and
 a map pin, at most once per `Expires` and never more than once in 55 minutes per facility, with jitter. Coordinates are
 truncated to 4 decimals and `altitude` is the facility elevation. One replica claims each source row before fetching.
+The client has no automatic retries (the service defaults' resilience handler is removed): a 429 or 5xx is one
+request, and the fetcher waits for `Retry-After` (an hour for a 429 without one) or `RetryAfterFailure`. An unreadable
+body is a failure like any other, and one facility's failure never stops the round for the others.
 Configuration (section `Conditions:Met`): `Enabled` (default `true`), `Contact` (required by MET's terms; an e-mail or
 URL in the `User-Agent`; the worker stays off while empty), `Interval`, `MinimumRefresh`, `Jitter`, `RetryAfterFailure`.
-Only the current hour's timestep is stored (`conditions.reading`, unique per source and hour).
+Each `200` stores the current hour's timestep and the hourly ones up to 3 hours ahead (`conditions.reading`, unique
+per source and hour, later forecasts overwrite), so every hour has its own values even when a fetch runs late. A `304`
+only marks this hour's and later rows as fresh; nothing is copied into an hour the forecast did not cover. Reads show
+the newest timestep at or before now.
 
 ## Facilities fields
 

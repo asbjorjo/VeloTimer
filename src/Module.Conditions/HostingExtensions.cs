@@ -24,7 +24,22 @@ public static class HostingExtensions
         builder.Services.AddScoped<ConditionsFacilities>();
         builder.Services.AddScoped<FacilityConditionsReader>();
         builder.Services.AddOptions<MetForecastOptions>().BindConfiguration(MetForecastOptions.Section);
-        builder.Services.AddHttpClient<MetForecastClient>(MetForecastClient.HttpClientName, (services, client) =>
+        builder.Services.AddMetForecastClient();
+        builder.Services.AddScoped<MetForecastFetcher>();
+        builder.Services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter(ConditionsInstrumentation.Name));
+        return builder;
+    }
+
+    /// <summary>
+    /// The MET Locationforecast client: identifying User-Agent with the configured contact, and no automatic retries.
+    /// The service defaults add a standard resilience handler to every client, which would retry a 429 or 5xx within
+    /// seconds; MET asks clients to back off instead, and <see cref="MetForecastFetcher"/> schedules its own retries
+    /// (Retry-After, RetryAfterFailure).
+    /// </summary>
+    public static IHttpClientBuilder AddMetForecastClient(this IServiceCollection services)
+    {
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental, but the only way to drop the default handler from one client.
+        return services.AddHttpClient<MetForecastClient>(MetForecastClient.HttpClientName, (services, client) =>
         {
             client.BaseAddress = MetForecastClient.BaseAddress;
             client.Timeout = TimeSpan.FromSeconds(30);
@@ -34,9 +49,7 @@ public static class HostingExtensions
             client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("VeloTime", version));
             if (services.GetRequiredService<IOptions<MetForecastOptions>>().Value.Contact is { Length: > 0 } contact)
                 client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue($"({contact.Trim()})"));
-        });
-        builder.Services.AddScoped<MetForecastFetcher>();
-        builder.Services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter(ConditionsInstrumentation.Name));
-        return builder;
+        }).RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
     }
 }

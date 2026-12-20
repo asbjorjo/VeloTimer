@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using VeloTime.Module.Conditions.Interface;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using VeloTime.Module.Conditions.Met;
 
 namespace VeloTime.Module.Conditions.Api.Test;
@@ -59,6 +61,59 @@ public class MetForecastTests
         using var document = JsonDocument.Parse(Sample);
         Assert.Equal(13, MetForecastClient.Current(document, Now.AddHours(-1).AddMinutes(-10))!.Time.Hour);
         Assert.Null(MetForecastClient.Current(document, Now.AddHours(-3)));
+    }
+
+    [Fact]
+    public void Upcoming_takes_the_current_hour_and_the_hours_ahead()
+    {
+        using var document = JsonDocument.Parse(Sample);
+        var hours = MetForecastClient.Upcoming(document, Now);
+        Assert.Equal([14, 15], hours.Select(hour => hour.Time.Hour).ToArray());
+        Assert.Equal(1003.0 * 100, hours[1].PressureSeaLevel, 6);
+        Assert.Null(hours[1].WindSpeed);
+    }
+
+    [Fact]
+    public void Upcoming_stops_after_the_hours_ahead_and_skips_six_hourly_steps_off_the_hour()
+    {
+        var steps = string.Join(",", Enumerable.Range(0, 8).Select(i => $$"""
+            { "time": "{{Now.Date.AddHours(14 + i):yyyy-MM-ddTHH:mm:ssZ}}", "data": { "instant": { "details": {
+              "air_pressure_at_sea_level": 1000, "air_temperature": 1, "relative_humidity": 50 } } } }
+            """));
+        using var document = JsonDocument.Parse($$"""{ "properties": { "timeseries": [ {{steps}} ] } }""");
+        Assert.Equal(MetForecastClient.HoursAhead + 1, MetForecastClient.Upcoming(document, Now).Count);
+    }
+
+    [Fact]
+    public async Task Garbled_body_is_a_failed_result()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{ \"properties\": { \"timeseries\": [", Encoding.UTF8, "application/json"),
+        });
+        var failed = Assert.IsType<MetForecastResult.Failed>(await Client(handler).FetchAsync("compact?lat=1&lon=1", null, Now, default));
+        Assert.StartsWith("MET's response could not be read", failed.Error);
+    }
+
+    [Fact]
+    public async Task Registered_client_sends_the_contact_and_never_retries_on_its_own()
+    {
+        var calls = 0;
+        var services = new ServiceCollection();
+        // As the service defaults do for every client in the hosts.
+        services.ConfigureHttpClientDefaults(client => client.AddStandardResilienceHandler());
+        services.AddSingleton(Options.Create(new MetForecastOptions { Contact = "ops@example.invalid" }));
+        services.AddMetForecastClient().ConfigurePrimaryHttpMessageHandler(() => new StubHandler(request =>
+        {
+            calls++;
+            Assert.Equal("VeloTime", request.Headers.UserAgent.First().Product!.Name);
+            Assert.Contains("(ops@example.invalid)", request.Headers.UserAgent.ToString());
+            return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        }));
+        await using var provider = services.BuildServiceProvider();
+        var result = await provider.GetRequiredService<MetForecastClient>().FetchAsync("compact?lat=1&lon=1", null, Now, default);
+        Assert.IsType<MetForecastResult.Failed>(result);
+        Assert.Equal(1, calls);
     }
 
     [Fact]

@@ -45,7 +45,11 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
 
         await using (var context = database.CreateContext())
         {
-            var reading = await context.Readings.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor);
+            var readings = await context.Readings.AsNoTracking().Where(candidate => candidate.FacilityId == Outdoor)
+                .OrderBy(candidate => candidate.Time).ToListAsync();
+            // The current hour and the hours ahead that the forecast had (the sample stops at 15:00).
+            Assert.Equal([14, 15], readings.Select(candidate => candidate.Time.Hour).ToArray());
+            var reading = readings[0];
             Assert.Equal(new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero), reading.Time);
             Assert.Equal(100240, reading.PressureSeaLevel, 6);
             Assert.Equal(AirDensity.StationPressure(100240, 40, reading.Temperature), reading.Pressure!.Value, 6);
@@ -67,25 +71,88 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
     }
 
     [PostgresFact]
-    public async Task Not_modified_carries_the_reading_into_the_new_hour_with_if_modified_since()
+    public async Task A_200_stores_the_hours_ahead_and_a_304_only_confirms_them()
     {
         await database.ResetAsync();
         await RunAsync();
         clock.Now = clock.Now.AddMinutes(3);
         await RunAsync();
+        await using (var context = database.CreateContext())
+        {
+            var hours = await context.Readings.AsNoTracking().Where(reading => reading.FacilityId == Outdoor)
+                .OrderBy(reading => reading.Time).Select(reading => reading.Time.Hour).ToListAsync();
+            Assert.Equal([14, 15], hours);
+        }
         requests.Clear();
 
+        // Next hour: MET says nothing changed. The 15:00 timestep stored with the 200 is now the current one.
         answer = _ => new HttpResponseMessage(HttpStatusCode.NotModified) { Content = new ByteArrayContent([]) };
         clock.Now = clock.Now.AddMinutes(61);
         Assert.Equal(2, await RunAsync());
         Assert.All(requests, request => Assert.NotNull(request.Headers.IfModifiedSince));
 
+        await using (var context = database.CreateContext())
+        {
+            var readings = await context.Readings.AsNoTracking().Where(reading => reading.FacilityId == Outdoor)
+                .OrderBy(reading => reading.Time).ToListAsync();
+            Assert.Equal([14, 15], readings.Select(reading => reading.Time.Hour).ToArray());
+            Assert.NotEqual(clock.Now, readings[0].FetchedAt);
+            Assert.Equal(clock.Now, readings[1].FetchedAt);
+            Assert.Equal(100300, readings[1].PressureSeaLevel, 6);
+        }
+        var outdoor = Assert.Single(await ReaderAsync([Outdoor]));
+        Assert.Equal(15, outdoor.Time.Hour);
+        Assert.Equal(100300, outdoor.PressureSeaLevel, 6);
+    }
+
+    [PostgresFact]
+    public async Task Garbled_response_fails_one_source_and_waits_before_retrying()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>", Encoding.UTF8, "application/json") };
+        Assert.Equal(2, await RunAsync());
         await using var context = database.CreateContext();
-        var readings = await context.Readings.AsNoTracking().Where(reading => reading.FacilityId == Outdoor)
-            .OrderBy(reading => reading.Time).ToListAsync();
-        Assert.Equal([14, 15], readings.Select(reading => reading.Time.Hour).ToArray());
-        Assert.Equal(readings[0].PressureSeaLevel, readings[1].PressureSeaLevel);
-        Assert.Equal(clock.Now, readings[1].FetchedAt);
+        var sources = await context.Sources.AsNoTracking().ToListAsync();
+        Assert.All(sources, source =>
+        {
+            Assert.StartsWith("MET's response could not be read", source.LastError);
+            Assert.Null(source.ClaimedUntil);
+            Assert.Equal(clock.Now.AddMinutes(15), source.NextFetchAt);
+        });
+    }
+
+    [PostgresFact]
+    public async Task Mean_comes_from_a_day_of_stored_hours()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        Guid source;
+        await using (var context = database.CreateContext())
+        {
+            source = (await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor)).Id;
+            for (var hours = 1; hours <= 30; hours++)
+            {
+                var pressure = AirDensity.StationPressure(101000, 40, 280);
+                context.Readings.Add(new VeloTime.Module.Conditions.Model.ConditionsReading
+                {
+                    SourceId = source, FacilityId = Outdoor, Time = new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero).AddHours(-hours),
+                    Temperature = 280, RelativeHumidity = 0.5, PressureSeaLevel = 101000, Pressure = pressure,
+                    AirDensity = AirDensity.Of(pressure, 280, 0.5), FetchedAt = clock.Now.AddHours(-hours),
+                });
+            }
+            await context.SaveChangesAsync();
+        }
+        var outdoor = Assert.Single(await ReaderAsync([Outdoor]));
+        await using (var context = database.CreateContext())
+        {
+            var expected = await context.Readings.Where(reading => reading.FacilityId == Outdoor && reading.Time <= clock.Now)
+                .AverageAsync(reading => reading.AirDensity!.Value);
+            Assert.Equal(expected, outdoor.AirDensityMean!.Value, 9);
+        }
     }
 
     [PostgresFact]
