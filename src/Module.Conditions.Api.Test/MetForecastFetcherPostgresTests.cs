@@ -268,7 +268,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         Assert.Empty(await reader.HoursAsync(clock.Now.AddHours(-5), clock.Now.AddHours(-1), default));
     }
 
-    [Fact]
+    [PostgresFact]
     public async Task Hours_leave_out_forecasts_made_long_before_the_hour()
     {
         await database.ResetAsync();
