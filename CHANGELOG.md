@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.1"></a>
+## [2.12.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.1) (2026-12-20)
+
+### Features
+
+* **webui:** make the track heatmap follow the activity range and add custom dates ([#494](https://www.github.com/asbjorjo/VeloTimer/issues/494)) ([38b19cf](https://www.github.com/asbjorjo/VeloTimer/commit/38b19cf87289641216a2a8b3db3d911373cc2b53))
+
 <a name="2.12.0-alpha.0"></a>
 ## [2.12.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.0) (2026-12-20)
 
