@@ -117,6 +117,46 @@ public sealed class FacilityConditionsCopyPostgreSqlTests : IAsyncLifetime
         Assert.Equal("Typical", hours[0].TemperatureSource);
     }
 
+    [PostgreSqlStatisticsFact]
+    public async Task Worker_reads_the_whole_history_at_start_and_every_full_interval_and_the_recent_hours_between()
+    {
+        var calls = new List<DateTimeOffset>();
+        var clock = new SteppedClock(new DateTimeOffset(2026, 12, 20, 21, 50, 0, TimeSpan.Zero));
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddScoped(_ => CreateStorage());
+        services.AddScoped<FacilityConditionsCopy>();
+        services.AddSingleton(ConditionsStub.Create((from, _) =>
+        {
+            lock (calls) calls.Add(from);
+            return [];
+        }));
+        await using var provider = services.BuildServiceProvider();
+        var options = new ConditionsSyncOptions { FullDays = 62 };
+        var worker = new ConditionsSyncWorker(provider.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), clock,
+            NullLogger<ConditionsSyncWorker>.Instance);
+
+        async Task<int> Round()
+        {
+            calls.Clear();
+            await worker.RunAsync(default);
+            return calls.Count;
+        }
+        Assert.Equal(3, await Round()); // start: 62 days in 31-day ranges, plus the current hour
+        clock.Now = clock.Now.AddMinutes(15);
+        Assert.Equal(1, await Round()); // the recent 48 hours
+        Assert.Equal(new DateTimeOffset(2026, 12, 18, 22, 0, 0, TimeSpan.Zero), calls[0]);
+        clock.Now = clock.Now.AddMinutes(45);
+        Assert.Equal(3, await Round()); // an hour after the last full round: the whole history again
+    }
+
+    private sealed class SteppedClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     /// <summary>Answers <see cref="IConditionsClient.ListConditionsHoursAsync(DateTimeOffset, DateTimeOffset, CancellationToken)"/> only.</summary>
     public class ConditionsStub : DispatchProxy
     {
