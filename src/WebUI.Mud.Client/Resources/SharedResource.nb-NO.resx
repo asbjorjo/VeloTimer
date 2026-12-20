@@ -2570,4 +2570,33 @@
   <data name="FacilityElevation" xml:space="preserve"><value>Høyde over havet</value></data>
   <data name="FacilityElevationHelp" xml:space="preserve"><value>Meter over havet. Trengs for å regne om lufttrykket ved havnivå til trykket ved banen, og dermed for lufttettheten.</value></data>
   <data name="ConditionsPressureSeaLevelShort" xml:space="preserve"><value>{0} hPa ved havnivå</value></data>
+  <data name="ConditionsAdminSubtitle" xml:space="preserve"><value>Hvor forholdene for anlegget kommer fra, og hva som er lagret.</value></data>
+  <data name="ConditionsAdminShown" xml:space="preserve"><value>Vises for utøvere</value></data>
+  <data name="ConditionsAdminHidden" xml:space="preserve"><value>Skjult for utøvere: slått av i anleggsskjemaet</value></data>
+  <data name="ConditionsAdminNoPin" xml:space="preserve"><value>Sett kartnålen for å begynne å hente været.</value></data>
+  <data name="ConditionsAdminNoElevation" xml:space="preserve"><value>Sett høyden over havet for å få trykket på banen og lufttettheten.</value></data>
+  <data name="ConditionsAdminNoIndoor" xml:space="preserve"><value>Fyll inn hallens vanlige temperatur i anleggsskjemaet for å anslå lufttettheten inne.</value></data>
+  <data name="ConditionsSource" xml:space="preserve"><value>Kilde</value></data>
+  <data name="ConditionsSource_MetForecast" xml:space="preserve"><value>Varsel fra Meteorologisk institutt</value></data>
+  <data name="ConditionsSource_Typical" xml:space="preserve"><value>Vanlige verdier for hallen</value></data>
+  <data name="ConditionsLastFetch" xml:space="preserve"><value>Sist hentet</value></data>
+  <data name="ConditionsNextFetch" xml:space="preserve"><value>Neste henting</value></data>
+  <data name="ConditionsStoredHours" xml:space="preserve"><value>Lagrede timer</value></data>
+  <data name="ConditionsStoredSince" xml:space="preserve"><value>Siden {0}</value></data>
+  <data name="ConditionsLastError" xml:space="preserve"><value>Siste feil</value></data>
+  <data name="ConditionsNoSources" xml:space="preserve"><value>Ingen kilde ennå. Hentingen starter noen minutter etter at kartnålen er satt.</value></data>
+  <data name="ConditionsRangeHours" xml:space="preserve"><value>30 dager</value></data>
+  <data name="ConditionsRangeDays" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="ConditionsChartDensity" xml:space="preserve"><value>Lufttetthet (kg/m³)</value></data>
+  <data name="ConditionsChartPressure" xml:space="preserve"><value>Lufttrykk på banen (hPa)</value></data>
+  <data name="ConditionsChartPressureSeaLevel" xml:space="preserve"><value>Lufttrykk ved havnivå (hPa)</value></data>
+  <data name="ConditionsChartTemperature" xml:space="preserve"><value>Temperatur (°C)</value></data>
+  <data name="ConditionsSeriesDensity" xml:space="preserve"><value>Lufttetthet</value></data>
+  <data name="ConditionsSeriesPressure" xml:space="preserve"><value>Lufttrykk</value></data>
+  <data name="ConditionsSeriesHall" xml:space="preserve"><value>Hallen</value></data>
+  <data name="ConditionsHourlyNote" xml:space="preserve"><value>Ett punkt per time, fra Meteorologisk institutts varsel for timen.</value></data>
+  <data name="ConditionsDailyNote" xml:space="preserve"><value>Døgnsnitt i anleggets tidssone.</value></data>
+  <data name="ConditionsHistoryEmpty" xml:space="preserve"><value>Ingen lagrede forhold i denne perioden.</value></data>
+  <data name="ConditionsLoadFailed" xml:space="preserve"><value>Kunne ikke laste forholdene.</value></data>
+  <data name="ConditionsRange" xml:space="preserve"><value>Periode for forholdene</value></data>
 </root>

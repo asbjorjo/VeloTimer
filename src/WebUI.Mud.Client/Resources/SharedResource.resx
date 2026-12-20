@@ -2570,4 +2570,33 @@
   <data name="FacilityElevation" xml:space="preserve"><value>Elevation</value></data>
   <data name="FacilityElevationHelp" xml:space="preserve"><value>Metres above sea level. Needed to turn sea-level pressure into the pressure at the track, and so for air density.</value></data>
   <data name="ConditionsPressureSeaLevelShort" xml:space="preserve"><value>{0} hPa at sea level</value></data>
+  <data name="ConditionsAdminSubtitle" xml:space="preserve"><value>Where this facility's conditions come from and what has been stored.</value></data>
+  <data name="ConditionsAdminShown" xml:space="preserve"><value>Shown to riders</value></data>
+  <data name="ConditionsAdminHidden" xml:space="preserve"><value>Hidden from riders: switched off on the facility form</value></data>
+  <data name="ConditionsAdminNoPin" xml:space="preserve"><value>Set the map pin to start fetching the weather.</value></data>
+  <data name="ConditionsAdminNoElevation" xml:space="preserve"><value>Set the elevation to get the pressure at the track and the air density.</value></data>
+  <data name="ConditionsAdminNoIndoor" xml:space="preserve"><value>Enter the hall's typical temperature on the facility form to estimate the air density indoors.</value></data>
+  <data name="ConditionsSource" xml:space="preserve"><value>Source</value></data>
+  <data name="ConditionsSource_MetForecast" xml:space="preserve"><value>MET Norway forecast</value></data>
+  <data name="ConditionsSource_Typical" xml:space="preserve"><value>Typical hall values</value></data>
+  <data name="ConditionsLastFetch" xml:space="preserve"><value>Last fetch</value></data>
+  <data name="ConditionsNextFetch" xml:space="preserve"><value>Next fetch</value></data>
+  <data name="ConditionsStoredHours" xml:space="preserve"><value>Stored hours</value></data>
+  <data name="ConditionsStoredSince" xml:space="preserve"><value>Since {0}</value></data>
+  <data name="ConditionsLastError" xml:space="preserve"><value>Last error</value></data>
+  <data name="ConditionsNoSources" xml:space="preserve"><value>No source yet. Fetching starts within minutes of the map pin being set.</value></data>
+  <data name="ConditionsRangeHours" xml:space="preserve"><value>30 days</value></data>
+  <data name="ConditionsRangeDays" xml:space="preserve"><value>12 months</value></data>
+  <data name="ConditionsChartDensity" xml:space="preserve"><value>Air density (kg/m³)</value></data>
+  <data name="ConditionsChartPressure" xml:space="preserve"><value>Air pressure at the track (hPa)</value></data>
+  <data name="ConditionsChartPressureSeaLevel" xml:space="preserve"><value>Air pressure at sea level (hPa)</value></data>
+  <data name="ConditionsChartTemperature" xml:space="preserve"><value>Temperature (°C)</value></data>
+  <data name="ConditionsSeriesDensity" xml:space="preserve"><value>Air density</value></data>
+  <data name="ConditionsSeriesPressure" xml:space="preserve"><value>Air pressure</value></data>
+  <data name="ConditionsSeriesHall" xml:space="preserve"><value>Hall</value></data>
+  <data name="ConditionsHourlyNote" xml:space="preserve"><value>One point per hour, from MET Norway's forecast for the hour.</value></data>
+  <data name="ConditionsDailyNote" xml:space="preserve"><value>Daily means in the facility's time zone.</value></data>
+  <data name="ConditionsHistoryEmpty" xml:space="preserve"><value>No stored conditions in this period.</value></data>
+  <data name="ConditionsLoadFailed" xml:space="preserve"><value>Could not load the conditions.</value></data>
+  <data name="ConditionsRange" xml:space="preserve"><value>Conditions period</value></data>
 </root>

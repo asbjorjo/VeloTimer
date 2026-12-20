@@ -1,0 +1,160 @@
+@* A facility's conditions for its admins (docs/atmospheric-conditions-plan.md, phase 2): whether riders see them, what
+   is missing, each source's fetch state, and the stored history as charts. *@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Conditions.Interface
+@using MudBlazor.Charts
+@inject IFacilityConditionsAdminService Service
+@implements IDisposable
+
+<PageSection Title="@L["FacilityConditions"]" Subtitle="@L["ConditionsAdminSubtitle"]" TestId="facility-conditions" Class="mb-6">
+    <Actions>
+        <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small" aria-label="@L["ConditionsRange"]">
+            <MudButton Variant="@(_bucket == "hour" ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => Range("hour"))" Disabled="_loading" data-testid="conditions-range-hours">@L["ConditionsRangeHours"]</MudButton>
+            <MudButton Variant="@(_bucket == "day" ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="@(() => Range("day"))" Disabled="_loading" data-testid="conditions-range-days">@L["ConditionsRangeDays"]</MudButton>
+        </MudButtonGroup>
+    </Actions>
+    <ChildContent>
+        @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+        else if (_status is null) { <LoadState Loading="true" Rows="3" /> }
+        else
+        {
+            <MudStack Spacing="3">
+                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                    @if (_status.Enabled) { <StatusChip Tone="StatusTone.Success" Text="@L["ConditionsAdminShown"]" State="shown" /> }
+                    else { <StatusChip Tone="StatusTone.Neutral" Text="@L["ConditionsAdminHidden"]" State="hidden" /> }
+                    <StatusChip Tone="StatusTone.Info" Text="@L[$"FacilityEnvironment_{_status.Environment}"]" />
+                </MudStack>
+                @foreach (var missing in Missing(_status))
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">@missing</MudAlert>
+                }
+                <MudTable Items="_status.Sources" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>@L["ConditionsSource"]</MudTh><MudTh>@L["ConditionsLastFetch"]</MudTh><MudTh>@L["ConditionsNextFetch"]</MudTh>
+                        <MudTh>@L["ConditionsStoredHours"]</MudTh><MudTh>@L["ConditionsLastError"]</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="@L["ConditionsSource"]">@L[$"ConditionsSource_{context.Kind}"]</MudTd>
+                        <MudTd DataLabel="@L["ConditionsLastFetch"]">@(context.LastFetchedAt is { } fetched ? Display.ShortTimestamp(fetched) : "-")</MudTd>
+                        <MudTd DataLabel="@L["ConditionsNextFetch"]">@Display.ShortTimestamp(context.NextFetchAt)</MudTd>
+                        <MudTd DataLabel="@L["ConditionsStoredHours"]" Class="vt-num">
+                            @context.Readings.ToString("N0", Display.NumberCulture)
+                            @if (context.FirstReading is { } first) { <MudText Typo="Typo.caption" Class="vt-muted d-block">@L["ConditionsStoredSince", Display.Local(first).ToString("d", Display.DateTimeCulture)]</MudText> }
+                        </MudTd>
+                        <MudTd DataLabel="@L["ConditionsLastError"]" Class="vt-wrap">
+                            @if (context.LastError is { } failure) { <StatusChip Tone="StatusTone.Error" Text="@failure" /> } else { <span>-</span> }
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent><MudText Typo="Typo.body2">@L["ConditionsNoSources"]</MudText></NoRecordsContent>
+                </MudTable>
+                @if (_historyError is not null) { <MudAlert Severity="Severity.Warning" Dense="true">@_historyError</MudAlert> }
+                else if (_history is not null)
+                {
+                    var note = L[_bucket == "hour" ? "ConditionsHourlyNote" : "ConditionsDailyNote"].Value;
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" md="6">
+                            <TrendChart Key="conditions-density" Title="@L["ConditionsChartDensity"]" Note="@(_history.AirDensityEstimated ? $"{note} {L["ConditionsDensityEstimated"]}." : note)"
+                                        Height="220px" Series="@Series(point => point.AirDensity, L["ConditionsSeriesDensity"])" Options="_options" EmptyText="@L["ConditionsHistoryEmpty"]" />
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <TrendChart Key="conditions-pressure" Title="@L[_status.Elevation is null ? "ConditionsChartPressureSeaLevel" : "ConditionsChartPressure"]" Note="@note"
+                                        Height="220px" Series="@Series(point => (point.Pressure ?? point.PressureSeaLevel) / 100, L["ConditionsSeriesPressure"])" Options="_options" EmptyText="@L["ConditionsHistoryEmpty"]" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <TrendChart Key="conditions-temperature" Title="@L["ConditionsChartTemperature"]" Height="220px" Series="TemperatureSeries()" Options="_options" EmptyText="@L["ConditionsHistoryEmpty"]" />
+                        </MudItem>
+                    </MudGrid>
+                    <MudText Typo="Typo.caption" Class="vt-muted">
+                        @L["ConditionsCreditPrefix"] <MudLink Href="@_history.Attribution.Url" Target="_blank">@_history.Attribution.Text</MudLink>
+                        (<MudLink Href="@_history.Attribution.LicenseUrl" Target="_blank">CC BY 4.0</MudLink>)
+                    </MudText>
+                }
+            </MudStack>
+        }
+    </ChildContent>
+</PageSection>
+
+@code {
+    [Parameter, EditorRequired] public Guid FacilityId { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private FacilityConditionsStatusDTO? _status;
+    private FacilityConditionsHistoryDTO? _history;
+    private string _bucket = "hour";
+    private bool _loading;
+    private string? _error, _historyError;
+    private Guid? _loaded;
+    private TimeSeriesChartOptions _options = new() { ShowDataMarkers = false };
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_loaded == FacilityId) return Task.CompletedTask;
+        _loaded = FacilityId;
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        _loading = true; _error = null;
+        try
+        {
+            _status = await Service.GetStatusAsync(FacilityId, _lifetime.Token);
+            await LoadHistory();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = L["ConditionsLoadFailed"]; }
+        finally { _loading = false; }
+    }
+
+    private async Task LoadHistory()
+    {
+        _historyError = null;
+        try
+        {
+            _history = await Service.GetHistoryAsync(FacilityId, _bucket, null, null, _lifetime.Token);
+            _options = Options(_bucket);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _history = null; _historyError = L["ConditionsLoadFailed"]; }
+    }
+
+    private async Task Range(string bucket)
+    {
+        if (_bucket == bucket) return;
+        _bucket = bucket;
+        _loading = true;
+        try { await LoadHistory(); }
+        finally { _loading = false; }
+    }
+
+    private IEnumerable<string> Missing(FacilityConditionsStatusDTO status)
+    {
+        if (!status.HasLocation) yield return L["ConditionsAdminNoPin"];
+        else if (status.Elevation is null) yield return L["ConditionsAdminNoElevation"];
+        if (status.Environment == ConditionsEnvironment.Indoor && status.IndoorTemperature is null) yield return L["ConditionsAdminNoIndoor"];
+    }
+
+    private List<ChartSeries<double>> Series(Func<ConditionsPointDTO, double?> value, string name)
+    {
+        var data = (_history?.Points ?? []).Where(point => value(point) is not null)
+            .Select(point => new TimeValue<double>(Display.Local(point.Time).DateTime, value(point)!.Value)).ToList();
+        return data.Count == 0 ? [] : [new ChartSeries<double> { Name = name, Data = data }];
+    }
+
+    private List<ChartSeries<double>> TemperatureSeries()
+    {
+        var outside = Series(point => point.OutsideTemperature - AirDensity.ZeroCelsius, L["ConditionsOutside"]);
+        if (_history?.Environment != ConditionsEnvironment.Indoor) return outside;
+        return [.. Series(point => point.Temperature - AirDensity.ZeroCelsius, L["ConditionsSeriesHall"]), .. outside];
+    }
+
+    private TimeSeriesChartOptions Options(string bucket) => new()
+    {
+        ShowDataMarkers = false,
+        TimeLabelSpacing = bucket == "hour" ? TimeSpan.FromDays(5) : TimeSpan.FromDays(60),
+        TimeLabelFormat = Display.DateTimeCulture.DateTimeFormat.ShortDatePattern,
+        TooltipTimeLabelFormat = bucket == "hour" ? Display.DateTimeCulture.DateTimeFormat.ShortDatePattern + " HH:mm" : Display.DateTimeCulture.DateTimeFormat.ShortDatePattern,
+    };
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}
