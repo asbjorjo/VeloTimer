@@ -20,6 +20,19 @@ Statistics reads); the facility list is read through the Facilities client and f
 | `GET /api/conditions/facilities/{facilityId}/current` | `200` `FacilityConditionsDTO`; `402` problem with `code` `facility.subscription_inactive` when the facility is not published; `404` when there is no recent reading (no pin, conditions off, nothing fetched yet, or the last reading is over 3 hours old). |
 | `GET /api/conditions/facilities/current?ids={id}&ids={id}…` | `200` array of `FacilityConditionsDTO` in the order asked, leaving out facilities that are hidden or have no reading; `400` for more than 200 ids. |
 
+### Hourly conditions for Statistics
+
+`GET /api/conditions/hours?from={instant}&to={instant}` (anonymous, internal: not routed outside the cluster) answers
+`200` with a `FacilityConditionsHourDTO` for every stored hour in `[from, to)` that has begun, for every facility with
+conditions on, ordered by facility and hour; `400` when `from` is not before `to` or the range is over 31 days. Hours
+are worked out with the facility's settings now (the rule of the current read, without the age limit), so a changed
+elevation or typical hall value restates history. The Statistics live processor copies them into
+`statistics.facility_conditions_hour` for the session page and the rider analysis
+([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phase 3); facility visibility is
+applied there. Fields: `facilityId`, `time`, `environment`, `pressure`, `temperature`, `relativeHumidity`,
+`temperatureSource`, `outsideTemperature`, `outsideRelativeHumidity`, `airDensity`, `airDensityEstimated`, with the
+meanings below.
+
 ## FacilityConditionsDTO
 
 | Field | Meaning |

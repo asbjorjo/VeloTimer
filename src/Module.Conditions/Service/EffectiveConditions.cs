@@ -52,6 +52,30 @@ public static class EffectiveConditions
     }
 
     /// <summary>
+    /// The conditions riders met during the hour of <paramref name="reading"/>, with the facility's settings today (the
+    /// same rule as <see cref="Compute"/>, without the age limit and the mean).
+    /// </summary>
+    public static FacilityConditionsHourDTO Hour(ConditionsFacility facility, ConditionsReading reading)
+    {
+        var (temperature, humidity, source) = Air(facility, reading);
+        var density = Density(facility, reading);
+        return new FacilityConditionsHourDTO
+        {
+            FacilityId = facility.Id,
+            Time = reading.Time,
+            Environment = facility.Environment,
+            Pressure = StationPressure(facility, reading),
+            Temperature = temperature,
+            RelativeHumidity = humidity,
+            TemperatureSource = source,
+            OutsideTemperature = reading.Temperature,
+            OutsideRelativeHumidity = reading.RelativeHumidity,
+            AirDensity = density,
+            AirDensityEstimated = density is not null && source == ConditionsSourceKind.Typical,
+        };
+    }
+
+    /// <summary>
     /// The mean density over the window, from at least a day of readings. Outdoors it is the mean of the stored densities.
     /// Indoors the typical temperature and humidity are fixed, so density is linear in pressure and the density at the
     /// mean pressure is the mean density.

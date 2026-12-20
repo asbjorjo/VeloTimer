@@ -54,6 +54,29 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
         }
         return result;
     }
+
+    /// <summary>
+    /// The effective conditions of every hour in [<paramref name="from"/>, <paramref name="to"/>) that has started, for
+    /// every facility that shows conditions, ordered by facility and hour. Hours ahead are forecasts that later fetches
+    /// overwrite, so they are left out until they begin.
+    /// </summary>
+    public async Task<IReadOnlyList<FacilityConditionsHourDTO>> HoursAsync(DateTimeOffset from, DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        if (to > now) to = now;
+        if (from >= to) return [];
+        var settings = (await facilities.GetAsync(cancellationToken)).Where(facility => !facility.ConditionsOff)
+            .ToDictionary(facility => facility.Id);
+        if (settings.Count == 0) return [];
+        var ids = settings.Keys.ToList();
+        var readings = await storage.Readings.AsNoTracking()
+            .Where(reading => ids.Contains(reading.FacilityId) && reading.Time >= from && reading.Time < to
+                && storage.Sources.Any(source => source.Id == reading.SourceId && source.Kind == ConditionsSourceKind.MetForecast))
+            .OrderBy(reading => reading.FacilityId).ThenBy(reading => reading.Time)
+            .ToListAsync(cancellationToken);
+        return readings.Select(reading => EffectiveConditions.Hour(settings[reading.FacilityId], reading)).ToList();
+    }
 }
 
 /// <summary>A facility's stored readings of the last 30 days, summed: station pressure and the outdoor density.</summary>

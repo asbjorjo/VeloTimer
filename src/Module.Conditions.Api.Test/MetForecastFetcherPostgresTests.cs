@@ -241,6 +241,33 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         return await scope.ServiceProvider.GetRequiredService<MetForecastFetcher>().RunAsync(default);
     }
 
+    [PostgresFact]
+    public async Task Hours_lists_started_hours_of_facilities_that_show_conditions()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>();
+        var hours = await reader.HoursAsync(clock.Now.AddDays(-1), clock.Now.AddDays(1), default);
+        // 15:00 is a forecast for an hour that has not begun yet, so only 14:00 is listed, for both facilities.
+        Assert.Equal(new[] { Outdoor, Hall }.Order().ToArray(), hours.Select(hour => hour.FacilityId).ToArray());
+        Assert.All(hours, hour => Assert.Equal(14, hour.Time.Hour));
+        var hall = hours.Single(hour => hour.FacilityId == Hall);
+        Assert.Equal(ConditionsEnvironment.Indoor, hall.Environment);
+        Assert.Equal(294.15, hall.Temperature);
+        Assert.True(hall.AirDensityEstimated);
+        Assert.NotNull(hall.AirDensity);
+        var outdoor = hours.Single(hour => hour.FacilityId == Outdoor);
+        Assert.Equal(ConditionsSourceKind.MetForecast, outdoor.TemperatureSource);
+        Assert.False(outdoor.AirDensityEstimated);
+
+        Assert.Empty(await reader.HoursAsync(clock.Now.AddHours(-5), clock.Now.AddHours(-1), default));
+    }
+
     private async Task<IReadOnlyList<FacilityConditionsDTO>> ReaderAsync(IReadOnlyCollection<Guid> ids)
     {
         await using var provider = Services();
