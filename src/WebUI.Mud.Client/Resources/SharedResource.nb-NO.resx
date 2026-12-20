@@ -2167,7 +2167,7 @@
   <data name="OverviewActivityRange" xml:space="preserve"><value>Periode for aktivitet</value></data>
   <data name="OverviewRange_24h" xml:space="preserve"><value>24 t</value></data>
   <data name="OverviewRange_7d" xml:space="preserve"><value>7 dager</value></data>
-  <data name="OverviewRange_30d" xml:space="preserve"><value>30 dager</value></data>
+  <data name="OverviewRange_28d" xml:space="preserve"><value>28 dager</value></data>
   <data name="OverviewRange_12m" xml:space="preserve"><value>12 måneder</value></data>
   <data name="OverviewRange_custom" xml:space="preserve"><value>Egendefinert</value></data>
   <data name="OverviewActivityDates" xml:space="preserve"><value>Datoer</value></data>

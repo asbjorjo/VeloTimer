@@ -612,12 +612,12 @@
         }
     }
 
-    /// <summary>The chart's ranges: 24 hours by hour, 7 and 30 days by day, 12 months by week.</summary>
+    /// <summary>The chart's ranges: 24 hours by hour, 7 and 28 days by day (whole weeks, so each weekday counts equally in the heatmap), 12 months by week.</summary>
     private sealed record ActivityRange(string Key, string Bucket, int Count);
     private static readonly ActivityRange[] Ranges =
     [
         new("24h", FacilityActivityBuckets.Hour, 24), new("7d", FacilityActivityBuckets.Day, 7),
-        new("30d", FacilityActivityBuckets.Day, 30), new("12m", FacilityActivityBuckets.Week, 52)
+        new("28d", FacilityActivityBuckets.Day, 28), new("12m", FacilityActivityBuckets.Week, 52)
     ];
 
     private string ZoneId => Selected?.TimeZone ?? FacilityTimeZone.Default;

@@ -85,7 +85,7 @@ full width in the order below (`phone-light.png`).
 
 A bar chart of **riders per bucket** (track blue), a line for **distance** on the right axis (sprinter red), and a
 dashed line for the **previous period** of riders (muted), so busy and quiet weeks read at a glance. Range switch:
-24 h (hourly), 7 days (daily), 30 days (daily, default), 12 months (weekly), and Custom: any whole local days up to
+24 h (hourly), 7 days (daily), 28 days (daily, default; whole weeks so every weekday counts four times), 12 months (weekly), and Custom: any whole local days up to
 366 (hourly for one day, daily up to 92 days, whole Monday weeks beyond, which the heatmap then covers too), compared with as many days before. Buckets are in the
 facility's time zone.
 Hover shows riders, sessions, distance and ride time for the bucket.
@@ -214,7 +214,7 @@ Additive change to `GET /admin/loop-health`:
 
 - The series takes `bucket`, `count` and `timeZone` instead of `from`/`to`: Statistics returns the last `count` local
   buckets ending with the current one and the `count` before them, so the previous period lines up bucket by bucket.
-  The WebUI passes the facility's zone. Ranges: 24 h = 24 hours, 7 and 30 days, 12 months = 52 weeks.
+  The WebUI passes the facility's zone. Ranges: 24 h = 24 hours, 7 and 28 days, 12 months = 52 weeks.
 - No cache: only facility admins read these, once per facility or range change. Contract:
   [statistics-facility-activity-contract.md](../api/statistics-facility-activity-contract.md).
 - Tiles: On track now, Riders today (against the same weekday last week, from a 7-day series), Distance today, and
