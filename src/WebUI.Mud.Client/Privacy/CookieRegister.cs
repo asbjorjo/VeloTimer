@@ -39,10 +39,16 @@ public static class CookieRegister
     public const string ConsentGranted = "yes";
     public const string ConsentDeclined = "no";
     public static readonly TimeSpan ConsentLifetime = TimeSpan.FromDays(365);
+    /// <summary>
+    /// How long the sign-in cookie lasts without a visit. Each visit past half of it renews it, and the server-side
+    /// ticket and token entries live as long, so people stay signed in across browser restarts. Keep it within
+    /// Keycloak's offline session idle (30 days), which bounds the refresh token behind it.
+    /// </summary>
+    public static readonly TimeSpan SignInLifetime = TimeSpan.FromDays(30);
 
     public static IReadOnlyList<CookieDefinition> All { get; } =
     [
-        new(".AspNetCore.Cookies", CookieCategory.Necessary, CookieWriter.Server, null, "CookiePurposeSignIn"),
+        new(".AspNetCore.Cookies", CookieCategory.Necessary, CookieWriter.Server, SignInLifetime, "CookiePurposeSignIn"),
         new(".AspNetCore.Correlation.*", CookieCategory.Necessary, CookieWriter.Server, TimeSpan.FromMinutes(15), "CookiePurposeSignInRoundTrip"),
         new(".AspNetCore.OpenIdConnect.Nonce.*", CookieCategory.Necessary, CookieWriter.Server, TimeSpan.FromHours(1), "CookiePurposeSignInRoundTrip"),
         new(".AspNetCore.Antiforgery.*", CookieCategory.Necessary, CookieWriter.Server, null, "CookiePurposeAntiforgery"),

@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "everyone",
+          "en": "You stay signed in for 30 days after your last visit, also after closing the browser, instead of having to sign in again during the day.",
+          "nb": "Du forblir innlogget i 30 dager etter siste besøk, også etter at du har lukket nettleseren, i stedet for å måtte logge inn på nytt i løpet av dagen."
+        },
+        {
           "audience": "admins",
           "en": "Facility admins in Norway can fetch measured weather from the nearest MET Norway station back to a chosen date. It is kept up to date afterwards and replaces the forecast in the conditions charts wherever it exists.",
           "nb": "Anleggsadministratorer i Norge kan hente målt vær fra nærmeste stasjon hos Meteorologisk institutt tilbake til en valgt dato. Det holdes oppdatert etterpå og erstatter varselet i grafene over forholdene der det finnes."
