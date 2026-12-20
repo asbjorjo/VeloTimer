@@ -1,7 +1,7 @@
 # Conditions API contract
 
 Current atmospheric conditions and air density per facility
-([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phase 1). OpenAPI:
+([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phases 1 and 2). OpenAPI:
 [VeloTime.Module.Conditions.Api.json](VeloTime.Module.Conditions.Api.json). DTOs and routes live in
 `Module.Conditions.Interface` (`ConditionsRoutes`, `FacilityConditionsDTO`, `AirDensity`).
 
@@ -19,6 +19,32 @@ Statistics reads); the facility list is read through the Facilities client and f
 | --- | --- |
 | `GET /api/conditions/facilities/{facilityId}/current` | `200` `FacilityConditionsDTO`; `402` problem with `code` `facility.subscription_inactive` when the facility is not published; `404` when there is no recent reading (no pin, conditions off, nothing fetched yet, or the last reading is over 3 hours old). |
 | `GET /api/conditions/facilities/current?ids={id}&ids={id}…` | `200` array of `FacilityConditionsDTO` in the order asked, leaving out facilities that are hidden or have no reading; `400` for more than 200 ids. |
+
+## History
+
+`GET /api/conditions/facilities/{facilityId}/history?bucket=hour|day&from&to` is anonymous with the same Website rule
+(`402`), and `404` when the facility shows no conditions. `bucket` defaults to `hour`; `from`/`to` (ISO 8601) default
+to the last 30 days of hours or 365 days of days. `400` for another bucket, an empty range, more than 93 days of hours
+or more than 731 days of days. Hours ahead of now are never included.
+
+`FacilityConditionsHistoryDTO`: `facilityId`, `environment`, `bucket` (`hour`/`day`), `timeZone` (the facility's IANA
+zone; day points start at its local midnight), `from`, `to`, `airDensityEstimated`, `points`, `attribution`. Each
+`ConditionsPointDTO` has `time` (start of the hour or day, UTC), `hours` (stored hours in it), `pressure?`,
+`pressureSeaLevel`, `temperature?`, `outsideTemperature`, `outsideRelativeHumidity`, `windSpeed?` and `airDensity?`,
+worked out per hour like the conditions now (with the facility's current elevation and typical values) and averaged
+over a day. Hours or days without a stored reading are left out.
+
+## Admin
+
+Facility admins (`Facilities.Admin` entry gate, then `facility.manage` on the facility, `403` otherwise) read their
+facility without the subscription gate, also with conditions switched off. Never cached (`no-store`).
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/conditions/admin/facilities/{facilityId}` | `FacilityConditionsStatusDTO`: `enabled` (the facility's switch), `hasLocation`, `elevation`, `environment`, `indoorTemperature`, `indoorRelativeHumidity`, and `sources`: each `ConditionsSourceStatusDTO` with `id`, `kind`, `lastFetchedAt`, `nextFetchAt`, `lastError`, `readings` (stored hours up to now), `firstReading`, `lastReading`. `404` for an unknown facility. |
+| `GET /api/conditions/admin/facilities/{facilityId}/history?bucket&from&to` | As the public history. |
+
+The WebUI forwards both under `/api/admin/facilities/{facilityId}/conditions` and `.../conditions/history`.
 
 ## FacilityConditionsDTO
 
