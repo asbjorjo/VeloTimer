@@ -765,17 +765,19 @@ public sealed class PublicFacilityStatisticsTests
         var invalid = Entry(lap, steady, 20, now.AddMinutes(-3), distance: 250);
         invalid.IsValid = false;
         invalid.InvalidReason = StatisticsEntryInvalidReason.BelowMinimumDuration;
+        Guid yesterday = Guid.NewGuid(), early = Guid.NewGuid(), late = Guid.NewGuid();
         var paced = Entry(config, fast, 10, now.AddMinutes(-12));
         paced.DernyPaced = true;
         await host.SeedAsync(
-            // Yesterday in Oslo: faster, but neither the best nor a lap today.
-            Entry(config, fast, 9, now.AddMinutes(-40)), Entry(lap, fast, 20, now.AddMinutes(-35), distance: 250),
+            // Yesterday in Oslo: faster, but not the best today; the lap before it counts for that day's row only.
+            Entry(lap, fast, 20, now.AddMinutes(-45), distance: 250), Entry(config, fast, 9, now.AddMinutes(-40), id: yesterday),
             paced,
-            Entry(config, fast, 12, now.AddMinutes(-20)),
-            Entry(config, fast, 13, now.AddMinutes(-10)),
+            Entry(config, fast, 12, now.AddMinutes(-20), id: early),
+            Entry(config, fast, 13, now.AddMinutes(-10), id: late),
             Entry(config, steady, 14, now.AddMinutes(-8)),
-            Entry(lap, fast, 20, now.AddMinutes(-6), distance: 250), Entry(lap, fast, 20, now.AddMinutes(-5), distance: 250),
-            Entry(lap, fast, 20, now.AddMinutes(-4), distance: 250, facility: PublicStatisticsTestHost.OtherFacility),
+            Entry(lap, fast, 20, now.AddMinutes(-22), distance: 250), Entry(lap, fast, 20, now.AddMinutes(-15), distance: 250),
+            Entry(lap, fast, 20, now.AddMinutes(-11), distance: 250, facility: PublicStatisticsTestHost.OtherFacility),
+            Entry(lap, fast, 20, now.AddMinutes(-2), distance: 250),
             invalid);
         using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
         const string asked = "&timeZone=Europe%2FOslo&riderDayBest=true&riderLapCount=true";
@@ -786,10 +788,13 @@ public sealed class PublicFacilityStatisticsTests
 
         var latest = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, asked))).Entries;
         var byRider = latest.GroupBy(entry => entry.ProfileName).ToDictionary(group => group.Key, group => group.ToList());
-        // Every row of a rider carries the same values, also the row from yesterday; the paced 10 s counts.
+        // The best is the rider's whole day on every row, also the row from yesterday; the paced 10 s counts.
         Assert.All(byRider["Fast"], entry => Assert.Equal(TimeSpan.FromSeconds(10), entry.RiderDayBest));
-        Assert.All(byRider["Fast"], entry => Assert.Equal(2L, entry.RiderLapCount));
         Assert.All(byRider["Steady"], entry => Assert.Equal(TimeSpan.FromSeconds(14), entry.RiderDayBest));
+        // Laps run: each row counts the rider's laps here on its own local day up to its end (not the lap ridden after,
+        // not the other facility's lap, not the invalid one).
+        var laps = latest.ToDictionary(entry => entry.Id, entry => entry.RiderLapCount);
+        Assert.Equal((1L, 1L, 2L, 2L), (laps[yesterday], laps[early], laps[paced.Id], laps[late]));
         Assert.All(byRider["Steady"], entry => Assert.Equal(0L, entry.RiderLapCount));
 
         // Without derny-paced times the rider's best is the unpaced 12 s; a threshold hides rows but not the best.

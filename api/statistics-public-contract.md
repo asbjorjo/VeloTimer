@@ -133,14 +133,17 @@ send the display's time zone.
   `MIN(duration)` over today's slice of the `(facility, item, time)` index, asked only when a row is from today.
 
 `latest` also takes `riderDayBest` and `riderLapCount` (`true` or `false`, default `false`; any other value, or `true`
-without `timeZone`, is a 400). They fill in each shown rider's day on every row of that rider, also on rows from
-before today; info screens ask for them when a latest results panel shows the `dayBest` or `lapsToday` column.
+without `timeZone`, is a 400). Info screens ask for them when a latest results panel shows the `dayBest` or
+`lapsToday` column.
 
 - `RiderDayBest`: the rider's fastest valid entry of the item at the facility that ended today (official start
   applies, `excludeDernyPaced` applies, the thresholds do not); null when the rider has none today. One grouped
-  `MIN(duration)` over today's slice of the index for the riders on the page.
-- `RiderLapCount`: the rider's valid entries of the facility's lap item (its course-layout item, as lap totals count)
-  at the facility that ended today; 0 when none. Derny-paced laps count, as in lap totals. Null when the facility's
+  `MIN(duration)` over today's slice of the index for the riders on the page. Every row of the rider carries it, also
+  rows from before today.
+- `RiderLapCount`: a running count per row: the rider's valid entries of the facility's lap item (its course-layout
+  item, as lap totals count) at the facility that ended on the row's local day, up to and including the row's end; 0
+  when none. A rider shown several times counts up row by row. One read of the riders' lap ends from the earliest row's
+  local midnight to the newest row. Derny-paced laps count, as in lap totals. Null when the facility's
   lap cannot be resolved (no lap item or Facilities unavailable); the rest of the response is unaffected.
 
 - `GET latest?itemId&limit&durationBelow&durationAbove` (operation `GetPublicFacilityLatestEntries`, default limit

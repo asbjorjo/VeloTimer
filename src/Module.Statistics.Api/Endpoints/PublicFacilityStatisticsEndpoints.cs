@@ -86,8 +86,9 @@ internal static class PublicFacilityStatisticsEndpoints
                 .GroupBy(entry => entry.StatsProfileUserId!.Value)
                 .Select(group => new { UserId = group.Key, Best = group.Min(entry => entry.Duration) })
                 .ToDictionaryAsync(row => row.UserId, row => row.Best, cancellationToken);
-        var riderLaps = request.RiderLapCount && today is { } lapDay && riders.Length > 0
-            ? await RiderLapsTodayAsync(storage, laps, starts, request.FacilityId, lapDay, riders,
+        var riderLaps = request.RiderLapCount && today is not null && riders.Length > 0
+            ? await RiderLapsAsync(storage, laps, starts, request.FacilityId, request.TimeZone!,
+                rows.Select(row => (row.Id, row.UserId, row.TimeEnd)).ToList(),
                 loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.PublicFacilityStatistics"), cancellationToken)
             : null;
         return TypedResults.Ok(new PublicLatestEntriesDTO(rows.Select(row => new PublicLatestEntryDTO(
@@ -97,17 +98,19 @@ internal static class PublicFacilityStatisticsEndpoints
         {
             Intermediates = intermediates.GetValueOrDefault(row.Id, []),
             RiderDayBest = riderBests is not null && riderBests.TryGetValue(row.UserId, out var riderBest) ? riderBest : null,
-            RiderLapCount = riderLaps?.GetValueOrDefault(row.UserId, 0L)
+            RiderLapCount = riderLaps?.GetValueOrDefault(row.Id, 0L)
         }).ToList()));
     }
 
     /// <summary>
-    /// Valid laps (the facility's lap item) per shown rider at the facility today, counted like lap totals (official
-    /// start applies, derny-paced laps count). Null when the facility's lap cannot be resolved; the panel still loads.
+    /// A running lap count per row: the rider's valid laps (the facility's lap item) at the facility on the row's local
+    /// day up to and including the row's end, counted like lap totals (official start applies, derny-paced laps count).
+    /// One read of the shown riders' lap ends from the earliest row's local midnight to the newest row. Null when the
+    /// facility's lap cannot be resolved; the panel still loads.
     /// </summary>
-    private static async Task<Dictionary<Guid, long>?> RiderLapsTodayAsync(StatisticsDbContext storage, FacilityLaps laps,
-        OfficialStarts official, Guid facilityId, PublicHighlights.LocalDay day, Guid[] riders, ILogger logger,
-        CancellationToken cancellationToken)
+    private static async Task<Dictionary<Guid, long>?> RiderLapsAsync(StatisticsDbContext storage, FacilityLaps laps,
+        OfficialStarts official, Guid facilityId, string timeZone, List<(Guid Id, Guid UserId, DateTime TimeEnd)> rows,
+        ILogger logger, CancellationToken cancellationToken)
     {
         StatisticsItem? item;
         try { item = await LapDistance.LapItemAsync(laps, facilityId, FacilityScope.All, cancellationToken); }
@@ -116,13 +119,20 @@ internal static class PublicFacilityStatisticsEndpoints
             logger.LogWarning(exception, "Latest entries could not resolve the facility lap for rider lap counts.");
             return null;
         }
-        if (item is null) return null;
-        return await official.Official(PublicEntries(storage, facilityId)
-                .Where(entry => entry.StatisticsItem.Id == item.Id && entry.TimeEnd >= day.StartUtc && entry.TimeEnd < day.EndUtc &&
+        if (item is null || !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var zone)) return null;
+        var dayStarts = rows.ToDictionary(row => row.Id, row => PublicHighlights.DayStartUtc(row.TimeEnd, zone));
+        var from = dayStarts.Values.Min();
+        var to = rows.Max(row => row.TimeEnd);
+        var riders = rows.Select(row => row.UserId).Distinct().ToArray();
+        var ends = await official.Official(PublicEntries(storage, facilityId)
+                .Where(entry => entry.StatisticsItem.Id == item.Id && entry.TimeEnd >= from && entry.TimeEnd <= to &&
                     riders.Contains(entry.StatsProfileUserId!.Value)))
-            .GroupBy(entry => entry.StatsProfileUserId!.Value)
-            .Select(group => new { UserId = group.Key, Count = group.LongCount() })
-            .ToDictionaryAsync(row => row.UserId, row => row.Count, cancellationToken);
+            .Select(entry => new { UserId = entry.StatsProfileUserId!.Value, entry.TimeEnd })
+            .ToListAsync(cancellationToken);
+        var byRider = ends.GroupBy(end => end.UserId).ToDictionary(group => group.Key, group => group.Select(end => end.TimeEnd).ToList());
+        return rows.ToDictionary(row => row.Id, row => byRider.TryGetValue(row.UserId, out var times)
+            ? times.LongCount(time => time >= dayStarts[row.Id] && time <= row.TimeEnd)
+            : 0L);
     }
 
     private static async Task<Results<Ok<PublicLeaderboardDTO>, ValidationProblem, ProblemHttpResult>> GetLeaderboard(

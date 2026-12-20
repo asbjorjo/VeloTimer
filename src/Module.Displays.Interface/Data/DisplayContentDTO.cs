@@ -113,8 +113,8 @@ public sealed record DisplayLatestResultRowDTO(
     /// threshold does not), when the panel shows the <c>dayBest</c> column; otherwise null.</summary>
     public TimeSpan? RiderDayBest { get; init; }
 
-    /// <summary>The rider's laps at the facility today in the display's time zone, when the panel shows the
-    /// <c>lapsToday</c> column and the facility's lap is known; otherwise null.</summary>
+    /// <summary>The rider's laps at the facility that day (display time zone) up to this result: a running count, when
+    /// the panel shows the <c>lapsToday</c> column and the facility's lap is known; otherwise null.</summary>
     public long? RiderLapCount { get; init; }
 }
 

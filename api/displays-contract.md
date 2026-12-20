@@ -66,7 +66,7 @@ Enums travel as string codes: theme `light`/`dark`; language `en`/`nb-NO`; layou
 `threeColumns`, `grid2x2`; panel kind `latestResults`, `leaderboard`, `lapTotals`, `activity`, `text`, `image`;
 period `today`, `thisWeek`, `thisMonth`, `season`, `previousSeason`, `allTime`, `lastNDays`, `fixedWindow`; column
 `time`, `speed` (speed or pace, by the facility's sport), `split`, `clockTime`, `dayBest` (the rider's best time of
-the item today), `lapsToday` (the rider's laps today); measure `laps`/`distance`; fit
+the item today), `lapsToday` (the rider's laps that day up to the result); measure `laps`/`distance`; fit
 `fit`/`fill`.
 
 `DisplayDraftDTO` is the editable configuration and the body of create, preview and (inside `UpdateDisplayRequest`)
@@ -195,8 +195,8 @@ Panel data by kind, all for the display's facility and only public riders, from 
   names those distances. Intermediate times always render before the `time` column, wherever `split` is configured.
   `isBestOfDay` comes from Statistics (the fastest public time of the item
   at the facility today in the display's time zone) and is cleared per request when `hideBestOfDay` is set.
-  `riderDayBest` and `riderLapCount` (init properties) are the rider's best time of the item and laps at the facility
-  today in the display's time zone. They are asked from Statistics (`riderDayBest`/`riderLapCount`) only when the
+  `riderDayBest` (init property) is the rider's best time of the item at the facility today in the display's time
+  zone; `riderLapCount` is a running count of the rider's laps there that day up to the result. They are asked from Statistics (`riderDayBest`/`riderLapCount`) only when the
   panel shows the `dayBest`/`lapsToday` column, and are null otherwise; the screen shows a dash for a null value.
 - Birthday and best-of-day flags (issue #406): every Statistics read passes `timeZone` = the display's zone, and
   `isBirthday` on latest, leaderboard and lap totals rows comes from Statistics' `IsBirthday`. The screen shows a cake

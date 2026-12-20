@@ -30,8 +30,9 @@ public sealed record PublicLatestEntryDTO(
     /// the rider has no time today.</summary>
     public TimeSpan? RiderDayBest { get; init; }
 
-    /// <summary>The rider's valid laps (the facility's lap item) at the facility today (request time zone), when the
-    /// request asks for <c>riderLapCount</c>. Null when not asked for or when the facility's lap cannot be resolved.</summary>
+    /// <summary>A running lap count: the rider's valid laps (the facility's lap item) at the facility on this entry's local
+    /// day (request time zone) up to and including its end, when the request asks for <c>riderLapCount</c>. Null when not
+    /// asked for or when the facility's lap cannot be resolved.</summary>
     public long? RiderLapCount { get; init; }
 }
 
