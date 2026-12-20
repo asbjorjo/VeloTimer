@@ -128,3 +128,24 @@ public record LoopConfigEvent(string LoopId, string Name, int Order, string Syst
 public record SegmentConfigEvent(string SegmentId, string Name, string StartLoopId, string EndLoopId, double Length, string SystemId);
 
 public record InstallationLayoutEvent(List<SystemConfigEvent> Systems, List<LoopConfigEvent> TimingLoops, List<SegmentConfigEvent> Segments);
+/// <summary>
+/// One reading of an atmospheric sensor at the track (docs/atmospheric-conditions-plan.md, phase 4), sent about once a
+/// minute per sensor. SI units: <paramref name="Time"/> in UTC, <see cref="Temperature"/> in kelvin,
+/// <see cref="RelativeHumidity"/> as a fraction (0..1) and <see cref="Pressure"/> in pascal as measured (station
+/// pressure, not reduced to sea level). <paramref name="SensorId"/> names the sensor within the agent and must stay the
+/// same across restarts; <paramref name="Placement"/> is one of <see cref="AtmosphericSensorPlacements"/>. Each value is
+/// optional, so a temperature-only probe sends just that. Together with the AgentId header the sensor and time
+/// identify the reading, so redelivery is idempotent. Timing resolves the agent's facility and forwards the reading to
+/// Conditions; values outside physical ranges are dropped.
+/// </summary>
+public record AtmosphericReadingV1(DateTime Time, string SensorId, string Placement)
+{
+    /// <summary>Air temperature in kelvin.</summary>
+    public double? Temperature { get; init; }
+
+    /// <summary>Relative humidity as a fraction, 0..1.</summary>
+    public double? RelativeHumidity { get; init; }
+
+    /// <summary>Air pressure where the sensor is, in pascal.</summary>
+    public double? Pressure { get; init; }
+}

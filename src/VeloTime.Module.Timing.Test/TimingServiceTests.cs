@@ -37,6 +37,62 @@ public sealed class TimingServiceTests
     }
 
     [Fact]
+    public async Task AtmosphericReadings_AreForwardedWithTheFacilityAtTheirTime()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var oldFacility = Guid.NewGuid();
+        var facility = Guid.NewGuid();
+        var moved = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var installation = new Installation { Id = Guid.NewGuid(), AgentId = "sensor-agent" };
+        installation.FacilityAssignments.Add(new InstallationFacilityAssignment
+            { Id = Guid.NewGuid(), InstallationId = installation.Id, FacilityId = oldFacility, ValidToUtc = moved });
+        installation.FacilityAssignments.Add(new InstallationFacilityAssignment
+            { Id = Guid.NewGuid(), InstallationId = installation.Id, FacilityId = facility, ValidFromUtc = moved });
+        database.Storage.Add(installation);
+        await database.Storage.SaveChangesAsync();
+        var readings = new AtmosphericReadingService(database.InstallationService, database.Storage, database.Bus.AsBus());
+
+        // Unknown and pending agents are refused like passings.
+        await Assert.ThrowsAsync<AgentNotAllowedException>(() => readings.ForwardAsync(
+            new AtmosphericObservation("sensor-agent", "hall", "Indoor", DateTime.UtcNow, 293.15, 0.4, 100_000), CancellationToken.None));
+        var code = await database.Registrations.IssueEnrollmentCodeAsync(installation.Id, CancellationToken.None);
+        Assert.NotNull(await database.Registrations.EnrollAsync(code.Code, CancellationToken.None));
+
+        var now = new DateTime(2026, 12, 20, 14, 35, 12, 345, DateTimeKind.Utc);
+        readings = new AtmosphericReadingService(database.InstallationService, database.Storage, database.Bus.AsBus(), new FixedClock(now));
+        Assert.Equal(AtmosphericReadingOutcome.Forwarded, await readings.ForwardAsync(
+            new AtmosphericObservation("sensor-agent", "hall", "Indoor", now, 293.15, 1.4, 100_000), CancellationToken.None));
+        var forwarded = Assert.IsType<FacilityAtmosphericReadingV1>(Assert.Single(database.Bus.Published));
+        Assert.True(Assert.Single(database.Bus.PublishedInTransaction));
+        Assert.Equal(facility, forwarded.FacilityId);
+        Assert.Equal(installation.Id, forwarded.InstallationId);
+        Assert.Equal(new DateTime(2026, 12, 20, 14, 35, 12, DateTimeKind.Utc), forwarded.Time);
+        Assert.Equal(293.15, forwarded.Temperature);
+        // Humidity over 100 % is dropped on its own.
+        Assert.Null(forwarded.RelativeHumidity);
+        Assert.Equal(100_000, forwarded.Pressure);
+
+        // A reading from before the move belongs to the old facility.
+        await readings.ForwardAsync(new AtmosphericObservation("sensor-agent", "hall", "Indoor", moved.AddHours(-1), 293.15, 0.4, null),
+            CancellationToken.None);
+        Assert.Equal(oldFacility, Assert.IsType<FacilityAtmosphericReadingV1>(database.Bus.Published[^1]).FacilityId);
+
+        // Nothing valid, an unknown placement or a clock far ahead: dropped.
+        Assert.Equal(AtmosphericReadingOutcome.Invalid, await readings.ForwardAsync(
+            new AtmosphericObservation("sensor-agent", "hall", "Indoor", now, 500, -1, 10), CancellationToken.None));
+        Assert.Equal(AtmosphericReadingOutcome.Invalid, await readings.ForwardAsync(
+            new AtmosphericObservation("sensor-agent", "hall", "Attic", now, 293.15, null, null), CancellationToken.None));
+        Assert.Equal(AtmosphericReadingOutcome.Invalid, await readings.ForwardAsync(
+            new AtmosphericObservation("sensor-agent", "hall", "Indoor", now.AddMinutes(10), 293.15, null, null), CancellationToken.None));
+        Assert.Equal(2, database.Bus.Published.Count);
+    }
+
+    private sealed class FixedClock(DateTime now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(now);
+    }
+
+    [Fact]
     public async Task AgentService_RecordsOnlyForEnrolledAgents()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -708,6 +764,7 @@ public sealed class TimingServiceTests
         public List<bool> PublishedInTransaction { get; } = [];
         public Exception? Failure { get; set; }
         public TimingDbContext? Storage { get; set; }
+        public IMessageBus AsBus() => (IMessageBus)(object)this;
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
