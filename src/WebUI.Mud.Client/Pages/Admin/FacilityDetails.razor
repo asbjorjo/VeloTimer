@@ -28,7 +28,7 @@
     {
         <FacilitySportSection FacilityId="FacilityId" />
         <FacilityLocationSection Facility="_facility" Layouts="_layouts" Saved="LocationSaved" />
-        <VeloTime.WebUI.Mud.Client.Conditions.FacilityConditionsAdminSection FacilityId="FacilityId" />
+        <VeloTime.WebUI.Mud.Client.Conditions.FacilityConditionsAdminSection FacilityId="FacilityId" Revision="_conditionsRevision" />
         <AdminTable T="CourseLayoutDTO" Items="_layouts" Loading="_loading" OnRowClick="Open" EmptyTitle="@L["NoCourseLayouts"]" EmptyIcon="@Icons.Material.Outlined.Route">
             <HeaderContent><MudTh>@L["Layout"]</MudTh><MudTh>@L["Segments"]</MudTh><MudTh>@L["Distance"]</MudTh></HeaderContent>
             <RowTemplate>
@@ -70,7 +70,14 @@
         catch (Exception) { _error = L["CourseLayoutsLoadFailed"]; }
         finally { _loading = false; }
     }
-    private void LocationSaved(FacilityDTO saved) => _facility = saved;
+    private int _conditionsRevision;
+
+    private void LocationSaved(FacilityDTO saved)
+    {
+        _facility = saved;
+        // The pin and elevation decide what the conditions section reports as missing.
+        _conditionsRevision++;
+    }
     private void Open(TableRowClickEventArgs<CourseLayoutDTO> args) { if (args.Item is { } item) Navigation.NavigateTo($"/admin/facilities/{FacilityId}/layouts/{item.Id}"); }
     private async Task Delete(CourseLayoutDTO layout)
     {

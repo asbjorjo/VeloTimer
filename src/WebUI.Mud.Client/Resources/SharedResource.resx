@@ -2599,7 +2599,7 @@
   <data name="ConditionsLoadFailed" xml:space="preserve"><value>Could not load the conditions.</value></data>
   <data name="ConditionsRange" xml:space="preserve"><value>Conditions period</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Conditions now</value></data>
-  <data name="ScreenPanelNoConditions" xml:space="preserve"><value>This facility shows no conditions yet: it needs a map pin and the conditions switch on.</value></data>
+  <data name="ScreenPanelNoConditions" xml:space="preserve"><value>This facility shows no conditions yet: it needs a map pin, the conditions switch on and an active Website subscription.</value></data>
   <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>MET Norway station observations</value></data>
   <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km away</value></data>
   <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Fetched up to {0}</value></data>
