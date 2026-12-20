@@ -29,6 +29,14 @@ public class MessagingService(IMessageBus messageBus, AgentDbContext dbContext, 
     public Task SendEventAsync(LoopStatus status, CancellationToken cancellationToken) =>
         EnqueueAsync([status], m => m.ToMessage(), "Loop Status", cancellationToken);
 
+    /// <summary>Enqueues one atmospheric sensor reading (<c>AtmosphericReadingV1</c>).</summary>
+    public Task SendEventAsync(AtmosphericReading reading, CancellationToken cancellationToken) =>
+        SendEventsAsync([reading], cancellationToken);
+
+    /// <summary>Enqueues atmospheric sensor readings (<c>AtmosphericReadingV1</c>) in one transaction.</summary>
+    public Task SendEventsAsync(IEnumerable<AtmosphericReading> readings, CancellationToken cancellationToken) =>
+        EnqueueAsync(readings, m => m.ToMessage(), "Atmospheric Readings", cancellationToken);
+
     public Task SendEventsAsync(IEnumerable<Passing> passing) => SendEventsAsync(passing, CancellationToken.None);
 
     public Task SendEventsAsync(IEnumerable<Passing> passing, CancellationToken cancellationToken) =>
