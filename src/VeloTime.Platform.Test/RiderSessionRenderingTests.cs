@@ -167,6 +167,25 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain(nameof(IRiderSessionService.GetSamplesAsync), calls);
     }
 
+    [Fact]
+    public async Task Detail_SprintBreakdownRowsOpenWithoutASet()
+    {
+        // Without sets there is no drill-down; a result with a sprint breakdown still opens it from its row.
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: true, breakdown: true));
+
+        Assert.Contains("data-testid=\"sprint-breakdown-toggle\"", html);
+        Assert.Contains("vt-clickable-row", html);
+        Assert.DoesNotContain("data-testid=\"passings-toggle\"", html);
+    }
+
+    [Fact]
+    public async Task Detail_RowsWithoutBreakdownOrSetAreNotClickable()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: true));
+
+        Assert.DoesNotContain("vt-clickable-row", html);
+    }
+
     private static string Record(List<string>? calls, string method)
     {
         calls?.Add(method);
@@ -174,7 +193,7 @@ public sealed class RiderSessionRenderingTests
     }
 
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
-        bool dropOff = false, List<string>? calls = null)
+        bool dropOff = false, List<string>? calls = null, bool breakdown = false)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -191,6 +210,11 @@ public sealed class RiderSessionRenderingTests
             new(detail.Bests[0].BestEntryId!.Value, Lap, Start.AddMinutes(5).AddSeconds(-17.5), Start.AddMinutes(5), TimeSpan.FromSeconds(17.5), 250 / 17.5, 250, true, null),
             new(Guid.NewGuid(), Kilometre, Start.AddMinutes(9), Start.AddMinutes(10), TimeSpan.FromSeconds(75), 1000 / 75.0, 1000, true, null)
         ];
+        if (breakdown)
+        {
+            var sprint = new StatisticsSprintBreakdownDTO(null, null, [], null, null, 0.05, TimeSpan.FromSeconds(0.4));
+            entries = entries.Select(e => e.StatisticsItemId == Lap ? e with { Breakdown = sprint } : e).ToList();
+        }
         var samples = new RiderSessionSamplesDTO(Enumerable.Range(1, 60)
             .Select(i => new RiderSessionSampleDTO(Start.AddSeconds(20 * (i - 1)), Start.AddSeconds(20 * i),
                 TimeSpan.FromSeconds(i == breakAfter ? 300 : 20), 250, 12.5))

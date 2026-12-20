@@ -400,9 +400,11 @@
                         {
                             any = true;
                             var isBest = entry.Id == _bestOfEntriesItem;
-                            @* With a drill-down the whole row opens it; its buttons stay for the keyboard and screen readers. *@
-                            <tr class="result-row @(isBest ? "highlight" : null) @(drillDown ? "vt-clickable-row" : null)"
-                                @onclick="@(drillDown ? () => TogglePassings(entry, set) : null)" data-testid="result-row">
+                            @* The whole row opens the sprint breakdown when the result has one, otherwise the drill-down;
+                               the buttons stay for the keyboard and screen readers. *@
+                            var clickable = entry.Breakdown is not null || drillDown;
+                            <tr class="result-row @(isBest ? "highlight" : null) @(clickable ? "vt-clickable-row" : null)"
+                                @onclick="@(clickable ? () => ToggleRowAsync(entry, set) : null)" data-testid="result-row">
                                 <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
                                 <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")@if (entry.DernyPaced) { <DernyBadge /> }</td>
                                 @if (withIntermediates)
@@ -770,6 +772,14 @@
     private void ToggleBreakdown(Guid entry)
     {
         if (!_openBreakdowns.Remove(entry)) _openBreakdowns.Add(entry);
+    }
+
+    // A row click opens the result's sprint breakdown when it has one; its passings stay behind the drill-down button.
+    private Task ToggleRowAsync(RiderSessionEntryDTO entry, RiderSessionSetDTO? set)
+    {
+        if (entry.Breakdown is null) return TogglePassings(entry, set);
+        ToggleBreakdown(entry.Id);
+        return Task.CompletedTask;
     }
 
     private ChartSeries<double> ItemTimes(IEnumerable<RiderSessionEntryDTO> entries) => RiderSessionChartView.ItemTimes(entries, _entriesItem, Display,
