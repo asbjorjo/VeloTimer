@@ -16,7 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <OpenApiProjectReference Include="..\Module.Conditions.Api\VeloTime.Module.Conditions.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Conditions.Client" ClassName="ConditionsClient">
-      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Conditions.Interface /ExcludedTypeNames:FacilityConditionsDTO,ConditionsAttributionDTO,ConditionsSourceKind,ConditionsEnvironment</Options>
+      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Conditions.Interface /ExcludedTypeNames:FacilityConditionsDTO,FacilityConditionsHourDTO,ConditionsAttributionDTO,ConditionsSourceKind,ConditionsEnvironment</Options>
     </OpenApiProjectReference>
   </ItemGroup>
 </Project>

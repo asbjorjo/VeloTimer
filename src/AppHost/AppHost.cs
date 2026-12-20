@@ -206,6 +206,8 @@ var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor
     .WithReference(facilityapi)
     .WithReference(timingapi)
     .WithReference(notificationsapi)
+    // Hourly facility conditions for the session page and rider analysis (docs/atmospheric-conditions-plan.md).
+    .WithReference(conditionsapi)
     .WithReference(keycloak)
     .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
     .WaitFor(velotimedb)
