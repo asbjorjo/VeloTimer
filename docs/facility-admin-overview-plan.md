@@ -85,7 +85,9 @@ full width in the order below (`phone-light.png`).
 
 A bar chart of **riders per bucket** (track blue), a line for **distance** on the right axis (sprinter red), and a
 dashed line for the **previous period** of riders (muted), so busy and quiet weeks read at a glance. Range switch:
-24 h (hourly), 7 days (daily), 30 days (daily, default), 12 months (weekly). Buckets are in the facility's time zone.
+24 h (hourly), 7 days (daily), 30 days (daily, default), 12 months (weekly), and Custom: any whole local days up to
+366 (hourly for one day, daily up to 92 days, whole Monday weeks beyond, which the heatmap then covers too), compared with as many days before. Buckets are in the
+facility's time zone.
 Hover shows riders, sessions, distance and ride time for the bucket.
 
 MudBlazor 9.5's `MudChart` draws one chart type with one y-axis, so it cannot combine bars with a line on a second
@@ -100,7 +102,8 @@ tiles (public profiles only) on purpose: the facility admin needs the real load 
 
 ### When the track is busy
 
-A weekday × hour heatmap of average riders on track over the last 8 weeks, 06–23 local time (MudBlazor `HeatMap`
+A weekday × hour heatmap of average riders on track over the activity chart's selected period (it was the last 8
+weeks before 2026-12-20; owner asked for it to follow the range), weekday hours outside a short period shaded, 06–23 local time (MudBlazor `HeatMap`
 chart type, track-blue ramp). Useful for opening hours, staffing and when to schedule maintenance. Phase 2.
 
 ### Agents and loops

@@ -28,6 +28,8 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
     public TestFacilityCourses Courses { get; } = new();
     public string? PostgreSqlConnectionString { get; init; }
     public int PublicLeaderboardCacheSeconds { get; init; }
+    /// <summary>Facility activity row reuse (both live and past periods); 0, the default, reads the database every time.</summary>
+    public int FacilityActivityCacheSeconds { get; init; }
     private string? postgresAdminConnectionString;
     private string? ownedPostgresConnectionString;
     private string? ownedPostgresDatabase;
@@ -47,7 +49,9 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:cache"] = "localhost:6379",
             // Tests seed and re-query within one host; leaderboard reuse is covered separately.
             ["Statistics:PublicLeaderboardCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["Statistics:PublicLiveTotalsCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ["Statistics:PublicLiveTotalsCacheSeconds"] = PublicLeaderboardCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Statistics:FacilityActivityCacheSeconds"] = FacilityActivityCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Statistics:FacilityActivityPastCacheSeconds"] = FacilityActivityCacheSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
         }));
         builder.ConfigureServices(services =>
         {

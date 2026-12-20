@@ -605,12 +605,14 @@ public sealed class DisplaySettingsBrowserHostTests
         private static readonly double[] Weekday = [18, 24, 20, 26, 12, 30, 22]; // Monday first
         private static double HourShare(int hour) => hour is < 6 or > 22 ? 0 : hour switch { >= 17 and <= 20 => 0.14, >= 7 and <= 9 => 0.08, _ => 0.03 };
 
-        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId, string bucket,
-            int count, string timeZone, CancellationToken cancellationToken = default)
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId,
+            FacilityActivityPeriod period, string timeZone, CancellationToken cancellationToken = default)
         {
+            var (bucket, count) = (period.Bucket, period.Count);
             var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
             var now = DateTimeOffset.UtcNow;
-            var local = TimeZoneInfo.ConvertTime(now, zone).DateTime;
+            // A custom period ends with the bucket before `To`; its count is the buckets from `From`.
+            var local = period.To is { } end ? TimeZoneInfo.ConvertTime(end, zone).DateTime.AddTicks(-1) : TimeZoneInfo.ConvertTime(now, zone).DateTime;
             DateTime Floor(DateTime t) => bucket switch
             {
                 "hour" => new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0),
@@ -619,6 +621,11 @@ public sealed class DisplaySettingsBrowserHostTests
             };
             DateTime Step(DateTime t, int n) => bucket switch { "hour" => t.AddHours(n), "week" => t.AddDays(7 * n), _ => t.AddDays(n) };
             var current = Floor(local);
+            if (period.From is { } start)
+            {
+                count = 0;
+                for (var at = Floor(TimeZoneInfo.ConvertTime(start, zone).DateTime); at <= current; at = Step(at, 1)) count++;
+            }
             VeloTime.Module.Statistics.Interface.Data.FacilityActivityBucketDTO Bucket(DateTime start, double factor)
             {
                 var day = Weekday[((int)start.DayOfWeek + 6) % 7] * (1 + 0.15 * Math.Sin(start.DayOfYear));
@@ -647,17 +654,26 @@ public sealed class DisplaySettingsBrowserHostTests
                 [Guid.Parse("0000000b-0000-0000-0000-000000000001"), Guid.Parse("0000000b-0000-0000-0000-000000000002")], 0,
                 DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow));
 
-        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, int weeks,
-            string timeZone, CancellationToken cancellationToken = default)
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId,
+            FacilityActivityPeriod period, string timeZone, CancellationToken cancellationToken = default)
         {
             var now = DateTimeOffset.UtcNow;
+            // The series' period: the dates, or the preset's span up to now.
+            var to = period.To is { } end && end < now ? end : now;
+            var from = period.From ?? now - period.Bucket switch
+            {
+                "hour" => TimeSpan.FromHours(period.Count),
+                "week" => TimeSpan.FromDays(7 * period.Count),
+                _ => TimeSpan.FromDays(period.Count)
+            };
+            var weeks = (int)((to - from).TotalDays / 7);
             var cells = (from day in Enumerable.Range(1, 7)
                          from hour in Enumerable.Range(6, 17)
                          let average = Weekday[day - 1] * HourShare(hour) * 1.6
                          where average > 0
                          select new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapCellDTO(day, hour, Math.Round(average, 1))).ToList();
             return Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO(facilityId, timeZone, weeks,
-                now.Date.AddDays(-7 * weeks), now.Date, cells));
+                from, to, cells));
         }
     }
 
