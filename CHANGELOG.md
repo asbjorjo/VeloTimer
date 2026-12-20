@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.0"></a>
+## [2.12.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.0) (2026-12-20)
+
+### Features
+
+* **displays:** show each rider's best time and laps today on latest results ([#493](https://www.github.com/asbjorjo/VeloTimer/issues/493)) ([dcc3eba](https://www.github.com/asbjorjo/VeloTimer/commit/dcc3eba5f14657ace6c3e015d8d6db961c58723a))
+
 <a name="2.11.1"></a>
 ## [2.11.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.1) (2026-12-20)
 
