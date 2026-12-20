@@ -2601,6 +2601,14 @@
   <data name="ConditionsRange" xml:space="preserve"><value>Conditions period</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Conditions now</value></data>
   <data name="ScreenPanelNoConditions" xml:space="preserve"><value>This facility shows no conditions yet: it needs a map pin, the conditions switch on and an active Website subscription.</value></data>
+  <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>MET Norway station observations</value></data>
+  <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km away</value></data>
+  <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Fetched up to {0}</value></data>
+  <data name="ConditionsObservationsFrom" xml:space="preserve"><value>Fetch station observations from</value></data>
+  <data name="ConditionsObservationsHelp" xml:space="preserve"><value>Measured weather from the nearest MET Norway station with air pressure, then kept up to date. Fetching a year takes a few minutes.</value></data>
+  <data name="ConditionsObservationsStart" xml:space="preserve"><value>Fetch observations</value></data>
+  <data name="ConditionsObservationsStarted" xml:space="preserve"><value>Observations will be fetched in the background.</value></data>
+  <data name="ConditionsHourlyObservedNote" xml:space="preserve"><value>One point per hour: station observations where fetched, MET Norway's forecast for the other hours.</value></data>
   <data name="SessionConditionsTitle" xml:space="preserve"><value>Conditions</value></data>
   <data name="SessionConditionsSubtitle" xml:space="preserve"><value>The air during this session. Thinner air is faster.</value></data>
   <data name="SessionConditionsRange" xml:space="preserve"><value>{0}–{1} during the session</value></data>

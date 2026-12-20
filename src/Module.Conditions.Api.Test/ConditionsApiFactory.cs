@@ -15,7 +15,7 @@ using VeloTime.TestSupport;
 namespace VeloTime.Module.Conditions.Api.Test;
 
 /// <summary>The Conditions API over the test database, with signed test tokens, test Access grants and fake
-/// Facilities. MET fetching is off.</summary>
+/// Facilities. Nothing is fetched from MET.</summary>
 public sealed class ConditionsApiFactory(PostgresFixture database, ICollection<FacilityDTO> facilities) : WebApplicationFactory<Program>
 {
     private readonly RSA signingKey = RSA.Create(2048);
@@ -47,10 +47,15 @@ public sealed class ConditionsApiFactory(PostgresFixture database, ICollection<F
             ["ConnectionStrings:cache"] = "localhost:6379",
             ["Aspire:StackExchange:Redis:DisableHealthChecks"] = "true",
             ["Conditions:Met:Enabled"] = "false",
+            // Configured so the observation routes answer; the worker that would call Frost is removed below.
+            ["Conditions:Frost:ClientId"] = "test-client",
         }));
         builder.ConfigureTestServices(services =>
         {
             services.UseLegacyTestAccess();
+            foreach (var worker in services.Where(service => service.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                         && service.ImplementationType?.Name is "FrostWorker" or "MetForecastWorker").ToArray())
+                services.Remove(worker);
             RemoveAll<HybridCache>(services);
             services.AddHybridCache();
             RemoveAll<IFacilitiesClient>(services);

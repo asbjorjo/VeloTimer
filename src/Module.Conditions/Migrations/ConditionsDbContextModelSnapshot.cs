@@ -92,6 +92,10 @@ namespace VeloTime.Module.Conditions.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("claimed_until");
 
+                    b.Property<DateTimeOffset?>("Cursor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cursor");
+
                     b.Property<Guid>("FacilityId")
                         .HasColumnType("uuid")
                         .HasColumnName("facility_id");
@@ -137,6 +141,24 @@ namespace VeloTime.Module.Conditions.Migrations
                         .HasColumnType("character varying(120)")
                         .HasDefaultValue("")
                         .HasColumnName("sensor_key");
+
+                    b.Property<string>("Station")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("station");
+
+                    b.Property<double?>("StationDistance")
+                        .HasColumnType("double precision")
+                        .HasColumnName("station_distance");
+
+                    b.Property<double?>("StationElevation")
+                        .HasColumnType("double precision")
+                        .HasColumnName("station_elevation");
+
+                    b.Property<string>("StationName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("station_name");
 
                     b.HasKey("Id")
                         .HasName("pk_source");

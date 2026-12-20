@@ -60,4 +60,33 @@ public sealed partial class WebUiBffTests
         Assert.Equal(HttpStatusCode.Forbidden, (await rider.GetAsync(path + "/history")).StatusCode);
         Assert.Empty(((PlatformServiceTests.TestProxy)(object)conditions).Calls);
     }
+
+    [Fact]
+    public async Task FacilityConditionsAdmin_StartsObservationsAndShowsWhyConditionsRefused()
+    {
+        var facility = Guid.NewGuid();
+        var refused = Guid.NewGuid();
+        var from = new DateTimeOffset(2025, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        var conditions = PlatformServiceTests.TestProxy.Create<Contracts.IConditionsClient>((method, args) => method.Name switch
+        {
+            nameof(Contracts.IConditionsClient.StartFacilityObservationsAsync) when (Guid)args[0]! == facility
+                && ((ObservationBackfillRequest)args[1]!).From == from => null,
+            nameof(Contracts.IConditionsClient.StartFacilityObservationsAsync) when (Guid)args[0]! == refused =>
+                throw new Contracts.ApiException("Conflict", 409, "{\"detail\":\"Observations need Frost configured.\"}",
+                    new Dictionary<string, IEnumerable<string>>(), null),
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var app = await CreateAppAsync(configure: services => services
+            .AddSingleton(conditions)
+            .AddScoped<IFacilityConditionsAdminService, FacilityConditionsAdminService>());
+        using var client = CreateClient(app);
+        await client.GetAsync($"signin?role=user&grant={Uri.EscapeDataString($"facility.manage|facility|{facility}")}");
+        var transport = new FacilityConditionsAdminHttpService(client);
+
+        await transport.StartObservationsAsync(facility, from);
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() => transport.StartObservationsAsync(refused, from));
+        Assert.Equal(HttpStatusCode.Conflict, failure.StatusCode);
+        Assert.Equal("Observations need Frost configured.", failure.Message);
+        Assert.Equal(2, ((PlatformServiceTests.TestProxy)(object)conditions).Calls.Count);
+    }
 }

@@ -65,8 +65,8 @@ Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/co
   0.01 kg/m³ wide. Adjusted times show only on that page, behind a switch, with the caveat; Hall of Fame stays raw.
 - Each hour takes the hour's MET forecast and each facility sensor's mean over the hour, with the same precedence as
   the conditions now, so sensor hours (phase 4) reach the analysis; outside values are empty for sensor-only hours.
-- The Frost backfill moves to phase 2's history work; once its hours are in Conditions, the hourly endpoint should
-  prefer them over forecasts and they reach the analysis with the next full read.
+- The Frost backfill moves to phase 2's history work. The hourly endpoint prefers its observed hours over forecasts,
+  and they reach the analysis with Statistics' next full read (no recompute).
 
 **Phase 4 implemented** (2026-12-20, facility sensors through the agent). Where it differs from the design below:
 
@@ -91,6 +91,25 @@ Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/co
 - The **device-token ingestion endpoint** for stations without an agent is left for later; nothing asked for it yet.
 - Agents register `IAtmosphericSensor` implementations (read every `Agent:AtmosphericSensor:Interval`, default one
   minute) and advertise the `atmospheric-sensor` capability; the dummy agent has a pretend hall sensor.
+
+**Frost backfill implemented** (2026-12-20, ahead of phase 3 so the analysis has measured history): a facility admin
+picks a start date on the admin facility page; the Conditions API then fetches hourly observations from the nearest MET
+station with sea-level pressure (within 50 km) a month per request up to now, and keeps following (the last day again
+every 6 hours). They are stored as a `MetObservation` source in `conditions.reading` and win over the forecast for any
+hour both cover, in history and (phase 3) analysis. Details in [the contract](../api/conditions-contract.md#station-observations-frost).
+Where it differs from the design below:
+
+- Not limited to Norway by country: any facility with a MET station with pressure within 50 km can use it, which in
+  practice is Norway (and Svalbard).
+- The station's sea-level pressure is used, worked out to the facility's elevation like the forecast, rather than its
+  `surface_air_pressure`, so both sources go through the same correction. The station's temperature is moved to the
+  track's elevation at the standard 6.5 K/km; humidity is the station's own.
+- The station must observe temperature, humidity and pressure every hour (checked with `availableTimeSeries`), since
+  a reading needs all three.
+- MET's quality control can correct values days later; the follow-up re-fetches only the last day. A periodic re-fetch
+  of the last month can be added if corrections turn out to matter.
+- Needs a Frost client id in `Conditions:Frost:ClientId` (a secret in deployment, never in the repository); without one
+  the admin section hides the backfill.
 
 ## Ask
 

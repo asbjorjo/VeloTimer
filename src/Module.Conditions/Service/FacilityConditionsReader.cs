@@ -81,18 +81,25 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
         if (settings.Count == 0) return [];
         var ids = settings.Keys.ToList();
         // A forecast counts for an hour only when it was fetched or confirmed at most MaximumAge before the hour began,
-        // as for the conditions now: during a fetch outage the hours stored ahead stay in, older guesses do not.
+        // as for the conditions now: during a fetch outage the hours stored ahead stay in, older guesses do not. Station
+        // observations (Frost) are measured, so they need no such limit and win over the forecast for their hour.
         var maximumAge = EffectiveConditions.MaximumAge.TotalHours;
-        var forecasts = (await storage.Readings.AsNoTracking()
-                .Where(reading => ids.Contains(reading.FacilityId) && reading.Time >= from && reading.Time < to
-                    && reading.FetchedAt >= reading.Time.AddHours(-maximumAge)
-                    && storage.Sources.Any(source => source.Id == reading.SourceId && source.Kind == ConditionsSourceKind.MetForecast))
+        var met = (await (
+                from reading in storage.Readings.AsNoTracking()
+                join source in storage.Sources.AsNoTracking() on reading.SourceId equals source.Id
+                where ids.Contains(reading.FacilityId) && reading.Time >= @from && reading.Time < to
+                    && (source.Kind == ConditionsSourceKind.MetObservation
+                        || (source.Kind == ConditionsSourceKind.MetForecast && reading.FetchedAt >= reading.Time.AddHours(-maximumAge)))
+                select new { Reading = reading, source.Kind })
                 .ToListAsync(cancellationToken))
-            .ToDictionary(reading => (reading.FacilityId, reading.Time));
+            .GroupBy(row => row.Reading.FacilityId)
+            .SelectMany(facility => FacilityConditionsHistory.Prefer(
+                facility.Select(row => (row.Reading, row.Kind == ConditionsSourceKind.MetObservation))))
+            .ToDictionary(row => (row.Reading.FacilityId, row.Reading.Time));
         var sensors = (await SensorHoursAsync(ids, from, to, cancellationToken))
             .ToLookup(sensor => (sensor.FacilityId, sensor.Hour));
 
-        var hours = forecasts.Keys.Concat(sensors.Select(group => group.Key)).Distinct()
+        var hours = met.Keys.Concat(sensors.Select(group => group.Key)).Distinct()
             .OrderBy(key => key.FacilityId).ThenBy(key => key.Item2);
         var result = new List<FacilityConditionsHourDTO>();
         foreach (var (facilityId, hour) in hours)
@@ -106,8 +113,12 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
                 RelativeHumidity = sensor.RelativeHumidity,
                 Pressure = sensor.Pressure,
             }).ToList();
-            if (EffectiveConditions.Hour(settings[facilityId], hour, forecasts.GetValueOrDefault((facilityId, hour)), hourSensors) is { } conditions)
-                result.Add(conditions);
+            var reading = met.GetValueOrDefault((facilityId, hour));
+            if (EffectiveConditions.Hour(settings[facilityId], hour, reading.Reading, hourSensors) is not { } conditions) continue;
+            // Compute names MET's values MetForecast; an observed hour came from the station.
+            if (reading.Observed && conditions.TemperatureSource == ConditionsSourceKind.MetForecast)
+                conditions.TemperatureSource = ConditionsSourceKind.MetObservation;
+            result.Add(conditions);
         }
         return result;
     }

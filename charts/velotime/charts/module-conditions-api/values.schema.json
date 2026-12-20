@@ -16,6 +16,17 @@
         }
       }
     },
+    "frost": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "clientId": {
+          "type": "string"
+        }
+      }
+    },
     "secrets": {
       "type": "object",
       "properties": {

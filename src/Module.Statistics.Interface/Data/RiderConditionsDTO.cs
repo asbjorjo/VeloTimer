@@ -12,7 +12,7 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// <param name="AirDensityEstimated">The density rests on the hall's typical temperature and humidity.</param>
 /// <param name="AirDensityReference">The facility's mean density over the 30 days before the session ended (at least a
 /// day of hours); null otherwise.</param>
-/// <param name="TemperatureSource"><c>MetForecast</c> or <c>Typical</c>; null when the temperature is unknown.</param>
+/// <param name="TemperatureSource"><c>MetForecast</c>, <c>MetObservation</c>, <c>FacilitySensor</c> or <c>Typical</c>; null when the temperature is unknown.</param>
 /// <param name="OutsideTemperature">The weather outside the facility.</param>
 public sealed record RiderSessionConditionsDTO(Guid SessionId, Guid FacilityId, string Environment, int Hours,
     double? AirDensity, double? AirDensityMin, double? AirDensityMax, bool AirDensityEstimated, double? AirDensityReference,

@@ -27,4 +27,12 @@ public sealed class FacilityConditionsAdminService(IConditionsClient client, Web
             return await client.GetFacilityConditionsAdminHistoryAsync(facilityId, bucket, from, to, cancellationToken)
                    ?? throw new InvalidDataException("The conditions history response is missing.");
         });
+
+    public Task StartObservationsAsync(Guid facilityId, DateTimeOffset from, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
+            await client.StartFacilityObservationsAsync(facilityId, new ObservationBackfillRequest { From = from }, cancellationToken);
+            return true;
+        });
 }

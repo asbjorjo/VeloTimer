@@ -9,6 +9,10 @@ public static class ConditionsRoutes
     public const string FacilitiesCurrent = "/api/conditions/facilities/current";
     public const string AdminFacility = "/api/conditions/admin/facilities/{facilityId:guid}";
     public const string AdminFacilityHistory = "/api/conditions/admin/facilities/{facilityId:guid}/history";
+    /// <summary>Starts (or restarts) fetching MET Norway observations from Frost for a facility from a date.</summary>
+    public const string AdminFacilityObservations = "/api/conditions/admin/facilities/{facilityId:guid}/observations";
+    /// <summary>The earliest date an observation backfill may start from, counted back from now.</summary>
+    public static readonly TimeSpan MaximumBackfill = TimeSpan.FromDays(366 * 20);
     /// <summary>The most facilities one batch read may ask for.</summary>
     public const int MaximumBatch = 200;
     /// <summary>Effective conditions per hour for every facility; Statistics keeps its copy from it (analysis, phase 3).</summary>
@@ -38,6 +42,11 @@ public enum ConditionsSourceKind
     Typical,
     /// <summary>A sensor at the track, reporting through the facility's timing agent.</summary>
     FacilitySensor,
+    /// <summary>
+    /// MET Norway observations from the nearest weather station with air pressure, read from Frost. Measured, so it wins
+    /// over <see cref="MetForecast"/> for every hour it covers.
+    /// </summary>
+    MetObservation,
 }
 
 /// <summary>Whether the facility rides indoors; mirrors the Facilities setting.</summary>
@@ -142,6 +151,8 @@ public sealed class ConditionsPointDTO
     public double? OutsideRelativeHumidity { get; set; }
     public double? WindSpeed { get; set; }
     public double? AirDensity { get; set; }
+    /// <summary>Hours in the point taken from station observations; the rest are forecasts.</summary>
+    public int ObservedHours { get; set; }
 }
 
 /// <summary>What a facility admin sees about the facility's conditions: its settings and every source's state.</summary>
@@ -157,6 +168,14 @@ public sealed class FacilityConditionsStatusDTO
     public double? IndoorTemperature { get; set; }
     public double? IndoorRelativeHumidity { get; set; }
     public List<ConditionsSourceStatusDTO> Sources { get; set; } = [];
+    /// <summary>Observations can be fetched: Frost is configured on the server and the facility has a pin.</summary>
+    public bool ObservationsAvailable { get; set; }
+}
+
+/// <summary>Starts fetching station observations for a facility from <see cref="From"/> up to now, then keeps following.</summary>
+public sealed class ObservationBackfillRequest
+{
+    public DateTimeOffset From { get; set; }
 }
 
 /// <summary>One source of readings for a facility and how its fetching goes.</summary>
@@ -172,6 +191,15 @@ public sealed class ConditionsSourceStatusDTO
     public int Readings { get; set; }
     public DateTimeOffset? FirstReading { get; set; }
     public DateTimeOffset? LastReading { get; set; }
+    /// <summary>The weather station's id (for example SN18700), for observations.</summary>
+    public string? Station { get; set; }
+    public string? StationName { get; set; }
+    /// <summary>The station's distance from the facility's pin, in metres.</summary>
+    public double? StationDistance { get; set; }
+    /// <summary>The station's elevation above sea level, in metres.</summary>
+    public double? StationElevation { get; set; }
+    /// <summary>Observations are fetched up to this time; the next fetch starts here.</summary>
+    public DateTimeOffset? FetchedUntil { get; set; }
 }
 
 /// <summary>

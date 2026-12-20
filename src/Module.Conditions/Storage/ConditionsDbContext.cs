@@ -27,6 +27,8 @@ public sealed class ConditionsDbContext(DbContextOptions<ConditionsDbContext> op
             entity.Property(source => source.LastModified).HasMaxLength(64);
             entity.Property(source => source.LastQuery).HasMaxLength(200);
             entity.Property(source => source.LastError).HasMaxLength(500);
+            entity.Property(source => source.Station).HasMaxLength(32);
+            entity.Property(source => source.StationName).HasMaxLength(200);
         });
 
         modelBuilder.Entity<ConditionsReading>(entity =>

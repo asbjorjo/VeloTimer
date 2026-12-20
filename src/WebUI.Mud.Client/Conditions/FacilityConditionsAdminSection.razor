@@ -4,6 +4,7 @@
 @using VeloTime.Module.Conditions.Interface
 @using MudBlazor.Charts
 @inject IFacilityConditionsAdminService Service
+@inject ISnackbar Snackbar
 @implements IDisposable
 
 <PageSection Title="@L["FacilityConditions"]" Subtitle="@L["ConditionsAdminSubtitle"]" TestId="facility-conditions" Class="mb-6">
@@ -34,7 +35,17 @@
                         <MudTh>@L["ConditionsStoredHours"]</MudTh><MudTh>@L["ConditionsLastError"]</MudTh>
                     </HeaderContent>
                     <RowTemplate>
-                        <MudTd DataLabel="@L["ConditionsSource"]">@L[$"ConditionsSource_{context.Kind}"]</MudTd>
+                        <MudTd DataLabel="@L["ConditionsSource"]">
+                            @L[$"ConditionsSource_{context.Kind}"]
+                            @if (context.Station is { } station)
+                            {
+                                <MudText Typo="Typo.caption" Class="vt-muted d-block" data-testid="conditions-station">@StationText(context, station)</MudText>
+                            }
+                            @if (context.FetchedUntil is { } until)
+                            {
+                                <MudText Typo="Typo.caption" Class="vt-muted d-block">@L["ConditionsFetchedUntil", Display.ShortTimestamp(until)]</MudText>
+                            }
+                        </MudTd>
                         <MudTd DataLabel="@L["ConditionsLastFetch"]">@(context.LastFetchedAt is { } fetched ? Display.ShortTimestamp(fetched) : "-")</MudTd>
                         <MudTd DataLabel="@L["ConditionsNextFetch"]">@Display.ShortTimestamp(context.NextFetchAt)</MudTd>
                         <MudTd DataLabel="@L["ConditionsStoredHours"]" Class="vt-num">
@@ -47,10 +58,19 @@
                     </RowTemplate>
                     <NoRecordsContent><MudText Typo="Typo.body2">@L["ConditionsNoSources"]</MudText></NoRecordsContent>
                 </MudTable>
+                @if (_status.ObservationsAvailable)
+                {
+                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.End" Spacing="2" data-testid="conditions-observations">
+                        <MudDatePicker @bind-Date="_observationsFrom" Label="@L["ConditionsObservationsFrom"]" HelperText="@L["ConditionsObservationsHelp"]"
+                                       Variant="Variant.Outlined" Culture="Display.DateTimeCulture" MaxDate="@DateTime.Today.AddDays(-1)" Style="max-width: 22rem" />
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="StartObservations" Disabled="@(_starting || _observationsFrom is null)"
+                                   data-testid="conditions-observations-start">@L["ConditionsObservationsStart"]</MudButton>
+                    </MudStack>
+                }
                 @if (_historyError is not null) { <MudAlert Severity="Severity.Warning" Dense="true">@_historyError</MudAlert> }
                 else if (_history is not null)
                 {
-                    var note = L[_bucket == "hour" ? "ConditionsHourlyNote" : "ConditionsDailyNote"].Value;
+                    var note = L[_bucket == "hour" ? (_history.Points.Any(point => point.ObservedHours > 0) ? "ConditionsHourlyObservedNote" : "ConditionsHourlyNote") : "ConditionsDailyNote"].Value;
                     <MudGrid Spacing="3">
                         <MudItem xs="12" md="6">
                             <TrendChart Key="conditions-density" Title="@L["ConditionsChartDensity"]" Note="@(_history.AirDensityEstimated ? $"{note} {L["ConditionsDensityEstimated"]}." : note)"
@@ -86,6 +106,8 @@
     private bool _loading;
     private string? _error, _historyError;
     private (Guid, int)? _loaded;
+    private DateTime? _observationsFrom = DateTime.Today.AddYears(-1);
+    private bool _starting;
     private TimeSeriesChartOptions _options = new() { ShowDataMarkers = false };
     // The axis ticks are whole numbers, so density is drawn in g/m³: in kg/m³ the axis would run from 0 to 20 and flatten the line.
     private TimeSeriesChartOptions _densityOptions = new() { ShowDataMarkers = false, YAxisTicks = 10 };
@@ -131,6 +153,30 @@
         _loading = true;
         try { await LoadHistory(); }
         finally { _loading = false; }
+    }
+
+    /// <summary>Starts the backfill from midnight UTC of the chosen date; an hour either way makes no difference to it.</summary>
+    private async Task StartObservations()
+    {
+        if (_observationsFrom is not { } date) return;
+        _starting = true;
+        try
+        {
+            await Service.StartObservationsAsync(FacilityId, new DateTimeOffset(DateTime.SpecifyKind(date.Date, DateTimeKind.Utc)), _lifetime.Token);
+            Snackbar.Add(L["ConditionsObservationsStarted"], Severity.Success);
+            _status = await Service.GetStatusAsync(FacilityId, _lifetime.Token);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) { Snackbar.Add(exception.Message, Severity.Error); }
+        finally { _starting = false; }
+    }
+
+    private string StationText(ConditionsSourceStatusDTO source, string station)
+    {
+        var name = string.IsNullOrWhiteSpace(source.StationName) ? station : $"{source.StationName} ({station})";
+        return source.StationDistance is { } metres
+            ? L["ConditionsStationAt", name, (metres / 1000).ToString("0.#", Display.NumberCulture)]
+            : name;
     }
 
     private IEnumerable<string> Missing(FacilityConditionsStatusDTO status)

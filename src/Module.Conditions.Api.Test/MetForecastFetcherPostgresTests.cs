@@ -536,6 +536,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         services.AddHybridCache();
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton(Options.Create(new MetForecastOptions { Contact = "test@example.invalid" }));
+        services.AddSingleton(Options.Create(new VeloTime.Module.Conditions.Frost.FrostOptions()));
         services.AddScoped(_ => database.CreateContext());
         services.AddSingleton(FacilitiesClient());
         services.AddScoped<ConditionsFacilities>();

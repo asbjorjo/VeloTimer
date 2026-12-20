@@ -137,6 +137,10 @@ public class FacilityConditionsSectionTests
         Assert.Contains("Air pressure at the track (hPa)", html);
         Assert.Contains("https://creativecommons.org/licenses/by/4.0/", html);
         Assert.Equal([(Hall, "hour")], admin.HistoryCalls);
+        Assert.Contains("MET Norway station observations", html);
+        Assert.Contains("OSLO - BLINDERN (SN18700), 3.4 km away", html);
+        Assert.Contains("data-testid=\"conditions-observations\"", html);
+        Assert.Contains("Fetch station observations from", html);
     }
 
     [Fact]
@@ -153,6 +157,7 @@ public class FacilityConditionsSectionTests
         Assert.Contains("No source yet.", html);
         Assert.Contains("No stored conditions in this period.", html);
         Assert.Contains("Air pressure at sea level (hPa)", html);
+        Assert.DoesNotContain("conditions-observations", html);
     }
 
     private static Task<string> Render(FacilityConditionsDTO? conditions)
@@ -173,6 +178,7 @@ public class FacilityConditionsSectionTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<IFacilityConditionsService>(fake);
         services.AddSingleton<IFacilityConditionsAdminService>(admin);
+        services.AddSingleton<NavigationManager, TestNavigation>();
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
@@ -209,5 +215,10 @@ public class FacilityConditionsSectionTests
             throw new JSDisconnectedException("The static renderer has no browser connection.");
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
             throw new JSDisconnectedException("The static renderer has no browser connection.");
+    }
+
+    private sealed class TestNavigation : NavigationManager
+    {
+        public TestNavigation() => Initialize("http://localhost/", "http://localhost/admin/facilities");
     }
 }

@@ -10,6 +10,7 @@ builder.AddConditionsApi();
 builder.AddModuleConditions();
 // Fetches MET forecasts for every facility that shows conditions (docs/atmospheric-conditions-plan.md, "Fetch worker").
 builder.Services.AddHostedService<MetForecastWorker>();
+builder.Services.AddHostedService<FrostWorker>();
 // Readings from sensors at the track, forwarded by Timing (phase 4); only with a message bus.
 builder.AddConditionsSensorReadings();
 builder.Services.AddHealthChecks()

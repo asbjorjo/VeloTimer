@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using OpenTelemetry.Metrics;
+using VeloTime.Module.Conditions.Frost;
 using VeloTime.Module.Conditions.Met;
 using VeloTime.Module.Conditions.Sensors;
 using VeloTime.Module.Conditions.Service;
@@ -30,6 +31,9 @@ public static class HostingExtensions
         builder.Services.AddOptions<MetForecastOptions>().BindConfiguration(MetForecastOptions.Section);
         builder.Services.AddMetForecastClient();
         builder.Services.AddScoped<MetForecastFetcher>();
+        builder.Services.AddOptions<FrostOptions>().BindConfiguration(FrostOptions.Section);
+        builder.Services.AddFrostClient();
+        builder.Services.AddScoped<FrostFetcher>();
         builder.Services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter(ConditionsInstrumentation.Name));
         return builder;
     }
@@ -53,6 +57,27 @@ public static class HostingExtensions
             client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("VeloTime", version));
             if (services.GetRequiredService<IOptions<MetForecastOptions>>().Value.Contact is { Length: > 0 } contact)
                 client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue($"({contact.Trim()})"));
+        }).RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+    }
+
+    /// <summary>
+    /// The MET Frost client: the client id as the basic-auth user name, an identifying User-Agent, and no automatic
+    /// retries (<see cref="FrostFetcher"/> schedules its own, as for forecasts).
+    /// </summary>
+    public static IHttpClientBuilder AddFrostClient(this IServiceCollection services)
+    {
+#pragma warning disable EXTEXP0001 // See AddMetForecastClient.
+        return services.AddHttpClient<FrostClient>(FrostClient.HttpClientName, (services, client) =>
+        {
+            client.BaseAddress = FrostClient.BaseAddress;
+            client.Timeout = TimeSpan.FromSeconds(60);
+            var version = typeof(HostingExtensions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion.Split('+')[0] ?? "1.0";
+            client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("VeloTime", version));
+            if (services.GetRequiredService<IOptions<FrostOptions>>().Value.ClientId is { Length: > 0 } clientId)
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
+                    Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{clientId.Trim()}:")));
         }).RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
     }

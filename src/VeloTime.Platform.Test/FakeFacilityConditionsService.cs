@@ -23,6 +23,13 @@ public sealed class FakeFacilityConditionsAdminService : IFacilityConditionsAdmi
     public Dictionary<Guid, FacilityConditionsStatusDTO> Status { get; } = [];
     public Dictionary<Guid, List<ConditionsPointDTO>> Hours { get; } = [];
     public List<(Guid Facility, string Bucket)> HistoryCalls { get; } = [];
+    public List<(Guid Facility, DateTimeOffset From)> ObservationStarts { get; } = [];
+
+    public Task StartObservationsAsync(Guid facilityId, DateTimeOffset from, CancellationToken cancellationToken = default)
+    {
+        ObservationStarts.Add((facilityId, from));
+        return Task.CompletedTask;
+    }
 
     public Task<FacilityConditionsStatusDTO> GetStatusAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
         Status.TryGetValue(facilityId, out var status)
@@ -84,7 +91,15 @@ public sealed class FakeFacilityConditionsAdminService : IFacilityConditionsAdmi
                     LastFetchedAt = end.AddMinutes(12), NextFetchAt = end.AddMinutes(71), Readings = hours.Count,
                     FirstReading = start, LastReading = end,
                 },
+                new ConditionsSourceStatusDTO
+                {
+                    Id = Guid.Parse("50c00000-0000-4000-8000-000000000002"), Kind = ConditionsSourceKind.MetObservation,
+                    LastFetchedAt = end.AddMinutes(-40), NextFetchAt = end.AddHours(5), Readings = 8760,
+                    FirstReading = end.AddDays(-365), LastReading = end.AddHours(-1), Station = "SN18700", StationName = "OSLO - BLINDERN",
+                    StationDistance = 3400, StationElevation = 94, FetchedUntil = end,
+                },
             ],
+            ObservationsAvailable = true,
         };
         return fake;
     }

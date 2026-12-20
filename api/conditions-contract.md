@@ -33,7 +33,8 @@ zone; day points start at its local midnight), `from`, `to`, `airDensityEstimate
 `ConditionsPointDTO` has `time` (start of the hour or day, UTC), `hours` (stored hours in it), `pressure?`,
 `pressureSeaLevel?`, `temperature?`, `outsideTemperature?`, `outsideRelativeHumidity?`, `windSpeed?` and `airDensity?`,
 worked out per hour like the conditions now (with the facility's current elevation and typical values) and averaged
-over a day. Hours or days without a stored reading are left out.
+over a day, and `observedHours` (hours taken from station observations). An hour with a `MetObservation` reading uses
+it; the `MetForecast` reading fills the other hours. Hours or days without a stored reading are left out.
 
 ## Admin
 
@@ -42,10 +43,12 @@ facility without the subscription gate, also with conditions switched off. Never
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/conditions/admin/facilities/{facilityId}` | `FacilityConditionsStatusDTO`: `enabled` (the facility's switch), `hasLocation`, `elevation`, `environment`, `indoorTemperature`, `indoorRelativeHumidity`, and `sources`: each `ConditionsSourceStatusDTO` with `id`, `kind`, `lastFetchedAt`, `nextFetchAt`, `lastError`, `readings` (stored hours up to now), `firstReading`, `lastReading`. `404` for an unknown facility. |
+| `GET /api/conditions/admin/facilities/{facilityId}` | `FacilityConditionsStatusDTO`: `enabled` (the facility's switch), `hasLocation`, `elevation`, `environment`, `indoorTemperature`, `indoorRelativeHumidity`, and `sources`: each `ConditionsSourceStatusDTO` with `id`, `kind`, `lastFetchedAt`, `nextFetchAt`, `lastError`, `readings` (stored hours up to now), `firstReading`, `lastReading`, and for observations `station`, `stationName`, `stationDistance` (m), `stationElevation` (m), `fetchedUntil`. `observationsAvailable` says whether an observation backfill can start (Frost configured, a pin, conditions on). `404` for an unknown facility. |
 | `GET /api/conditions/admin/facilities/{facilityId}/history?bucket&from&to` | `FacilityConditionsHistoryDTO`, as above. |
+| `POST /api/conditions/admin/facilities/{facilityId}/observations` | Body `ObservationBackfillRequest` `{ "from": "2025-01-01T00:00:00Z" }`: fetch station observations from the start of that hour up to now, then keep following. Hours already stored are fetched again. `204`; `400` when `from` is not in the past or more than 20 years back; `409` (`code` `conditions.observations_unavailable`) without Frost configured, a pin, or conditions on, and (`conditions.observations_busy`) while a replica is fetching them; `404` for an unknown facility. |
 
-The WebUI forwards both under `/api/admin/facilities/{facilityId}/conditions` and `.../conditions/history`.
+The WebUI forwards them under `/api/admin/facilities/{facilityId}/conditions`, `.../conditions/history` and
+`.../conditions/observations`.
 
 ### Hourly conditions for Statistics
 
@@ -59,8 +62,10 @@ age limit), so a fetch outage leaves a gap rather than old guesses. The Statisti
 ([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phase 3); facility visibility is
 applied there. Fields: `facilityId`, `time`, `environment`, `pressure`, `temperature`, `relativeHumidity`,
 `temperatureSource`, `outsideTemperature`, `outsideRelativeHumidity`, `airDensity`, `airDensityEstimated`, with the
-meanings below. Each hour combines the hour's MET forecast with each facility sensor's mean over the hour by the same
-precedence as the conditions now; outside values are null in an hour with sensor readings only.
+meanings below. Each hour combines the hour's MET reading with each facility sensor's mean over the hour by the same
+precedence as the conditions now; outside values are null in an hour with sensor readings only. The MET reading is the
+station observation (Frost) where there is one, with no age limit and `temperatureSource` `MetObservation`, else the
+forecast under the 3-hour rule above.
 
 ## FacilityConditionsDTO
 
@@ -95,6 +100,32 @@ facility's elevation or pin changes, it is fetched in the next round, and that `
 from its sea-level pressure at the new elevation, so means never mix two elevations. A `304`
 only marks this hour's and later rows as fresh; nothing is copied into an hour the forecast did not cover. Reads show
 the newest timestep at or before now.
+
+### Station observations (Frost)
+
+`FrostWorker` in the API host runs every minute for `MetObservation` sources that are due. Picking a station takes two
+requests: the five nearest stations in service that list `air_pressure_at_sea_level`
+(`sources/v0.jsonld?types=SensorSystem&elements=air_pressure_at_sea_level&geometry=nearest(POINT(lon lat))`), then
+`observations/availableTimeSeries/v0.jsonld` for those within `MaximumStationDistance` (50 km), and the nearest whose
+main sensor has current hourly series of temperature, humidity and sea-level pressure wins. Without one the error says
+so and it looks again a day later. A moved pin picks the station again; when that is another station, the old
+station's readings are deleted and the backfill starts again from the first stored hour. Observations come from
+`observations/v0.jsonld` with `air_temperature`, `relative_humidity`, `air_pressure_at_sea_level`, `wind_speed`,
+`wind_from_direction`, `timeresolutions=PT1H`, `timeoffsets=default`, `levels=default`, one month (`Chunk`) per request,
+up to 10 requests per source per round, 1.5 s apart (Frost's terms ask users above one request a second to get in
+touch). Only the main sensor (`:0`), the main series (`timeSeriesId` 0) and quality codes 0 to 4 are used;
+`referenceTime` is the observation hour (no `timeOffset` is added below a day's resolution); an hour without
+temperature, humidity and sea-level pressure is skipped. `412`/`404` mean no data for that month: the cursor moves on
+and Frost's reason is logged. A backfill that reaches now without a single complete hour reports that in `lastError`.
+Readings are stored like forecasts: the station's temperature is moved to the facility's elevation at 6.5 K/km, and
+pressure and density are worked out from the sea-level pressure there. A new elevation moves the stored temperatures by
+the same rate and works pressure and density out again, a page at a time. Once caught up, the source follows: every 6
+hours (`FollowInterval`) the last 24 hours (`Overlap`) are fetched again, since stations report late and MET's quality
+control corrects values. A restart while a replica is fetching the source answers `409` (`code`
+`conditions.observations_busy`). Configuration (section `Conditions:Frost`): `Enabled`, `ClientId` (a Frost client id,
+sent as the basic-auth user name; the worker stays off and the admin route answers `409` while empty), `Interval`,
+`MaximumStationDistance`, `Chunk`, `ChunksPerRound`, `RequestSpacing`, `FollowInterval`, `Overlap`, `RetryAfterFailure`.
+The same MET Norway CC BY 4.0 credit covers observations.
 
 ## Facilities fields
 

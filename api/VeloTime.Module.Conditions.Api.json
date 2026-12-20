@@ -264,6 +264,71 @@
           }
         ]
       }
+    },
+    "/api/conditions/admin/facilities/{facilityId}/observations": {
+      "post": {
+        "tags": [
+          "ConditionsAdmin"
+        ],
+        "operationId": "StartFacilityObservations",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationBackfillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -366,6 +431,14 @@
               "string"
             ],
             "format": "double"
+          },
+          "observedHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -374,6 +447,7 @@
           "MetForecast",
           "Typical",
           "FacilitySensor",
+          "MetObservation",
           null
         ],
         "type": [
@@ -424,6 +498,43 @@
             "format": "date-time"
           },
           "lastReading": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "station": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stationDistance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "stationElevation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "fetchedUntil": {
             "type": [
               "null",
               "string"
@@ -744,6 +855,18 @@
             "items": {
               "$ref": "#/components/schemas/ConditionsSourceStatusDTO"
             }
+          },
+          "observationsAvailable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ObservationBackfillRequest": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

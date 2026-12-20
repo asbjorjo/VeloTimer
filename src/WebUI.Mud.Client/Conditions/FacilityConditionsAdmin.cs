@@ -14,9 +14,11 @@ public interface IFacilityConditionsAdminService
     /// <summary><paramref name="bucket"/> is <c>hour</c> or <c>day</c>; the range defaults to 30 days of hours.</summary>
     Task<FacilityConditionsHistoryDTO> GetHistoryAsync(Guid facilityId, string bucket, DateTimeOffset? from, DateTimeOffset? to,
         CancellationToken cancellationToken = default);
+    /// <summary>Fetches MET station observations from <paramref name="from"/> onwards, then keeps following.</summary>
+    Task StartObservationsAsync(Guid facilityId, DateTimeOffset from, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Through the WebUI host: <c>/api/admin/facilities/{id}/conditions</c> and <c>.../conditions/history</c>.</summary>
+/// <summary>Through the WebUI host: <c>/api/admin/facilities/{id}/conditions</c>, <c>.../history</c> and <c>.../observations</c>.</summary>
 public sealed class FacilityConditionsAdminHttpService(HttpClient httpClient) : IFacilityConditionsAdminService
 {
     private readonly AdministrationHttpClient client = new(httpClient);
@@ -29,6 +31,10 @@ public sealed class FacilityConditionsAdminHttpService(HttpClient httpClient) : 
         DateTimeOffset? to, CancellationToken cancellationToken = default) =>
         await client.SendAsync<FacilityConditionsHistoryDTO>(HttpMethod.Get, HistoryPath(facilityId, bucket, from, to), null, cancellationToken)
         ?? throw new InvalidDataException("The conditions history response is missing.");
+
+    public async Task StartObservationsAsync(Guid facilityId, DateTimeOffset from, CancellationToken cancellationToken = default) =>
+        await client.SendAsync<object>(HttpMethod.Post, $"{Path(facilityId)}/observations",
+            new ObservationBackfillRequest { From = from.ToUniversalTime() }, cancellationToken);
 
     private static string Path(Guid facilityId) => $"api/admin/facilities/{facilityId:D}/conditions";
 
