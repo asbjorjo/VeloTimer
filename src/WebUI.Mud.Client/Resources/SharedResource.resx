@@ -2541,7 +2541,6 @@
   <data name="AgentRegistryRevoked" xml:space="preserve"><value>Registry login revoked.</value></data>
   <data name="AgentRegistryUnavailable" xml:space="preserve"><value>The agent image registry cannot be reached right now. Try again later.</value></data>
   <data name="ConditionsTitle" xml:space="preserve"><value>Conditions now</value></data>
-  <data name="ConditionsSubtitle" xml:space="preserve"><value>Air density changes how hard you push through the air: thinner air is faster.</value></data>
   <data name="ConditionsAirDensity" xml:space="preserve"><value>Air density</value></data>
   <data name="ConditionsDensityDeviation" xml:space="preserve"><value>{0} % vs. 30-day mean</value></data>
   <data name="ConditionsDensityEstimated" xml:space="preserve"><value>Estimated from the hall's typical temperature</value></data>
