@@ -7,8 +7,22 @@ public static class ConditionsRoutes
 {
     public const string FacilityCurrent = "/api/conditions/facilities/{facilityId:guid}/current";
     public const string FacilitiesCurrent = "/api/conditions/facilities/current";
+    public const string FacilityHistory = "/api/conditions/facilities/{facilityId:guid}/history";
+    public const string AdminFacility = "/api/conditions/admin/facilities/{facilityId:guid}";
+    public const string AdminFacilityHistory = "/api/conditions/admin/facilities/{facilityId:guid}/history";
     /// <summary>The most facilities one batch read may ask for.</summary>
     public const int MaximumBatch = 200;
+    /// <summary>The longest range of hourly history one read returns.</summary>
+    public static readonly TimeSpan MaximumHourRange = TimeSpan.FromDays(93);
+    /// <summary>The longest range of daily history one read returns.</summary>
+    public static readonly TimeSpan MaximumDayRange = TimeSpan.FromDays(731);
+}
+
+/// <summary>How history is summed: one point per hour, or per day in the facility's time zone.</summary>
+public enum ConditionsBucket
+{
+    Hour,
+    Day,
 }
 
 /// <summary>Where a value came from.</summary>
@@ -83,4 +97,71 @@ public sealed class ConditionsAttributionDTO
         Url = "https://www.met.no/en",
         LicenseUrl = "https://creativecommons.org/licenses/by/4.0/",
     };
+}
+
+/// <summary>
+/// Conditions at a facility over time (api/conditions-contract.md, "History"): the stored hours, worked out the same way
+/// as the conditions now. Day points are the means of that day's hours in the facility's time zone.
+/// </summary>
+public sealed class FacilityConditionsHistoryDTO
+{
+    public Guid FacilityId { get; set; }
+    public ConditionsEnvironment Environment { get; set; }
+    /// <summary><c>hour</c> or <c>day</c>.</summary>
+    public string Bucket { get; set; } = "hour";
+    /// <summary>The facility's IANA time zone; day points start at its midnight.</summary>
+    public string TimeZone { get; set; } = "UTC";
+    public DateTimeOffset From { get; set; }
+    public DateTimeOffset To { get; set; }
+    /// <summary>The densities rest on typical hall values rather than a measurement.</summary>
+    public bool AirDensityEstimated { get; set; }
+    /// <summary>Oldest first; hours or days without a stored reading are left out.</summary>
+    public List<ConditionsPointDTO> Points { get; set; } = [];
+    public ConditionsAttributionDTO Attribution { get; set; } = ConditionsAttributionDTO.MetNorway;
+}
+
+/// <summary>One hour or day of conditions; the same units and meanings as <see cref="FacilityConditionsDTO"/>.</summary>
+public sealed class ConditionsPointDTO
+{
+    /// <summary>The start of the hour or day, UTC.</summary>
+    public DateTimeOffset Time { get; set; }
+    /// <summary>Hours of readings in the point (1 for an hour point).</summary>
+    public int Hours { get; set; }
+    public double? Pressure { get; set; }
+    public double PressureSeaLevel { get; set; }
+    public double? Temperature { get; set; }
+    public double OutsideTemperature { get; set; }
+    public double OutsideRelativeHumidity { get; set; }
+    public double? WindSpeed { get; set; }
+    public double? AirDensity { get; set; }
+}
+
+/// <summary>What a facility admin sees about the facility's conditions: its settings and every source's state.</summary>
+public sealed class FacilityConditionsStatusDTO
+{
+    public Guid FacilityId { get; set; }
+    /// <summary>The facility shows conditions (the switch on the facility form).</summary>
+    public bool Enabled { get; set; }
+    /// <summary>The facility has a map pin; nothing is fetched without one.</summary>
+    public bool HasLocation { get; set; }
+    public double? Elevation { get; set; }
+    public ConditionsEnvironment Environment { get; set; }
+    public double? IndoorTemperature { get; set; }
+    public double? IndoorRelativeHumidity { get; set; }
+    public List<ConditionsSourceStatusDTO> Sources { get; set; } = [];
+}
+
+/// <summary>One source of readings for a facility and how its fetching goes.</summary>
+public sealed class ConditionsSourceStatusDTO
+{
+    public Guid Id { get; set; }
+    public ConditionsSourceKind Kind { get; set; }
+    public DateTimeOffset? LastFetchedAt { get; set; }
+    public DateTimeOffset NextFetchAt { get; set; }
+    /// <summary>The last failure, cleared by the next success.</summary>
+    public string? LastError { get; set; }
+    /// <summary>Stored hours up to now (hours ahead are not counted).</summary>
+    public int Readings { get; set; }
+    public DateTimeOffset? FirstReading { get; set; }
+    public DateTimeOffset? LastReading { get; set; }
 }

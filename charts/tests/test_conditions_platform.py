@@ -26,6 +26,7 @@ class ConditionsPlatformTests(unittest.TestCase):
         self.assertEqual("ops@example.net", config["Conditions__Met__Contact"])
         self.assertEqual("true", config["Conditions__Met__Enabled"])
         self.assertEqual("http://module-facilities-api/", config["services__module-facilities-api__http__0"])
+        self.assertEqual("http://module-access-api/", config["services__module-access-api__http__0"])
         self.assertIn("OIDC_AUDIENCE", config)
         deployment = self.named(documents, "Deployment", "module-conditions-api")
         pod_container = container(deployment)

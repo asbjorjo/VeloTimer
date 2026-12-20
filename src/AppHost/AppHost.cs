@@ -179,7 +179,7 @@ notificationsapi.WithReference(facilityapi);
 // Conditions are fetched for facilities with a map pin and shown only for those with Website in effect.
 conditionsapi.WithReference(facilityapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
-foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
+foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi, conditionsapi })
 {
     moduleapi.WithReference(accessapi);
 }

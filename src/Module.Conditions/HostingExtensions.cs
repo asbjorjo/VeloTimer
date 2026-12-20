@@ -23,6 +23,7 @@ public static class HostingExtensions
         builder.Services.AddFacilityVisibility();
         builder.Services.AddScoped<ConditionsFacilities>();
         builder.Services.AddScoped<FacilityConditionsReader>();
+        builder.Services.AddScoped<FacilityConditionsHistory>();
         builder.Services.AddOptions<MetForecastOptions>().BindConfiguration(MetForecastOptions.Section);
         builder.Services.AddMetForecastClient();
         builder.Services.AddScoped<MetForecastFetcher>();
