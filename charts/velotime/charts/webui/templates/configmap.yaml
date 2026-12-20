@@ -12,6 +12,8 @@ data:
   services__module-profiles-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "profiles")}}
   services__module-notifications-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "notifications")}}
   services__module-displays-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "displays")}}
+  # Current atmospheric conditions on Today and the facilities map (anonymous reads).
+  services__module-conditions-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "conditions")}}
   # Session export (Strava connections and uploads) and the forwarded Strava webhook.
   services__module-export-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "export")}}
   services__module-timing-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "timing")}}

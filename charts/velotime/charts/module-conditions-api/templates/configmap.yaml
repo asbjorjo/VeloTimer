@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "velotime.fullname" . }}
+data:
+  # Conditions are fetched for facilities with a map pin, and shown only for facilities with Website in effect.
+  services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  # MET Norway's terms ask for a contact (an e-mail or URL) in the User-Agent; the fetcher stays off without one.
+  # Keep it out of the public repository: set met.contact in the deployment's values.
+  Conditions__Met__Enabled: {{ .Values.met.enabled | quote }}
+  {{- with .Values.met.contact }}
+  Conditions__Met__Contact: {{ . | quote }}
+  {{- end }}
+  OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
+  {{- include "velotime.oidcConfig" . | nindent 2 }}

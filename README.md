@@ -1590,7 +1590,7 @@ Secrets. Account for this retained credential material in operational procedures
 
 Bootstrap (dev seed data) is part of the application chart and off by default.
 With `bootstrap.enabled: true` it runs as a `pre-install,pre-upgrade` hook Job
-(weight `10`) after all schema migration Jobs (weights `0`..`5`), so it needs no
+(weight `10`) after all schema migration Jobs (weights `0`..`8`), so it needs no
 migration init containers. It uses `bootstrap.existingSecret` (a Secret with
 `ConnectionStrings__velotimedb` for a user that can write the Facilities,
 Statistics, Timing and Displays schemas), or with an empty value a hook Secret
