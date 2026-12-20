@@ -23,6 +23,7 @@ APPHOST_CONSUMERS = (
     "profilesapi",
     "notificationsapi",
     "displaysapi",
+    "conditionsapi",
 )
 
 
