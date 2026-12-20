@@ -54,7 +54,7 @@
                     <MudGrid Spacing="3">
                         <MudItem xs="12" md="6">
                             <TrendChart Key="conditions-density" Title="@L["ConditionsChartDensity"]" Note="@(_history.AirDensityEstimated ? $"{note} {L["ConditionsDensityEstimated"]}." : note)"
-                                        Height="220px" Series="@Series(point => point.AirDensity, L["ConditionsSeriesDensity"])" Options="_options" EmptyText="@L["ConditionsHistoryEmpty"]" />
+                                        Height="220px" Series="@Series(point => point.AirDensity * 1000, L["ConditionsSeriesDensity"])" Options="_densityOptions" EmptyText="@L["ConditionsHistoryEmpty"]" />
                         </MudItem>
                         <MudItem xs="12" md="6">
                             <TrendChart Key="conditions-pressure" Title="@L[_status.Elevation is null ? "ConditionsChartPressureSeaLevel" : "ConditionsChartPressure"]" Note="@note"
@@ -85,6 +85,8 @@
     private string? _error, _historyError;
     private Guid? _loaded;
     private TimeSeriesChartOptions _options = new() { ShowDataMarkers = false };
+    // The axis ticks are whole numbers, so density is drawn in g/m³: in kg/m³ the axis would run from 0 to 20 and flatten the line.
+    private TimeSeriesChartOptions _densityOptions = new() { ShowDataMarkers = false, YAxisTicks = 10 };
 
     protected override Task OnParametersSetAsync()
     {
@@ -113,6 +115,8 @@
         {
             _history = await Service.GetHistoryAsync(FacilityId, _bucket, null, null, _lifetime.Token);
             _options = Options(_bucket);
+            _densityOptions = Options(_bucket);
+            _densityOptions.YAxisTicks = 10;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception) { _history = null; _historyError = L["ConditionsLoadFailed"]; }

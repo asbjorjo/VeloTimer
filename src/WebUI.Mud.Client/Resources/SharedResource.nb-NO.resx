@@ -2586,7 +2586,7 @@
   <data name="ConditionsNoSources" xml:space="preserve"><value>Ingen kilde ennå. Hentingen starter noen minutter etter at kartnålen er satt.</value></data>
   <data name="ConditionsRangeHours" xml:space="preserve"><value>30 dager</value></data>
   <data name="ConditionsRangeDays" xml:space="preserve"><value>12 måneder</value></data>
-  <data name="ConditionsChartDensity" xml:space="preserve"><value>Lufttetthet (kg/m³)</value></data>
+  <data name="ConditionsChartDensity" xml:space="preserve"><value>Lufttetthet (g/m³)</value></data>
   <data name="ConditionsChartPressure" xml:space="preserve"><value>Lufttrykk på banen (hPa)</value></data>
   <data name="ConditionsChartPressureSeaLevel" xml:space="preserve"><value>Lufttrykk ved havnivå (hPa)</value></data>
   <data name="ConditionsChartTemperature" xml:space="preserve"><value>Temperatur (°C)</value></data>

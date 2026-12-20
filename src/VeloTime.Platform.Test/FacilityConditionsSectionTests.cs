@@ -117,7 +117,7 @@ public class FacilityConditionsSectionTests
         Assert.Contains("MET answered 429.", html);
         Assert.Contains("Enter the hall's typical temperature", html);
         Assert.DoesNotContain("Set the map pin", html);
-        Assert.Contains("Air density (kg/m³)", html);
+        Assert.Contains("Air density (g/m³)", html);
         Assert.Contains("Air pressure at the track (hPa)", html);
         Assert.Contains("https://creativecommons.org/licenses/by/4.0/", html);
         Assert.Equal([(Hall, "hour")], admin.HistoryCalls);

@@ -2586,7 +2586,7 @@
   <data name="ConditionsNoSources" xml:space="preserve"><value>No source yet. Fetching starts within minutes of the map pin being set.</value></data>
   <data name="ConditionsRangeHours" xml:space="preserve"><value>30 days</value></data>
   <data name="ConditionsRangeDays" xml:space="preserve"><value>12 months</value></data>
-  <data name="ConditionsChartDensity" xml:space="preserve"><value>Air density (kg/m³)</value></data>
+  <data name="ConditionsChartDensity" xml:space="preserve"><value>Air density (g/m³)</value></data>
   <data name="ConditionsChartPressure" xml:space="preserve"><value>Air pressure at the track (hPa)</value></data>
   <data name="ConditionsChartPressureSeaLevel" xml:space="preserve"><value>Air pressure at sea level (hPa)</value></data>
   <data name="ConditionsChartTemperature" xml:space="preserve"><value>Temperature (°C)</value></data>
