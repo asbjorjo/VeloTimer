@@ -52,7 +52,7 @@ Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/co
 - Statistics **pulls** the hourly copy instead of consuming `FacilityConditionsRecordedV1`. The live Statistics
   Processor's `ConditionsSyncWorker` reads `GET /api/conditions/hours` (started hours, effective conditions with the
   facility's current settings, at most 31 days a call) for the last 48 hours every 15 minutes, and for the last 400
-  days at start and every 24 hours, and replaces each range in `statistics.facility_conditions_hour` (hours no longer
+  days at start and every hour (24 hours at first; a Frost backfill then took a day to show), and replaces each range in `statistics.facility_conditions_hour` (hours no longer
   listed go, changed hours are updated). Settings under `Statistics:Conditions` (`Enabled`, `Interval`,
   `RecentWindow`, `FullInterval`, `FullDays`). This needs no Service Bus identity, outbox or topology rule for
   Conditions, and a corrected history (a changed typical hall temperature, a backfill, a sensor) reaches Statistics

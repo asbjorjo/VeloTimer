@@ -21,9 +21,12 @@ public sealed class ConditionsSyncOptions
     [Range(typeof(TimeSpan), "01:00:00", "31.00:00:00")]
     public TimeSpan RecentWindow { get; set; } = TimeSpan.FromHours(48);
 
-    /// <summary>How often the whole history is copied again (restated elevations or hall values, backfills).</summary>
-    [Range(typeof(TimeSpan), "01:00:00", "30.00:00:00")]
-    public TimeSpan FullInterval { get; set; } = TimeSpan.FromHours(24);
+    /// <summary>
+    /// How often the whole history is copied again (restated elevations or hall values, backfills). Hourly, so a backfill
+    /// shows within the hour; a round that changes nothing reads a few thousand rows a facility and writes none.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:15:00", "30.00:00:00")]
+    public TimeSpan FullInterval { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>How many days back the whole-history round reaches.</summary>
     [Range(1, 3660)]
@@ -72,8 +75,9 @@ public sealed class ConditionsSyncWorker(IServiceScopeFactory scopes, IOptions<C
         var to = Hour(now).AddHours(1);
         var changed = await CopyAsync(from, to, cancellationToken);
         if (full) lastFull = now;
-        if (changed > 0)
-            logger.LogInformation("Copied {Changed} changed conditions hours from {From:u} to {To:u}.", changed, from, to);
+        if (changed > 0 || full)
+            logger.LogInformation("Copied {Changed} changed conditions hours from {From:u} to {To:u} ({Round} round).", changed,
+                from, to, full ? "full" : "recent");
         return changed;
     }
 
