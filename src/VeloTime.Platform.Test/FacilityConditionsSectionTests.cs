@@ -1,0 +1,116 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
+using MudBlazor;
+using MudBlazor.Services;
+using VeloTime.Module.Conditions.Interface;
+using VeloTime.WebUI.Mud.Client.Conditions;
+using VeloTime.WebUI.Mud.Client.Services;
+using VeloTime.WebUI.Mud.Client.ViewModel;
+
+namespace VeloTime.Platform.Test;
+
+public class FacilityConditionsSectionTests
+{
+    private static readonly Guid Hall = Guid.Parse("c0de0000-0000-4000-8000-000000000001");
+    private static readonly DateTimeOffset Hour = new(2026, 12, 20, 14, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Indoor_hall_shows_estimated_density_against_the_mean_and_the_outside_temperature()
+    {
+        var html = await Render(new FacilityConditionsDTO
+        {
+            FacilityId = Hall, Environment = ConditionsEnvironment.Indoor, Time = Hour, UpdatedAt = Hour.AddMinutes(12),
+            Pressure = 99790, PressureSeaLevel = 100240, Temperature = 295.15, RelativeHumidity = 0.5,
+            TemperatureSource = ConditionsSourceKind.Typical, OutsideTemperature = 275.25, OutsideRelativeHumidity = 0.765,
+            WindSpeed = 4.2, WindFromDirection = 225, AirDensity = 1.172, AirDensityEstimated = true, AirDensityMean = 1.184,
+        });
+        Assert.Contains("data-testid=\"facility-conditions\"", html);
+        Assert.Contains("1.172", html);
+        Assert.Contains("−1.0 % vs. 30-day mean", html);
+        Assert.Contains("Estimated from the hall's typical temperature", html);
+        Assert.Contains("998", html);
+        Assert.Contains("Hall temperature", html);
+        Assert.Contains("22.0", html);
+        Assert.Contains("data-testid=\"conditions-outside\"", html);
+        Assert.Contains("2.1", html);
+        Assert.DoesNotContain("data-testid=\"conditions-wind\"", html);
+        Assert.Contains("MET Norway", html);
+        Assert.Contains("https://creativecommons.org/licenses/by/4.0/", html);
+    }
+
+    [Fact]
+    public async Task Outdoor_track_shows_the_weather_and_the_wind()
+    {
+        var html = await Render(new FacilityConditionsDTO
+        {
+            FacilityId = Hall, Environment = ConditionsEnvironment.Outdoor, Time = Hour, UpdatedAt = Hour,
+            PressureSeaLevel = 101380, Temperature = 266.35, RelativeHumidity = 0.82,
+            TemperatureSource = ConditionsSourceKind.MetForecast, OutsideTemperature = 266.35, OutsideRelativeHumidity = 0.82,
+            WindSpeed = 2.6, WindFromDirection = 20,
+        });
+        Assert.Contains("data-testid=\"conditions-wind\"", html);
+        Assert.Contains("From NNE", html);
+        Assert.Contains("At sea level", html);
+        Assert.DoesNotContain("data-testid=\"conditions-density\"", html);
+        Assert.DoesNotContain("data-testid=\"conditions-outside\"", html);
+    }
+
+    [Fact]
+    public async Task Nothing_shows_without_conditions()
+    {
+        Assert.DoesNotContain("facility-conditions", await Render(null));
+    }
+
+    private static async Task<string> Render(FacilityConditionsDTO? conditions)
+    {
+        var fake = new FakeFacilityConditionsService();
+        if (conditions is not null) fake.Conditions[Hall] = conditions;
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
+        services.AddMudServices(options => options.PopoverOptions.CheckForPopoverProvider = false);
+        services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
+        services.AddSingleton<IJSRuntime, NoJavaScript>();
+        services.AddSingleton<IFacilityConditionsService>(fake);
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
+        var previous = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            return await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                RenderFragment section = b =>
+                {
+                    b.OpenComponent<FacilityConditionsSection>(0);
+                    b.AddComponentParameter(1, nameof(FacilityConditionsSection.FacilityId), Hall);
+                    b.CloseComponent();
+                };
+                var root = await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = display,
+                    [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = section
+                }));
+                await root.QuiescenceTask;
+                return System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
+            });
+        }
+        finally
+        {
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = previous;
+        }
+    }
+
+    private sealed class NoJavaScript : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
+            throw new JSDisconnectedException("The static renderer has no browser connection.");
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+            throw new JSDisconnectedException("The static renderer has no browser connection.");
+    }
+}

@@ -2540,4 +2540,33 @@
   <data name="AgentRegistryRevokeConfirm" xml:space="preserve"><value>Every password of this login stops working at once, and the agent machine can no longer download images. Continue?</value></data>
   <data name="AgentRegistryRevoked" xml:space="preserve"><value>Registry login revoked.</value></data>
   <data name="AgentRegistryUnavailable" xml:space="preserve"><value>The agent image registry cannot be reached right now. Try again later.</value></data>
+  <data name="ConditionsTitle" xml:space="preserve"><value>Conditions now</value></data>
+  <data name="ConditionsSubtitle" xml:space="preserve"><value>Air density changes how hard you push through the air: thinner air is faster.</value></data>
+  <data name="ConditionsAirDensity" xml:space="preserve"><value>Air density</value></data>
+  <data name="ConditionsDensityDeviation" xml:space="preserve"><value>{0} % vs. 30-day mean</value></data>
+  <data name="ConditionsDensityEstimated" xml:space="preserve"><value>Estimated from the hall's typical temperature</value></data>
+  <data name="ConditionsPressure" xml:space="preserve"><value>Air pressure</value></data>
+  <data name="ConditionsPressureSeaLevel" xml:space="preserve"><value>At sea level</value></data>
+  <data name="ConditionsHallTemperature" xml:space="preserve"><value>Hall temperature</value></data>
+  <data name="ConditionsTemperature" xml:space="preserve"><value>Temperature</value></data>
+  <data name="ConditionsHumidityCaption" xml:space="preserve"><value>Humidity {0} %</value></data>
+  <data name="ConditionsOutside" xml:space="preserve"><value>Outside</value></data>
+  <data name="ConditionsWind" xml:space="preserve"><value>Wind</value></data>
+  <data name="ConditionsWindFrom" xml:space="preserve"><value>From {0}</value></data>
+  <data name="ConditionsUpdated" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="ConditionsCreditPrefix" xml:space="preserve"><value>Weather data from</value></data>
+  <data name="ConditionsMapCredit" xml:space="preserve"><value>Conditions use weather data from</value></data>
+  <data name="ConditionsHallShort" xml:space="preserve"><value>Hall {0} °C</value></data>
+  <data name="ConditionsOutsideShort" xml:space="preserve"><value>Outside {0} °C</value></data>
+  <data name="FacilityConditions" xml:space="preserve"><value>Atmospheric conditions</value></data>
+  <data name="FacilityConditionsShow" xml:space="preserve"><value>Show conditions</value></data>
+  <data name="FacilityConditionsHelp" xml:space="preserve"><value>Shows air pressure, temperature and air density on Today and the facilities map. Needs the facility's map pin. Weather data comes from MET Norway every hour.</value></data>
+  <data name="FacilityEnvironment" xml:space="preserve"><value>Environment</value></data>
+  <data name="FacilityEnvironment_Indoor" xml:space="preserve"><value>Indoor</value></data>
+  <data name="FacilityEnvironment_Outdoor" xml:space="preserve"><value>Outdoor</value></data>
+  <data name="FacilityIndoorTemperature" xml:space="preserve"><value>Typical hall temperature</value></data>
+  <data name="FacilityIndoorHumidity" xml:space="preserve"><value>Typical hall humidity</value></data>
+  <data name="FacilityIndoorHelp" xml:space="preserve"><value>Weather forecasts give the outside temperature only. Air density indoors is estimated from the outside air pressure and these typical values. Leave the humidity empty to use 50 %.</value></data>
+  <data name="FacilityElevation" xml:space="preserve"><value>Elevation</value></data>
+  <data name="FacilityElevationHelp" xml:space="preserve"><value>Metres above sea level. Needed to turn sea-level pressure into the pressure at the track, and so for air density.</value></data>
 </root>

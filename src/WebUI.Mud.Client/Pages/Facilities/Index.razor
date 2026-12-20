@@ -1,7 +1,10 @@
 @page "/facilities"
 @inherits PresentationComponentBase
 @using VeloTime.WebUI.Mud.Client.Maps
+@using VeloTime.WebUI.Mud.Client.Conditions
+@using VeloTime.Module.Conditions.Interface
 @inject IFacilityMapService FacilityMap
+@inject IFacilityConditionsService Conditions
 @inject ILogger<Index> Logger
 @implements IDisposable
 @* The public facility map (docs/track-map-plan.md, phase 3): every facility riders may see on one map, each with a card
@@ -44,6 +47,11 @@
                         {
                             <MudText Typo="Typo.body2" Class="vt-muted" data-testid="facility-not-on-map">@L["FacilityNotOnMap"]</MudText>
                         }
+                        @if (_conditions.TryGetValue(facility.Id, out var conditions) && Display.IsReady)
+                        {
+                            @* Atmospheric conditions now (docs/atmospheric-conditions-plan.md); the credit sits under the list. *@
+                            <MudText Typo="Typo.body2" Class="vt-muted" data-testid="facility-conditions-line">@ConditionsLine(conditions)</MudText>
+                        }
                         <div class="vt-facility-card-actions">
                             @if (facility.Position is not null)
                             {
@@ -57,6 +65,13 @@
                 }
             </ul>
         </div>
+        @if (_conditions.Count > 0)
+        {
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-2" data-testid="facility-conditions-credit">
+                @L["ConditionsMapCredit"] <MudLink Href="@ConditionsAttributionDTO.MetNorway.Url" Target="_blank" rel="noopener" Typo="Typo.caption">@ConditionsAttributionDTO.MetNorway.Text</MudLink>
+                (<MudLink Href="@ConditionsAttributionDTO.MetNorway.LicenseUrl" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink>)
+            </MudText>
+        }
     }
 </MudContainer>
 
@@ -68,6 +83,7 @@
     private Guid? _selected;
     private int _fit;
     private bool _error;
+    private IReadOnlyDictionary<Guid, FacilityConditionsDTO> _conditions = new Dictionary<Guid, FacilityConditionsDTO>();
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -83,6 +99,7 @@
                 .ToList();
             _overlay = Overlay();
             _fit++;
+            await LoadConditionsAsync();
         }
         // Only leaving the page cancels quietly; an HTTP timeout (TaskCanceledException) is a load failure.
         catch (Exception exception) when (!_lifetime.IsCancellationRequested)
@@ -90,6 +107,44 @@
             Logger.LogWarning(exception, "The facility map could not be loaded.");
             _error = true;
         }
+    }
+
+    /// <summary>Conditions are extra: a failure only leaves the lines out.</summary>
+    private async Task LoadConditionsAsync()
+    {
+        if (_facilities is not { Count: > 0 } facilities) return;
+        try
+        {
+            _conditions = (await Conditions.GetManyAsync(facilities.Select(facility => facility.Id).ToList(), _lifetime.Token))
+                .ToDictionary(conditions => conditions.FacilityId);
+        }
+        catch (Exception exception) when (!_lifetime.IsCancellationRequested)
+        {
+            Logger.LogWarning(exception, "Facility conditions could not be loaded.");
+        }
+    }
+
+    /// <summary>"1.196 kg/m³ · 1004 hPa · Outside 3.0 °C", or with the weather's temperature and wind outdoors.</summary>
+    private string ConditionsLine(FacilityConditionsDTO conditions)
+    {
+        var culture = Display.NumberCulture;
+        var parts = new List<string>();
+        if (conditions.AirDensity is { } density) parts.Add($"{ConditionsFormat.Density(density, culture)} kg/m³");
+        parts.Add($"{ConditionsFormat.Pressure(conditions.Pressure ?? conditions.PressureSeaLevel, culture)} hPa");
+        if (conditions.Environment == ConditionsEnvironment.Indoor)
+        {
+            if (conditions.Temperature is { } hall) parts.Add(L["ConditionsHallShort", ConditionsFormat.Temperature(hall, culture)]);
+            parts.Add(L["ConditionsOutsideShort", ConditionsFormat.Temperature(conditions.OutsideTemperature, culture)]);
+        }
+        else
+        {
+            parts.Add($"{ConditionsFormat.Temperature(conditions.OutsideTemperature, culture)} °C");
+            if (conditions.WindSpeed is { } wind)
+                parts.Add(conditions.WindFromDirection is { } direction
+                    ? $"{ConditionsFormat.Wind(wind, culture)} m/s {ConditionsFormat.Compass(direction)}"
+                    : $"{ConditionsFormat.Wind(wind, culture)} m/s");
+        }
+        return string.Join(" · ", parts);
     }
 
     /// <summary>Every pin and outline; course points, arrows and lap line for the chosen facility only.</summary>

@@ -164,6 +164,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, FakeFacilityMapService>();
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService>(HarnessConditions());
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddSingleton<IExportService, FakeExportService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
@@ -1396,6 +1397,31 @@ public sealed class DisplaySettingsBrowserHostTests
     }
 
     /// <summary>The public facility map: the harness velodrome (the admin editor's oval), an ice oval in Hamar and one without a pin.</summary>
+    /// <summary>A heated hall with typical values (estimated density) and an outdoor ice oval with wind.</summary>
+    private static FakeFacilityConditionsService HarnessConditions()
+    {
+        var conditions = new FakeFacilityConditionsService();
+        var hour = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, DateTime.UtcNow.Day, DateTime.UtcNow.Hour, 0, 0, TimeSpan.Zero);
+        conditions.Conditions[FacilityId] = new VeloTime.Module.Conditions.Interface.FacilityConditionsDTO
+        {
+            FacilityId = FacilityId, Environment = VeloTime.Module.Conditions.Interface.ConditionsEnvironment.Indoor,
+            Time = hour, UpdatedAt = hour.AddMinutes(12), Pressure = 99790, PressureSeaLevel = 100240,
+            Temperature = 295.15, RelativeHumidity = 0.5, TemperatureSource = VeloTime.Module.Conditions.Interface.ConditionsSourceKind.Typical,
+            OutsideTemperature = 275.25, OutsideRelativeHumidity = 0.765, WindSpeed = 4.2, WindFromDirection = 225,
+            AirDensity = 1.172, AirDensityEstimated = true, AirDensityMean = 1.181,
+        };
+        var ice = Guid.Parse("1ce00000-0000-4000-8000-0000000000f1");
+        conditions.Conditions[ice] = new VeloTime.Module.Conditions.Interface.FacilityConditionsDTO
+        {
+            FacilityId = ice, Environment = VeloTime.Module.Conditions.Interface.ConditionsEnvironment.Outdoor,
+            Time = hour, UpdatedAt = hour.AddMinutes(8), Pressure = 98420, PressureSeaLevel = 101380,
+            Temperature = 266.35, RelativeHumidity = 0.82, TemperatureSource = VeloTime.Module.Conditions.Interface.ConditionsSourceKind.MetForecast,
+            OutsideTemperature = 266.35, OutsideRelativeHumidity = 0.82, WindSpeed = 2.6, WindFromDirection = 20,
+            AirDensity = 1.287, AirDensityMean = 1.270,
+        };
+        return conditions;
+    }
+
     public sealed class FakeFacilityMapService : VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService
     {
         public Task<IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.FacilityMapView>> GetFacilityMapAsync(CancellationToken cancellationToken = default)

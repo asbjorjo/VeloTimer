@@ -38,7 +38,10 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     {
         await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
         var body = new SaveFacilityRequest { Name = request.Name, TimeZone = request.TimeZone, LiveTiming = request.LiveTiming,
-            OpeningDate = request.OpeningDate is { } opening ? new DateTimeOffset(opening.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null };
+            OpeningDate = request.OpeningDate is { } opening ? new DateTimeOffset(opening.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null,
+            Environment = request.Environment is { } environment ? Enum.Parse<VeloTime.Module.Facilities.Client.FacilityEnvironment>(environment.ToString()) : null,
+            AtmosphericConditions = request.AtmosphericConditions, IndoorTemperature = request.IndoorTemperature,
+            IndoorRelativeHumidity = request.IndoorRelativeHumidity };
         var response = await cache.WriteAndInvalidateAsync(
             () => id.HasValue ? facilities.UpdateFacilityAsync(id.Value, body, cancellationToken) : facilities.CreateFacilityAsync(body, cancellationToken),
             FacilitiesCacheTags.Relationships, "saving a facility");
@@ -223,7 +226,8 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public Task<Facilities.FacilityDTO> SetFacilityLocationAsync(Guid facilityId, Facilities.SetFacilityLocationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Facilities, cancellationToken);
-        var body = new VeloTime.Module.Facilities.Client.SetFacilityLocationRequest { Latitude = request.Latitude, Longitude = request.Longitude };
+        var body = new VeloTime.Module.Facilities.Client.SetFacilityLocationRequest { Latitude = request.Latitude, Longitude = request.Longitude,
+            Elevation = request.Elevation };
         var response = await cache.WriteAndInvalidateAsync(
             () => facilities.SetFacilityLocationAsync(facilityId, body, cancellationToken),
             FacilitiesCacheTags.Relationships, "setting a facility location");
