@@ -1072,7 +1072,7 @@ public sealed class DisplaySettingsBrowserHostTests
                     TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, density, true, 99000 + density * 700, 295.15,
                     reference, TimeSpan.FromSeconds(Math.Round(adjusted, 3)));
             }).Where(p => from is null || p.TimeEnd >= from).ToList();
-            var bands = points.GroupBy(p => Math.Floor(p.AirDensity / 0.01 + 1e-9) * 0.01).OrderBy(g => g.Key)
+            var bands = points.GroupBy(p => Math.Floor(p.AirDensity / 0.01 + 1e-9) * 0.01).OrderByDescending(g => g.Key)
                 .Select(g => new Stats.RiderConditionsBandDTO(g.Key, g.Key + 0.01, g.Count(), g.Min(p => p.Duration),
                     g.MinBy(p => p.Duration)!.SessionId)).ToList();
             return Task.FromResult(new Stats.RiderConditionsAnalysisDTO(statisticsItemId, points.Count + 3, 3, points, bands, 0.01));
