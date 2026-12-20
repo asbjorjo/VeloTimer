@@ -65,6 +65,9 @@ class ConditionsPlatformTests(unittest.TestCase):
         self.assertEqual("ClusterIP", self.named(documents, "Service", "module-conditions-api")["spec"]["type"])
         config = self.named(documents, "ConfigMap", "webui")["data"]
         self.assertEqual("http://module-conditions-api/", config["services__module-conditions-api__http__0"])
+        # The Statistics processor copies hourly conditions for the analysis (phase 3).
+        config = self.named(documents, "ConfigMap", "module-statistics-processor")["data"]
+        self.assertEqual("http://module-conditions-api/", config["services__module-conditions-api__http__0"])
 
     def test_migration_job_follows_the_api_setting(self):
         jobs = [

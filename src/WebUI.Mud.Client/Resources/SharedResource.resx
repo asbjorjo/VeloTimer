@@ -2609,4 +2609,41 @@
   <data name="ConditionsObservationsStart" xml:space="preserve"><value>Fetch observations</value></data>
   <data name="ConditionsObservationsStarted" xml:space="preserve"><value>Observations will be fetched in the background.</value></data>
   <data name="ConditionsHourlyObservedNote" xml:space="preserve"><value>One point per hour: station observations where fetched, MET Norway's forecast for the other hours.</value></data>
+  <data name="SessionConditionsTitle" xml:space="preserve"><value>Conditions</value></data>
+  <data name="SessionConditionsSubtitle" xml:space="preserve"><value>The air during this session. Thinner air is faster.</value></data>
+  <data name="SessionConditionsRange" xml:space="preserve"><value>{0}–{1} during the session</value></data>
+  <data name="RiderConditionsLink" xml:space="preserve"><value>Results and conditions</value></data>
+  <data name="RiderConditionsTitle" xml:space="preserve"><value>Results and conditions</value></data>
+  <data name="CoachRiderConditions" xml:space="preserve"><value>{0}: results and conditions</value></data>
+  <data name="RiderConditionsDescription" xml:space="preserve"><value>Your best result in each session against the air density it was set in.</value></data>
+  <data name="RiderConditionsNoResults" xml:space="preserve"><value>No results yet</value></data>
+  <data name="RiderConditionsItem" xml:space="preserve"><value>Distance</value></data>
+  <data name="RiderConditionsRange" xml:space="preserve"><value>Period</value></data>
+  <data name="RiderConditionsRange90d" xml:space="preserve"><value>Last 90 days</value></data>
+  <data name="RiderConditionsRange12m" xml:space="preserve"><value>Last 12 months</value></data>
+  <data name="RiderConditionsRangeAll" xml:space="preserve"><value>All time</value></data>
+  <data name="RiderConditionsShowAdjusted" xml:space="preserve"><value>Show conditions-adjusted times</value></data>
+  <data name="RiderConditionsLoadFailed" xml:space="preserve"><value>Results and conditions could not be loaded.</value></data>
+  <data name="RiderConditionsNone" xml:space="preserve"><value>No conditions recorded for these results</value></data>
+  <data name="RiderConditionsNoneHelp" xml:space="preserve"><value>Conditions are recorded from when a facility has a map pin and an elevation. Older results have none yet.</value></data>
+  <data name="RiderConditionsSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="RiderConditionsLatestOnly" xml:space="preserve"><value>Latest {0} sessions only</value></data>
+  <data name="RiderConditionsWithout" xml:space="preserve"><value>{0} more without conditions</value></data>
+  <data name="RiderConditionsDensityRange" xml:space="preserve"><value>Air density</value></data>
+  <data name="RiderConditionsBest" xml:space="preserve"><value>Best time</value></data>
+  <data name="RiderConditionsAtDensity" xml:space="preserve"><value>At {0} kg/m³</value></data>
+  <data name="RiderConditionsBestAdjusted" xml:space="preserve"><value>Best adjusted time</value></data>
+  <data name="RiderConditionsRaw" xml:space="preserve"><value>Raw {0}</value></data>
+  <data name="RiderConditionsChart" xml:space="preserve"><value>Time against air density</value></data>
+  <data name="RiderConditionsChartAdjusted" xml:space="preserve"><value>Adjusted time against air density</value></data>
+  <data name="RiderConditionsChartNote" xml:space="preserve"><value>One dot per session: your best time. Faster is higher, thinner air is to the left. The dashed line is the facility's average.</value></data>
+  <data name="RiderConditionsAxis" xml:space="preserve"><value>Air density (kg/m³)</value></data>
+  <data name="RiderConditionsCaveat" xml:space="preserve"><value>Adjusted times estimate what each result would have been at the facility's average air density. They assume a steady effort where air resistance sets the speed, so treat them as a guide. Records and Hall of Fame always use the real times.</value></data>
+  <data name="RiderConditionsBands" xml:space="preserve"><value>Best by air density</value></data>
+  <data name="RiderConditionsBandsNote" xml:space="preserve"><value>Your best time in each band of 0.01 kg/m³, densest air first.</value></data>
+  <data name="RiderConditionsResults" xml:space="preserve"><value>Sessions</value></data>
+  <data name="RiderConditionsBestTime" xml:space="preserve"><value>Best time</value></data>
+  <data name="RiderConditionsTop" xml:space="preserve"><value>Your {0} best results and their conditions</value></data>
+  <data name="RiderConditionsAdjusted" xml:space="preserve"><value>Adjusted</value></data>
+  <data name="RiderConditionsAdjustedNote" xml:space="preserve"><value>Adjusted = the time at the facility's average air density over the period (an estimate).</value></data>
 </root>

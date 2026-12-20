@@ -15,6 +15,10 @@ public static class ConditionsRoutes
     public static readonly TimeSpan MaximumBackfill = TimeSpan.FromDays(366 * 20);
     /// <summary>The most facilities one batch read may ask for.</summary>
     public const int MaximumBatch = 200;
+    /// <summary>Effective conditions per hour for every facility; Statistics keeps its copy from it (analysis, phase 3).</summary>
+    public const string Hours = "/api/conditions/hours";
+    /// <summary>The longest range one hours read may cover.</summary>
+    public static readonly TimeSpan MaximumHoursRange = TimeSpan.FromDays(31);
     /// <summary>The longest range of hourly history one read returns.</summary>
     public static readonly TimeSpan MaximumHourRange = TimeSpan.FromDays(93);
     /// <summary>The longest range of daily history one read returns.</summary>
@@ -196,4 +200,27 @@ public sealed class ConditionsSourceStatusDTO
     public double? StationElevation { get; set; }
     /// <summary>Observations are fetched up to this time; the next fetch starts here.</summary>
     public DateTimeOffset? FetchedUntil { get; set; }
+}
+
+/// <summary>
+/// The effective conditions at one facility for one hour, as riders met them (docs/atmospheric-conditions-plan.md,
+/// "Analysis"). SI units: pascal, kelvin, relative humidity as a fraction, kg/m³; the hour in UTC.
+/// </summary>
+public sealed class FacilityConditionsHourDTO
+{
+    public Guid FacilityId { get; set; }
+    /// <summary>The start of the hour.</summary>
+    public DateTimeOffset Time { get; set; }
+    public ConditionsEnvironment Environment { get; set; }
+    /// <summary>Pressure at the track; null when the facility has no elevation.</summary>
+    public double? Pressure { get; set; }
+    /// <summary>The temperature riders met; null for a hall without typical values.</summary>
+    public double? Temperature { get; set; }
+    public double? RelativeHumidity { get; set; }
+    public ConditionsSourceKind? TemperatureSource { get; set; }
+    public double? OutsideTemperature { get; set; }
+    public double? OutsideRelativeHumidity { get; set; }
+    /// <summary>Air density at the track; null when pressure, temperature or humidity is unknown.</summary>
+    public double? AirDensity { get; set; }
+    public bool AirDensityEstimated { get; set; }
 }

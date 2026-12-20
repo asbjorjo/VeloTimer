@@ -227,6 +227,35 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         Assert.True(status.ObservationsAvailable);
     }
 
+    [PostgresFact]
+    public async Task Hours_for_Statistics_take_the_observation_and_keep_it_without_the_forecast_age_limit()
+    {
+        await database.ResetAsync();
+        var hour = new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
+        await using (var context = database.CreateContext())
+        {
+            var forecast = new ConditionsSource { Id = Guid.CreateVersion7(), FacilityId = Outdoor, Kind = ConditionsSourceKind.MetForecast, NextFetchAt = clock.Now };
+            var observed = new ConditionsSource { Id = Guid.CreateVersion7(), FacilityId = Outdoor, Kind = ConditionsSourceKind.MetObservation, NextFetchAt = clock.Now };
+            context.Sources.AddRange(forecast, observed);
+            var backfilled = Reading(observed, hour.AddHours(2), 100500);
+            // Backfilled weeks later: an observation is measured, so the forecast's three-hour limit does not apply.
+            backfilled.FetchedAt = clock.Now;
+            context.Readings.AddRange(
+                Reading(forecast, hour, 99000), Reading(forecast, hour.AddHours(1), 99100),
+                Reading(observed, hour, 100340), backfilled);
+            await context.SaveChangesAsync();
+        }
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var hours = await scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>()
+            .HoursAsync(hour.AddHours(-1), hour.AddHours(4), default);
+        Assert.Equal([hour, hour.AddHours(1), hour.AddHours(2)], hours.Select(candidate => candidate.Time).ToArray());
+        Assert.Equal([ConditionsSourceKind.MetObservation, ConditionsSourceKind.MetForecast, ConditionsSourceKind.MetObservation],
+            hours.Select(candidate => candidate.TemperatureSource!.Value).ToArray());
+        var station = AirDensity.StationPressure(100340, elevation, 280);
+        Assert.Equal(station, hours[0].Pressure!.Value, 6);
+    }
+
     private static ConditionsReading Reading(ConditionsSource source, DateTimeOffset time, double seaLevel) => new()
     {
         SourceId = source.Id,
@@ -274,6 +303,7 @@ public sealed class FrostFetcherPostgresTests(PostgresFixture database) : IClass
         services.AddSingleton(FacilitiesClient());
         services.AddScoped<ConditionsFacilities>();
         services.AddScoped<FacilityConditionsHistory>();
+        services.AddScoped<FacilityConditionsReader>();
         services.AddScoped<FrostFetcher>();
         services.AddSingleton(new FrostClient(new HttpClient(new StubHandler(request =>
         {

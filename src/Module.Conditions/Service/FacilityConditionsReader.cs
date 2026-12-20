@@ -64,6 +64,87 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
         return result;
     }
 
+    /// <summary>
+    /// The effective conditions of every hour in [<paramref name="from"/>, <paramref name="to"/>) that has started, for
+    /// every facility that shows conditions, ordered by facility and hour: the hour's MET forecast and each facility
+    /// sensor's mean over the hour. Hours ahead are forecasts that later fetches overwrite, so they are left out until
+    /// they begin.
+    /// </summary>
+    public async Task<IReadOnlyList<FacilityConditionsHourDTO>> HoursAsync(DateTimeOffset from, DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        if (to > now) to = now;
+        if (from >= to) return [];
+        var settings = (await facilities.GetAsync(cancellationToken)).Where(facility => !facility.ConditionsOff)
+            .ToDictionary(facility => facility.Id);
+        if (settings.Count == 0) return [];
+        var ids = settings.Keys.ToList();
+        // A forecast counts for an hour only when it was fetched or confirmed at most MaximumAge before the hour began,
+        // as for the conditions now: during a fetch outage the hours stored ahead stay in, older guesses do not. Station
+        // observations (Frost) are measured, so they need no such limit and win over the forecast for their hour.
+        var maximumAge = EffectiveConditions.MaximumAge.TotalHours;
+        var met = (await (
+                from reading in storage.Readings.AsNoTracking()
+                join source in storage.Sources.AsNoTracking() on reading.SourceId equals source.Id
+                where ids.Contains(reading.FacilityId) && reading.Time >= @from && reading.Time < to
+                    && (source.Kind == ConditionsSourceKind.MetObservation
+                        || (source.Kind == ConditionsSourceKind.MetForecast && reading.FetchedAt >= reading.Time.AddHours(-maximumAge)))
+                select new { Reading = reading, source.Kind })
+                .ToListAsync(cancellationToken))
+            .GroupBy(row => row.Reading.FacilityId)
+            .SelectMany(facility => FacilityConditionsHistory.Prefer(
+                facility.Select(row => (row.Reading, row.Kind == ConditionsSourceKind.MetObservation))))
+            .ToDictionary(row => (row.Reading.FacilityId, row.Reading.Time));
+        var sensors = (await SensorHoursAsync(ids, from, to, cancellationToken))
+            .ToLookup(sensor => (sensor.FacilityId, sensor.Hour));
+
+        var hours = met.Keys.Concat(sensors.Select(group => group.Key)).Distinct()
+            .OrderBy(key => key.FacilityId).ThenBy(key => key.Item2);
+        var result = new List<FacilityConditionsHourDTO>();
+        foreach (var (facilityId, hour) in hours)
+        {
+            var hourSensors = sensors[(facilityId, hour)].Select(sensor => new SensorConditions
+            {
+                SourceId = sensor.SourceId,
+                Placement = Enum.TryParse<ConditionsEnvironment>(sensor.Placement, out var placement) ? placement : ConditionsEnvironment.Indoor,
+                Time = hour,
+                Temperature = sensor.Temperature,
+                RelativeHumidity = sensor.RelativeHumidity,
+                Pressure = sensor.Pressure,
+            }).ToList();
+            var reading = met.GetValueOrDefault((facilityId, hour));
+            if (EffectiveConditions.Hour(settings[facilityId], hour, reading.Reading, hourSensors) is not { } conditions) continue;
+            // Compute names MET's values MetForecast; an observed hour came from the station.
+            if (reading.Observed && conditions.TemperatureSource == ConditionsSourceKind.MetForecast)
+                conditions.TemperatureSource = ConditionsSourceKind.MetObservation;
+            result.Add(conditions);
+        }
+        return result;
+    }
+
+    /// <summary>Each facility sensor's mean per hour (per-minute rows and rolled-up hourly means alike), summed in the database.</summary>
+    private async Task<List<SensorHour>> SensorHoursAsync(List<Guid> facilityIds, DateTimeOffset from, DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var ids = facilityIds.ToArray();
+        var kind = nameof(ConditionsSourceKind.FacilitySensor);
+        return await storage.Database.SqlQuery<SensorHour>($"""
+                SELECT reading.facility_id AS facility_id,
+                    reading.source_id AS source_id,
+                    source.placement AS placement,
+                    date_trunc('hour', reading.time, 'UTC') AS hour,
+                    avg(reading.temperature) AS temperature,
+                    avg(reading.relative_humidity) AS relative_humidity,
+                    avg(reading.pressure) AS pressure
+                FROM conditions.reading reading
+                JOIN conditions.source source ON source.id = reading.source_id
+                WHERE source.kind = {kind} AND reading.facility_id = ANY({ids}) AND reading.time >= {from} AND reading.time < {to}
+                GROUP BY reading.facility_id, reading.source_id, source.placement, date_trunc('hour', reading.time, 'UTC')
+                """)
+            .ToListAsync(cancellationToken);
+    }
+
     /// <summary>Each facility sensor's newest reading of the last <see cref="EffectiveConditions.SensorMaximumAge"/>.</summary>
     private async Task<Dictionary<Guid, List<SensorConditions>>> LatestSensorsAsync(List<Guid> facilityIds, DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -123,4 +204,16 @@ public sealed class ConditionsWindow
     public double? MeanOutdoorDensity { get; set; }
     public double? MeanTemperature { get; set; }
     public double? MeanRelativeHumidity { get; set; }
+}
+
+/// <summary>A facility sensor's mean over one hour.</summary>
+public sealed class SensorHour
+{
+    public Guid FacilityId { get; set; }
+    public Guid SourceId { get; set; }
+    public string? Placement { get; set; }
+    public DateTimeOffset Hour { get; set; }
+    public double? Temperature { get; set; }
+    public double? RelativeHumidity { get; set; }
+    public double? Pressure { get; set; }
 }

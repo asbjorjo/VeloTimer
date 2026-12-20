@@ -1,3 +1,4 @@
+using VeloTime.Module.Conditions.Model;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -419,6 +420,106 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         await using var provider = Services();
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MetForecastFetcher>().RunAsync(default);
+    }
+
+    [PostgresFact]
+    public async Task Hours_lists_started_hours_of_facilities_that_show_conditions()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>();
+        var hours = await reader.HoursAsync(clock.Now.AddDays(-1), clock.Now.AddDays(1), default);
+        // 15:00 is a forecast for an hour that has not begun yet, so only 14:00 is listed, for both facilities.
+        Assert.Equal(new[] { Outdoor, Hall }.Order().ToArray(), hours.Select(hour => hour.FacilityId).ToArray());
+        Assert.All(hours, hour => Assert.Equal(14, hour.Time.Hour));
+        var hall = hours.Single(hour => hour.FacilityId == Hall);
+        Assert.Equal(ConditionsEnvironment.Indoor, hall.Environment);
+        Assert.Equal(294.15, hall.Temperature);
+        Assert.True(hall.AirDensityEstimated);
+        Assert.NotNull(hall.AirDensity);
+        var outdoor = hours.Single(hour => hour.FacilityId == Outdoor);
+        Assert.Equal(ConditionsSourceKind.MetForecast, outdoor.TemperatureSource);
+        Assert.False(outdoor.AirDensityEstimated);
+
+        Assert.Empty(await reader.HoursAsync(clock.Now.AddHours(-5), clock.Now.AddHours(-1), default));
+    }
+
+    [PostgresFact]
+    public async Task Hours_take_each_sensors_mean_over_the_hour()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        var sensor = Guid.NewGuid();
+        var day = new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero);
+        await using (var context = database.CreateContext())
+        {
+            context.Sources.Add(new ConditionsSource
+            {
+                Id = sensor, FacilityId = Hall, Kind = ConditionsSourceKind.FacilitySensor, SensorKey = "x2-finish/bme280",
+                Placement = ConditionsEnvironment.Indoor, NextFetchAt = DateTimeOffset.MaxValue,
+            });
+            // An hour rolled up to its mean, and an hour of per-minute readings.
+            context.Readings.Add(new ConditionsReading
+            {
+                SourceId = sensor, FacilityId = Hall, Time = day.AddHours(12), Temperature = 289.15, RelativeHumidity = 0.4,
+                Pressure = 98_900, FetchedAt = day.AddHours(13), RolledUp = true,
+            });
+            context.Readings.AddRange(
+                new ConditionsReading { SourceId = sensor, FacilityId = Hall, Time = day.AddHours(13).AddMinutes(10),
+                    Temperature = 290.15, RelativeHumidity = 0.4, Pressure = 99_000, FetchedAt = day.AddHours(13).AddMinutes(10) },
+                new ConditionsReading { SourceId = sensor, FacilityId = Hall, Time = day.AddHours(13).AddMinutes(40),
+                    Temperature = 292.15, RelativeHumidity = 0.4, Pressure = 99_200, FetchedAt = day.AddHours(13).AddMinutes(40) });
+            await context.SaveChangesAsync();
+        }
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>();
+
+        var hall = (await reader.HoursAsync(day.AddHours(12), clock.Now, default)).Where(hour => hour.FacilityId == Hall).ToList();
+        Assert.Equal([12, 13, 14], hall.Select(hour => hour.Time.Hour));
+        var measured = hall.Single(hour => hour.Time.Hour == 13);
+        Assert.Equal(ConditionsSourceKind.FacilitySensor, measured.TemperatureSource);
+        Assert.Equal(291.15, measured.Temperature!.Value, 6);
+        Assert.Equal(99_100, measured.Pressure!.Value, 6);
+        Assert.False(measured.AirDensityEstimated);
+        Assert.NotNull(measured.AirDensity);
+        // No MET reading for that hour: the outside weather is unknown.
+        Assert.Null(measured.OutsideTemperature);
+        Assert.Equal(289.15, hall.Single(hour => hour.Time.Hour == 12).Temperature!.Value, 6);
+        // The sensor has no reading in the 14:00 hour: the forecast and the typical hall values stand in.
+        Assert.Equal(ConditionsSourceKind.Typical, hall.Single(hour => hour.Time.Hour == 14).TemperatureSource);
+    }
+
+    [PostgresFact]
+    public async Task Hours_leave_out_forecasts_made_long_before_the_hour()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        var fetched = clock.Now;
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>();
+
+        // No fetch since: at 15:40 the 15:00 forecast, fetched at 14:xx, still counts.
+        clock.Now = new DateTimeOffset(2026, 12, 20, 15, 40, 0, TimeSpan.Zero);
+        Assert.Contains(await reader.HoursAsync(fetched.AddHours(-2), clock.Now, default), hour => hour.Time.Hour == 15);
+
+        // A forecast made more than three hours before its hour is an old guess, not the conditions of that hour.
+        await using (var context = database.CreateContext())
+            await context.Readings.Where(reading => reading.Time.Hour == 15)
+                .ExecuteUpdateAsync(update => update.SetProperty(reading => reading.FetchedAt, fetched.AddHours(-4)));
+        var hours = await reader.HoursAsync(fetched.AddHours(-2), clock.Now, default);
+        Assert.DoesNotContain(hours, hour => hour.Time.Hour == 15);
+        Assert.Contains(hours, hour => hour.Time.Hour == 14);
     }
 
     private async Task<IReadOnlyList<FacilityConditionsDTO>> ReaderAsync(IReadOnlyCollection<Guid> ids)

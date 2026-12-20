@@ -114,6 +114,14 @@ public class StatisticsDbContext : BaseDbContext
             // Rider recomputes read the presences at a facility that overlap their cluster.
             e.HasIndex(p => new { p.FacilityId, p.TimeEnd, p.TimeStart }).HasDatabaseName("ix_derny_presence_facility_end");
         });
+        modelBuilder.Entity<FacilityConditionsHour>(e =>
+        {
+            e.ToTable("facility_conditions_hour");
+            // The session page and the rider analysis look hours up by facility and hour.
+            e.HasKey(h => new { h.FacilityId, h.HourStart });
+            e.Property(h => h.Environment).HasMaxLength(16);
+            e.Property(h => h.TemperatureSource).HasMaxLength(32);
+        });
         modelBuilder.Entity<RidingSession>(e =>
         {
             // No foreign keys from samples or entries: the worker replaces sessions, samples and entries together,

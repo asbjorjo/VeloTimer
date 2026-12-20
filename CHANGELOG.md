@@ -21,6 +21,19 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.5"></a>
+## [2.12.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.5) (2026-12-20)
+
+### Features
+
+* **conditions:** read conditions from track sensors through the agent ([#499](https://www.github.com/asbjorjo/VeloTimer/issues/499)) ([eb71fdb](https://www.github.com/asbjorjo/VeloTimer/commit/eb71fdb81da40c5cd4b627bba0b859f93aec15c5))
+
+### Bug Fixes
+
+* **access:** treat pod-token service clients as service accounts ([fae7082](https://www.github.com/asbjorjo/VeloTimer/commit/fae70825210b27310137e35f05b49065b17fcf99))
+* **access:** treat pod-token service clients as service accounts ([#503](https://www.github.com/asbjorjo/VeloTimer/issues/503)) ([2cb5bef](https://www.github.com/asbjorjo/VeloTimer/commit/2cb5bef82e6516b5d75bd37ac332bcbd2ff0f23d))
+* **access:** treat pod-token service clients as service accounts ([#504](https://www.github.com/asbjorjo/VeloTimer/issues/504)) ([ab7fa83](https://www.github.com/asbjorjo/VeloTimer/commit/ab7fa8332d836bab9dd26098a78d8f3b3d292289))
+
 <a name="2.12.0-alpha.4"></a>
 ## [2.12.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.4) (2026-12-20)
 

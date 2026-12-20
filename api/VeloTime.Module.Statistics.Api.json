@@ -3746,6 +3746,292 @@
         ]
       }
     },
+    "/api/statistics/me/sessions/{id}/conditions": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the atmospheric conditions during one of the signed-in rider's sessions (404 when none were recorded)",
+        "operationId": "GetOwnRidingSessionConditions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderSessionConditionsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/items/{statisticsItemId}/conditions": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's best result per session for a statistics item against air density, with conditions-adjusted times (latest sessions, at most 500); from/to keep sessions overlapping that range",
+        "operationId": "GetOwnItemConditionsAnalysis",
+        "parameters": [
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderConditionsAnalysisDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/riding-sessions/{id}/conditions": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the atmospheric conditions during one of a rider's sessions (the rider themself or their coach)",
+        "operationId": "GetRiderRidingSessionConditions",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderSessionConditionsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/items/{statisticsItemId}/conditions": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get a rider's best result per session for a statistics item against air density, with conditions-adjusted times (latest sessions, at most 500); from/to keep sessions overlapping that range (the rider themself or their coach)",
+        "operationId": "GetRiderItemConditionsAnalysis",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderConditionsAnalysisDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/me/live": {
       "get": {
         "tags": [
@@ -6920,6 +7206,151 @@
           }
         }
       },
+      "RiderConditionsAnalysisDTO": {
+        "required": [
+          "statisticsItemId",
+          "sessions",
+          "sessionsWithoutConditions",
+          "points",
+          "bands",
+          "bandWidth"
+        ],
+        "type": "object",
+        "properties": {
+          "statisticsItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sessionsWithoutConditions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderConditionsPointDTO"
+            }
+          },
+          "bands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderConditionsBandDTO"
+            }
+          },
+          "bandWidth": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RiderConditionsBandDTO": {
+        "required": [
+          "airDensityFrom",
+          "airDensityTo",
+          "count",
+          "bestDuration",
+          "bestSessionId"
+        ],
+        "type": "object",
+        "properties": {
+          "airDensityFrom": {
+            "type": "number",
+            "format": "double"
+          },
+          "airDensityTo": {
+            "type": "number",
+            "format": "double"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bestDuration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "bestSessionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RiderConditionsPointDTO": {
+        "required": [
+          "sessionId",
+          "entryId",
+          "facilityId",
+          "timeEnd",
+          "duration",
+          "speed",
+          "airDensity",
+          "airDensityEstimated",
+          "pressure",
+          "temperature",
+          "referenceAirDensity",
+          "adjustedDuration"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "airDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "airDensityEstimated": {
+            "type": "boolean"
+          },
+          "pressure": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "temperature": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "referenceAirDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "adjustedDuration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          }
+        }
+      },
       "RiderDropOffTrendDTO": {
         "required": [
           "statisticsItemId",
@@ -7362,6 +7793,115 @@
           },
           "bestSpeed": {
             "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RiderSessionConditionsDTO": {
+        "required": [
+          "sessionId",
+          "facilityId",
+          "environment",
+          "hours",
+          "airDensity",
+          "airDensityMin",
+          "airDensityMax",
+          "airDensityEstimated",
+          "airDensityReference",
+          "pressure",
+          "temperature",
+          "relativeHumidity",
+          "temperatureSource",
+          "outsideTemperature",
+          "outsideRelativeHumidity"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "airDensity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "airDensityMin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "airDensityMax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "airDensityEstimated": {
+            "type": "boolean"
+          },
+          "airDensityReference": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pressure": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "temperature": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "relativeHumidity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "temperatureSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outsideTemperature": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "outsideRelativeHumidity": {
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           }
         }

@@ -6,7 +6,7 @@
     parse, leaves the agents alone.
   -->
   <PropertyGroup>
-    <AgentVersion>2.10.0-alpha.1</AgentVersion>
+    <AgentVersion>2.10.0-alpha.2</AgentVersion>
     <Version>$(AgentVersion)</Version>
   </PropertyGroup>
 </Project>
