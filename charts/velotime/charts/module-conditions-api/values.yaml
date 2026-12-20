@@ -9,6 +9,12 @@ met:
   enabled: true
   # Contact for the User-Agent (an e-mail or URL), required by MET's terms of service. Empty keeps the fetcher off.
   contact: ""
+# MET Norway Frost station observations (backfill from a date, then followed). Needs a Frost client id
+# (https://frost.met.no/auth/requestCredentials.html); empty keeps observations off. It goes into the chart Secret, or
+# set Conditions__Frost__ClientId in existingSecret.
+frost:
+  enabled: true
+  clientId: ""
 cache:
   host: cache-service
   port: 6379

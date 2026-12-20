@@ -2600,4 +2600,12 @@
   <data name="ConditionsRange" xml:space="preserve"><value>Periode for forholdene</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Forhold nå</value></data>
   <data name="ScreenPanelNoConditions" xml:space="preserve"><value>Anlegget viser ingen forhold ennå: det trenger kartnål og bryteren for forhold slått på.</value></data>
+  <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>Målinger fra Meteorologisk institutt</value></data>
+  <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km unna</value></data>
+  <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Hentet til {0}</value></data>
+  <data name="ConditionsObservationsFrom" xml:space="preserve"><value>Hent stasjonsmålinger fra</value></data>
+  <data name="ConditionsObservationsHelp" xml:space="preserve"><value>Målt vær fra nærmeste stasjon hos Meteorologisk institutt som måler lufttrykk, og holdes oppdatert etterpå. Et år tar noen minutter å hente.</value></data>
+  <data name="ConditionsObservationsStart" xml:space="preserve"><value>Hent målinger</value></data>
+  <data name="ConditionsObservationsStarted" xml:space="preserve"><value>Målingene hentes i bakgrunnen.</value></data>
+  <data name="ConditionsHourlyObservedNote" xml:space="preserve"><value>Ett punkt per time: stasjonsmålinger der de er hentet, ellers Meteorologisk institutts varsel for timen.</value></data>
 </root>

@@ -13,5 +13,7 @@ data:
   {{- with .Values.met.contact }}
   Conditions__Met__Contact: {{ . | quote }}
   {{- end }}
+  # Frost observations stay off without a client id (Secret: frost.clientId, or Conditions__Frost__ClientId in existingSecret).
+  Conditions__Frost__Enabled: {{ .Values.frost.enabled | quote }}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

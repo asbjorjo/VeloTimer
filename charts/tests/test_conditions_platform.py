@@ -38,6 +38,18 @@ class ConditionsPlatformTests(unittest.TestCase):
         self.assertNotIn("Conditions__Met__Contact", config)
         self.assertEqual("false", config["Conditions__Met__Enabled"])
 
+    def test_frost_client_id_goes_into_the_secret_and_observations_can_be_turned_off(self):
+        documents = render("module-conditions-api.frost.clientId=frost-test-id")
+        config = self.named(documents, "ConfigMap", "module-conditions-api")["data"]
+        self.assertEqual("true", config["Conditions__Frost__Enabled"])
+        self.assertNotIn("Conditions__Frost__ClientId", config)
+        secret = self.named(documents, "Secret", "module-conditions-api")["stringData"]
+        self.assertEqual("frost-test-id", secret["Conditions__Frost__ClientId"])
+
+        documents = render("module-conditions-api.frost.enabled=false")
+        self.assertEqual("false", self.named(documents, "ConfigMap", "module-conditions-api")["data"]["Conditions__Frost__Enabled"])
+        self.assertNotIn("Conditions__Frost__ClientId", self.named(documents, "Secret", "module-conditions-api")["stringData"])
+
     def test_api_is_internal_only_and_webui_discovers_it(self):
         documents = render()
         self.assertFalse(any(
