@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.6"></a>
+## [2.12.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.6) (2026-12-20)
+
+### Features
+
+* **statistics:** results against air density (conditions phase 3) ([#501](https://www.github.com/asbjorjo/VeloTimer/issues/501)) ([769e6ed](https://www.github.com/asbjorjo/VeloTimer/commit/769e6ed2476ba74fc45f5b4fca2ab693ec9fcaff))
+
 <a name="2.12.0-alpha.5"></a>
 ## [2.12.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.5) (2026-12-20)
 
