@@ -3,7 +3,7 @@
 ## Status
 
 Plan, 2026-12-20. No code yet. The [owner questions](#owner-questions) are open; the plan follows the recommended
-answers until they are answered.
+answers until they are answered. Mirrored as a Claude Doc for review.
 
 ## Ask
 
