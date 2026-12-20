@@ -86,6 +86,33 @@ public sealed class FacilityActivityEndpointTests
         Assert.Equal(new DateTimeOffset(2026, 11, 28, 23, 0, 0, TimeSpan.Zero), heatmap.To);
         Assert.Equal([(6, 23, 1d), (7, 11, 1d), (7, 12, 1d)],
             heatmap.Cells.Select(cell => (cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToArray());
+
+        // Dates: Sunday 22 to Saturday 28 November local, both whole days; today's sessions are after the period.
+        const string lastWeek = "from=2026-11-21T23:00:00Z&to=2026-11-28T23:00:00Z";
+        var dated = (await client.GetFromJsonAsync<FacilityActivitySeriesDTO>(Url(Facility, $"?bucket=day&{lastWeek}&timeZone=Europe/Oslo")))!;
+        Assert.Equal((7, 7), (dated.Buckets.Count, dated.Previous.Count));
+        Assert.Equal(new DateTimeOffset(2026, 11, 21, 23, 0, 0, TimeSpan.Zero), dated.Buckets[0].Start);
+        Assert.Equal(new DateTimeOffset(2026, 11, 14, 23, 0, 0, TimeSpan.Zero), dated.Previous[0].Start);
+        Assert.Equal((1, 1), (dated.Buckets[0].Sessions, dated.Buckets[^1].Sessions));
+        Assert.Equal(2, dated.Buckets.Sum(bucket => bucket.Sessions));
+
+        // The heatmap over the same dates matches the whole-week read.
+        var datedHeatmap = (await client.GetFromJsonAsync<FacilityActivityHeatmapDTO>(Url(Facility, $"/heatmap?{lastWeek}&timeZone=Europe/Oslo")))!;
+        Assert.Equal((heatmap.From, heatmap.To), (datedHeatmap.From, datedHeatmap.To));
+        Assert.Equal(heatmap.Cells.Select(cell => (cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToArray(),
+            datedHeatmap.Cells.Select(cell => (cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToArray());
+
+        // The series' period (the last 24 hours up to now): each weekday and hour falls in it once.
+        var lastDay = (await client.GetFromJsonAsync<FacilityActivityHeatmapDTO>(Url(Facility, "/heatmap?bucket=hour&count=24&timeZone=UTC")))!;
+        Assert.Equal((new DateTimeOffset(2026, 11, 28, 13, 0, 0, TimeSpan.Zero), Now), (lastDay.From, lastDay.To));
+        Assert.Equal([(6, 22, 1d), (6, 23, 2d), (7, 8, 1d), (7, 9, 1d), (7, 11, 1d)],
+            lastDay.Cells.Select(cell => (cell.DayOfWeek, cell.Hour, cell.AverageRiders)).ToArray());
+
+        // Two weeks of dates ending today: each weekday falls in it twice (today only up to now), so one rider is 0.5.
+        var twoWeeks = (await client.GetFromJsonAsync<FacilityActivityHeatmapDTO>(Url(Facility, "/heatmap?from=2026-11-15T23:00:00Z&to=2026-11-29T23:00:00Z&timeZone=Europe/Oslo")))!;
+        Assert.Equal(Now, twoWeeks.To);
+        Assert.Equal((7, 11, 0.5), twoWeeks.Cells.Single(cell => cell.DayOfWeek == 7 && cell.Hour == 11) is var sunday
+            ? (sunday.DayOfWeek, sunday.Hour, sunday.AverageRiders) : default);
     }
 
     [PublicStatisticsPostgreSqlFact]
@@ -162,6 +189,13 @@ public sealed class FacilityActivityEndpointTests
     [InlineData("/heatmap?weeks=0")]
     [InlineData("/heatmap?weeks=27")]
     [InlineData("/heatmap?timeZone=Nowhere/Land")]
+    [InlineData("?bucket=day&from=2026-11-01T00:00:00Z")]
+    [InlineData("?bucket=day&from=2026-11-02T00:00:00Z&to=2026-11-01T00:00:00Z")]
+    [InlineData("?bucket=day&from=2025-11-01T00:00:00Z&to=2026-11-01T00:00:00Z")]
+    [InlineData("/heatmap?from=2026-11-01T00:00:00Z&to=2026-11-01T00:00:00Z")]
+    [InlineData("/heatmap?from=2025-01-01T00:00:00Z&to=2026-11-01T00:00:00Z")]
+    [InlineData("/heatmap?bucket=day")]
+    [InlineData("/heatmap?bucket=month&count=3")]
     public async Task RejectsInvalidBucketsCountsWeeksAndZones(string query)
     {
         await using var host = await Host(postgres: false);

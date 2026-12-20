@@ -12,24 +12,24 @@ namespace VeloTime.WebUI.Mud.Services;
 /// </summary>
 public sealed class FacilityActivityService(IStatisticsClient statistics, WebUiCache cache) : IFacilityActivityService
 {
-    public Task<Contracts.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId, string bucket, int count, string timeZone,
+    public Task<Contracts.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId, FacilityActivityPeriod period, string timeZone,
         CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
             await cache.RequirePolicyAsync(AccessPolicies.FacilityOverview, cancellationToken);
-            var response = await statistics.GetFacilityActivityAsync(facilityId, bucket, count, timeZone, cancellationToken)
+            var response = await statistics.GetFacilityActivityAsync(facilityId, period.Bucket, period.Count, timeZone, period.From, period.To, cancellationToken)
                 ?? throw new InvalidDataException("The facility activity response is missing.");
             return new Contracts.FacilityActivitySeriesDTO(response.FacilityId, response.Bucket, response.TimeZone,
                 Buckets(response.Buckets), Buckets(response.Previous), response.ActiveNow, response.LastPassingAt,
                 Span(response.ActiveWindow), response.AsOfUtc);
         });
 
-    public Task<Contracts.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, int weeks, string timeZone,
+    public Task<Contracts.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, FacilityActivityPeriod period, string timeZone,
         CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
             await cache.RequirePolicyAsync(AccessPolicies.FacilityOverview, cancellationToken);
-            var response = await statistics.GetFacilityActivityHeatmapAsync(facilityId, weeks, timeZone, cancellationToken)
+            var response = await statistics.GetFacilityActivityHeatmapAsync(facilityId, null, timeZone, period.Bucket, period.Count, period.From, period.To, cancellationToken)
                 ?? throw new InvalidDataException("The facility activity heatmap response is missing.");
             return new Contracts.FacilityActivityHeatmapDTO(response.FacilityId, response.TimeZone, response.Weeks,
                 response.From, response.To,

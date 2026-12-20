@@ -640,6 +640,8 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-heatmap-scale { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.75rem; color: var(--vt-text-muted); }
 .vt-heatmap-scale i { display: inline-block; width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--vt-bg), var(--vt-primary)); }
 .vt-overview-range { display: flex; flex-wrap: wrap; gap: 4px; }
+.vt-overview-dates { max-width: 22rem; margin-bottom: 12px; }
+.vt-heatmap-cell--outside { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--vt-text-muted) 18%, transparent) 3px 5px); }
 
 /* My riding overview (/me, docs/rider-overview-plan.md) */
 .vt-me-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; padding: 12px 18px; border: 1px solid var(--vt-tone-live); border-radius: var(--vt-radius-card); background: color-mix(in srgb, var(--vt-tone-live) 8%, var(--vt-surface)); }

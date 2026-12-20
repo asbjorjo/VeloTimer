@@ -2164,6 +2164,12 @@
   <data name="OverviewRange_7d" xml:space="preserve"><value>7 dager</value></data>
   <data name="OverviewRange_30d" xml:space="preserve"><value>30 dager</value></data>
   <data name="OverviewRange_12m" xml:space="preserve"><value>12 måneder</value></data>
+  <data name="OverviewRange_custom" xml:space="preserve"><value>Egendefinert</value></data>
+  <data name="OverviewActivityDates" xml:space="preserve"><value>Datoer</value></data>
+  <data name="OverviewChooseDates" xml:space="preserve"><value>Velg start- og sluttdato.</value></data>
+  <data name="OverviewRangeTooLong" xml:space="preserve"><value>Velg høyst 366 dager.</value></data>
+  <data name="OverviewBusyPeriod" xml:space="preserve"><value>Snitt på banen per ukedag og time, {0}</value></data>
+  <data name="OverviewBusyOutside" xml:space="preserve"><value>{0} {1}:00, utenfor perioden</value></data>
   <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Kunne ikke laste aktiviteten.</value></data>
   <data name="OverviewDistance" xml:space="preserve"><value>Distanse</value></data>
   <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Forrige periode</value></data>
@@ -2173,9 +2179,8 @@
   <data name="OverviewWeekOf" xml:space="preserve"><value>Uken fra {0}</value></data>
   <data name="OverviewActivityNote" xml:space="preserve"><value>Alle økter på anlegget telles, også private utøvere og transpondere uten eier. En økt telles når den starter.</value></data>
   <data name="OverviewBusyTitle" xml:space="preserve"><value>Når banen er full</value></data>
-  <data name="OverviewBusyEmpty" xml:space="preserve"><value>Ingen økter de siste 8 ukene</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>Ingen økter i denne perioden</value></data>
   <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} på banen i snitt</value></data>
-  <data name="OverviewBusyNote" xml:space="preserve"><value>Snitt på banen per time de siste {0} ukene</value></data>
   <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} på 7 dager</value></data>
   <data name="OverviewLastSession" xml:space="preserve"><value>Siste passering for {0} siden</value></data>
   <data name="OverviewNoSessionsYet" xml:space="preserve"><value>Ingen passeringer ennå</value></data>

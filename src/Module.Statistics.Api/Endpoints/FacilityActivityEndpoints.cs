@@ -22,6 +22,8 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 internal static class FacilityActivityEndpoints
 {
     internal const int MaximumHeatmapWeeks = 26;
+    /// <summary>The longest heatmap period by dates or buckets: 60 weeks, as the longest series.</summary>
+    internal static readonly TimeSpan MaximumHeatmapPeriod = TimeSpan.FromDays(7 * 60);
     private static readonly string[] ReadPermissions =
         [AccessPermissions.FacilityManage, AccessPermissions.TimingView, AccessPermissions.TimingManage];
 
@@ -33,14 +35,15 @@ internal static class FacilityActivityEndpoints
         activity.MapGet("", GetSeries)
             .WithName("GetFacilityActivity")
             .WithSummary("Riders, sessions, distance and ride time at a facility per local hour, day or week, with the period before")
-            .WithDescription("Returns the last `count` buckets in the facility's time zone ending with the current one, and the `count` buckets before them. Distances are in metres.")
+            .WithDescription("Returns the last `count` buckets in the facility's time zone ending with the current one, or, with `from` and `to`, the buckets from the one holding `from` up to `to` (exclusive); and as many buckets before them. Distances are in metres.")
             .Produces<FacilityActivitySeriesDTO>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
         activity.MapGet("heatmap", GetHeatmap)
             .WithName("GetFacilityActivityHeatmap")
-            .WithSummary("Average riders on track at a facility per local weekday and hour over the last whole weeks")
+            .WithSummary("Average riders on track at a facility per local weekday and hour over a period")
+            .WithDescription("The period is `from` to `to` (capped at now) when given, else the last `count` buckets of `bucket` up to now (the activity series' period), else the last `weeks` whole weeks up to today's local midnight.")
             .Produces<FacilityActivityHeatmapDTO>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -101,25 +104,38 @@ internal static class FacilityActivityEndpoints
     private static async Task<Results<Ok<FacilityActivitySeriesDTO>, ValidationProblem, ForbidHttpResult>> GetSeries(
         Guid facilityId, HttpContext http, ClaimsPrincipal user, IAccessSnapshotResolver access, StatisticsDbContext storage,
         CancellationToken cancellationToken, string bucket = FacilityActivityBuckets.Day, int count = 30,
-        string timeZone = FacilityTimeZone.Default)
+        string timeZone = FacilityTimeZone.Default, DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (!await MayReadAsync(user, access, facilityId, cancellationToken)) return TypedResults.Forbid();
         var errors = new Dictionary<string, string[]>();
         var maximum = FacilityActivityBuckets.MaximumCount(bucket);
-        if (maximum == 0) errors["bucket"] = ["Use hour, day or week."];
-        else if (count < 1 || count > maximum) errors["count"] = [$"Use 1 to {maximum} buckets for {bucket}."];
         if (!FacilityTimeZone.IsValid(timeZone)) errors["timeZone"] = ["Use an IANA time zone id, for example Europe/Oslo."];
+        if (from.HasValue != to.HasValue) errors["from"] = ["Give both from and to, or neither."];
+        else if (from >= to) errors["to"] = ["Use a to after from."];
+        if (maximum == 0) errors["bucket"] = ["Use hour, day or week."];
+        else if (errors.Count == 0 && from is { } periodStart && to is { } periodEnd)
+        {
+            var zoneForCount = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+            count = LocalBuckets.Between(TimeZoneInfo.ConvertTime(periodStart, zoneForCount).DateTime,
+                TimeZoneInfo.ConvertTime(periodEnd, zoneForCount).DateTime, bucket, zoneForCount, maximum + 1).Count;
+            if (count > maximum) errors["to"] = [$"Use at most {maximum} buckets for {bucket}."];
+        }
+        else if (count < 1 || count > maximum) errors["count"] = [$"Use 1 to {maximum} buckets for {bucket}."];
         if (errors.Count > 0) return TypedResults.ValidationProblem(errors);
 
         var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
         var now = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-        // Oldest first: the previous period's buckets, then the current period's, the last holding now.
-        var starts = LocalBuckets.Starts(TimeZoneInfo.ConvertTime(now, zone).DateTime, bucket, count * 2, zone);
+        // Oldest first: the previous period's buckets, then the current period's, the last holding now (or `to`).
+        var lastLocal = to is { } end
+            ? LocalBuckets.Between(TimeZoneInfo.ConvertTime(from!.Value, zone).DateTime, TimeZoneInfo.ConvertTime(end, zone).DateTime, bucket, zone, count)[^1]
+            : TimeZoneInfo.ConvertTime(now, zone).DateTime;
+        var starts = LocalBuckets.Starts(lastLocal, bucket, count * 2, zone);
         var fromUtc = LocalBuckets.ToUtc(starts[0], zone);
+        var toUtc = LocalBuckets.ToUtc(LocalBuckets.Next(starts[^1], bucket), zone);
         var rows = storage.Database.IsNpgsql()
-            ? await SeriesSqlAsync(storage, facilityId, bucket, timeZone, fromUtc, cancellationToken)
-            : await SeriesInMemoryAsync(storage, facilityId, bucket, zone, fromUtc, cancellationToken);
+            ? await SeriesSqlAsync(storage, facilityId, bucket, timeZone, fromUtc, toUtc, cancellationToken)
+            : await SeriesInMemoryAsync(storage, facilityId, bucket, zone, fromUtc, toUtc, cancellationToken);
         var byStart = rows.ToDictionary(row => row.LocalStart);
         var buckets = starts.Select(start => byStart.TryGetValue(start, out var row)
                 ? new FacilityActivityBucketDTO(LocalBuckets.ToUtc(start, zone), (int)row.Riders, (int)row.Sessions, row.DistanceMetres, row.RideTime)
@@ -140,35 +156,68 @@ internal static class FacilityActivityEndpoints
 
     private static async Task<Results<Ok<FacilityActivityHeatmapDTO>, ValidationProblem, ForbidHttpResult>> GetHeatmap(
         Guid facilityId, HttpContext http, ClaimsPrincipal user, IAccessSnapshotResolver access, StatisticsDbContext storage,
-        CancellationToken cancellationToken, int weeks = 8, string timeZone = FacilityTimeZone.Default)
+        CancellationToken cancellationToken, int? weeks = null, string timeZone = FacilityTimeZone.Default,
+        string? bucket = null, int? count = null, DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (!await MayReadAsync(user, access, facilityId, cancellationToken)) return TypedResults.Forbid();
         var errors = new Dictionary<string, string[]>();
-        if (weeks < 1 || weeks > MaximumHeatmapWeeks) errors["weeks"] = [$"Use 1 to {MaximumHeatmapWeeks} weeks."];
         if (!FacilityTimeZone.IsValid(timeZone)) errors["timeZone"] = ["Use an IANA time zone id, for example Europe/Oslo."];
+        if (from.HasValue != to.HasValue) errors["from"] = ["Give both from and to, or neither."];
+        else if (from >= to) errors["to"] = ["Use a to after from."];
+        else if (to - from > MaximumHeatmapPeriod) errors["to"] = [$"Use at most {MaximumHeatmapPeriod.TotalDays:0} days."];
+        else if (from is null && bucket is not null)
+        {
+            var maximum = FacilityActivityBuckets.MaximumCount(bucket);
+            if (maximum == 0) errors["bucket"] = ["Use hour, day or week."];
+            else if (count is not { } buckets || buckets < 1 || buckets > maximum) errors["count"] = [$"Use 1 to {maximum} buckets for {bucket}."];
+        }
+        else if (from is null && (weeks ?? 8) is < 1 or > MaximumHeatmapWeeks) errors["weeks"] = [$"Use 1 to {MaximumHeatmapWeeks} weeks."];
         if (errors.Count > 0) return TypedResults.ValidationProblem(errors);
 
         var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
         var now = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-        // Whole local days: the weeks up to today's local midnight, so every weekday counts the same number of times.
-        var toLocal = TimeZoneInfo.ConvertTime(now, zone).DateTime.Date;
-        var fromLocal = toLocal.AddDays(-7 * weeks);
-        var (fromUtc, toUtc) = (LocalBuckets.ToUtc(fromLocal, zone), LocalBuckets.ToUtc(toLocal, zone));
+        var nowLocal = TimeZoneInfo.ConvertTime(now, zone).DateTime;
+        DateTime fromLocal, toLocal;
+        if (from is { } start && to is { } end)
+        {
+            // The given period, up to now: hours not reached yet have no riders to average.
+            fromLocal = LocalBuckets.Floor(TimeZoneInfo.ConvertTime(start, zone).DateTime, FacilityActivityBuckets.Hour);
+            toLocal = TimeZoneInfo.ConvertTime(end < now ? end : now, zone).DateTime;
+        }
+        else if (bucket is not null)
+        {
+            // The activity series' period: its first bucket up to now.
+            fromLocal = LocalBuckets.Starts(nowLocal, bucket, count!.Value, zone)[0];
+            toLocal = nowLocal;
+        }
+        else
+        {
+            // Whole local days: the weeks up to today's local midnight, so every weekday counts the same number of times.
+            toLocal = nowLocal.Date;
+            fromLocal = toLocal.AddDays(-7 * (weeks ?? 8));
+        }
+        if (toLocal < fromLocal) toLocal = fromLocal;
+        var (fromUtc, toUtc) = (LocalBuckets.ToUtc(fromLocal, zone), toLocal == nowLocal ? now.UtcDateTime : LocalBuckets.ToUtc(toLocal, zone));
         var cells = storage.Database.IsNpgsql()
             ? await HeatmapSqlAsync(storage, facilityId, timeZone, fromUtc, toUtc, fromLocal, toLocal, cancellationToken)
             : await HeatmapInMemoryAsync(storage, facilityId, zone, fromUtc, toUtc, fromLocal, toLocal, cancellationToken);
 
-        return TypedResults.Ok(new FacilityActivityHeatmapDTO(facilityId, timeZone, weeks,
-            new DateTimeOffset(fromUtc), new DateTimeOffset(toUtc),
+        // Each cell's average divides by how often its local weekday and hour falls in the period (whole weeks: weeks).
+        var occurrences = LocalBuckets.HourOccurrences(fromLocal, toLocal, zone);
+        var wholeWeeks = from is null && bucket is null;
+        return TypedResults.Ok(new FacilityActivityHeatmapDTO(facilityId, timeZone,
+            wholeWeeks ? weeks ?? 8 : (int)((toLocal - fromLocal).TotalDays / 7),
+            new DateTimeOffset(DateTime.SpecifyKind(fromUtc, DateTimeKind.Utc)), new DateTimeOffset(DateTime.SpecifyKind(toUtc, DateTimeKind.Utc)),
             cells.OrderBy(cell => cell.DayOfWeek).ThenBy(cell => cell.Hour)
-                .Select(cell => new FacilityActivityHeatmapCellDTO(cell.DayOfWeek, cell.Hour, (double)cell.RiderHours / weeks))
+                .Select(cell => new FacilityActivityHeatmapCellDTO(cell.DayOfWeek, cell.Hour,
+                    (double)cell.RiderHours / (wholeWeeks ? weeks ?? 8 : Math.Max(1, occurrences.GetValueOrDefault((cell.DayOfWeek, cell.Hour))))))
                 .ToList()));
     }
 
     // Sessions count in the local bucket they start in. Riders: the statistics profile, else the (unowned) transponder.
     private static Task<List<BucketRow>> SeriesSqlAsync(StatisticsDbContext storage, Guid facilityId, string bucket,
-        string timeZone, DateTime fromUtc, CancellationToken cancellationToken) =>
+        string timeZone, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
         storage.Database.SqlQuery<BucketRow>($"""
             SELECT date_trunc({bucket}, s.time_start AT TIME ZONE {timeZone}) AS local_start,
                    count(DISTINCT coalesce(s.stats_profile_user_id, s.transponder_id)) AS riders,
@@ -176,15 +225,15 @@ internal static class FacilityActivityEndpoints
                    coalesce(sum(s.distance_metres), 0) AS distance_metres,
                    coalesce(sum(s.moving_time), interval '0') AS ride_time
             FROM statistics.riding_session s
-            WHERE s.facility_id = {facilityId} AND s.time_end >= {fromUtc} AND s.time_start >= {fromUtc}
+            WHERE s.facility_id = {facilityId} AND s.time_end >= {fromUtc} AND s.time_start >= {fromUtc} AND s.time_start < {toUtc}
             GROUP BY 1
             """).ToListAsync(cancellationToken);
 
     private static async Task<List<BucketRow>> SeriesInMemoryAsync(StatisticsDbContext storage, Guid facilityId,
-        string bucket, TimeZoneInfo zone, DateTime fromUtc, CancellationToken cancellationToken)
+        string bucket, TimeZoneInfo zone, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken)
     {
         var sessions = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(session => session.FacilityId == facilityId && session.TimeEnd >= fromUtc && session.TimeStart >= fromUtc)
+            .Where(session => session.FacilityId == facilityId && session.TimeEnd >= fromUtc && session.TimeStart >= fromUtc && session.TimeStart < toUtc)
             .Select(session => new { session.TimeStart, Rider = session.StatsProfileUserId ?? session.TransponderId, session.DistanceMetres, session.MovingTime })
             .ToListAsync(cancellationToken);
         return sessions
@@ -295,6 +344,40 @@ internal static class LocalBuckets
         }
         starts.Reverse();
         return starts;
+    }
+
+    /// <summary>The next bucket start after <paramref name="start"/>.</summary>
+    internal static DateTime Next(DateTime start, string bucket) => bucket switch
+    {
+        FacilityActivityBuckets.Hour => start.AddHours(1),
+        FacilityActivityBuckets.Week => start.AddDays(7),
+        _ => start.AddDays(1)
+    };
+
+    /// <summary>
+    /// The local bucket starts from the one holding <paramref name="fromLocal"/> while before <paramref name="toLocal"/>
+    /// (exclusive), oldest first, at most <paramref name="limit"/>; skipped hours left out as in <see cref="Starts"/>.
+    /// </summary>
+    internal static List<DateTime> Between(DateTime fromLocal, DateTime toLocal, string bucket, TimeZoneInfo zone, int limit)
+    {
+        var starts = new List<DateTime>();
+        for (var current = Floor(fromLocal, bucket); current < toLocal && starts.Count < limit; current = Next(current, bucket))
+            if (bucket != FacilityActivityBuckets.Hour || !zone.IsInvalidTime(current)) starts.Add(current);
+        if (starts.Count == 0) starts.Add(Floor(fromLocal, bucket));
+        return starts;
+    }
+
+    /// <summary>How many times each local ISO weekday (1 = Monday) and hour starts from <paramref name="fromLocal"/> up to <paramref name="toLocal"/>.</summary>
+    internal static Dictionary<(int Day, int Hour), int> HourOccurrences(DateTime fromLocal, DateTime toLocal, TimeZoneInfo zone)
+    {
+        var occurrences = new Dictionary<(int, int), int>();
+        for (var hour = Floor(fromLocal, FacilityActivityBuckets.Hour); hour < toLocal; hour = hour.AddHours(1))
+        {
+            if (zone.IsInvalidTime(hour)) continue;
+            var key = (hour.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)hour.DayOfWeek, hour.Hour);
+            occurrences[key] = occurrences.GetValueOrDefault(key) + 1;
+        }
+        return occurrences;
     }
 
     /// <summary>The UTC instant a local time starts: the earlier one when it repeats, the first valid one after a gap.</summary>

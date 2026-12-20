@@ -2164,6 +2164,12 @@
   <data name="OverviewRange_7d" xml:space="preserve"><value>7 days</value></data>
   <data name="OverviewRange_30d" xml:space="preserve"><value>30 days</value></data>
   <data name="OverviewRange_12m" xml:space="preserve"><value>12 months</value></data>
+  <data name="OverviewRange_custom" xml:space="preserve"><value>Custom</value></data>
+  <data name="OverviewActivityDates" xml:space="preserve"><value>Dates</value></data>
+  <data name="OverviewChooseDates" xml:space="preserve"><value>Choose a start and end date.</value></data>
+  <data name="OverviewRangeTooLong" xml:space="preserve"><value>Choose at most 366 days.</value></data>
+  <data name="OverviewBusyPeriod" xml:space="preserve"><value>Average on track per weekday and hour, {0}</value></data>
+  <data name="OverviewBusyOutside" xml:space="preserve"><value>{0} {1}:00, outside the period</value></data>
   <data name="OverviewActivityLoadFailed" xml:space="preserve"><value>Could not load the activity.</value></data>
   <data name="OverviewDistance" xml:space="preserve"><value>Distance</value></data>
   <data name="OverviewPreviousPeriod" xml:space="preserve"><value>Previous period</value></data>
@@ -2173,9 +2179,8 @@
   <data name="OverviewWeekOf" xml:space="preserve"><value>Week of {0}</value></data>
   <data name="OverviewActivityNote" xml:space="preserve"><value>Every session at the facility counts, private riders and unowned transponders included. A session counts when it starts.</value></data>
   <data name="OverviewBusyTitle" xml:space="preserve"><value>When the track is busy</value></data>
-  <data name="OverviewBusyEmpty" xml:space="preserve"><value>No sessions in the last 8 weeks</value></data>
+  <data name="OverviewBusyEmpty" xml:space="preserve"><value>No sessions in this period</value></data>
   <data name="OverviewBusyCell" xml:space="preserve"><value>{0} {1}:00, {2} on track on average</value></data>
-  <data name="OverviewBusyNote" xml:space="preserve"><value>Average on track per hour over the last {0} weeks</value></data>
   <data name="OverviewSeenLastWeek" xml:space="preserve"><value>{0} in 7 days</value></data>
   <data name="OverviewLastSession" xml:space="preserve"><value>Last passing {0} ago</value></data>
   <data name="OverviewNoSessionsYet" xml:space="preserve"><value>No passings yet</value></data>

@@ -24,29 +24,41 @@ facility (403 otherwise). Responses are `no-store`.
 
 ## Series
 
-`GET /activity?bucket=hour|day|week&count=N&timeZone=Europe/Oslo` (`GetFacilityActivity`; defaults `day`, 30,
-`Europe/Oslo`).
+`GET /activity?bucket=hour|day|week&count=N&timeZone=Europe/Oslo[&from=…&to=…]` (`GetFacilityActivity`; defaults
+`day`, 30, `Europe/Oslo`). With `from` and `to` (UTC instants, both or neither; the Overview's custom range sends the
+local midnights starting the first day and the day after the last), the buckets run from the one holding `from` up to
+`to` (exclusive) instead of ending now, and `count` is ignored.
 
 Returns `FacilityActivitySeriesDTO(FacilityId, Bucket, TimeZone, Buckets, Previous, ActiveNow, LastPassingAt,
 ActiveWindow, AsOfUtc)`:
 
-- `Buckets`: the last `count` local buckets, oldest first, the last one holding now. Every bucket is listed, empty
+- `Buckets`: the last `count` local buckets, oldest first, the last one holding now (or the dated buckets). Every bucket is listed, empty
   ones with zeros. Each is `FacilityActivityBucketDTO(Start, Riders, Sessions, DistanceMetres, RideTime)`.
 - `Previous`: the `count` buckets before them, for the dashed "previous period" line.
 - `ActiveNow`: distinct riders whose session at the facility ended at most `ActiveWindow` (2 minutes) before
   `AsOfUtc`. `LastPassingAt`: the latest session end at the facility, or null.
 
-Limits (400 otherwise): `count` 1-168 for hours, 1-92 for days, 1-60 for weeks; `timeZone` must be an IANA id.
+Limits (400 otherwise): `count` (or the dated buckets) 1-168 for hours, 1-92 for days, 1-60 for weeks; `to` after
+`from`; `timeZone` must be an IANA id.
 
 ## Heatmap
 
-`GET /activity/heatmap?weeks=8&timeZone=Europe/Oslo` (`GetFacilityActivityHeatmap`; `weeks` 1-26).
+`GET /activity/heatmap?timeZone=Europe/Oslo` with one way to give the period (`GetFacilityActivityHeatmap`):
 
-Returns `FacilityActivityHeatmapDTO(FacilityId, TimeZone, Weeks, From, To, Cells)`. The window is the `weeks` whole
-weeks up to today's local midnight (`From` and `To` are those local midnights as UTC instants), so every weekday counts
-the same number of times. Each cell is `FacilityActivityHeatmapCellDTO(DayOfWeek, Hour, AverageRiders)`, ISO weekday
-(1 = Monday) and local hour: the riders on track in that hour (a session counts in every local hour it overlaps, each
-rider once per hour), summed over the window and divided by `weeks`. Only cells with riders are listed.
+- `from` and `to` (UTC instants, as on the series): that period, capped at now. At most 420 days (60 weeks).
+- `bucket` and `count`: the series' period, from the first of the last `count` buckets up to now. Same limits as
+  the series. The Overview sends the series' own period this way or with dates, so the heatmap follows the chart's
+  range.
+- `weeks` (1-26, default 8): the whole weeks up to today's local midnight. Kept for the release before; nothing in the
+  WebUI sends it any more.
+
+Returns `FacilityActivityHeatmapDTO(FacilityId, TimeZone, Weeks, From, To, Cells)`. `From` and `To` are the period as
+UTC instants (`To` is now when capped); `Weeks` is the given weeks, else the whole weeks the period spans. Each cell is
+`FacilityActivityHeatmapCellDTO(DayOfWeek, Hour, AverageRiders)`, ISO weekday (1 = Monday) and local hour: the riders
+on track in that hour (a session counts in every local hour it overlaps, each rider once per hour), summed over the
+period and divided by how many times that local weekday and hour starts in it (by `weeks` for the whole-weeks read).
+Only cells with riders are listed; the Overview shades the weekday hours the period never reaches (for example most of
+the grid over 24 hours).
 
 ## Attention
 

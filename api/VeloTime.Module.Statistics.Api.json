@@ -4853,7 +4853,7 @@
           "FacilityActivity"
         ],
         "summary": "Riders, sessions, distance and ride time at a facility per local hour, day or week, with the period before",
-        "description": "Returns the last `count` buckets in the facility's time zone ending with the current one, and the `count` buckets before them. Distances are in metres.",
+        "description": "Returns the last `count` buckets in the facility's time zone ending with the current one, or, with `from` and `to`, the buckets from the one holding `from` up to `to` (exclusive); and as many buckets before them. Distances are in metres.",
         "operationId": "GetFacilityActivity",
         "parameters": [
           {
@@ -4888,6 +4888,22 @@
             "schema": {
               "type": "string",
               "default": "Europe/Oslo"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -4931,7 +4947,8 @@
         "tags": [
           "FacilityActivity"
         ],
-        "summary": "Average riders on track at a facility per local weekday and hour over the last whole weeks",
+        "summary": "Average riders on track at a facility per local weekday and hour over a period",
+        "description": "The period is `from` to `to` (capped at now) when given, else the last `count` buckets of `bucket` up to now (the activity series' period), else the last `weeks` whole weeks up to today's local midnight.",
         "operationId": "GetFacilityActivityHeatmap",
         "parameters": [
           {
@@ -4948,8 +4965,7 @@
             "in": "query",
             "schema": {
               "type": "integer",
-              "format": "int32",
-              "default": 8
+              "format": "int32"
             }
           },
           {
@@ -4958,6 +4974,37 @@
             "schema": {
               "type": "string",
               "default": "Europe/Oslo"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
