@@ -2556,6 +2556,7 @@
   <data name="ConditionsCreditPrefix" xml:space="preserve"><value>Værdata fra</value></data>
   <data name="ConditionsMapCredit" xml:space="preserve"><value>Forholdene bruker værdata fra</value></data>
   <data name="ConditionsHallShort" xml:space="preserve"><value>Hall {0} °C</value></data>
+  <data name="ConditionsMeasuredAtTrack" xml:space="preserve"><value>Målt ved banen</value></data>
   <data name="ConditionsOutsideShort" xml:space="preserve"><value>Ute {0} °C</value></data>
   <data name="FacilityConditions" xml:space="preserve"><value>Atmosfæriske forhold</value></data>
   <data name="FacilityConditionsShow" xml:space="preserve"><value>Vis forhold</value></data>

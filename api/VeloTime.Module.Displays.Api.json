@@ -1239,6 +1239,7 @@
           "pressureSeaLevel": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -1265,6 +1266,7 @@
           "outsideTemperature": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -1289,10 +1291,16 @@
             "format": "double"
           },
           "credit": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "creditUrl": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

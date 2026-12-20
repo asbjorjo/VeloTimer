@@ -42,6 +42,21 @@ public static class EventMappers
         };
     }
 
+    public static AtmosphericReadingV1 ToMessage(this AtmosphericReading reading)
+    {
+        return new AtmosphericReadingV1
+        (
+            Time: reading.Time,
+            SensorId: reading.SensorId,
+            Placement: reading.Placement
+        )
+        {
+            Temperature = reading.Temperature,
+            RelativeHumidity = reading.RelativeHumidity,
+            Pressure = reading.Pressure
+        };
+    }
+
     public static SystemConfigEvent ToMessage(this SystemConfig config)
     {
         return new SystemConfigEvent

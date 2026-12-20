@@ -77,17 +77,16 @@ public static class ConditionsFormat
     {
         var parts = new List<string>();
         if (conditions.AirDensity is { } density) parts.Add($"{Density(density, culture)} kg/m³");
-        parts.Add(conditions.Pressure is { } pressure
-            ? $"{Pressure(pressure, culture)} hPa"
-            : L["ConditionsPressureSeaLevelShort", Pressure(conditions.PressureSeaLevel, culture)]);
+        if (conditions.Pressure is { } pressure) parts.Add($"{Pressure(pressure, culture)} hPa");
+        else if (conditions.PressureSeaLevel is { } seaLevel) parts.Add(L["ConditionsPressureSeaLevelShort", Pressure(seaLevel, culture)]);
         if (conditions.Environment == ConditionsEnvironment.Indoor)
         {
             if (conditions.Temperature is { } hall) parts.Add(L["ConditionsHallShort", Temperature(hall, culture)]);
-            parts.Add(L["ConditionsOutsideShort", Temperature(conditions.OutsideTemperature, culture)]);
+            if (conditions.OutsideTemperature is { } outside) parts.Add(L["ConditionsOutsideShort", Temperature(outside, culture)]);
         }
         else
         {
-            parts.Add($"{Temperature(conditions.OutsideTemperature, culture)} °C");
+            if ((conditions.Temperature ?? conditions.OutsideTemperature) is { } temperature) parts.Add($"{Temperature(temperature, culture)} °C");
             if (conditions.WindSpeed is { } wind)
                 parts.Add(conditions.WindFromDirection is { } direction
                     ? $"{Wind(wind, culture)} m/s {Compass(direction)}"
