@@ -1,0 +1,127 @@
+@* Results against air density (docs/atmospheric-conditions-plan.md, phase 3): one series, so no legend; a hover tip per
+   point and a hidden table for screen readers. x is density (kg/m³), y is time (faster lower). *@
+@using System.Globalization
+@using VeloTime.Module.Statistics.Interface.Data
+
+<div class="vt-scatter" data-chart="conditions-scatter">
+    <div class="vt-scatter-plot" aria-hidden="true" @onmouseleave="() => _hover = null">
+        <svg viewBox="0 0 @Width @Height" preserveAspectRatio="none" role="presentation">
+            @foreach (var tick in _yTicks)
+            {
+                <line class="vt-scatter-grid" x1="@Num(Left)" x2="@Num(Width - Right)" y1="@Num(Y(tick))" y2="@Num(Y(tick))" vector-effect="non-scaling-stroke" />
+            }
+            @if (Reference is { } reference && reference >= _xMin && reference <= _xMax)
+            {
+                <line class="vt-scatter-reference" x1="@Num(X(reference))" x2="@Num(X(reference))" y1="@Num(Top)" y2="@Num(Height - Bottom)" vector-effect="non-scaling-stroke" />
+            }
+        </svg>
+        <div class="vt-scatter-hits">
+            @for (var i = 0; i < Points.Count; i++)
+            {
+                var index = i;
+                var point = Points[i];
+                @* Dots are HTML so they stay round while the plot stretches; the hit area is larger than the dot. *@
+                <a class="@($"vt-scatter-dot{(index == _hover ? " is-hover" : "")}")" href="@Href(point)" style="@Invariant($"left: {X(point.AirDensity) / Width * 100:0.##}%; top: {Y(Seconds(point)) / Height * 100:0.##}%")"
+                   @onmouseenter="() => _hover = index" @onfocus="() => _hover = index" tabindex="-1"></a>
+            }
+        </div>
+        @if (_hover is { } hovered && hovered < Points.Count)
+        {
+            var point = Points[hovered];
+            var left = X(point.AirDensity) / Width * 100;
+            <div class="@($"vt-scatter-tip{(left > 60 ? " is-left" : "")}")" data-testid="scatter-tooltip"
+                 style="@Invariant($"left: {left:0.##}%; top: {Y(Seconds(point)) / Height * 100:0.##}%")">
+                <strong>@Time(point)</strong>
+                <span>@Label(point)</span>
+            </div>
+        }
+        <div class="vt-scatter-y">
+            @foreach (var tick in _yTicks)
+            {
+                <span style="@Invariant($"top: {Y(tick) / Height * 100:0.##}%")">@YLabel(tick)</span>
+            }
+        </div>
+        <div class="vt-scatter-x">
+            @foreach (var tick in _xTicks)
+            {
+                <span style="@Invariant($"left: {X(tick) / Width * 100:0.##}%")">@tick.ToString("N2", Culture)</span>
+            }
+        </div>
+    </div>
+    <div class="vt-scatter-axis-title">@XTitle</div>
+    <div class="vt-visually-hidden">
+        <table>
+            <caption>@Caption</caption>
+            <tbody>
+                @foreach (var point in Points)
+                {
+                    <tr><td>@Label(point)</td><td>@Time(point)</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private const double Width = 640, Height = 260, Left = 44, Right = 12, Top = 10, Bottom = 26;
+
+    [Parameter, EditorRequired] public IReadOnlyList<RiderConditionsPointDTO> Points { get; set; } = [];
+    /// <summary>Show the conditions-adjusted times instead of the raw ones.</summary>
+    [Parameter] public bool Adjusted { get; set; }
+    /// <summary>The reference density, drawn as a dashed line.</summary>
+    [Parameter] public double? Reference { get; set; }
+    [Parameter, EditorRequired] public Func<RiderConditionsPointDTO, string> Href { get; set; } = _ => "";
+    [Parameter, EditorRequired] public Func<RiderConditionsPointDTO, string> Label { get; set; } = _ => "";
+    [Parameter, EditorRequired] public Func<TimeSpan, string> Format { get; set; } = time => time.ToString();
+    [Parameter] public string XTitle { get; set; } = "kg/m³";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public IFormatProvider Culture { get; set; } = CultureInfo.InvariantCulture;
+
+    private double _xMin, _xMax, _yMin, _yMax;
+    private List<double> _xTicks = [], _yTicks = [];
+    private int? _hover;
+
+    protected override void OnParametersSet()
+    {
+        _hover = null;
+        if (Points.Count == 0) return;
+        var densities = Points.Select(p => p.AirDensity).ToList();
+        var times = Points.Select(Seconds).ToList();
+        (_xMin, _xMax) = Pad(densities.Min(), densities.Max(), 0.005);
+        (_yMin, _yMax) = Pad(times.Min(), times.Max(), 0.1);
+        _xTicks = Ticks(_xMin, _xMax, 5);
+        _yTicks = Ticks(_yMin, _yMax, 4);
+    }
+
+    private double Seconds(RiderConditionsPointDTO point) => (Adjusted ? point.AdjustedDuration : point.Duration).TotalSeconds;
+
+    private string Time(RiderConditionsPointDTO point) => Format(Adjusted ? point.AdjustedDuration : point.Duration);
+
+    private string YLabel(double seconds) => Format(TimeSpan.FromSeconds(seconds));
+
+    private double X(double density) => Left + (density - _xMin) / (_xMax - _xMin) * (Width - Left - Right);
+
+    /// <summary>Faster (shorter) times sit higher.</summary>
+    private double Y(double seconds) => Top + (seconds - _yMin) / (_yMax - _yMin) * (Height - Top - Bottom);
+
+    private static (double Min, double Max) Pad(double min, double max, double least)
+    {
+        var span = Math.Max(max - min, least);
+        var middle = (min + max) / 2;
+        return (middle - span * 0.6, middle + span * 0.6);
+    }
+
+    private static List<double> Ticks(double min, double max, int count)
+    {
+        var raw = (max - min) / count;
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        var step = new[] { 1, 2, 2.5, 5, 10 }.Select(f => f * magnitude).First(s => s >= raw);
+        var ticks = new List<double>();
+        for (var tick = Math.Ceiling(min / step) * step; tick <= max + step * 1e-9; tick += step) ticks.Add(Math.Round(tick, 6));
+        return ticks;
+    }
+
+    private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Invariant(FormattableString value) => FormattableString.Invariant(value);
+}

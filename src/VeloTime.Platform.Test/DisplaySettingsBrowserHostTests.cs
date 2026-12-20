@@ -166,6 +166,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, FakeFacilityMapService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService>(HarnessConditions());
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, HarnessRiderConditionsService>();
         builder.Services.AddSingleton<IExportService, FakeExportService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
@@ -1047,6 +1048,35 @@ public sealed class DisplaySettingsBrowserHostTests
             throw new NotSupportedException();
         public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>>([]);
+    }
+
+    /// <summary>Invented hall conditions for every session, and results spread over a season of air densities, so the
+    /// session section and the rider's Results and conditions page have something to show.</summary>
+    public sealed class HarnessRiderConditionsService : VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService
+    {
+        public Task<Stats.RiderSessionConditionsDTO?> GetSessionAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stats.RiderSessionConditionsDTO?>(new(sessionId, FacilityId, "Indoor", 3, 1.172, 1.169, 1.175, true, 1.184,
+                99790, 295.15, 0.45, "Typical", 275.25, 0.765));
+
+        public Task<Stats.RiderConditionsAnalysisDTO> GetAnalysisAsync(Guid? riderId, Guid statisticsItemId, DateTimeOffset? from,
+            DateTimeOffset? to, CancellationToken cancellationToken = default)
+        {
+            const double metres = 200, reference = 1.180;
+            var now = DateTimeOffset.UtcNow;
+            var points = Enumerable.Range(0, 48).Select(i =>
+            {
+                var density = 1.150 + (i * 37 % 48) / 48.0 * 0.055;
+                var seconds = 11.45 * Math.Pow(density / reference, 1.0 / 3) * (1 + (i * 13 % 9) * 0.0035);
+                var adjusted = seconds * Math.Pow(reference / density, 1.0 / 3);
+                return new Stats.RiderConditionsPointDTO(Guid.NewGuid(), Guid.NewGuid(), FacilityId, now.AddDays(-i * 6.5),
+                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, density, true, 99000 + density * 700, 295.15,
+                    reference, TimeSpan.FromSeconds(Math.Round(adjusted, 3)));
+            }).Where(p => from is null || p.TimeEnd >= from).ToList();
+            var bands = points.GroupBy(p => Math.Floor(p.AirDensity / 0.01 + 1e-9) * 0.01).OrderBy(g => g.Key)
+                .Select(g => new Stats.RiderConditionsBandDTO(g.Key, g.Key + 0.01, g.Count(), g.Min(p => p.Duration),
+                    g.MinBy(p => p.Duration)!.SessionId)).ToList();
+            return Task.FromResult(new Stats.RiderConditionsAnalysisDTO(statisticsItemId, points.Count + 3, 3, points, bands, 0.01));
+        }
     }
 
     public sealed class FakeRiderSessionService : IRiderSessionService

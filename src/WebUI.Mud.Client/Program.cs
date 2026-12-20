@@ -38,6 +38,7 @@ builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditi
 builder.Services.AddScoped<ITimingService, TimingHttpService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsHttpService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionHttpService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, VeloTime.WebUI.Mud.Client.Conditions.RiderConditionsHttpService>();
 builder.Services.AddScoped<IExportService, ExportHttpService>();
 builder.Services.AddScoped<IRiderOverviewService, RiderOverviewHttpService>();
 builder.Services.AddScoped<IRankingProfileService, RankingProfileHttpService>();

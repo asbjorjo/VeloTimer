@@ -168,6 +168,21 @@ internal static class RiderSessionEndpoints
             if (from >= to) return Results.Problem(statusCode: 400, detail: "Use from before to.");
             return Results.Ok(await sessions.GetTrendAsync(Rider(http), statisticsItemId, limit, from, to, cancellationToken));
         });
+        // Results against conditions (docs/atmospheric-conditions-plan.md, phase 3).
+        group.MapGet("/sessions/{id:guid}/conditions", async (Guid id, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService conditions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return await conditions.GetSessionAsync(Rider(http), id, cancellationToken) is { } found ? Results.Ok(found) : Results.NotFound();
+        });
+        group.MapGet("/items/{statisticsItemId:guid}/conditions", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService conditions, CancellationToken cancellationToken,
+            DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (from >= to) return Results.Problem(statusCode: 400, detail: "Use from before to.");
+            return Results.Ok(await conditions.GetAnalysisAsync(Rider(http), statisticsItemId, from, to, cancellationToken));
+        });
         group.MapGet("/items/{statisticsItemId:guid}/drop-off", async (Guid statisticsItemId, HttpContext http,
             [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions,
             double? maxSeconds = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>
