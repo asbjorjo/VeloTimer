@@ -9,6 +9,10 @@ public static class ConditionsRoutes
     public const string FacilitiesCurrent = "/api/conditions/facilities/current";
     /// <summary>The most facilities one batch read may ask for.</summary>
     public const int MaximumBatch = 200;
+    /// <summary>Effective conditions per hour for every facility; Statistics keeps its copy from it (analysis, phase 3).</summary>
+    public const string Hours = "/api/conditions/hours";
+    /// <summary>The longest range one hours read may cover.</summary>
+    public static readonly TimeSpan MaximumHoursRange = TimeSpan.FromDays(31);
 }
 
 /// <summary>Where a value came from.</summary>
@@ -88,4 +92,27 @@ public sealed class ConditionsAttributionDTO
         Url = "https://www.met.no/en",
         LicenseUrl = "https://creativecommons.org/licenses/by/4.0/",
     };
+}
+
+/// <summary>
+/// The effective conditions at one facility for one hour, as riders met them (docs/atmospheric-conditions-plan.md,
+/// "Analysis"). SI units: pascal, kelvin, relative humidity as a fraction, kg/m³; the hour in UTC.
+/// </summary>
+public sealed class FacilityConditionsHourDTO
+{
+    public Guid FacilityId { get; set; }
+    /// <summary>The start of the hour.</summary>
+    public DateTimeOffset Time { get; set; }
+    public ConditionsEnvironment Environment { get; set; }
+    /// <summary>Pressure at the track; null when the facility has no elevation.</summary>
+    public double? Pressure { get; set; }
+    /// <summary>The temperature riders met; null for a hall without typical values.</summary>
+    public double? Temperature { get; set; }
+    public double? RelativeHumidity { get; set; }
+    public ConditionsSourceKind? TemperatureSource { get; set; }
+    public double? OutsideTemperature { get; set; }
+    public double? OutsideRelativeHumidity { get; set; }
+    /// <summary>Air density at the track; null when pressure, temperature or humidity is unknown.</summary>
+    public double? AirDensity { get; set; }
+    public bool AirDensityEstimated { get; set; }
 }

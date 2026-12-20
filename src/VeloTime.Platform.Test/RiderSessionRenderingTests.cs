@@ -227,6 +227,7 @@ public sealed class RiderSessionRenderingTests
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
+        services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService>(new FakeRiderConditionsService());
         var sets = TestSessionSets.From(samples.Samples, [new(500, TimeSpan.FromSeconds(40), 12.5), new(1000, TimeSpan.FromSeconds(80), 12.5)]) with { Truncated = true };
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, arguments) => Record(calls, method.Name) switch
         {

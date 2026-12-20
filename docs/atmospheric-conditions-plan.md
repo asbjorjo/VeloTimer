@@ -29,6 +29,30 @@ facility map line. Where it differs from the design below:
   history. Good enough for phase 1's mean; before phase 3's analysis relies on history across such a change, either
   re-fetch it (Frost) or start the history afresh at the change.
 
+**Phase 3 implemented** (2026-12-20): Statistics' hourly copy, conditions on the session page and the rider's
+Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/conditions`). Contracts in
+[api/conditions-contract.md](../api/conditions-contract.md#hourly-conditions-for-statistics) and
+[api/rider-sessions-contract.md](../api/rider-sessions-contract.md#conditions). Where it differs from the design below:
+
+- Statistics **pulls** the hourly copy instead of consuming `FacilityConditionsRecordedV1`. The live Statistics
+  Processor's `ConditionsSyncWorker` reads `GET /api/conditions/hours` (started hours, effective conditions with the
+  facility's current settings, at most 31 days a call) for the last 48 hours every 15 minutes, and for the last 400
+  days at start and every 24 hours, and replaces each range in `statistics.facility_conditions_hour` (hours no longer
+  listed go, changed hours are updated). Settings under `Statistics:Conditions` (`Enabled`, `Interval`,
+  `RecentWindow`, `FullInterval`, `FullDays`). This needs no Service Bus identity, outbox or topology rule for
+  Conditions, and a corrected history (a changed typical hall temperature, a backfill, a sensor) reaches Statistics
+  in the next full read without a replay. Nothing joins derivation, so nothing is recomputed.
+- A session's conditions are the mean of the hours it overlaps; its reference is the facility's mean density over
+  the 30 days before the session ended (at least 24 hours of data, else none).
+- The analysis reads a rider's last 200 sessions of an item (newest first, optional period). A result's
+  conditions-adjusted time is `t · (ρ_ref / ρ)^(1/3)` with `ρ_ref` the facility's mean density over the analysed
+  period when it covers at least 30 days and 24 hours, else the mean of the points' own densities. Density bands are
+  0.01 kg/m³ wide. Adjusted times show only on that page, behind a switch, with the caveat; Hall of Fame stays raw.
+- Each hour takes the hour's MET forecast and each facility sensor's mean over the hour, with the same precedence as
+  the conditions now, so sensor hours (phase 4) reach the analysis; outside values are empty for sensor-only hours.
+- The Frost backfill moves to phase 2's history work; once its hours are in Conditions, the hourly endpoint should
+  prefer them over forecasts and they reach the analysis with the next full read.
+
 **Phase 4 implemented** (2026-12-20, facility sensors through the agent). Where it differs from the design below:
 
 - **Timing forwards the readings.** Agents send `AtmosphericReadingV1` on `velotime-agent` (subscription

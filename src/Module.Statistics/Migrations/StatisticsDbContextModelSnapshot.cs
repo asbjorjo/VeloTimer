@@ -78,6 +78,65 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("derny_transponder", "statistics");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.FacilityConditionsHour", b =>
+                {
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<DateTime>("HourStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hour_start");
+
+                    b.Property<double?>("AirDensity")
+                        .HasColumnType("double precision")
+                        .HasColumnName("air_density");
+
+                    b.Property<bool>("AirDensityEstimated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("air_density_estimated");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("environment");
+
+                    b.Property<double?>("OutsideRelativeHumidity")
+                        .HasColumnType("double precision")
+                        .HasColumnName("outside_relative_humidity");
+
+                    b.Property<double?>("OutsideTemperature")
+                        .HasColumnType("double precision")
+                        .HasColumnName("outside_temperature");
+
+                    b.Property<double?>("Pressure")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pressure");
+
+                    b.Property<double?>("RelativeHumidity")
+                        .HasColumnType("double precision")
+                        .HasColumnName("relative_humidity");
+
+                    b.Property<DateTime>("SyncedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("synced_at_utc");
+
+                    b.Property<double?>("Temperature")
+                        .HasColumnType("double precision")
+                        .HasColumnName("temperature");
+
+                    b.Property<string>("TemperatureSource")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("temperature_source");
+
+                    b.HasKey("FacilityId", "HourStart")
+                        .HasName("pk_facility_conditions_hour");
+
+                    b.ToTable("facility_conditions_hour", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.ManualDecisionReview", b =>
                 {
                     b.Property<Guid>("Id")

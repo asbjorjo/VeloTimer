@@ -20,6 +20,10 @@ public static class ConditionsEndpoints
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
         group.MapGet(ConditionsRoutes.FacilitiesCurrent, CurrentMany).WithName("ListFacilityConditions")
             .ProducesProblem(StatusCodes.Status400BadRequest);
+        // Internal: the Statistics processor copies these hours for analysis. Not routed outside the cluster, and
+        // Statistics applies its own facility visibility when it shows them.
+        group.MapGet(ConditionsRoutes.Hours, Hours).WithName("ListConditionsHours")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         return app;
     }
 
@@ -48,6 +52,15 @@ public static class ConditionsEndpoints
         if (allowed.Count == 0) return TypedResults.Ok(new List<FacilityConditionsDTO>());
         return TypedResults.Ok((await reader.CurrentAsync(allowed, cancellationToken))
             .OrderBy(conditions => allowed.IndexOf(conditions.FacilityId)).ToList());
+    }
+
+    private static async Task<Results<Ok<List<FacilityConditionsHourDTO>>, ProblemHttpResult>> Hours(DateTimeOffset from,
+        DateTimeOffset to, FacilityConditionsReader reader, CancellationToken cancellationToken)
+    {
+        if (from >= to || to - from > ConditionsRoutes.MaximumHoursRange)
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+                detail: $"Use from before to, at most {ConditionsRoutes.MaximumHoursRange.TotalDays:0} days apart.");
+        return TypedResults.Ok((await reader.HoursAsync(from, to, cancellationToken)).ToList());
     }
 
     /// <summary>Facilities with Website in effect; none when the snapshot cannot be read (fails closed).</summary>

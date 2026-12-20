@@ -1,0 +1,25 @@
+using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.WebUI.Mud.Client.Conditions;
+
+namespace VeloTime.Platform.Test;
+
+/// <summary>Rider conditions for page tests: none unless a test adds some.</summary>
+public sealed class FakeRiderConditionsService : IRiderConditionsService
+{
+    public Dictionary<Guid, RiderSessionConditionsDTO> Sessions { get; } = [];
+    public Dictionary<Guid, RiderConditionsAnalysisDTO> Analyses { get; } = [];
+    public List<(Guid? Rider, Guid Id)> Calls { get; } = [];
+
+    public Task<RiderSessionConditionsDTO?> GetSessionAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default)
+    {
+        lock (Calls) Calls.Add((riderId, sessionId));
+        return Task.FromResult(Sessions.GetValueOrDefault(sessionId));
+    }
+
+    public Task<RiderConditionsAnalysisDTO> GetAnalysisAsync(Guid? riderId, Guid statisticsItemId, DateTimeOffset? from, DateTimeOffset? to,
+        CancellationToken cancellationToken = default)
+    {
+        lock (Calls) Calls.Add((riderId, statisticsItemId));
+        return Task.FromResult(Analyses.GetValueOrDefault(statisticsItemId) ?? new RiderConditionsAnalysisDTO(statisticsItemId, 0, 0, [], [], 0.01));
+    }
+}

@@ -9,6 +9,7 @@ public static class RiderRoutes
     public const string Overview = "me";
     public const string Sessions = "me/sessions";
     public const string PersonalBests = "me/personal-bests";
+    public const string Conditions = "me/conditions";
     public const string Live = "me/live";
     public const string Transponders = "me/transponders";
     public const string Account = "me/account";

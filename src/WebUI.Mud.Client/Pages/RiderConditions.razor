@@ -1,0 +1,315 @@
+@page "/me/conditions"
+@page "/coach/riders/{RiderId:guid}/conditions"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Conditions
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IRiderSessionService Sessions
+@inject IRiderConditionsService Conditions
+@inject IFacilityService Facilities
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Results against air density (docs/atmospheric-conditions-plan.md, phase 3). Raw results stay the record; the adjusted
+   time is an estimate shown only here, with its caveat. *@
+<PageTitle>@Title</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@Title" Subtitle="@L["RiderConditionsDescription"]">
+        <Actions>
+            <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
+        </Actions>
+    </PageHeader>
+    @if (_rider is not null && !_forbidden)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="coach-read-only">@L["CoachReadOnlyNotice", RiderName]</MudAlert>
+    }
+    @if (_forbidden)
+    {
+        <div data-testid="coach-forbidden">
+            <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
+                <Action><MudButton Href="@RiderRoutes.Conditions" Variant="Variant.Outlined">@L["RiderConditionsTitle"]</MudButton></Action>
+            </EmptyState>
+        </div>
+    }
+    else if (_error is not null)
+    {
+        <ErrorState Message="@L[_error]" OnRetry="LoadAsync" />
+    }
+    else if (!Display.IsReady || _items is null)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" />
+    }
+    else if (_items.Count == 0)
+    {
+        <EmptyState Title="@L["RiderConditionsNoResults"]" Icon="@Icons.Material.Outlined.Air" />
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-3 align-center mb-4" data-testid="conditions-filters">
+            <MudSelect T="Guid" Value="_item" ValueChanged="ItemChanged" Label="@L["RiderConditionsItem"]" Variant="Variant.Outlined" Dense="true"
+                       ToStringFunc="@(id => _items.FirstOrDefault(i => i.StatisticsItemId == id)?.Name ?? "")" Style="min-width: 14rem; max-width: 22rem"
+                       UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-item" })">
+                @foreach (var item in _items)
+                {
+                    <MudSelectItem T="Guid" Value="item.StatisticsItemId">@item.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="string" Value="_range" ValueChanged="RangeChanged" Label="@L["RiderConditionsRange"]" Variant="Variant.Outlined" Dense="true"
+                       ToStringFunc="@(range => L[RangeLabel(range)])" Style="min-width: 12rem; max-width: 16rem"
+                       UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-range" })">
+                @foreach (var range in Ranges)
+                {
+                    <MudSelectItem T="string" Value="range">@L[RangeLabel(range)]</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSwitch T="bool" Value="_adjusted" ValueChanged="@(value => _adjusted = value)" Color="Color.Primary"
+                       UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-adjusted" })">@L["RiderConditionsShowAdjusted"]</MudSwitch>
+        </div>
+
+        @if (_analysisError)
+        {
+            <ErrorState Message="@L["RiderConditionsLoadFailed"]" OnRetry="LoadAnalysisAsync" />
+        }
+        else if (_analysis is null)
+        {
+            <LoadState Loading="true" Kind="LoadState.LoadKind.Block" Rows="6" />
+        }
+        else if (_analysis.Points.Count == 0)
+        {
+            <EmptyState Title="@L["RiderConditionsNone"]" Message="@L["RiderConditionsNoneHelp"]" Icon="@Icons.Material.Outlined.Air" />
+        }
+        else
+        {
+            var analysis = _analysis;
+            var culture = Display.NumberCulture;
+            var fastest = analysis.Points.MinBy(p => p.Duration)!;
+            var fastestAdjusted = analysis.Points.MinBy(p => p.AdjustedDuration)!;
+            <div class="vt-tiles" data-testid="conditions-tiles">
+                <StatTile Label="@L["RiderConditionsSessions"]" Value="@analysis.Points.Count.ToString("N0", culture)"
+                          Caption="@SessionsCaption(analysis, culture)" />
+                <StatTile Label="@L["RiderConditionsDensityRange"]" Unit="kg/m³" TestId="conditions-density-range"
+                          Value="@($"{ConditionsFormat.Density(analysis.Points.Min(p => p.AirDensity), culture)}–{ConditionsFormat.Density(analysis.Points.Max(p => p.AirDensity), culture)}")" />
+                <StatTile Label="@L["RiderConditionsBest"]" Value="@RiderSessionFormat.Result(fastest.Duration)" Tone="StatusTone.Info"
+                          Caption="@L["RiderConditionsAtDensity", ConditionsFormat.Density(fastest.AirDensity, culture)]" TestId="conditions-best" />
+                <StatTile Label="@L["RiderConditionsBestAdjusted"]" Value="@RiderSessionFormat.Result(fastestAdjusted.AdjustedDuration)"
+                          Caption="@L["RiderConditionsRaw", RiderSessionFormat.Result(fastestAdjusted.Duration)]" TestId="conditions-best-adjusted" />
+            </div>
+
+            <PageSection Title="@L[_adjusted ? "RiderConditionsChartAdjusted" : "RiderConditionsChart"]" Subtitle="@L["RiderConditionsChartNote"]" TestId="conditions-chart">
+                <ConditionsScatter Points="analysis.Points" Adjusted="_adjusted" Reference="@SingleReference(analysis)"
+                                   Href="@(point => RiderSessionRoutes.DetailPage(point.SessionId, _rider))" Label="@PointLabel"
+                                   Format="@(time => RiderSessionFormat.Result(time))" XTitle="@L["RiderConditionsAxis"]"
+                                   Caption="@L["RiderConditionsChart"]" Culture="culture" />
+                @if (_adjusted)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" data-testid="conditions-caveat">@L["RiderConditionsCaveat"]</MudAlert>
+                }
+            </PageSection>
+
+            <PageSection Title="@L["RiderConditionsBands"]" Subtitle="@L["RiderConditionsBandsNote"]" TestId="conditions-bands">
+                <MudSimpleTable Dense="true" Hover="true" Class="vt-conditions-table">
+                    <thead><tr><th>@L["ConditionsAirDensity"] (kg/m³)</th><th class="vt-num">@L["RiderConditionsResults"]</th><th class="vt-num">@L["RiderConditionsBestTime"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var band in analysis.Bands)
+                        {
+                            <tr>
+                                <td>@($"{band.AirDensityFrom.ToString("N2", culture)}–{band.AirDensityTo.ToString("N2", culture)}")</td>
+                                <td class="vt-num">@band.Count.ToString("N0", culture)</td>
+                                <td class="vt-num"><MudLink Href="@RiderSessionRoutes.DetailPage(band.BestSessionId, _rider)">@RiderSessionFormat.Result(band.BestDuration)</MudLink></td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </PageSection>
+
+            <PageSection Title="@L["RiderConditionsTop", TopCount]" TestId="conditions-top">
+                <MudSimpleTable Dense="true" Hover="true" Class="vt-conditions-table">
+                    <thead>
+                        <tr>
+                            <th>@L["Date"]</th><th class="vt-num">@L["Time"]</th><th class="vt-num">@L["RiderConditionsAdjusted"]</th>
+                            <th class="vt-num">@L["ConditionsAirDensity"]</th><th class="vt-num">@L["ConditionsPressure"]</th>
+                            <th class="vt-num">@L["ConditionsTemperature"]</th><th>@L["Facility"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var point in Top(analysis))
+                        {
+                            <tr>
+                                <td><MudLink Href="@RiderSessionRoutes.DetailPage(point.SessionId, _rider)">@When(point)</MudLink></td>
+                                <td class="vt-num">@RiderSessionFormat.Result(point.Duration)</td>
+                                <td class="vt-num">@RiderSessionFormat.Result(point.AdjustedDuration)</td>
+                                <td class="vt-num">@ConditionsFormat.Density(point.AirDensity, culture)@(point.AirDensityEstimated ? "*" : "")</td>
+                                <td class="vt-num">@(point.Pressure is { } pressure ? $"{ConditionsFormat.Pressure(pressure, culture)} hPa" : "-")</td>
+                                <td class="vt-num">@(point.Temperature is { } temperature ? $"{ConditionsFormat.Temperature(temperature, culture)} °C" : "-")</td>
+                                <td>@FacilityName(point.FacilityId)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (analysis.Points.Any(p => p.AirDensityEstimated))
+                {
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-1">* @L["ConditionsDensityEstimated"]</MudText>
+                }
+            </PageSection>
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" data-testid="conditions-credit">
+                @L["RiderConditionsAdjustedNote"]
+                @L["ConditionsCreditPrefix"] <MudLink Href="https://www.met.no/en" Target="_blank" rel="noopener" Typo="Typo.caption">MET Norway</MudLink>
+                (<MudLink Href="https://creativecommons.org/licenses/by/4.0/" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink>)
+            </MudText>
+        }
+    }
+</MudContainer>
+
+@code {
+    private const int TopCount = 10;
+    private static readonly string[] Ranges = ["90d", "12m", "all"];
+
+    /// <summary>The coached rider under <c>/coach/riders/{RiderId}/...</c>, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<CoachedRider> _coached = [];
+    private IReadOnlyList<RiderPersonalBestDTO>? _items;
+    private RiderConditionsAnalysisDTO? _analysis;
+    private Guid _item;
+    private string _range = "12m";
+    private bool _adjusted;
+    private Guid? _rider;
+    private bool _loaded, _forbidden, _analysisError;
+    private string? _error;
+
+    private string Title => _rider is null ? L["RiderConditionsTitle"] : L["CoachRiderConditions", RiderName];
+
+    private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var rider = RiderId;
+        if (_loaded && rider == _rider) return;
+        _rider = rider;
+        if (!_loaded)
+        {
+            _loaded = true;
+            try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).ToList(); }
+            catch (HttpRequestException) { _facilities = []; } // Names are a convenience.
+            var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
+            if (coached.Count > 0 || _rider is not null)
+                _coached = await CoachedRiders.LoadAsync(coached, _rider, Sessions, _lifetime.Token);
+        }
+        else if (_rider is { } selected && _coached.All(r => r.Id != selected))
+        {
+            _coached = await CoachedRiders.LoadAsync(_coached.Select(r => r.Id).ToList(), selected, Sessions, _lifetime.Token);
+        }
+        await LoadAsync();
+    }
+
+    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(RiderConditionsRoutes.Page(rider));
+
+    /// <summary>The items the rider has valid results for (from their personal bests), the most ridden first selected.</summary>
+    private async Task LoadAsync()
+    {
+        _items = null;
+        _analysis = null;
+        _error = null;
+        _forbidden = false;
+        try
+        {
+            _items = (await Sessions.GetPersonalBestsAsync(_rider, _lifetime.Token)).Bests;
+        }
+        catch (HttpRequestException exception) when (_rider is not null && exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            _forbidden = true;
+            return;
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode == System.Net.HttpStatusCode.Unauthorized ? "SignInRequired" : "RiderConditionsLoadFailed";
+            return;
+        }
+        if (_items.Count == 0) return;
+        _item = _items.OrderByDescending(i => i.ValidCount).ThenBy(i => i.ItemDistanceMetres).First().StatisticsItemId;
+        await LoadAnalysisAsync();
+    }
+
+    private async Task LoadAnalysisAsync()
+    {
+        _analysis = null;
+        _analysisError = false;
+        var (item, range) = (_item, _range);
+        try
+        {
+            var from = range switch
+            {
+                "90d" => DateTimeOffset.UtcNow.AddDays(-90),
+                "12m" => DateTimeOffset.UtcNow.AddMonths(-12),
+                _ => (DateTimeOffset?)null,
+            };
+            var analysis = await Conditions.GetAnalysisAsync(_rider, item, from, null, _lifetime.Token);
+            if ((item, range) == (_item, _range)) _analysis = analysis;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException)
+        {
+            _analysisError = true;
+        }
+    }
+
+    private Task ItemChanged(Guid item)
+    {
+        _item = item;
+        return LoadAnalysisAsync();
+    }
+
+    private Task RangeChanged(string range)
+    {
+        _range = range;
+        return LoadAnalysisAsync();
+    }
+
+    private static string RangeLabel(string range) => range switch
+    {
+        "90d" => "RiderConditionsRange90d",
+        "12m" => "RiderConditionsRange12m",
+        _ => "RiderConditionsRangeAll",
+    };
+
+    private IEnumerable<RiderConditionsPointDTO> Top(RiderConditionsAnalysisDTO analysis) =>
+        (_adjusted ? analysis.Points.OrderBy(p => p.AdjustedDuration) : analysis.Points.OrderBy(p => p.Duration))
+            .ThenBy(p => p.TimeEnd).Take(TopCount);
+
+    /// <summary>The reference line only makes sense when every point shares one facility's reference.</summary>
+    private static double? SingleReference(RiderConditionsAnalysisDTO analysis) =>
+        analysis.Points.Select(p => p.FacilityId).Distinct().Count() == 1 ? analysis.Points[0].ReferenceAirDensity : null;
+
+    private string PointLabel(RiderConditionsPointDTO point) =>
+        $"{When(point)} · {ConditionsFormat.Density(point.AirDensity, Display.NumberCulture)} kg/m³ · {FacilityName(point.FacilityId)}";
+
+    private string When(RiderConditionsPointDTO point)
+    {
+        var zone = IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == point.FacilityId)?.TimeZone) ?? Display.Zone ?? TimeZoneInfo.Utc;
+        var local = TimeZoneInfo.ConvertTime(point.TimeEnd, zone);
+        return $"{local.ToString("d", Display.DateTimeCulture)} {local.ToString("t", Display.DateTimeCulture)}";
+    }
+
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+
+    /// <summary>Sessions without conditions, and that only the latest sessions are read when the period has more.</summary>
+    private string? SessionsCaption(RiderConditionsAnalysisDTO analysis, System.Globalization.CultureInfo culture)
+    {
+        var parts = new List<string>();
+        if (analysis.SessionsWithoutConditions > 0)
+            parts.Add(L["RiderConditionsWithout", analysis.SessionsWithoutConditions.ToString("N0", culture)]);
+        if (analysis.Sessions >= RiderConditionsRoutes.AnalysisSessions)
+            parts.Add(L["RiderConditionsLatestOnly", RiderConditionsRoutes.AnalysisSessions.ToString("N0", culture)]);
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+}

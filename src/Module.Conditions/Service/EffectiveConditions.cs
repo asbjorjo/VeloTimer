@@ -74,6 +74,37 @@ public static class EffectiveConditions
     }
 
     /// <summary>
+    /// The conditions riders met during <paramref name="hour"/>, from that hour's MET reading and each sensor's mean over
+    /// the hour, with the facility's settings today: the rule of <see cref="Compute(ConditionsFacility, ConditionsReading?, IReadOnlyCollection{SensorConditions}, ConditionsWindow?, IReadOnlyDictionary{Guid, SensorWindow}?, DateTimeOffset)"/>
+    /// evaluated at the start of the hour, without the mean. A MET forecast counts when it was fetched or confirmed at most
+    /// <see cref="MaximumAge"/> before the hour began. Null when no source covers the hour.
+    /// </summary>
+    public static FacilityConditionsHourDTO? Hour(ConditionsFacility facility, DateTimeOffset hour, ConditionsReading? met,
+        IReadOnlyCollection<SensorConditions> sensors)
+    {
+        var atHour = sensors.Select(sensor => new SensorConditions
+        {
+            SourceId = sensor.SourceId, Placement = sensor.Placement, Time = hour, Temperature = sensor.Temperature,
+            RelativeHumidity = sensor.RelativeHumidity, Pressure = sensor.Pressure,
+        }).ToList();
+        if (Compute(facility, met, atHour, null, null, hour) is not { } conditions) return null;
+        return new FacilityConditionsHourDTO
+        {
+            FacilityId = facility.Id,
+            Time = hour,
+            Environment = facility.Environment,
+            Pressure = conditions.Pressure,
+            Temperature = conditions.Temperature,
+            RelativeHumidity = conditions.RelativeHumidity,
+            TemperatureSource = conditions.TemperatureSource,
+            OutsideTemperature = conditions.OutsideTemperature,
+            OutsideRelativeHumidity = conditions.OutsideRelativeHumidity,
+            AirDensity = conditions.AirDensity,
+            AirDensityEstimated = conditions.AirDensityEstimated,
+        };
+    }
+
+    /// <summary>
     /// The mean density over the window, from at least a day of readings, worked out from the same sources as the
     /// density now. With MET alone outdoors it is the mean of the stored densities. Otherwise it is the density of the
     /// mean pressure, temperature and humidity of those sources (exact indoors with typical values, where density is

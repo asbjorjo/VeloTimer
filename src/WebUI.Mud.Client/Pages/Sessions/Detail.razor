@@ -5,6 +5,7 @@
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @using MudBlazor.Charts
+@using VeloTime.WebUI.Mud.Client.Conditions
 @inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
 @implements IDisposable
@@ -74,6 +75,8 @@
                           Value="@RiderSessionFormat.Result(flying.Time)" Caption="@RiderSessionFormat.Speed(Display, flying.SpeedMetresPerSecond)" />
             }
         </div>
+
+        <SessionConditionsSection RiderId="_rider" SessionId="session.Id" />
 
         var speed = SpeedSeries();
         <PageSection Title="@L["SessionSpeedChart"]" Subtitle="@L["SessionSpeedChartNote", Display.SpeedUnit]" TestId="speed">

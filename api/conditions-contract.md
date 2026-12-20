@@ -20,6 +20,21 @@ Statistics reads); the facility list is read through the Facilities client and f
 | `GET /api/conditions/facilities/{facilityId}/current` | `200` `FacilityConditionsDTO`; `402` problem with `code` `facility.subscription_inactive` when the facility is not published; `404` when there is no recent reading (conditions off, or neither a MET reading under 3 hours old nor a sensor reading under 15 minutes old). |
 | `GET /api/conditions/facilities/current?ids={id}&ids={id}…` | `200` array of `FacilityConditionsDTO` in the order asked, leaving out facilities that are hidden or have no reading; `400` for more than 200 ids. |
 
+### Hourly conditions for Statistics
+
+`GET /api/conditions/hours?from={instant}&to={instant}` (anonymous, internal: not routed outside the cluster) answers
+`200` with a `FacilityConditionsHourDTO` for every stored hour in `[from, to)` that has begun, for every facility with
+conditions on, ordered by facility and hour; `400` when `from` is not before `to` or the range is over 31 days. Hours
+are worked out with the facility's settings now, so a changed elevation or typical hall value restates history. An
+hour's forecast counts only when it was fetched or confirmed at most 3 hours before the hour began (the current read's
+age limit), so a fetch outage leaves a gap rather than old guesses. The Statistics live processor copies them into
+`statistics.facility_conditions_hour` for the session page and the rider analysis
+([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phase 3); facility visibility is
+applied there. Fields: `facilityId`, `time`, `environment`, `pressure`, `temperature`, `relativeHumidity`,
+`temperatureSource`, `outsideTemperature`, `outsideRelativeHumidity`, `airDensity`, `airDensityEstimated`, with the
+meanings below. Each hour combines the hour's MET forecast with each facility sensor's mean over the hour by the same
+precedence as the conditions now; outside values are null in an hour with sensor readings only.
+
 ## FacilityConditionsDTO
 
 | Field | Meaning |
