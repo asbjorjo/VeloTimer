@@ -29,8 +29,8 @@ facility map line. Where it differs from the design below:
   history. Good enough for phase 1's mean; before phase 3's analysis relies on history across such a change, either
   re-fetch it (Frost) or start the history afresh at the change.
 
-**Phase 2 implemented** (2026-12-20): the history endpoint (hour and day buckets, days in the facility's time zone),
-the facility admin status and history routes, a **Atmospheric conditions** section on the admin facility page (shown or
+**Phase 2 implemented** (2026-12-20): the facility admin status and history routes (hour and day buckets, days in the
+facility's time zone), a **Atmospheric conditions** section on the admin facility page (shown or
 hidden, what is missing, each source's last and next fetch, stored hours and last error, and density, pressure and
 temperature charts over 30 days of hours or 12 months of days), and the info screen **conditions** panel. Where it
 differs from the design below:
@@ -38,8 +38,11 @@ differs from the design below:
 - No `PUT .../typical` and no per-source switch: the typical values and the on/off switch already live on the facility
   form (phase 1), so the admin section shows them and says what is missing instead of editing them.
 - Admins read their facility's status and history through admin routes without the subscription gate, so they can
-  check a facility before it publishes; the public history keeps the Website rule.
-- The public history has no WebUI route yet; the first rider-facing use (phase 3) adds one.
+  check a facility before it publishes.
+- No public history route yet: it had no caller, and an anonymous read of up to two years would need caching. The
+  first rider-facing use (phase 3) adds one with the Website rule.
+- History reads MET readings only. Once facility sensors (phase 4) land, the history should use the same per-hour
+  choice of source as the conditions now.
 
 ## Ask
 

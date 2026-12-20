@@ -24,9 +24,6 @@ public static class ConditionsEndpoints
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
         group.MapGet(ConditionsRoutes.FacilitiesCurrent, CurrentMany).WithName("ListFacilityConditions")
             .ProducesProblem(StatusCodes.Status400BadRequest);
-        group.MapGet(ConditionsRoutes.FacilityHistory, History).WithName("GetFacilityConditionsHistory")
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status402PaymentRequired);
 
         // Facility admins: Facilities.Admin is the entry gate; each handler checks facility.manage on the facility. No
         // subscription gate, so an admin sees the conditions of a facility that does not publish them yet.
@@ -37,19 +34,6 @@ public static class ConditionsEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden);
         return app;
-    }
-
-    private static async Task<Results<Ok<FacilityConditionsHistoryDTO>, NotFound, ProblemHttpResult>> History(Guid facilityId,
-        [FromQuery] string? bucket, [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
-        FacilityConditionsHistory history, IFacilityVisibility visibility, TimeProvider clock, ILoggerFactory logs,
-        CancellationToken cancellationToken)
-    {
-        if (!(await VisibleAsync(visibility, clock, logs, cancellationToken)).Contains(facilityId))
-            return Inactive();
-        if (Range(bucket, from, to, clock) is not { } range) return BadRange();
-        var facility = await history.FacilityAsync(facilityId, cancellationToken);
-        if (facility is null || facility.ConditionsOff) return TypedResults.NotFound();
-        return TypedResults.Ok(await history.ReadAsync(facility, range.Bucket, range.From, range.To, cancellationToken));
     }
 
     private static async Task<Results<Ok<FacilityConditionsStatusDTO>, NotFound, ForbidHttpResult>> Status(Guid facilityId,
@@ -73,7 +57,11 @@ public static class ConditionsEndpoints
         // The switch only hides conditions from riders: admins still see what has been stored.
         var facility = await history.FacilityAsync(facilityId, cancellationToken);
         if (facility is null) return TypedResults.NotFound();
-        return TypedResults.Ok(await history.ReadAsync(facility, range.Bucket, range.From, range.To, cancellationToken));
+        // The default year of days starts at the facility's local midnight, so its first day is a whole one.
+        var start = from is null && range.Bucket == ConditionsBucket.Day
+            ? FacilityConditionsHistory.DayStart(range.From, FacilityConditionsHistory.Zone(facility.TimeZone))
+            : range.From;
+        return TypedResults.Ok(await history.ReadAsync(facility, range.Bucket, start, range.To, cancellationToken));
     }
 
     /// <summary>

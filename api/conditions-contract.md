@@ -22,9 +22,9 @@ Statistics reads); the facility list is read through the Facilities client and f
 
 ## History
 
-`GET /api/conditions/facilities/{facilityId}/history?bucket=hour|day&from&to` is anonymous with the same Website rule
-(`402`), and `404` when the facility shows no conditions. `bucket` defaults to `hour`; `from`/`to` (ISO 8601) default
-to the last 30 days of hours or 365 days of days. `400` for another bucket, an empty range, more than 93 days of hours
+History is read through the admin route only (below); a rider-facing read is added with its first use (phase 3).
+`bucket` is `hour` (default) or `day`; `from`/`to` (ISO 8601) default to the last 30 days of hours, or 365 days of
+days starting at the facility's local midnight. `400` for another bucket, an empty range, more than 93 days of hours
 or more than 731 days of days. Hours ahead of now are never included.
 
 `FacilityConditionsHistoryDTO`: `facilityId`, `environment`, `bucket` (`hour`/`day`), `timeZone` (the facility's IANA
@@ -42,7 +42,7 @@ facility without the subscription gate, also with conditions switched off. Never
 | Route | Answer |
 | --- | --- |
 | `GET /api/conditions/admin/facilities/{facilityId}` | `FacilityConditionsStatusDTO`: `enabled` (the facility's switch), `hasLocation`, `elevation`, `environment`, `indoorTemperature`, `indoorRelativeHumidity`, and `sources`: each `ConditionsSourceStatusDTO` with `id`, `kind`, `lastFetchedAt`, `nextFetchAt`, `lastError`, `readings` (stored hours up to now), `firstReading`, `lastReading`. `404` for an unknown facility. |
-| `GET /api/conditions/admin/facilities/{facilityId}/history?bucket&from&to` | As the public history. |
+| `GET /api/conditions/admin/facilities/{facilityId}/history?bucket&from&to` | `FacilityConditionsHistoryDTO`, as above. |
 
 The WebUI forwards both under `/api/admin/facilities/{facilityId}/conditions` and `.../conditions/history`.
 

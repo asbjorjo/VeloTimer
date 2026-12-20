@@ -7,7 +7,6 @@ public static class ConditionsRoutes
 {
     public const string FacilityCurrent = "/api/conditions/facilities/{facilityId:guid}/current";
     public const string FacilitiesCurrent = "/api/conditions/facilities/current";
-    public const string FacilityHistory = "/api/conditions/facilities/{facilityId:guid}/history";
     public const string AdminFacility = "/api/conditions/admin/facilities/{facilityId:guid}";
     public const string AdminFacilityHistory = "/api/conditions/admin/facilities/{facilityId:guid}/history";
     /// <summary>The most facilities one batch read may ask for.</summary>
