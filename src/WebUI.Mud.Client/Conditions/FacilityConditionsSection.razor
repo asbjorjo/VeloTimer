@@ -11,7 +11,7 @@
 {
     var culture = Display.NumberCulture;
     var deviation = ConditionsFormat.DeviationPercent(conditions);
-    <PageSection Title="@L["ConditionsTitle"]" Subtitle="@L["ConditionsSubtitle"]" TestId="facility-conditions">
+    <PageSection Title="@L["ConditionsTitle"]" TestId="facility-conditions">
         <div class="vt-tiles mb-0">
             @if (conditions.AirDensity is { } density)
             {
