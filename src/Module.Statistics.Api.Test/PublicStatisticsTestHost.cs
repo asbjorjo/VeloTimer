@@ -40,7 +40,7 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
     private string? database;
 
     public static async Task<PublicStatisticsTestHost> CreateAsync(bool postgres = false,
-        Action<IServiceCollection>? configureServices = null, int hallOfFameCacheSeconds = 0)
+        Action<IServiceCollection>? configureServices = null, int hallOfFameCacheSeconds = 0, int facilityActivityCacheSeconds = 0)
     {
         var host = new PublicStatisticsTestHost();
         try
@@ -66,7 +66,8 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
             host.Points.Facilities[End] = Facility;
             host.Points.Names[Start] = "Start";
             host.Points.Names[End] = "Finish";
-            host.root = new StatisticsApiFactory { PostgreSqlConnectionString = connection, PublicLeaderboardCacheSeconds = hallOfFameCacheSeconds };
+            host.root = new StatisticsApiFactory { PostgreSqlConnectionString = connection, PublicLeaderboardCacheSeconds = hallOfFameCacheSeconds,
+                FacilityActivityCacheSeconds = facilityActivityCacheSeconds };
             host.root.Visibility.Known = () => host.Points.Facilities.Values.OfType<Guid>().ToList();
             host.App = host.root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {

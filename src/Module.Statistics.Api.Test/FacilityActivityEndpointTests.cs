@@ -116,6 +116,46 @@ public sealed class FacilityActivityEndpointTests
     }
 
     [PublicStatisticsPostgreSqlFact]
+    public Task CachedRowsOnPostgreSql() => CachedRows(postgres: true);
+
+    [Fact]
+    public Task CachedRowsInMemory() => CachedRows(postgres: false);
+
+    /// <summary>With reuse on, the grouped rows come from the cache until it expires; the now-counts stay live.</summary>
+    private static async Task CachedRows(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres,
+            services => services.AddSingleton<TimeProvider>(new FixedTime(Now)), facilityActivityCacheSeconds: 300);
+        await host.MutateAsync(async storage =>
+        {
+            storage.Add(Session(Ada, null, new(2026, 11, 22, 10, 0, 0, TimeSpan.Zero), new(2026, 11, 22, 11, 30, 0, TimeSpan.Zero), 7_000, TimeSpan.FromMinutes(80)));
+            await storage.SaveChangesAsync();
+        });
+        using var client = Client(host, AccessPermissions.TimingView, Facility);
+        const string live = "?bucket=day&count=30&timeZone=Europe/Oslo";
+        const string past = "?bucket=day&from=2026-11-21T23:00:00Z&to=2026-11-28T23:00:00Z&timeZone=Europe/Oslo";
+        async Task<(int Live, int Past, int LiveCells, int PastCells, int ActiveNow)> Read()
+        {
+            var series = (await client.GetFromJsonAsync<FacilityActivitySeriesDTO>(Url(Facility, live)))!;
+            var dated = (await client.GetFromJsonAsync<FacilityActivitySeriesDTO>(Url(Facility, past)))!;
+            var heatmap = (await client.GetFromJsonAsync<FacilityActivityHeatmapDTO>(Url(Facility, "/heatmap" + live)))!;
+            var datedHeatmap = (await client.GetFromJsonAsync<FacilityActivityHeatmapDTO>(Url(Facility, "/heatmap" + past.Replace("bucket=day&", ""))))!;
+            return (series.Buckets.Sum(b => b.Sessions), dated.Buckets.Sum(b => b.Sessions), heatmap.Cells.Count, datedHeatmap.Cells.Count, series.ActiveNow);
+        }
+        Assert.Equal((1, 1, 2, 2, 0), await Read());
+
+        await host.MutateAsync(async storage =>
+        {
+            storage.AddRange(
+                Session(Ada, null, new(2026, 11, 24, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 24, 18, 0, 0, TimeSpan.Zero), 5_000, TimeSpan.FromMinutes(50)),
+                Session(Hidden, null, Now.AddMinutes(-20), Now.AddMinutes(-1), 4_000, TimeSpan.FromMinutes(19)));
+            await storage.SaveChangesAsync();
+        });
+        // Rows reused (the new sessions are not counted yet), riders on track now read live.
+        Assert.Equal((1, 1, 2, 2, 1), await Read());
+    }
+
+    [PublicStatisticsPostgreSqlFact]
     public Task AttentionOnPostgreSql() => Attention(postgres: true);
 
     [Fact]

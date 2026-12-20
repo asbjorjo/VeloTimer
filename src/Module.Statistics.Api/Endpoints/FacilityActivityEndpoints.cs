@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Npgsql;
 using NpgsqlTypes;
 using VeloTime.Module.Access.Interface;
@@ -8,6 +9,7 @@ using VeloTime.Module.Common;
 using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -18,6 +20,8 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 /// transponders included, as numbers only. <c>Facility.Overview</c> is the entry gate; each read needs
 /// <c>facility.manage</c>, <c>timing.view</c> or <c>timing.manage</c> on the facility. On PostgreSQL the buckets are
 /// grouped in SQL over <c>ix_riding_session_facility_time</c>; other providers (SQLite test hosts) group in memory.
+/// The grouped rows (not the answer, so access, now-counts and averages stay per request) are reused through
+/// <see cref="FacilityActivityCache"/>.
 /// </summary>
 internal static class FacilityActivityEndpoints
 {
@@ -103,6 +107,7 @@ internal static class FacilityActivityEndpoints
 
     private static async Task<Results<Ok<FacilityActivitySeriesDTO>, ValidationProblem, ForbidHttpResult>> GetSeries(
         Guid facilityId, HttpContext http, ClaimsPrincipal user, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        HybridCache cache, IConfiguration configuration,
         CancellationToken cancellationToken, string bucket = FacilityActivityBuckets.Day, int count = 30,
         string timeZone = FacilityTimeZone.Default, DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
@@ -133,9 +138,12 @@ internal static class FacilityActivityEndpoints
         var starts = LocalBuckets.Starts(lastLocal, bucket, count * 2, zone);
         var fromUtc = LocalBuckets.ToUtc(starts[0], zone);
         var toUtc = LocalBuckets.ToUtc(LocalBuckets.Next(starts[^1], bucket), zone);
-        var rows = storage.Database.IsNpgsql()
-            ? await SeriesSqlAsync(storage, facilityId, bucket, timeZone, fromUtc, toUtc, cancellationToken)
-            : await SeriesInMemoryAsync(storage, facilityId, bucket, zone, fromUtc, toUtc, cancellationToken);
+        var rows = await FacilityActivityCache.GetOrComputeAsync(cache, configuration,
+            $"series:{facilityId:N}:{bucket}:{timeZone}:{fromUtc.Ticks}:{toUtc.Ticks}", toUtc <= now.UtcDateTime,
+            token => storage.Database.IsNpgsql()
+                ? SeriesSqlAsync(storage, facilityId, bucket, timeZone, fromUtc, toUtc, token)
+                : SeriesInMemoryAsync(storage, facilityId, bucket, zone, fromUtc, toUtc, token),
+            cancellationToken);
         var byStart = rows.ToDictionary(row => row.LocalStart);
         var buckets = starts.Select(start => byStart.TryGetValue(start, out var row)
                 ? new FacilityActivityBucketDTO(LocalBuckets.ToUtc(start, zone), (int)row.Riders, (int)row.Sessions, row.DistanceMetres, row.RideTime)
@@ -156,6 +164,7 @@ internal static class FacilityActivityEndpoints
 
     private static async Task<Results<Ok<FacilityActivityHeatmapDTO>, ValidationProblem, ForbidHttpResult>> GetHeatmap(
         Guid facilityId, HttpContext http, ClaimsPrincipal user, IAccessSnapshotResolver access, StatisticsDbContext storage,
+        HybridCache cache, IConfiguration configuration,
         CancellationToken cancellationToken, int? weeks = null, string timeZone = FacilityTimeZone.Default,
         string? bucket = null, int? count = null, DateTimeOffset? from = null, DateTimeOffset? to = null)
     {
@@ -199,9 +208,14 @@ internal static class FacilityActivityEndpoints
         }
         if (toLocal < fromLocal) toLocal = fromLocal;
         var (fromUtc, toUtc) = (LocalBuckets.ToUtc(fromLocal, zone), toLocal == nowLocal ? now.UtcDateTime : LocalBuckets.ToUtc(toLocal, zone));
-        var cells = storage.Database.IsNpgsql()
-            ? await HeatmapSqlAsync(storage, facilityId, timeZone, fromUtc, toUtc, fromLocal, toLocal, cancellationToken)
-            : await HeatmapInMemoryAsync(storage, facilityId, zone, fromUtc, toUtc, fromLocal, toLocal, cancellationToken);
+        // A period running up to now is keyed without its end, so it is reused while the short window lasts.
+        var closed = toUtc < now.UtcDateTime;
+        var cells = await FacilityActivityCache.GetOrComputeAsync(cache, configuration,
+            $"heatmap:{facilityId:N}:{timeZone}:{fromUtc.Ticks}:{(closed ? toUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) : "now")}", closed,
+            token => storage.Database.IsNpgsql()
+                ? HeatmapSqlAsync(storage, facilityId, timeZone, fromUtc, toUtc, fromLocal, toLocal, token)
+                : HeatmapInMemoryAsync(storage, facilityId, zone, fromUtc, toUtc, fromLocal, toLocal, token),
+            cancellationToken);
 
         // Each cell's average divides by how often its local weekday and hour falls in the period (whole weeks: weeks).
         var occurrences = LocalBuckets.HourOccurrences(fromLocal, toLocal, zone);
@@ -296,21 +310,22 @@ internal static class FacilityActivityEndpoints
             .ToList();
     }
 
-    // SqlQuery maps snake_case columns (the context's naming convention) to these properties.
-    private sealed class BucketRow
+    // SqlQuery maps snake_case columns (the context's naming convention) to these properties. Flat classes with
+    // setters: the module cache serializer stores them.
+    internal sealed class BucketRow
     {
-        public DateTime LocalStart { get; init; }
-        public long Riders { get; init; }
-        public long Sessions { get; init; }
-        public double DistanceMetres { get; init; }
-        public TimeSpan RideTime { get; init; }
+        public DateTime LocalStart { get; set; }
+        public long Riders { get; set; }
+        public long Sessions { get; set; }
+        public double DistanceMetres { get; set; }
+        public TimeSpan RideTime { get; set; }
     }
 
-    private sealed class HeatmapRow
+    internal sealed class HeatmapRow
     {
-        public int DayOfWeek { get; init; }
-        public int Hour { get; init; }
-        public int RiderHours { get; init; }
+        public int DayOfWeek { get; set; }
+        public int Hour { get; set; }
+        public int RiderHours { get; set; }
     }
 }
 
@@ -387,5 +402,36 @@ internal static class LocalBuckets
         while (zone.IsInvalidTime(local)) local = local.AddMinutes(30);
         var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
         return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
+    }
+}
+
+/// <summary>
+/// Reuse of the facility activity series and heatmap rows (api/statistics-facility-activity-contract.md, Caching).
+/// A period running up to now is reused for <see cref="LiveSecondsSetting"/> (default 60 s); a period wholly in the
+/// past for <see cref="PastSecondsSetting"/> (default 1 h), since only replays and recomputes still change it. Statistics
+/// configuration changes evict both (<see cref="StatisticsCacheTags.ConfigurationDefinitions"/>). 0 disables reuse.
+/// </summary>
+internal static class FacilityActivityCache
+{
+    internal const string LiveSecondsSetting = "Statistics:FacilityActivityCacheSeconds";
+    internal const string PastSecondsSetting = "Statistics:FacilityActivityPastCacheSeconds";
+    private const int DefaultLiveSeconds = 60;
+    private const int DefaultPastSeconds = 3600;
+
+    internal static async Task<List<T>> GetOrComputeAsync<T>(HybridCache cache, IConfiguration configuration, string key,
+        bool past, Func<CancellationToken, Task<List<T>>> compute, CancellationToken cancellationToken)
+    {
+        var seconds = past ? configuration.GetValue(PastSecondsSetting, DefaultPastSeconds) : configuration.GetValue(LiveSecondsSetting, DefaultLiveSeconds);
+        if (seconds <= 0) return await compute(cancellationToken);
+        return await cache.GetOrCreateAsync(
+            $"velotime:statistics:facility-activity:v1:{key}",
+            token => new ValueTask<List<T>>(compute(token)),
+            new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromSeconds(seconds),
+                LocalCacheExpiration = TimeSpan.FromSeconds(Math.Min(seconds, 60))
+            },
+            [StatisticsCacheTags.ConfigurationDefinitions],
+            cancellationToken);
     }
 }

@@ -79,5 +79,18 @@ LowBatteryTransponders, RecomputeRequests, LastPassingAt, AsOfUtc)`:
 On PostgreSQL both reads are one SQL statement each over `ix_riding_session_facility_time` (`facility_id`,
 `time_end`), grouping with `date_trunc` and `AT TIME ZONE`; the heatmap spreads sessions over hours with
 `generate_series`. Other providers (SQLite test hosts) group the same rows in memory; the tests run the same
-expectations on both. No cache: only facility admins read these, and the Overview loads them once per facility or
-range change.
+expectations on both.
+
+## Caching
+
+The grouped rows of both reads are reused through the module cache (HybridCache, Valkey), keyed by facility, zone,
+bucket and period. Access, `ActiveNow`, `LastPassingAt` and the heatmap's averaging stay per request, so permissions
+and "on track now" never come from the cache.
+
+- A period running up to now: `Statistics:FacilityActivityCacheSeconds` (default 60 s). The heatmap keys such a period
+  without its end, so it is reused for that window even though now moves.
+- A period wholly in the past: `Statistics:FacilityActivityPastCacheSeconds` (default 1 h); only replays and
+  recomputes still change it.
+- Statistics configuration changes evict both (`Statistics.ConfigurationDefinitions` tag). 0 disables reuse.
+
+Responses stay `no-store` for browsers and the BFF.
