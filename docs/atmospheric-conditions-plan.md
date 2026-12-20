@@ -2,8 +2,8 @@
 
 ## Status
 
-Plan, 2026-12-20. No code yet. The [owner questions](#owner-questions) are open; the plan follows the recommended
-answers until they are answered. Mirrored as a Claude Doc for review.
+Plan, 2026-12-20. No code yet. The owner took every recommendation the same day (see [Decisions](#decisions)).
+Mirrored as a Claude Doc for review.
 
 ## Ask
 
@@ -186,7 +186,7 @@ other public pages.
 
 - Every 10 minutes, picks facilities with a location whose MET source is due (`Expires` passed and last fetch over
   55 minutes ago), with a random per-facility offset so requests are spread across the hour.
-- Sends `User-Agent: VeloTime/<version> <contact>` (contact from configuration, see [question 4](#owner-questions)),
+- Sends `User-Agent: VeloTime/<version> <contact>` (contact from configuration `Conditions:Met:Contact`, see [Decisions](#decisions)),
   `If-Modified-Since`, and coordinates rounded to 4 decimals plus `altitude` from the facility elevation.
 - One replica fetches (PostgreSQL advisory lock), so scaling the Api never multiplies MET traffic.
 - Timeouts and failures are logged and retried next round; the UI shows the last reading with its age and hides it
@@ -279,3 +279,15 @@ Results do not change: Hall of Fame and records stay raw times. Conditions are j
 6. **Wind for outdoor facilities**: outdoor tracks are affected by wind more than by density. Include wind speed and
    direction in the display for outdoor facilities from phase 1 (recommended, it is in the same MET response), or leave
    wind out?
+
+## Decisions
+
+Owner, 2026-12-20: all recommendations taken.
+
+1. A new **Conditions** module.
+2. Indoor halls without a sensor use admin-entered typical temperature and humidity; density shows as "estimated".
+3. Frost backfill for Norwegian facilities in phase 3.
+4. The MET `User-Agent` contact is an email address the owner gave; it lives in configuration
+   (`Conditions:Met:Contact`, set in the chart values), not in code.
+5. Conditions-adjusted times in the rider analysis only, with a caveat.
+6. Wind speed and direction shown for outdoor facilities from phase 1.
