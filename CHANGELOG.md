@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.2"></a>
+## [2.11.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.2) (2026-12-20)
+
+### Bug Fixes
+
+* **access:** treat pod-token service clients as service accounts ([fae7082](https://www.github.com/asbjorjo/VeloTimer/commit/fae70825210b27310137e35f05b49065b17fcf99))
+* **access:** treat pod-token service clients as service accounts ([#504](https://www.github.com/asbjorjo/VeloTimer/issues/504)) ([ab7fa83](https://www.github.com/asbjorjo/VeloTimer/commit/ab7fa8332d836bab9dd26098a78d8f3b3d292289))
+
 <a name="2.11.1"></a>
 ## [2.11.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.1) (2026-12-20)
 
