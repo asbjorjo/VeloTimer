@@ -22,5 +22,9 @@ var replaySource = builder.Configuration.GetSection(DummyReplaySourceOptions.Sec
 if (replaySource.GetValue<bool>(nameof(DummyReplaySourceOptions.Enabled)))
     builder.Services.AddSingleton<IPassingReplaySource, DummyReplaySource>();
 
+// A pretend hall sensor, so track conditions can be tried locally (on unless Dummy:AtmosphericSensor is false).
+if (builder.Configuration.GetValue("Dummy:AtmosphericSensor", true))
+    builder.Services.AddSingleton<VeloTime.Agent.Atmosphere.IAtmosphericSensor, DummyAtmosphericSensor>();
+
 // Applies the agent store migrations before starting.
 await builder.RunAgent();

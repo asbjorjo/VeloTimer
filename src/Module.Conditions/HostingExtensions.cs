@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using OpenTelemetry.Metrics;
 using VeloTime.Module.Conditions.Met;
+using VeloTime.Module.Conditions.Sensors;
 using VeloTime.Module.Conditions.Service;
 using VeloTime.Module.Conditions.Storage;
 
@@ -23,6 +24,8 @@ public static class HostingExtensions
         builder.Services.AddFacilityVisibility();
         builder.Services.AddScoped<ConditionsFacilities>();
         builder.Services.AddScoped<FacilityConditionsReader>();
+        builder.Services.AddScoped<SensorReadingStore>();
+        builder.Services.AddScoped<SensorRollup>();
         builder.Services.AddOptions<MetForecastOptions>().BindConfiguration(MetForecastOptions.Section);
         builder.Services.AddMetForecastClient();
         builder.Services.AddScoped<MetForecastFetcher>();

@@ -142,10 +142,12 @@ var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("mod
     .WaitFor(velotimedb);
 // Atmospheric conditions (docs/atmospheric-conditions-plan.md). MET Norway's terms need a contact in the User-Agent:
 // the fetcher stays off until the AppHost configuration has Conditions:Met:Contact (an e-mail or URL), e.g. in user
-// secrets. The public reads then work from whatever has been fetched.
+// secrets. The public reads then work from whatever has been fetched. Readings from sensors at the track (the dummy
+// agent has one) come from the Timing processor over the message bus (velotime-timing, subscription conditions).
 var conditionsapi = builder.AddProject<Projects.VeloTime_Module_Conditions_Api>("module-conditions-api")
     .WithHttpEndpoint(name: "http")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(servicebusconnection)
     .WithReference(cache)
     .WithReference(velotimedb)
     .WithReference(keycloak)
@@ -262,6 +264,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageB
     timingproc.WaitForCompletion(messagebustopology);
     statsreplayproc.WaitForCompletion(messagebustopology);
     exportapi.WaitForCompletion(messagebustopology);
+    conditionsapi.WaitForCompletion(messagebustopology);
     timingreplayproc.WaitForCompletion(messagebustopology);
 }
 

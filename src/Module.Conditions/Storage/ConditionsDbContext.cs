@@ -20,7 +20,9 @@ public sealed class ConditionsDbContext(DbContextOptions<ConditionsDbContext> op
             entity.HasKey(source => source.Id);
             entity.Property(source => source.Id).ValueGeneratedNever();
             entity.Property(source => source.Kind).HasConversion<string>().HasMaxLength(32);
-            entity.HasIndex(source => new { source.FacilityId, source.Kind }).IsUnique();
+            entity.Property(source => source.SensorKey).HasMaxLength(120).HasDefaultValue("");
+            entity.Property(source => source.Placement).HasConversion<string>().HasMaxLength(16);
+            entity.HasIndex(source => new { source.FacilityId, source.Kind, source.SensorKey }).IsUnique();
             entity.HasIndex(source => source.NextFetchAt);
             entity.Property(source => source.LastModified).HasMaxLength(64);
             entity.Property(source => source.LastQuery).HasMaxLength(200);

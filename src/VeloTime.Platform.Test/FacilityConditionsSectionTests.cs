@@ -60,6 +60,22 @@ public class FacilityConditionsSectionTests
     }
 
     [Fact]
+    public async Task Hall_sensor_values_are_marked_as_measured_and_a_sensor_alone_drops_the_MET_credit()
+    {
+        var html = await Render(new FacilityConditionsDTO
+        {
+            FacilityId = Hall, Environment = ConditionsEnvironment.Indoor, Time = Hour, UpdatedAt = Hour,
+            Pressure = 99010, PressureSource = ConditionsSourceKind.FacilitySensor, Temperature = 291.25, RelativeHumidity = 0.46,
+            TemperatureSource = ConditionsSourceKind.FacilitySensor, AirDensity = 1.181, Attribution = null,
+        });
+        Assert.Contains("Humidity 46 % · Measured at the track", html);
+        Assert.Contains("990", html);
+        Assert.DoesNotContain("Estimated from", html);
+        Assert.DoesNotContain("data-testid=\"conditions-outside\"", html);
+        Assert.DoesNotContain("MET Norway", html);
+    }
+
+    [Fact]
     public async Task Nothing_shows_without_conditions()
     {
         Assert.DoesNotContain("facility-conditions", await Render(null));
