@@ -2,8 +2,23 @@
 
 ## Status
 
-Plan, 2026-12-20. No code yet. The owner took every recommendation the same day (see [Decisions](#decisions)).
+Plan, 2026-12-20. The owner took every recommendation the same day (see [Decisions](#decisions)).
 Mirrored as a Claude Doc for review.
+
+**Phase 1 implemented** (2026-12-20): Facilities fields, the Conditions module and MET fetcher, the current endpoints
+(contract [api/conditions-contract.md](../api/conditions-contract.md)), the BFF, Today's Conditions section and the
+facility map line. Where it differs from the design below:
+
+- The admin's **typical indoor temperature and humidity live on the facility** (Facilities, same admin form as the
+  environment), not in Conditions behind `PUT .../typical`. They are facility settings like the environment, and
+  Conditions already reads facilities. The phase 2 admin section can still show them.
+- One replica fetches each source by **claiming its row** (`claimed_until`, a conditional `UPDATE`) instead of a
+  PostgreSQL advisory lock: it works through PgBouncer's transaction pooling and lets replicas share the work.
+- `conditions.source` keeps only what MET needs today (kind, fetch schedule, last query and error); placement and
+  provider details come with the sources that need them (phases 3 to 5).
+- The BFF reads use the existing 60 s public facilities output cache, not a new 5 minute policy; Conditions readings
+  change hourly, so this only costs a cheap read a minute.
+- The elevation is typed with the map pin; Kartverket's height prefill is left for later.
 
 ## Ask
 
