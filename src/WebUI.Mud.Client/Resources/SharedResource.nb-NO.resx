@@ -2599,5 +2599,5 @@
   <data name="ConditionsLoadFailed" xml:space="preserve"><value>Kunne ikke laste forholdene.</value></data>
   <data name="ConditionsRange" xml:space="preserve"><value>Periode for forholdene</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Forhold nå</value></data>
-  <data name="ScreenPanelNoConditions" xml:space="preserve"><value>Anlegget viser ingen forhold ennå: det trenger kartnål og bryteren for forhold slått på.</value></data>
+  <data name="ScreenPanelNoConditions" xml:space="preserve"><value>Anlegget viser ingen forhold ennå: det trenger kartnål, bryteren for forhold slått på og et aktivt Nettsted-abonnement.</value></data>
 </root>

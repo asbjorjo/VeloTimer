@@ -76,6 +76,8 @@
 
 @code {
     [Parameter, EditorRequired] public Guid FacilityId { get; set; }
+    /// <summary>Bump to load again after the facility's settings change (pin, elevation, conditions settings).</summary>
+    [Parameter] public int Revision { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
     private FacilityConditionsStatusDTO? _status;
@@ -83,15 +85,15 @@
     private string _bucket = "hour";
     private bool _loading;
     private string? _error, _historyError;
-    private Guid? _loaded;
+    private (Guid, int)? _loaded;
     private TimeSeriesChartOptions _options = new() { ShowDataMarkers = false };
     // The axis ticks are whole numbers, so density is drawn in g/m³: in kg/m³ the axis would run from 0 to 20 and flatten the line.
     private TimeSeriesChartOptions _densityOptions = new() { ShowDataMarkers = false, YAxisTicks = 10 };
 
     protected override Task OnParametersSetAsync()
     {
-        if (_loaded == FacilityId) return Task.CompletedTask;
-        _loaded = FacilityId;
+        if (_loaded == (FacilityId, Revision)) return Task.CompletedTask;
+        _loaded = (FacilityId, Revision);
         return Load();
     }
 
@@ -141,9 +143,18 @@
     private List<ChartSeries<double>> Series(Func<ConditionsPointDTO, double?> value, string name)
     {
         var data = (_history?.Points ?? []).Where(point => value(point) is not null)
-            .Select(point => new TimeValue<double>(Display.Local(point.Time).DateTime, value(point)!.Value)).ToList();
+            .Select(point => new TimeValue<double>(PointTime(point), value(point)!.Value)).ToList();
         return data.Count == 0 ? [] : [new ChartSeries<double> { Name = name, Data = data }];
     }
+
+    /// <summary>
+    /// Hours in the viewer's zone, like every other time on the page; days as the facility's own date, since a day point
+    /// starts at the facility's local midnight and would land on the previous date in a zone further west.
+    /// </summary>
+    private DateTime PointTime(ConditionsPointDTO point) =>
+        _history?.Bucket == "day" && TimeZoneInfo.TryFindSystemTimeZoneById(_history.TimeZone, out var zone)
+            ? TimeZoneInfo.ConvertTime(point.Time, zone).Date
+            : Display.Local(point.Time).DateTime;
 
     private List<ChartSeries<double>> TemperatureSeries()
     {
