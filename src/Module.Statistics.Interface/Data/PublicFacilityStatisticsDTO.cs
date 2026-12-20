@@ -27,12 +27,12 @@ public sealed record PublicLatestEntryDTO(
 
     /// <summary>The rider's fastest valid time of the item at the facility today (request time zone), when the request
     /// asks for <c>riderDayBest</c>; the derny filter applies, the threshold does not. Null when not asked for or when
-    /// the rider has no time today.</summary>
+    /// the entry did not end today.</summary>
     public TimeSpan? RiderDayBest { get; init; }
 
-    /// <summary>A running lap count: the rider's valid laps (the facility's lap item) at the facility on this entry's local
-    /// day (request time zone) up to and including its end, when the request asks for <c>riderLapCount</c>. Null when not
-    /// asked for or when the facility's lap cannot be resolved.</summary>
+    /// <summary>A running lap count: the rider's valid laps (the facility's lap item) at the facility today (request time
+    /// zone) up to and including this entry's end, when the request asks for <c>riderLapCount</c>. Null when not asked
+    /// for, when the entry did not end today, or when the facility's lap cannot be resolved.</summary>
     public long? RiderLapCount { get; init; }
 }
 

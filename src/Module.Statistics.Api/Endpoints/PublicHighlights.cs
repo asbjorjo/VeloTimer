@@ -21,10 +21,6 @@ internal static class PublicHighlights
         return new LocalDay(date, StartUtc(date, zone), StartUtc(date.AddDays(1), zone));
     }
 
-    /// <summary>The UTC start of the local day (in the zone) that contains the UTC instant.</summary>
-    internal static DateTime DayStartUtc(DateTime utc, TimeZoneInfo zone) =>
-        StartUtc(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone)), zone);
-
     /// <summary>The first instant of a local date in UTC; a midnight skipped by a DST change starts at the next valid time.</summary>
     internal static DateTime StartUtc(DateOnly date, TimeZoneInfo zone)
     {

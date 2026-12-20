@@ -1478,6 +1478,7 @@
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Clock time</value></data>
   <data name="DisplaysColumnDayBest" xml:space="preserve"><value>Rider's best today</value></data>
   <data name="DisplaysColumnLapsToday" xml:space="preserve"><value>Rider's laps today</value></data>
+  <data name="DisplaysColumnsRiderTodayHelp" xml:space="preserve"><value>Rider's best today and laps today count today only (older results show a dash). With many columns they fit best in single or two-column layouts.</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Highlight new results (seconds)</value></data>
   <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Mark the day's best time</value></data>
   <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>The fastest time of the day at this facility gets a gold star and a gold time. Riders also get a cake on their birthday unless they turned it off.</value></data>

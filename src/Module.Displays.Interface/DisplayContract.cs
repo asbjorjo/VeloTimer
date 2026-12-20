@@ -98,7 +98,7 @@ public enum DisplayPeriodKind
 
 /// <summary>
 /// Result table columns. <c>speed</c> shows speed or pace, following the facility's sport. <c>dayBest</c> (the rider's
-/// best time of the panel's item today) and <c>lapsToday</c> (a running count of the rider's laps that day up to the result) are for latest results only; "today"
+/// best time of the panel's item today) and <c>lapsToday</c> (a running count of the rider's laps today up to the result) are for latest results only; "today"
 /// is the day in the display's time zone.
 /// </summary>
 [JsonConverter(typeof(DisplayEnumConverter<DisplayResultColumn>))]

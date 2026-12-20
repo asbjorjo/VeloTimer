@@ -1478,6 +1478,7 @@
   <data name="DisplaysColumnClockTime" xml:space="preserve"><value>Klokkeslett</value></data>
   <data name="DisplaysColumnDayBest" xml:space="preserve"><value>Rytterens beste i dag</value></data>
   <data name="DisplaysColumnLapsToday" xml:space="preserve"><value>Rytterens runder i dag</value></data>
+  <data name="DisplaysColumnsRiderTodayHelp" xml:space="preserve"><value>Rytterens beste i dag og runder i dag gjelder bare i dag (eldre resultater viser en strek). Med mange kolonner passer de best i oppsett med én eller to kolonner.</value></data>
   <data name="DisplaysHighlightSeconds" xml:space="preserve"><value>Fremhev nye resultater (sekunder)</value></data>
   <data name="DisplaysShowBestOfDay" xml:space="preserve"><value>Marker dagens beste tid</value></data>
   <data name="DisplaysShowBestOfDayHelp" xml:space="preserve"><value>Dagens raskeste tid på dette anlegget får en gullstjerne og gull bak tiden. Utøvere får også en kake på bursdagen sin, med mindre de har slått det av.</value></data>

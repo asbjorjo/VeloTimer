@@ -5,7 +5,7 @@
    a Simple item's intermediate times (time from the start), and is left out when no row has either. When every row's
    intermediate times are at the same distances, the header names them ("100 m"). Rows newer than the panel's
    highlight window are marked, and so is the day's best time. The day-best and laps-today columns show the rider's own
-   best time today and a running count of their laps that day up to the result. Rows that do not fit are cut. *@
+   best time today and a running count of their laps today up to the result; rows from before today show a dash. Rows that do not fit are cut. *@
 @if (Data.Rows.Count == 0)
 {
     <p class="vt-display-panel-status" role="status">@Format["ScreenNoResults"]</p>

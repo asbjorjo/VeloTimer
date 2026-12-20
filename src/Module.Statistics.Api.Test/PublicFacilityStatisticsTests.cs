@@ -769,7 +769,7 @@ public sealed class PublicFacilityStatisticsTests
         var paced = Entry(config, fast, 10, now.AddMinutes(-12));
         paced.DernyPaced = true;
         await host.SeedAsync(
-            // Yesterday in Oslo: faster, but not the best today; the lap before it counts for that day's row only.
+            // Yesterday in Oslo: faster, but not the best today, and that row gets no day values.
             Entry(lap, fast, 20, now.AddMinutes(-45), distance: 250), Entry(config, fast, 9, now.AddMinutes(-40), id: yesterday),
             paced,
             Entry(config, fast, 12, now.AddMinutes(-20), id: early),
@@ -788,19 +788,45 @@ public sealed class PublicFacilityStatisticsTests
 
         var latest = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, asked))).Entries;
         var byRider = latest.GroupBy(entry => entry.ProfileName).ToDictionary(group => group.Key, group => group.ToList());
-        // The best is the rider's whole day on every row, also the row from yesterday; the paced 10 s counts.
-        Assert.All(byRider["Fast"], entry => Assert.Equal(TimeSpan.FromSeconds(10), entry.RiderDayBest));
+        // Rows from today carry the rider's whole-day best (the paced 10 s counts); the row from yesterday gets neither value.
+        var shown = latest.ToDictionary(entry => entry.Id);
+        Assert.All(byRider["Fast"].Where(entry => entry.Id != yesterday), entry => Assert.Equal(TimeSpan.FromSeconds(10), entry.RiderDayBest));
         Assert.All(byRider["Steady"], entry => Assert.Equal(TimeSpan.FromSeconds(14), entry.RiderDayBest));
-        // Laps run: each row counts the rider's laps here on its own local day up to its end (not the lap ridden after,
-        // not the other facility's lap, not the invalid one).
-        var laps = latest.ToDictionary(entry => entry.Id, entry => entry.RiderLapCount);
-        Assert.Equal((1L, 1L, 2L, 2L), (laps[yesterday], laps[early], laps[paced.Id], laps[late]));
+        Assert.Equal((null, null), (shown[yesterday].RiderDayBest, shown[yesterday].RiderLapCount));
+        // Laps run: each row counts the rider's laps here today up to its end (not the lap ridden after, not the other
+        // facility's lap, not the invalid one).
+        Assert.Equal((1L, 2L, 2L), (shown[early].RiderLapCount, shown[paced.Id].RiderLapCount, shown[late].RiderLapCount));
         Assert.All(byRider["Steady"], entry => Assert.Equal(0L, entry.RiderLapCount));
 
         // Without derny-paced times the rider's best is the unpaced 12 s; a threshold hides rows but not the best.
         var unpaced = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, asked + "&excludeDernyPaced=true&durationAbove=12.5"))).Entries;
         Assert.All(unpaced.Where(entry => entry.ProfileName == "Fast"), entry => Assert.Equal(TimeSpan.FromSeconds(12), entry.RiderDayBest));
         Assert.DoesNotContain(unpaced, entry => entry.Duration <= TimeSpan.FromSeconds(12.5));
+
+        // Only rows from yesterday: neither day read runs and both values stay null.
+        var yesterdayOnly = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, asked + "&durationBelow=9.5"))).Entries;
+        Assert.Equal(yesterday, Assert.Single(yesterdayOnly).Id);
+        Assert.True(yesterdayOnly[0].RiderDayBest is null && yesterdayOnly[0].RiderLapCount is null);
+    }
+
+    [Fact]
+    public async Task Latest_RiderLapCountIsNullWithoutALapButThePanelStillLoads()
+    {
+        var now = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+        await using var host = await PublicStatisticsTestHost.CreateAsync(false, services =>
+        {
+            foreach (var clock in services.Where(service => service.ServiceType == typeof(TimeProvider)).ToArray())
+                services.Remove(clock);
+            services.AddSingleton<TimeProvider>(new FixedClock(now));
+        });
+        var config = Config("200m");
+        await host.SeedAsync(Entry(config, Profile("Rider"), 12, now.AddMinutes(-5)));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        var entry = Assert.Single((await Get<PublicLatestEntriesDTO>(client,
+            Latest(config.StatisticsItemId, "&timeZone=Europe%2FOslo&riderDayBest=true&riderLapCount=true"))).Entries);
+        Assert.Equal(TimeSpan.FromSeconds(12), entry.RiderDayBest);
+        Assert.Null(entry.RiderLapCount);
     }
 
     [Fact]
