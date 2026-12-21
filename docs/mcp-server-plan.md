@@ -148,8 +148,8 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 | `get_hall_of_fame` | `hall-of-fame` and its categories |
 | `get_activity` | public `activity`: sessions, riders and distance in a period, riders on track now |
 | `list_statistics_items` | `public/discovery`: the result types (flying 200 m, 250 m lap, ...) and their ids |
-| `get_busy_hours` | **New** public read, see below (phase 3) |
-| `get_conditions_profile` | **New** public read, see below (phase 3) |
+| `get_busy_hours` | Statistics `public/facilities/{id}/busy-hours` (phase 3) in the track's time zone, plus riders on track now from `activity` |
+| `get_conditions_profile` | Statistics `public/facilities/{id}/conditions-profile` (phase 3) in the track's time zone |
 
 Leaderboards show only public profiles, exactly as the website does. Private riders never appear by name in any tool.
 
@@ -168,6 +168,11 @@ average riders on track per local weekday and hour, but it is for facility admin
 
 The assistant can then answer "Tuesday 19-21 is the busiest, Thursday mornings are almost empty".
 
+**Built (phase 3):** as above, sharing the admin heatmap's cached rows. The period ends at this week's local Monday and
+weekday-hours with fewer than 3 rider-hours are left out, so no single visit can be read or dated. Like every public
+read it leaves out time before a facility's opening date: a facility that opened inside the period shows no hours until
+four whole weeks have passed. Contract: [api/statistics-public-patterns-contract.md](../api/statistics-public-patterns-contract.md).
+
 ### When is the air fast
 
 Lower air density means faster times; indoors it moves almost only with air pressure. Statistics already keeps an
@@ -179,6 +184,10 @@ MET forecasts, Frost observations and track sensors. A new public read
   12 months, Frost backfill included where it exists);
 - the share of hours below the facility's 30-day mean, and the fastest days in the period;
 - whether the values are estimated (typical hall temperature) and the MET credit.
+
+**Built (phase 3):** as above; "below the 30-day mean" compares each hour with the 30 days before it (the reference
+Today uses), and the fastest days are the 5 local days with the lowest mean density and at least 12 hours of values.
+Contract: [api/statistics-public-patterns-contract.md](../api/statistics-public-patterns-contract.md).
 
 Later, **`get_density_forecast`** (phase 4): air density for the next 48 hours from MET's forecast. Today the
 Conditions module stores only the current hour, so this needs it to keep the forecast's future timesteps. Indoors the
@@ -210,7 +219,7 @@ air days, and when the next one is.
 | 0 | This plan (docs PR). | VeloTimer |
 | 1 | `VeloTime.Mcp` host, personal token scope `mcp:read` (Access migration + `AllowPersonalToken` on the reads above), rider/coach and track tools over existing APIs, AppHost resource, chart subchart, tests (tool → client mapping, access matrix, Strava exclusion). Dev only. | VeloTimer, infra (route, DNS, values) |
 | 2 | OAuth: Protected Resource Metadata, `velotime-mcp` client scope and audience, pre-registered public client `velotime-mcp` (CIMD later) in the realm reconciler, token exchange client, Keycloak consent text. Verify with claude.ai custom connector, Claude Desktop, Claude Code and GitHub Copilot in VS Code. | VeloTimer, infra |
-| 3 | Public `busy-hours` and `conditions-profile` reads in Statistics, their tools, contracts in `api/`. | VeloTimer |
+| 3 | Public `busy-hours` and `conditions-profile` reads in Statistics, their tools, contracts in `api/`. **Built.** | VeloTimer |
 | 4 | Density forecast (Conditions stores MET's future timesteps), Account → Security "Connected assistants", app developer guide section, What's new item, production rollout. | VeloTimer, infra |
 
 ## Acceptance
@@ -237,7 +246,7 @@ air days, and when the next one is.
    new `assistant` feature on the facility subscription)? **Recommended:** every rider in alpha; decide gating
    before production.
 4. **Busy hours counting.** Count every session (real load, counts only) or public profiles only (like the public
-   activity tile)? **Recommended:** every session, rounded, at least four weeks.
+   activity tile)? **Recommended:** every session, rounded, at least four weeks. **Built** that way.
 5. **Host name.** `mcp.veloti.me` (own route and certificate) or a path on the API host
    (`api.veloti.me/mcp`)? **Recommended:** `mcp.veloti.me`, because clients show the host and metadata is simpler.
 6. **Writes.** Keep v1 read-only? **Recommended:** yes.

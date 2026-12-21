@@ -85,7 +85,8 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         await using var client = await ConnectAsync(McpToken);
         var tools = await client.ListToolsAsync(cancellationToken: CancellationToken.None);
         Assert.Equal(
-            ["get_activity", "get_best_results", "get_current_conditions", "get_facility", "get_hall_of_fame", "get_latest_results",
+            ["get_activity", "get_best_results", "get_busy_hours", "get_conditions_profile", "get_current_conditions", "get_facility",
+             "get_hall_of_fame", "get_latest_results",
              "get_leaderboard", "get_live_session", "get_personal_bests", "get_progress", "get_results_vs_conditions", "get_session",
              "get_session_laps", "get_session_results", "get_sprint_drop_off", "list_facilities", "list_sessions",
              "list_statistics_items", "whoami"],
@@ -137,6 +138,28 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
     }
 
     [Fact]
+    public async Task PatternToolsReadInTheTracksTimeZone()
+    {
+        await using var client = await ConnectAsync(McpToken);
+        var facility = Guid.NewGuid();
+        var busy = await client.CallToolAsync("get_busy_hours", new Dictionary<string, object?> { ["facilityId"] = facility, ["weeks"] = 2 },
+            cancellationToken: CancellationToken.None);
+        Assert.True(busy.IsError != true, Text(busy));
+        var call = Assert.Single(factory.Statistics.Calls, c => c.Path == $"/api/statistics/public/facilities/{facility:D}/busy-hours");
+        Assert.Null(call.Authorization);
+        // Fewer than four weeks is never asked for: single visits stay unreadable.
+        Assert.Contains("weeks=4", call.Query);
+        Assert.Contains("timeZone=Europe%2FStockholm", call.Query);
+        Assert.Contains("\"ridersOnTrackNow\":3", Text(busy));
+
+        var conditions = await client.CallToolAsync("get_conditions_profile", new Dictionary<string, object?> { ["facilityId"] = facility },
+            cancellationToken: CancellationToken.None);
+        Assert.True(conditions.IsError != true, Text(conditions));
+        Assert.Contains("timeZone=Europe%2FStockholm", Assert.Single(factory.Statistics.Calls,
+            c => c.Path == $"/api/statistics/public/facilities/{facility:D}/conditions-profile").Query);
+    }
+
+    [Fact]
     public void NothingReachesTheExportModule()
     {
         // Strava's API agreement forbids AI use of Strava data: the server must not be able to call Export.
@@ -159,6 +182,7 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
                 services.AddHttpClient(HttpAccessSnapshotSource.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeAccess());
                 services.AddHttpClient(VeloTimeApis.StatisticsRider).ConfigurePrimaryHttpMessageHandler(() => Statistics);
                 services.AddHttpClient(VeloTimeApis.StatisticsPublic).ConfigurePrimaryHttpMessageHandler(() => Statistics);
+                services.AddHttpClient(VeloTimeApis.Facilities).ConfigurePrimaryHttpMessageHandler(() => new FakeFacilities());
             });
         }
     }
@@ -186,15 +210,26 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         }
     }
 
+    /// <summary>Facilities: every facility is in Stockholm's time zone.</summary>
+    private sealed class FakeFacilities : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { id = Guid.NewGuid(), name = "Track", timeZone = "Europe/Stockholm" }),
+                    System.Text.Encoding.UTF8, "application/json")
+            });
+    }
+
     /// <summary>Statistics: records every call; answers 403 for riders who did not invite the caller.</summary>
     public sealed class FakeStatistics : HttpMessageHandler
     {
-        public ConcurrentBag<(string Path, string? Authorization)> Calls { get; } = [];
+        public ConcurrentBag<(string Path, string? Authorization, string Query)> Calls { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath;
-            Calls.Add((path, request.Headers.Authorization?.ToString()));
+            Calls.Add((path, request.Headers.Authorization?.ToString(), request.RequestUri.Query));
             if (path.Contains(Stranger.ToString("D"), StringComparison.Ordinal))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
             object body = path switch
@@ -202,6 +237,14 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
                 _ when path.EndsWith("/riding-sessions", StringComparison.Ordinal) => new { sessions = Array.Empty<object>(), nextOffset = (int?)null },
                 _ when path.EndsWith("/personal-bests", StringComparison.Ordinal) => new { bests = Array.Empty<object>(), lapCount = 0, lapDistanceMetres = 250.0 },
                 _ when path.EndsWith("/leaderboard", StringComparison.Ordinal) => new { rows = Array.Empty<object>() },
+                _ when path.EndsWith("/busy-hours", StringComparison.Ordinal) => new { facilityId = Guid.Empty, timeZone = "Europe/Stockholm", weeks = 4,
+                    from = DateTimeOffset.UtcNow, to = DateTimeOffset.UtcNow, hours = Array.Empty<object>() },
+                _ when path.EndsWith("/conditions-profile", StringComparison.Ordinal) => new { facilityId = Guid.Empty, timeZone = "Europe/Stockholm",
+                    from = DateTimeOffset.UtcNow, to = DateTimeOffset.UtcNow, environment = (string?)null, hours = 0, estimated = false,
+                    meanAirDensity = (double?)null, lowestAirDensity = (double?)null, highestAirDensity = (double?)null,
+                    shareBelowRecentMean = (double?)null, attribution = (object?)null, byWeekdayHour = Array.Empty<object>(),
+                    byMonth = Array.Empty<object>(), fastestDays = Array.Empty<object>() },
+                _ when path.EndsWith("/activity", StringComparison.Ordinal) => new { sessions = 4, riders = 3, activeNow = 3, distanceMetres = 1000.0, activeWindow = "00:02:00", asOfUtc = DateTimeOffset.UtcNow },
                 _ => new { },
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

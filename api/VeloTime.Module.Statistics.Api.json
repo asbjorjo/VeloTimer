@@ -1299,6 +1299,153 @@
         }
       }
     },
+    "/api/statistics/public/facilities/{facilityId}/busy-hours": {
+      "get": {
+        "tags": [
+          "PublicFacilityPatterns"
+        ],
+        "summary": "Average riders on track at a published facility per local weekday and hour over the last whole weeks",
+        "description": "Every session counts, private profiles and unowned transponders included, as counts only. `weeks` is 4 to 26 (default 8) whole weeks up to this week's local Monday; hours with fewer than 3 rider-hours in the period are left out; a facility that opened later starts at the first local midnight after its opening, and has no hours until 4 whole weeks have passed. Averages are rounded to one decimal; hours that round to 0 are left out.",
+        "operationId": "GetPublicFacilityBusyHours",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "weeks",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 8
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "Europe/Oslo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBusyHoursDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/statistics/public/facilities/{facilityId}/conditions-profile": {
+      "get": {
+        "tags": [
+          "PublicFacilityPatterns"
+        ],
+        "summary": "Air density (kg/m³) at a published facility per local weekday and hour and per month over a period, with the fastest days",
+        "description": "The period is `from` to `to` (both rounded down to whole UTC hours, `to` capped at now; default the last 365 days up to the current hour, at most 400 days). Lower air density means faster times. Show the attribution with the values.",
+        "operationId": "GetPublicFacilityConditionsProfile",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "Europe/Oslo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConditionsProfileDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/statistics/profiles": {
       "get": {
         "tags": [
@@ -6459,6 +6606,292 @@
           }
         }
       },
+      "PublicBusyHourDTO": {
+        "required": [
+          "dayOfWeek",
+          "hour",
+          "averageRiders"
+        ],
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageRiders": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PublicBusyHoursDTO": {
+        "required": [
+          "facilityId",
+          "timeZone",
+          "weeks",
+          "from",
+          "to",
+          "hours"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "weeks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicBusyHourDTO"
+            }
+          }
+        }
+      },
+      "PublicConditionsAttributionDTO": {
+        "required": [
+          "text",
+          "url",
+          "licenseUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "licenseUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicConditionsDayDTO": {
+        "required": [
+          "date",
+          "hours",
+          "meanAirDensity",
+          "lowestAirDensity"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "hours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meanAirDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "lowestAirDensity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PublicConditionsHourDTO": {
+        "required": [
+          "dayOfWeek",
+          "hour",
+          "hours",
+          "meanAirDensity",
+          "lowestAirDensity",
+          "highestAirDensity"
+        ],
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meanAirDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "lowestAirDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "highestAirDensity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PublicConditionsMonthDTO": {
+        "required": [
+          "year",
+          "month",
+          "hours",
+          "meanAirDensity",
+          "lowestAirDensity",
+          "highestAirDensity"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meanAirDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "lowestAirDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "highestAirDensity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PublicConditionsProfileDTO": {
+        "required": [
+          "facilityId",
+          "timeZone",
+          "from",
+          "to",
+          "environment",
+          "hours",
+          "estimated",
+          "meanAirDensity",
+          "lowestAirDensity",
+          "highestAirDensity",
+          "shareBelowRecentMean",
+          "byWeekdayHour",
+          "byMonth",
+          "fastestDays",
+          "attribution"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "meanAirDensity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lowestAirDensity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "highestAirDensity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "shareBelowRecentMean": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "byWeekdayHour": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicConditionsHourDTO"
+            }
+          },
+          "byMonth": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicConditionsMonthDTO"
+            }
+          },
+          "fastestDays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicConditionsDayDTO"
+            }
+          },
+          "attribution": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicConditionsAttributionDTO"
+              }
+            ]
+          }
+        }
+      },
       "PublicLapTotalsDTO": {
         "required": [
           "isAvailable",
@@ -9219,6 +9652,9 @@
     },
     {
       "name": "StatisticsStorage"
+    },
+    {
+      "name": "PublicFacilityPatterns"
     },
     {
       "name": "StatsProfiles"

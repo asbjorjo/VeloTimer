@@ -26,6 +26,9 @@ public sealed class EndpointAuthorizationTests
         "GET /api/statistics/public/facilities/{facilityId}/latest",
         "GET /api/statistics/public/facilities/{facilityId}/leaderboard",
         "GET /api/statistics/public/results",
+        // Busy hours and air density at published facilities, counts only (api/statistics-public-patterns-contract.md).
+        "GET /api/statistics/public/facilities/{facilityId:guid}/busy-hours",
+        "GET /api/statistics/public/facilities/{facilityId:guid}/conditions-profile",
     ];
 
     [Fact]

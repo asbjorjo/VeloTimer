@@ -100,4 +100,31 @@ public sealed class TrackTools(VeloTimeApis apis)
         [Description("Only this track (facility id).")] Guid? facilityId = null,
         CancellationToken cancellationToken = default) =>
         McpCalls.Json(() => apis.Public.GetActivitySummaryAsync(from, to, facilityId, null, cancellationToken));
+
+    [McpServerTool(Name = "get_busy_hours", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("When a track is usually busy: average riders on track per local weekday (1 = Monday, 7 = Sunday) and hour in the track's time zone, over the last whole weeks up to this Monday, plus public riders on track now. Hours not listed were empty or almost empty. Every session counts in the averages, as numbers only.")]
+    public async Task<string> GetBusyHours(
+        [Description("The facility id from list_facilities.")] Guid facilityId,
+        [Description("Whole weeks to average over, 4 to 26 (default 8).")] int? weeks = null,
+        CancellationToken cancellationToken = default)
+    {
+        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.Facility2Async(facilityId, cancellationToken));
+        var busyHours = await McpCalls.Required(() => apis.Public.GetPublicFacilityBusyHoursAsync(facilityId,
+            Math.Clamp(weeks ?? 8, 4, 26), facility.TimeZone, cancellationToken));
+        var now = await McpCalls.Required(() => apis.Public.GetActivitySummaryAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-10), null, facilityId, null, cancellationToken));
+        return McpJson.Write(new { busyHours, ridersOnTrackNow = now.ActiveNow, now.ActiveWindow });
+    }
+
+    [McpServerTool(Name = "get_conditions_profile", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("When the air at a track is usually thin (fast): air density (kg/m³) per local weekday (1 = Monday) and hour and per month over a period, the share of hours below the 30-day mean before them, and the fastest days. Lower air density means faster times. Always show the attribution (MET Norway, CC BY 4.0) when it is set.")]
+    public async Task<string> GetConditionsProfile(
+        [Description("The facility id from list_facilities.")] Guid facilityId,
+        [Description("Start of the period, UTC ISO 8601; 365 days before the end when left out.")] DateTimeOffset? from = null,
+        [Description("End of the period, UTC ISO 8601; now when left out. At most 400 days after from.")] DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.Facility2Async(facilityId, cancellationToken));
+        return await McpCalls.Json(() => apis.Public.GetPublicFacilityConditionsProfileAsync(facilityId, from, to, facility.TimeZone, cancellationToken));
+    }
 }

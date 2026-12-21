@@ -96,3 +96,6 @@ and "on track now" never come from the cache.
   0 disables reuse.
 
 Responses stay `no-store` for browsers and the BFF.
+
+The public busy hours ([statistics-public-patterns-contract.md](statistics-public-patterns-contract.md)) read the
+same heatmap rows for the same whole-week period, so one grouping serves both.
