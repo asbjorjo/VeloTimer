@@ -7,12 +7,14 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 
 namespace VeloTime.Mcp.Test;
@@ -59,6 +61,17 @@ public sealed class McpOAuthTests : IClassFixture<McpOAuthTests.Factory>
         using var response = await PostToolsListAsync(null);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Contains("resource_metadata=", response.Headers.WwwAuthenticate.ToString());
+    }
+
+    [Fact]
+    public async Task APersonalTokenThatCannotBeCheckedIsNotSentToSignIn()
+    {
+        await using var down = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IPersonalTokenResolver, McpServerTests.UnavailableTokenResolver>()));
+        using var http = down.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", PersonalTokenFormat.Format(Guid.NewGuid(), "secret"));
+        using var response = await http.PostAsJsonAsync("/", new { }, CancellationToken.None);
+        McpServerTests.AssertUnavailable(response);
     }
 
     [Fact]

@@ -35,6 +35,8 @@ public interface IInfrastructureAdministrationService
     /// <summary>Installations at facilities where the user views or manages timing (every one for platform callers).</summary>
     Task<IReadOnlyList<Timing.InstallationDTO>> GetManagedInstallationsAsync(Guid? facilityId = null, CancellationToken cancellationToken = default);
     Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default);
+    /// <summary>The installation's dated facility assignments, oldest first.</summary>
+    Task<IReadOnlyList<Timing.InstallationFacilityAssignmentDTO>> GetInstallationFacilityAssignmentsAsync(Guid id, CancellationToken cancellationToken = default);
     Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default);
     /// <summary>A one-time enrollment code for the installation's agent, replacing any earlier one (docs/agent-onboarding-plan.md).</summary>
     Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default);

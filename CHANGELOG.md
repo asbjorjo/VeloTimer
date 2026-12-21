@@ -21,6 +21,17 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.13.0-alpha.0"></a>
+## [2.13.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.13.0-alpha.0) (2026-12-21)
+
+### Features
+
+* **webui:** date installation facility changes and show the history ([#522](https://www.github.com/asbjorjo/VeloTimer/issues/522)) ([d0325a1](https://www.github.com/asbjorjo/VeloTimer/commit/d0325a12be6e29ce3f417ffc4b33ad656d8b1ff3))
+
+### Bug Fixes
+
+* **access:** answer 503 when a personal token cannot be checked ([#521](https://www.github.com/asbjorjo/VeloTimer/issues/521)) ([4cb99d3](https://www.github.com/asbjorjo/VeloTimer/commit/4cb99d3a62bbb203d9cd955241fb4dce02a3a56e))
+
 <a name="2.12.0"></a>
 ## [2.12.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0) (2026-12-21)
 

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using System.Security.Claims;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
@@ -389,6 +390,22 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task PersonalTokenThatCannotBeCheckedIsUnavailableNotInvalid()
+    {
+        await using var down = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IPersonalTokenResolver, UnavailableTokenResolver>()));
+        using var client = down.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.Issue(rider));
+        foreach (var path in new[] { $"{Root}/session", Root, $"/api/statistics/riders/{rider:D}/riding-sessions" })
+        {
+            using var response = await client.GetAsync(path, HttpCompletionOption.ResponseHeadersRead);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal(PersonalTokenAuthentication.UnavailableRetryAfter, response.Headers.RetryAfter?.Delta);
+            Assert.Empty(response.Headers.WwwAuthenticate);
+        }
+    }
+
+    [Fact]
     public async Task McpTokenReadsRiderRoutesForItsOwnerAndCoachedRidersOnly()
     {
         // docs/mcp-server-plan.md phase 1: the MCP server reads through /riders/{id}/... with mcp:read tokens.
@@ -518,6 +535,13 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
         }
 
         public bool Cacheable => false;
+    }
+
+    /// <summary>Access cannot be asked about any token.</summary>
+    private sealed class UnavailableTokenResolver : IPersonalTokenResolver
+    {
+        public Task<PersonalTokenIdentityDTO?> ResolveAsync(string token, CancellationToken cancellationToken) =>
+            throw new PersonalTokenUnavailableException("Access unreachable.");
     }
 
     /// <summary>Access's <c>GET /api/access/me/token</c> for issued personal tokens; counts the lookups.</summary>

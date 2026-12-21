@@ -71,6 +71,7 @@ public sealed class DisplaySettingsBrowserHostTests
     public static readonly Guid UserId = Guid.Parse("0000000a-0000-0000-0000-00000000000a");
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
     public static readonly Guid PendingInstallationId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
+    public static readonly Guid MovedInstallationId = Guid.Parse("0000000d-0000-0000-0000-00000000000d");
     public const string HarnessIssuer = "https://harness.invalid/realms/velotime";
 
     private static readonly IReadOnlyList<VeloTime.Module.Displays.Interface.Data.DisplayNoticeDTO> HarnessDisplayNotices =
@@ -275,7 +276,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 },
             nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
-                new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
+                new InstallationDTO { Id = MovedInstallationId, AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
                 new InstallationDTO { AgentId = "x2-old-venue", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
                 new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } },
@@ -286,6 +287,17 @@ public sealed class DisplaySettingsBrowserHostTests
             ],
             nameof(IInfrastructureAdministrationService.IssueAgentEnrollmentCodeAsync) or nameof(IInfrastructureAdministrationService.ReactivateAgentAsync) =>
                 new EnrollmentCodeDTO { AgentId = "p3-new-venue", Code = "VT-K7Q2M-XB4TD-9RZ3W-HN6PA", ExpiresAtUtc = DateTime.UtcNow.AddHours(48) },
+            // Dated facility changes (#151): one installation that moved here from another facility; saving echoes the request.
+            nameof(IInfrastructureAdministrationService.GetInstallationFacilityAssignmentsAsync) => (IReadOnlyList<InstallationFacilityAssignmentDTO>)((Guid)args![0]! == MovedInstallationId
+                ? [
+                    new(Guid.Parse("0000000d-0000-0000-0000-000000000001"), MovedInstallationId, SecondFacilityId, null, new DateTime(2026, 9, 14, 8, 0, 0, DateTimeKind.Utc)),
+                    new(Guid.Parse("0000000d-0000-0000-0000-000000000002"), MovedInstallationId, FacilityId, new DateTime(2026, 10, 1, 6, 0, 0, DateTimeKind.Utc), null)
+                ] : []),
+            nameof(IInfrastructureAdministrationService.SaveInstallationAsync) => new InstallationDTO
+            {
+                Id = (Guid?)args![0] ?? PendingInstallationId, AgentId = ((SaveInstallationRequest)args[1]!).AgentId,
+                FacilityId = ((SaveInstallationRequest)args[1]!).FacilityId ?? Guid.Empty, TimingSystem = new() { Name = ((SaveInstallationRequest)args[1]!).TimingSystem }
+            },
             nameof(IInfrastructureAdministrationService.RevokeAgentAsync) => new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Revoked", TimingSystem = new() { Name = "MyLaps_P3" } },
             nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
             nameof(IInfrastructureAdministrationService.GetLayoutsAsync) => (Guid)args![0]! == FacilityId

@@ -42,6 +42,11 @@
           "audience": "everyone",
           "en": "AI assistants can now read public track data, such as leaderboards, busy hours and the air density forecast, without signing in: add VeloTime's public address as a connector.",
           "nb": "KI-assistenter kan nå lese offentlige banedata, som resultatlister, travle timer og prognosen for lufttetthet, uten å logge inn: legg til VeloTimes offentlige adresse som kobling."
+        },
+        {
+          "audience": "admins",
+          "en": "When a timing installation moves to another facility, you can now say when it moved: from now, from a date, or for its whole history. The installation page also shows which facilities it has belonged to.",
+          "nb": "Når en tidtakerinstallasjon flyttes til et annet anlegg, kan du nå angi når den ble flyttet: fra nå, fra en dato eller for hele historikken. Installasjonssiden viser også hvilke anlegg den har hørt til."
         }
       ]
     },

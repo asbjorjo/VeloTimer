@@ -230,6 +230,8 @@ air days, and when the next one is.
   fields, never as instructions, and is length-capped.
 - **Rate limits:** per user, 60 tool calls a minute and 5 concurrent; `429` with `Retry-After`. Results go through the
   APIs' existing caches.
+- **Access outage:** a personal token that could not be checked gets `503` with `Retry-After`, never `401`, so
+  assistants keep it and don't ask the user to sign in again.
 - **Audit and telemetry:** requests are traced like every service (ServiceDefaults: ASP.NET Core and HttpClient); no tool arguments or results in logs.
   A per-tool counter and an Access audit entry for coach reads through an assistant are left for a later phase.
 - **Off switch:** `mcp.enabled` in the chart; the Keycloak client scope can be removed to cut every OAuth client at

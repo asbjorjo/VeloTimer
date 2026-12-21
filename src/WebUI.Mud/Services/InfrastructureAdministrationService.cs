@@ -374,12 +374,23 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     public Task<Timing.InstallationDTO> SaveInstallationAsync(Guid? id, Timing.SaveInstallationRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
     {
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
-        var body = new VeloTime.Module.Timing.Client.SaveInstallationRequest { FacilityId = request.FacilityId, AgentId = request.AgentId, TimingSystem = request.TimingSystem, Description = request.Description, AgentType = request.AgentType };
+        var body = new VeloTime.Module.Timing.Client.SaveInstallationRequest { FacilityId = request.FacilityId, AgentId = request.AgentId, TimingSystem = request.TimingSystem, Description = request.Description, AgentType = request.AgentType,
+            FacilityValidFromUtc = request.FacilityValidFromUtc is { } from ? new DateTimeOffset(DateTime.SpecifyKind(from.Kind == DateTimeKind.Local ? from.ToUniversalTime() : from, DateTimeKind.Utc)) : null,
+            FacilityAppliesToAllHistory = request.FacilityAppliesToAllHistory == true ? true : null,
+            FacilityReplacedAssignmentIds = request.FacilityReplacedAssignmentIds?.ToList() };
         var response = id.HasValue ? await timing.UpdateManagedInstallationAsync(id.Value, body, cancellationToken) : await timing.CreateManagedInstallationAsync(body, cancellationToken);
         if (response is null || response.Id == Guid.Empty || (id.HasValue && response.Id != id.Value) ||
-            response.FacilityId != request.FacilityId)
+            response.FacilityId != (request.FacilityId ?? Guid.Empty))
             throw new InvalidDataException("The saved installation has unexpected entity IDs.");
         return ToDto(response);
+    });
+    public Task<IReadOnlyList<Timing.InstallationFacilityAssignmentDTO>> GetInstallationFacilityAssignmentsAsync(Guid id, CancellationToken cancellationToken = default) => Execute<IReadOnlyList<Timing.InstallationFacilityAssignmentDTO>>(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
+        var assignments = await timing.GetInstallationFacilityAssignmentsAsync(id, cancellationToken) ?? throw new InvalidDataException("The facility history is missing.");
+        if (assignments.Any(assignment => assignment.InstallationId != id)) throw new InvalidDataException("The facility history belongs to another installation.");
+        return assignments.Select(assignment => new Timing.InstallationFacilityAssignmentDTO(assignment.Id, assignment.InstallationId, assignment.FacilityId,
+            assignment.ValidFromUtc?.UtcDateTime, assignment.ValidToUtc?.UtcDateTime)).ToList();
     });
     public Task DeleteInstallationAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () => { await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken); await ExecuteNoContent(() => RegistryTiming.DeleteManagedInstallationAsync(id, cancellationToken)); return true; });
     public Task<Timing.EnrollmentCodeDTO> IssueAgentEnrollmentCodeAsync(Guid id, CancellationToken cancellationToken = default) => Execute(async () =>
