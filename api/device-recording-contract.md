@@ -85,7 +85,8 @@ An empty `Recordings` list returns 200 with empty arrays.
 ### Delete
 
 `DELETE /api/statistics/me/device-recordings/{recordingId}` (`DeleteOwnDeviceRecording`): the caller's recording
-(else 404); 204. Coaches can't upload or delete.
+(else 404); 204. Coaches can't upload or delete. Deleting the rider's statistics profile (`DeleteStatsProfile`) deletes
+all their device recordings and samples in the same transaction.
 
 ## Facility gate
 
