@@ -12,7 +12,7 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
 /// A rider's own device recordings (FIT files from a head unit or watch) lined up with VeloTime's passings
-/// (api/device-recording-contract.md). A recording belongs to the rider and is found by time overlap with the session
+/// (api/device-recording-contract.md). A recording belongs to the rider and is found by its stored records inside the session
 /// being read; calibration and pinning run on every read against the session's current samples, so a recompute never
 /// leaves a recording stale. The rider uploads and deletes; the rider or a coach with <c>rider.view</c> reads. Device
 /// data is kept out of the MCP server: no route here accepts personal access tokens.
@@ -24,7 +24,7 @@ internal static class DeviceRecordingEndpoints
     /// <summary>The largest upload request: the file and its multipart framing. Over it the request gets the coded 413 too
     /// (<see cref="UseDeviceUploadLimit"/>).</summary>
     internal const long MaxRequestBytes = MaxFileBytes + 64 * 1024;
-    /// <summary>The most recordings overlapping one session: each is calibrated on every read of the session.</summary>
+    /// <summary>The most recordings with records inside one session: each is calibrated on every read of the session.</summary>
     internal const int MaxRecordingsPerSession = 10;
     /// <summary>Records this close to one of the rider's sessions are stored; the rest of the file is discarded.</summary>
     internal static readonly TimeSpan SessionMargin = TimeSpan.FromMinutes(10);
@@ -179,7 +179,7 @@ internal static class DeviceRecordingEndpoints
             is { } existing)
             return await AddMissingAsync(storage, rider, existing, kept, windows, session, cancellationToken);
 
-        if (await TooManyAsync(storage, rider, null, kept[0].Time, kept[^1].Time, windows, cancellationToken))
+        if (await TooManyAsync(storage, rider, null, kept, windows, cancellationToken))
             return TooMany();
         var recording = new DeviceRecording
         {
@@ -229,7 +229,7 @@ internal static class DeviceRecordingEndpoints
         if (missing.Count > 0)
         {
             var (start, end) = (first < existing.TimeStart ? first : existing.TimeStart, last > existing.TimeEnd ? last : existing.TimeEnd);
-            if (await TooManyAsync(storage, rider, existing.Id, start, end, windows, cancellationToken))
+            if (await TooManyAsync(storage, rider, existing.Id, missing, windows, cancellationToken))
                 return TooMany();
             existing.TimeStart = start;
             existing.TimeEnd = end;
@@ -250,18 +250,20 @@ internal static class DeviceRecordingEndpoints
     }
 
     /// <summary>
-    /// Whether a recording spanning <paramref name="start"/> to <paramref name="end"/> would be one more than
-    /// <see cref="MaxRecordingsPerSession"/> overlapping one of the rider's sessions in <paramref name="windows"/>.
+    /// Whether adding <paramref name="records"/> would make one more than <see cref="MaxRecordingsPerSession"/> recordings
+    /// counted on one of the rider's sessions in <paramref name="windows"/>. As on read (<see cref="OverlappingAsync"/>), a
+    /// recording counts on a session only with stored records inside the session, not for spanning it.
     /// </summary>
-    private static async Task<bool> TooManyAsync(StatisticsDbContext storage, Guid rider, Guid? self, DateTime start, DateTime end,
+    private static async Task<bool> TooManyAsync(StatisticsDbContext storage, Guid rider, Guid? self, List<DeviceRecord> records,
         List<(DateTime Start, DateTime End)> windows, CancellationToken cancellationToken)
     {
-        var others = await storage.Set<DeviceRecording>().AsNoTracking()
-            .Where(r => r.UserId == rider && r.Id != self && r.TimeStart <= end && r.TimeEnd >= start)
-            .Select(r => new { r.TimeStart, r.TimeEnd })
-            .ToListAsync(cancellationToken);
-        return windows.Where(w => start <= w.End && end >= w.Start)
-            .Any(w => others.Count(r => r.TimeStart <= w.End && r.TimeEnd >= w.Start) >= MaxRecordingsPerSession);
+        foreach (var (start, end) in windows.Where(w => records.Any(r => r.Time >= w.Start && r.Time <= w.End)))
+            if (await storage.Set<DeviceRecording>().AsNoTracking()
+                    .Where(r => r.UserId == rider && r.Id != self && r.TimeStart <= end && r.TimeEnd >= start)
+                    .Where(r => storage.Set<DeviceSample>().Any(s => s.RecordingId == r.Id && s.Time >= start && s.Time <= end))
+                    .CountAsync(cancellationToken) >= MaxRecordingsPerSession)
+                return true;
+        return false;
     }
 
     /// <summary>A unique or primary key violation (PostgreSQL 23505; SQLite constraint codes 2067 and 1555 in the test
@@ -346,13 +348,16 @@ internal static class DeviceRecordingEndpoints
             calibrated.Select(c => Dto(c.Recording, c.Result.SpeedAvailable)).ToList(), samples, setDtos));
     }
 
-    /// <summary>The rider's latest <see cref="MaxRecordingsPerSession"/> recordings overlapping the session (the upload keeps
+    /// <summary>The rider's latest <see cref="MaxRecordingsPerSession"/> recordings with stored records inside the session (the upload keeps
     /// to the cap; concurrent uploads could pass it), oldest upload first.</summary>
     private static async Task<List<DeviceRecording>> OverlappingAsync(StatisticsDbContext storage, Guid rider, RidingSession session,
         CancellationToken cancellationToken)
     {
         var latest = await storage.Set<DeviceRecording>().AsNoTracking()
             .Where(r => r.UserId == rider && r.TimeStart <= session.TimeEnd && r.TimeEnd >= session.TimeStart)
+            // Spanning the session is not enough: a file covering the sessions before and after it, stopped during it,
+            // is stored as one recording with no records here.
+            .Where(r => storage.Set<DeviceSample>().Any(s => s.RecordingId == r.Id && s.Time >= session.TimeStart && s.Time <= session.TimeEnd))
             .OrderByDescending(r => r.UploadedAt).ThenByDescending(r => r.Id)
             .Take(MaxRecordingsPerSession)
             .ToListAsync(cancellationToken);

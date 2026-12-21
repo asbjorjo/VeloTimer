@@ -9,7 +9,9 @@ cadence revolutions per minute. Responses are `no-store`.
 ## Model
 
 A recording belongs to the rider (`stats_profile_user_id`), not to a riding session: session IDs change when a
-recompute merges or splits sessions, so a recording is found by time overlap with the session being read. Only the
+recompute merges or splits sessions, so a recording is found by its stored records inside the session being read (a
+recording spanning a session it has no records in, such as a file covering the sessions before and after it and
+stopped during it, is not on that session). Only the
 part of the file that overlaps the rider's riding sessions (plus 10 minutes either side) is stored; the rest of the
 file, and the file itself, are discarded after parsing.
 
@@ -72,8 +74,9 @@ device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not
   and the recording's `time_start`/`time_end` widened; it returns 200 with the recording, also when nothing was added.
   A concurrent upload of the same file storing the rows first (a unique or primary key violation) is answered the same
   way; any other storage failure is an error, not a 200.
-- At most 10 recordings overlap one session: an upload that would make an 11th overlapping any of the rider's sessions
-  gets 422 problem `device-recording.too-many` (delete one first). Reads calibrate the latest 10.
+- At most 10 recordings per session: an upload that would make an 11th recording with stored records inside any of
+  the rider's sessions gets 422 problem `device-recording.too-many` (delete one first); a recording only spanning a
+  session does not count on it. Reads calibrate the latest 10 with records inside the session.
 - At most two files are parsed at once per Statistics API process; further uploads wait for a turn.
 
 ### Read for a session
@@ -84,8 +87,8 @@ coach with `rider.view`. Not open to personal access tokens (`mcp:read`): device
 
 `SessionDeviceDataDTO`:
 
-- `Recordings`: `DeviceRecordingDTO[]` overlapping the session, the latest 10 at most (`Id`, `Source`, `DeviceName`,
-  `TimeStart`, `TimeEnd`, `UploadedAt`, `SpeedAvailable` (calibration accepted)).
+- `Recordings`: `DeviceRecordingDTO[]` with stored records inside the session window, the latest 10 at most (`Id`,
+  `Source`, `DeviceName`, `TimeStart`, `TimeEnd`, `UploadedAt`, `SpeedAvailable` (calibration accepted)).
 - `Samples`: `DeviceSampleDTO[]` inside the session window, time order: `Time` (the device's whole second shifted by
   the clock offset, so on the session's clock and not a whole UTC second), `DistanceMetres` (pinned, session
   distance from its start; null in pauses or without accepted speed), `Speed` (pinned; null likewise), `HeartRate`,

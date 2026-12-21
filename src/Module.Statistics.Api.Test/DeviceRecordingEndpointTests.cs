@@ -262,6 +262,37 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
     }
 
     [Fact]
+    public async Task A_recording_spanning_a_session_without_records_in_it_is_not_on_that_session()
+    {
+        // Sessions A, B and C half an hour apart; the device recorded A and C and was stopped during B.
+        var (a, laps) = await SeedAsync(rider);
+        var (b, _) = await SeedAsync(rider, Start.AddMinutes(30));
+        var (c, _) = await SeedAsync(rider, Start.AddMinutes(60));
+        using var client = Client(rider.ToString());
+        var route = $"/api/statistics/me/sessions/{b.Id}/device-recordings";
+        for (var i = 0; i < Endpoints.DeviceRecordingEndpoints.MaxRecordingsPerSession; i++)
+            Assert.Equal(HttpStatusCode.Created,
+                (await client.PostAsync(route, Form(Fit(b.TimeStart, b.TimeEnd, laps, heartRate: (byte)(120 + i))))).StatusCode);
+        var fit = Fit(a.TimeStart.AddMinutes(-1), c.TimeEnd.AddMinutes(1), laps,
+            include: t => t <= a.TimeEnd.AddMinutes(1) || t >= c.TimeStart.AddMinutes(-1));
+
+        // B's ten recordings do not count against it: it has no records in B.
+        var created = await client.PostAsync($"/api/statistics/me/sessions/{a.Id}/device-recordings", Form(fit));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recording = (await created.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        Assert.True(recording.TimeStart.UtcDateTime < b.TimeStart && recording.TimeEnd.UtcDateTime > b.TimeEnd);
+
+        var onA = (await client.GetFromJsonAsync<SessionDeviceDataDTO>($"/api/statistics/me/sessions/{a.Id}/device-data"))!;
+        Assert.Equal(recording.Id, Assert.Single(onA.Recordings).Id);
+        var onC = (await client.GetFromJsonAsync<SessionDeviceDataDTO>($"/api/statistics/me/sessions/{c.Id}/device-data"))!;
+        Assert.Equal(recording.Id, Assert.Single(onC.Recordings).Id);
+        // Not on B, and not one of B's ten either.
+        var onB = (await client.GetFromJsonAsync<SessionDeviceDataDTO>($"/api/statistics/me/sessions/{b.Id}/device-data"))!;
+        Assert.Equal(Endpoints.DeviceRecordingEndpoints.MaxRecordingsPerSession, onB.Recordings.Count);
+        Assert.DoesNotContain(onB.Recordings, r => r.Id == recording.Id);
+    }
+
+    [Fact]
     public async Task A_failed_save_of_the_same_file_again_is_not_answered_as_success()
     {
         var (session, laps) = await SeedAsync(rider);
