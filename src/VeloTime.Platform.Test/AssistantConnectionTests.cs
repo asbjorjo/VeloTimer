@@ -56,6 +56,8 @@ public sealed class AssistantConnectionTests
         await Service(handler, url: null).DisconnectAssistantsAsync(CancellationToken.None);
 
         Assert.Equal("DELETE /velotime/account/applications/velotime-mcp/consent", handler.Requests.Single());
+        // Without it Keycloak routes the request to the account console, which answers a DELETE with 405.
+        Assert.Equal("application/json", handler.Accepts.Single());
     }
 
     [Fact]
@@ -79,10 +81,12 @@ public sealed class AssistantConnectionTests
     private sealed class KeycloakAccountHandler(HttpStatusCode status, string body) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
+        public List<string> Accepts { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add($"{request.Method} {request.RequestUri!.AbsolutePath}");
+            Accepts.Add(string.Join(",", request.Headers.Accept));
             return Task.FromResult(new HttpResponseMessage(status)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json"),
