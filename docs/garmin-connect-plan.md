@@ -99,6 +99,18 @@ carries heart rate, power and cadence; only its speed is dropped, and the sessio
 The merged FIT has VeloTime's laps, distance and speed (the timing system stays the source of truth) and the device's
 heart rate, power, cadence and temperature at 1 Hz. The Strava description gets the Garmin attribution line.
 
+### Timing precision
+
+The merge never resamples the timing data onto a 1 Hz grid. Device samples are added between the passings, and every
+passing keeps its exact (millisecond) time:
+
+- VeloTime's own pages and the stored recording keep passings exact; the 1 Hz device samples are a separate series
+  drawn against them.
+- TCX writes every trackpoint with milliseconds, so passings stay exact and device seconds sit between them.
+- FIT record timestamps are whole seconds by format. Lap messages keep millisecond elapsed and timer times (as today),
+  so lap times stay exact; a passing's record goes on its whole second with the distance pinned at that second, so
+  speed between records stays consistent. Strava shows lap times to the second anyway.
+
 ### Trigger (replaces the schedule when Garmin is connected)
 
 - Rider has auto-export on and Garmin connected: the session watch no longer fires at `ClosesAt` + 10 minutes. It
