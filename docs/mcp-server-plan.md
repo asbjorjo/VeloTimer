@@ -8,7 +8,8 @@ quiet on a Tuesday?" or "which hours usually have the thinnest air?".
 
 Status: plan approved by the owner on 2026-12-21 ("Mcp plan is good, merge and start phase 1"), recommendations
 taken as decisions. Phase 1 is built: `src/Mcp/` (`VeloTime.Mcp`), chart `charts/velotime/charts/mcp` (off unless
-`mcp.enabled`), development only.
+`mcp.enabled`), development only. Phase 2 (sign-in through Keycloak, owner's go 2026-12-21) is built with one change
+from this plan: clients enter a pre-registered client id instead of CIMD (see "Client registration").
 
 ## Summary
 
@@ -67,6 +68,15 @@ Documents** (CIMD: the client id is an HTTPS URL to a JSON document) and depreca
 | DCR (anonymous) | Supported | Anyone can create clients in the realm; needs client registration policies (trusted hosts, redirect URI rules, max clients) and a cleanup job. Deprecated by the spec. |
 | Pre-registered client per AI vendor | Supported | Only works for vendors that let a user paste a client id; most don't. |
 
+**Built (phase 2): a pre-registered public client, `velotime-mcp`.** Claude's custom connector dialog (claude.ai,
+Desktop, mobile), GitHub Copilot in VS Code and JetBrains, and Claude Code all take a client id when the server
+offers no registration, so riders enter `velotime-mcp` once and nothing experimental runs in Keycloak. The client
+has consent on, PKCE S256, and redirect URIs `https://claude.ai/api/mcp/auth_callback`, `https://vscode.dev/redirect`
+and the loopback address on any port (`http://127.0.0.1/*`, `http://localhost/*`). Its default scopes are `basic`
+(the rider's `sub`) and `velotime-mcp`; it carries no roles and no API audience. CIMD stays the later option once
+Keycloak's support leaves experimental. Microsoft Copilot Studio needs a confidential client with a per-connector
+callback URL, so it gets its own client when someone sets one up; the consumer Copilot app cannot add MCP servers.
+
 Riders see the Keycloak consent screen the first time, naming the client (for example "Claude") and the scope
 "Read your VeloTime lap times and the tracks". A later phase lists connected assistants under **Account → Security**
 with a revoke button (Keycloak's account API for consents and offline sessions).
@@ -75,8 +85,12 @@ with a revoke button (Keycloak's account API for consents and offline sessions).
 
 The domain APIs accept tokens for `https://veloti.me` only, and the spec forbids passing a token on to another
 resource. The MCP server therefore swaps the caller's token for one the APIs accept with Keycloak's standard token
-exchange (RFC 8693, supported since Keycloak 26.2) through a confidential client `velotime-mcp-server`, cached per
-caller for the token's lifetime. The exchanged token keeps the rider's `sub`, so Access grants, privacy and
+exchange (RFC 8693, supported since Keycloak 26.2) through a confidential client `velotime.mcp.server`, cached per
+caller for the token's lifetime. The `velotime-mcp` scope adds that client to the token's audience, which Keycloak's
+standard token exchange requires; the exchange client's own `velotime` scope gives the API audience. It
+authenticates with the pod's service account token (`federated-jwt`, as the other service clients in development),
+so it has no secret. When Keycloak refuses or is down, the tool answers "try again later" and nothing reaches the
+APIs. The exchanged token keeps the rider's `sub`, so Access grants, privacy and
 subscription gates (`402`) apply unchanged.
 
 ### Personal access tokens
@@ -192,7 +206,7 @@ air days, and when the next one is.
 | --- | --- | --- |
 | 0 | This plan (docs PR). | VeloTimer |
 | 1 | `VeloTime.Mcp` host, personal token scope `mcp:read` (Access migration + `AllowPersonalToken` on the reads above), rider/coach and track tools over existing APIs, AppHost resource, chart subchart, tests (tool → client mapping, access matrix, Strava exclusion). Dev only. | VeloTimer, infra (route, DNS, values) |
-| 2 | OAuth: Protected Resource Metadata, `velotime-mcp` client scope and audience, CIMD (feature flag + allow-list profile) in the realm reconciler, token exchange client, Keycloak consent text in both languages. Verify with claude.ai custom connector, Claude Desktop and Claude Code. | VeloTimer, infra |
+| 2 | OAuth: Protected Resource Metadata, `velotime-mcp` client scope and audience, pre-registered public client `velotime-mcp` (CIMD later) in the realm reconciler, token exchange client, Keycloak consent text. Verify with claude.ai custom connector, Claude Desktop, Claude Code and GitHub Copilot in VS Code. | VeloTimer, infra |
 | 3 | Public `busy-hours` and `conditions-profile` reads in Statistics, their tools, contracts in `api/`. | VeloTimer |
 | 4 | Density forecast (Conditions stores MET's future timesteps), Account → Security "Connected assistants", app developer guide section, What's new item, production rollout. | VeloTimer, infra |
 
@@ -214,7 +228,8 @@ air days, and when the next one is.
    developing the repo (for example a Keycloak, PostgreSQL or Kubernetes MCP for coding sessions), say so and this
    becomes a different, much smaller plan. **Recommended:** the user-facing server.
 2. **Client registration.** CIMD with a `claude.ai` allow-list (experimental in Keycloak), open DCR, or personal
-   tokens only for now? **Recommended:** personal tokens in phase 1, CIMD with an allow-list in phase 2.
+   tokens only for now? **Recommended:** personal tokens in phase 1, CIMD with an allow-list in phase 2. **Built:**
+   a pre-registered public client (`velotime-mcp`) that riders enter in the client's dialog; CIMD later.
 3. **Who may use it.** Every signed-in rider, or only riders at facilities with a subscription feature (for example a
    new `assistant` feature on the facility subscription)? **Recommended:** every rider in alpha; decide gating
    before production.

@@ -142,8 +142,18 @@ Background: [mcp-server-plan.md](mcp-server-plan.md).
 | --- | --- |
 | MCP endpoint (Streamable HTTP) | `https://mcp.development.veloti.me/` |
 
-Sign-in through Keycloak comes in a later phase. Until then, make a personal access token with **AI assistants**
-ticked and send it as a bearer header, for example in Claude Code:
+**Sign in with your VeloTime account.** Clients that sign in by themselves find Keycloak from the server's Protected
+Resource Metadata; enter the client id **`velotime-mcp`** (no secret) where they ask for one:
+
+- **Claude** (claude.ai, Desktop, mobile): Settings → Connectors → Add custom connector, the endpoint above as the URL,
+  and under Advanced settings OAuth Client ID `velotime-mcp`.
+- **GitHub Copilot** in VS Code: add the server (`MCP: Add Server`, HTTP) with the endpoint; when VS Code asks for a
+  client id, enter `velotime-mcp` and leave the secret empty.
+
+Keycloak asks once whether the assistant may read your lap times and the tracks.
+
+**Or use a personal access token.** Make one with **AI assistants** ticked and send it as a bearer header, for
+example in Claude Code:
 
 ```text
 claude mcp add --transport http velotime https://mcp.development.veloti.me/ --header "Authorization: Bearer vt_pat_..."
