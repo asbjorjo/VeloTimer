@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.11.3"></a>
+## [2.11.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.3) (2026-12-21)
+
+### Bug Fixes
+
+* **webui:** keep users signed in for 30 days across browser restarts ([ac33e9c](https://www.github.com/asbjorjo/VeloTimer/commit/ac33e9c16be204bea0490f63d4459bb75fdde1f5))
+* **webui:** keep users signed in for 30 days across browser restarts ([#507](https://www.github.com/asbjorjo/VeloTimer/issues/507)) ([503e978](https://www.github.com/asbjorjo/VeloTimer/commit/503e9780a757bc776310d5de53f75b9607a791b1))
+
 <a name="2.11.2"></a>
 ## [2.11.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.2) (2026-12-20)
 
