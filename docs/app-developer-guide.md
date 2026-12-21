@@ -60,6 +60,7 @@ For scripts and your own tools, a rider can skip the sign-in flow and make a per
 - **Whose data:** the token's owner, and riders who invited the owner as their coach.
 - **Lifetime:** until the rider revokes it, or until the end date they chose. A revoked or ended token gets `401`,
   and a stream opened with it ends within 5 minutes.
+- **Outages:** `503` with `Retry-After` means VeloTime could not check the token just now. Keep the token and retry.
 - **Keep it secret:** it is shown once. Don't put it in an app you publish; use sign-in for that.
 
 ## Reading the live session

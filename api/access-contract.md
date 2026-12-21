@@ -289,7 +289,8 @@ and scripts, used instead of signing in with Keycloak. Model `PersonalAccessToke
 - **Limit:** 10 live (not revoked, not ended) tokens per account; one more is 409 `token_limit`.
 - **Signing in:** a bearer starting `vt_pat_` goes to the `PersonalToken` scheme (Module.Common
   `PersonalTokenAuthentication`), any other to the Keycloak JWT scheme. A malformed, unknown, revoked or ended token
-  is 401. The principal has `sub` set to the owner, one `scope` claim per scope and `velotime_token_id`.
+  is 401. A token that could not be checked (Access unreachable, timed out or answering an error, with no cached
+  answer) is 503 with `Retry-After` and no `WWW-Authenticate`, so clients keep the token and retry. The principal has `sub` set to the owner, one `scope` claim per scope and `velotime_token_id`.
 - **Where tokens work:** only on endpoints marked `AllowPersonalToken(scope)`; `UsePersonalTokenScopes` answers 403
   (`WWW-Authenticate: Bearer error="insufficient_scope"`) everywhere else. In Access that is `GET /me/snapshot`
   (`live:read` or `mcp:read`, so services can check the owner's grants with the same bearer) and `GET /me/token`. Tokens cannot

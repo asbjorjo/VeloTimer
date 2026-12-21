@@ -36,6 +36,9 @@ public static class PersonalTokenAuthentication
     public const string TokenIdClaim = "velotime_token_id";
     /// <summary>The token's end as Unix seconds, when it has one.</summary>
     public const string ExpiresClaim = "velotime_token_exp";
+    /// <summary>What a 503 tells the client to wait when the token could not be checked.</summary>
+    public static readonly TimeSpan UnavailableRetryAfter = TimeSpan.FromSeconds(5);
+    private static readonly object UnavailableKey = new();
 
     /// <summary>
     /// Adds the personal token scheme next to the JWT bearer and makes the selector the default scheme. Call after
@@ -79,6 +82,15 @@ public static class PersonalTokenAuthentication
     });
 
     public static bool IsPersonalToken(ClaimsPrincipal user) => user.HasClaim(c => c.Type == TokenIdClaim);
+
+    /// <summary>
+    /// True when this request's personal token could not be checked (<see cref="PersonalTokenUnavailableException"/>), so
+    /// it is neither accepted nor rejected. The <see cref="Scheme"/> challenge then answers 503 instead of 401; a host
+    /// whose default challenge is another scheme must send these requests to it.
+    /// </summary>
+    public static bool CouldNotBeChecked(HttpContext context) => context.Items.ContainsKey(UnavailableKey);
+
+    internal static void MarkUnavailable(HttpContext context) => context.Items[UnavailableKey] = true;
 
     /// <summary>The bearer value of the request, or null when it has none.</summary>
     public static string? BearerValue(HttpRequest request)
@@ -138,6 +150,7 @@ public sealed class PersonalTokenAuthenticationHandler(
         catch (PersonalTokenUnavailableException exception)
         {
             Logger.LogWarning(exception, "Personal token could not be checked.");
+            PersonalTokenAuthentication.MarkUnavailable(Context);
             return AuthenticateResult.Fail("The token could not be checked.");
         }
         if (identity is null) return AuthenticateResult.Fail("Invalid token.");
@@ -146,6 +159,13 @@ public sealed class PersonalTokenAuthenticationHandler(
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
+        if (PersonalTokenAuthentication.CouldNotBeChecked(Context))
+        {
+            // The token may be fine: a 401 would make clients discard it or ask for a new sign-in.
+            Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            Response.Headers.RetryAfter = ((int)PersonalTokenAuthentication.UnavailableRetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+            return Task.CompletedTask;
+        }
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         Response.Headers.WWWAuthenticate = "Bearer error=\"invalid_token\"";
         return Task.CompletedTask;
