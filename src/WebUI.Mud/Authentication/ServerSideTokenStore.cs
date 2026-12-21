@@ -48,7 +48,9 @@ public class ServerSideTokenStore(IFusionCache cache, IDataProtectionProvider da
         var payload = _protector.Protect(JsonSerializer.Serialize(token));
         await cache.SetAsync(CacheKey(user), payload, options =>
         {
-            options.Duration = token.Expiration - DateTimeOffset.Now + TimeSpan.FromDays(7);
+            // The refresh token (a Keycloak offline token) outlives the access token, so keep the entry as long as the
+            // sign-in cookie: an entry that expires first signs the user out (CookieEvents.ValidatePrincipal).
+            options.Duration = VeloTime.WebUI.Mud.Client.Privacy.CookieRegister.SignInLifetime;
         }, token: ct);
     }
 
