@@ -17,57 +17,104 @@ public static class DeviceFitReader
     private static readonly Lazy<Dictionary<ushort, string>> Manufacturers = new(() => Constants(typeof(Manufacturer)));
     private static readonly Lazy<Dictionary<ushort, string>> GarminProducts = new(() => Constants(typeof(GarminProduct)));
 
-    /// <summary>The file's records, or null when it is not a FIT file with at least one timestamped record.</summary>
-    public static DeviceFile? Read(byte[] content)
+    /// <summary>
+    /// Record messages read from one file at most (about 55 hours at one a second): a file over it is unreadable. Each
+    /// message is handled as it is decoded and only the records, the <c>file_id</c> and the creator's <c>device_info</c>
+    /// are kept, so a crafted file can't make the reader hold every message it carries.
+    /// </summary>
+    public const int MaxRecordMessages = 200_000;
+
+    /// <summary>The file's records, or null when it is not a FIT file with at least one timestamped record, or carries
+    /// more than <see cref="MaxRecordMessages"/> record messages.</summary>
+    public static DeviceFile? Read(byte[] content, CancellationToken cancellationToken = default)
     {
+        var reader = new StreamingReader(cancellationToken);
         try
         {
             using var stream = new MemoryStream(content, writable: false);
             var decode = new Decode();
             if (!decode.IsFIT(stream)) return null;
             stream.Position = 0;
-            var listener = new FitListener();
-            decode.MesgEvent += listener.OnMesg;
-            if (!decode.Read(stream)) return null;
-            var messages = listener.FitMessages;
-
-            var records = new SortedDictionary<DateTime, DeviceRecord>();
-            foreach (var record in messages.RecordMesgs)
-            {
-                if (record.GetTimestamp() is not { } timestamp) continue;
-                var time = DateTime.SpecifyKind(timestamp.GetDateTime(), DateTimeKind.Utc);
-                // A repeated second keeps its last record.
-                records[time] = new DeviceRecord(time,
-                    Finite(record.GetDistance()),
-                    Finite(record.GetEnhancedSpeed()) ?? Finite(record.GetSpeed()),
-                    record.GetHeartRate() is { } heartRate and > 0 ? heartRate : null,
-                    record.GetPower() is { } power ? power : null,
-                    record.GetCadence() is { } cadence ? cadence : null);
-            }
-            if (records.Count == 0) return null;
-            return new DeviceFile(DeviceName(messages), records.Values.ToList());
+            decode.MesgEvent += reader.OnMesg;
+            if (!decode.Read(stream) || reader.OverCap) return null;
+            if (reader.Records.Count == 0) return null;
+            return new DeviceFile(DeviceName(reader.FileId, reader.Creator), reader.Records.Values.ToList());
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (FitException)
+        {
+            cancellationToken.ThrowIfCancellationRequested(); // the SDK may wrap a handler's exception
+            return null;
+        }
+        catch (StopDecoding)
         {
             return null;
         }
         catch (Exception exception) when (exception is IOException or EndOfStreamException or ArgumentException
                                               or IndexOutOfRangeException or InvalidCastException or OverflowException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // The SDK reads malformed input without guarding every field; such a file is unreadable.
             return null;
+        }
+    }
+
+    /// <summary>Thrown from the message handler to stop decoding a file over <see cref="MaxRecordMessages"/>.</summary>
+    private sealed class StopDecoding : Exception;
+
+    /// <summary>Keeps the records (one per second, a repeated second keeps its last), the first <c>file_id</c> and the first
+    /// creator <c>device_info</c> as they are decoded; every other message is dropped at once.</summary>
+    private sealed class StreamingReader(CancellationToken cancellationToken)
+    {
+        public SortedDictionary<DateTime, DeviceRecord> Records { get; } = new();
+        public FileIdMesg? FileId { get; private set; }
+        public DeviceInfoMesg? Creator { get; private set; }
+        public bool OverCap { get; private set; }
+        private int recordMessages;
+
+        public void OnMesg(object sender, MesgEventArgs e)
+        {
+            switch (e.mesg.Num)
+            {
+                case MesgNum.Record:
+                    if (++recordMessages > MaxRecordMessages)
+                    {
+                        OverCap = true;
+                        throw new StopDecoding();
+                    }
+                    if (recordMessages % 4096 == 0) cancellationToken.ThrowIfCancellationRequested();
+                    var record = new RecordMesg(e.mesg);
+                    if (record.GetTimestamp() is not { } timestamp) return;
+                    var time = DateTime.SpecifyKind(timestamp.GetDateTime(), DateTimeKind.Utc);
+                    Records[time] = new DeviceRecord(time,
+                        Finite(record.GetDistance()),
+                        Finite(record.GetEnhancedSpeed()) ?? Finite(record.GetSpeed()),
+                        record.GetHeartRate() is { } heartRate and > 0 ? heartRate : null,
+                        record.GetPower() is { } power ? power : null,
+                        record.GetCadence() is { } cadence ? cadence : null);
+                    return;
+                case MesgNum.FileId when FileId is null:
+                    FileId = new FileIdMesg(e.mesg);
+                    return;
+                case MesgNum.DeviceInfo when Creator is null:
+                    var info = new DeviceInfoMesg(e.mesg);
+                    if (info.GetDeviceIndex() == DeviceIndex.Creator) Creator = info;
+                    return;
+            }
         }
     }
 
     private static double? Finite(float? value) => value is { } v && float.IsFinite(v) ? v : null;
 
     /// <summary>"Garmin Fenix 8": the product name the file carries, else manufacturer and product from the SDK's profile.</summary>
-    internal static string? DeviceName(FitMessages messages)
+    private static string? DeviceName(FileIdMesg? fileId, DeviceInfoMesg? creator)
     {
-        var creator = messages.DeviceInfoMesgs.FirstOrDefault(d => d.GetDeviceIndex() == DeviceIndex.Creator);
         foreach (var (manufacturer, product, garminProduct, productName) in new[]
                  {
-                     messages.FileIdMesgs.FirstOrDefault() is { } fileId
+                     fileId is not null
                          ? (fileId.GetManufacturer(), fileId.GetProduct(), fileId.GetGarminProduct(), fileId.GetProductNameAsString())
                          : default,
                      creator is not null

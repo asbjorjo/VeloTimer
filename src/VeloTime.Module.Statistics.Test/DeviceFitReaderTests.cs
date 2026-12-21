@@ -62,4 +62,33 @@ public sealed class DeviceFitReaderTests
         var truncated = Fit(Start, 60);
         Assert.Null(DeviceFitReader.Read(truncated[..(truncated.Length / 2)]));
     }
+
+    [Fact]
+    public void Rejects_a_file_with_more_record_messages_than_the_cap()
+    {
+        // Timestamp-only records, as small as a record message gets: 200,001 of them fit in a few MB.
+        using var stream = new MemoryStream();
+        var encoder = new Encode(ProtocolVersion.V20);
+        encoder.Open(stream);
+        for (var i = 0; i <= DeviceFitReader.MaxRecordMessages; i++)
+        {
+            var record = new RecordMesg();
+            record.SetTimestamp(new FitDateTime(Start.AddSeconds(i)));
+            encoder.Write(record);
+        }
+        encoder.Close();
+        var content = stream.ToArray();
+        Assert.True(content.Length < 10 * 1024 * 1024);
+
+        Assert.Null(DeviceFitReader.Read(content));
+    }
+
+    [Fact]
+    public void Reading_stops_when_cancelled()
+    {
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => DeviceFitReader.Read(Fit(Start, 10_000), cancelled.Token));
+    }
 }
