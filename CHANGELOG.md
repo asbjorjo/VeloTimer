@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.15"></a>
+## [2.12.0-alpha.15](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.15) (2026-12-21)
+
+### Features
+
+* **mcp:** density forecast and connected assistants (phase 4) ([#514](https://www.github.com/asbjorjo/VeloTimer/issues/514)) ([ff26d1f](https://www.github.com/asbjorjo/VeloTimer/commit/ff26d1fcd4cce9acc598c6d692c6a93d5a82b426))
+
 <a name="2.12.0-alpha.14"></a>
 ## [2.12.0-alpha.14](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.14) (2026-12-21)
 
