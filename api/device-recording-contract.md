@@ -25,7 +25,7 @@ recompute never leaves a recording stale.
 
 ## Calibration (on read)
 
-Per recording and session, as in the phase 0 prototype (`/mnt/project-files/garmin-connect/prototype/merge_prototype.py`):
+Per recording and session, as in the phase 0 prototype:
 
 1. Moving intervals: consecutive session samples shorter than the sport's moving pause (2 minutes).
 2. Clock offset δ: search ±60 s in 0.1 s steps, then 0.01 s around the best step, minimising the relative residual of
@@ -35,7 +35,8 @@ Per recording and session, as in the phase 0 prototype (`/mnt/project-files/garm
    k fitted over the lap and its two neighbours on each side.
 4. **Speed accepted** when 0.9 ≤ k ≤ 1.1, the median lap error is under 2 % (a constant, `DeviceCalibration.MaxMedianLapError`)
    and at least half of the intervals have device distance. Otherwise speed falls back to constant speed between
-   passings for the whole recording; heart rate, power and cadence are still shown.
+   passings for the whole recording; heart rate, power and cadence are still shown, on the device's own clock (offset
+   0: the best fit of a rejected relation is no better a guess than the device clock).
 5. Pinning: inside each moving interval the device distance (shifted by δ) is stretched so it hits both passings
    exactly. A lap whose local error is over 5 % falls back to constant speed between its passings. Pauses carry no
    speed. Speed is the derivative of the pinned distance (central difference over the neighbouring seconds).

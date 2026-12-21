@@ -142,6 +142,8 @@ public static class DeviceCalibration
             }
         }
 
+        // A rejected fit says nothing reliable about the clock either: the device's own clock is the better guess.
+        if (!accepted) offset = 0;
         var offsetTicks = (long)Math.Round(offset * TimeSpan.TicksPerSecond);
         var fallback = new bool[moving.Length];
         foreach (var l in laps.Where(l => l.LocalError > MaxLapError))
@@ -230,18 +232,21 @@ public static class DeviceCalibration
         return passings;
     }
 
-    /// <summary>Least-squares k for track = k × device over the moving intervals at clock offset <paramref name="delta"/>.</summary>
+    /// <summary>
+    /// Least-squares k for track = k × device over the moving intervals at clock offset <paramref name="delta"/>. Both
+    /// series are sorted, so the device distance is read with one forward walk (<see cref="Cursor"/>) and nothing is
+    /// allocated: this runs about 1,200 times per recording and read.
+    /// </summary>
     private static (double K, double Rel, int Pairs)? FitScale(int[] intervals, double[] pt, double[] pd, double[] dt, double[] dd, double delta)
     {
         double sumDD = 0, sumdD = 0, sumdd = 0;
         var pairs = 0;
-        var used = new List<(double d, double D)>(intervals.Length);
+        var cursor = new Cursor(dt, dd);
         foreach (var i in intervals)
         {
-            if (Interp(dt, dd, pt[i] + delta) is not { } a || Interp(dt, dd, pt[i + 1] + delta) is not { } b || b <= a) continue;
+            if (cursor.At(pt[i] + delta) is not { } a || cursor.At(pt[i + 1] + delta) is not { } b || b <= a) continue;
             var d = pd[i + 1] - pd[i];
             var device = b - a;
-            used.Add((d, device));
             sumDD += device * device;
             sumdD += d * device;
             sumdd += d * d;
@@ -249,8 +254,30 @@ public static class DeviceCalibration
         }
         if (pairs < MinPairs) return null;
         var k = sumdD / sumDD;
-        var residual = used.Sum(p => (p.d - k * p.D) * (p.d - k * p.D));
+        // Σ(d − kD)² expanded; with the least-squares k this is Σd² − k·ΣdD.
+        var residual = Math.Max(0, sumdd - k * sumdD);
         return (k, Math.Sqrt(residual / sumdd), pairs);
+    }
+
+    /// <summary>
+    /// <see cref="Interp"/> for non-decreasing <c>x</c>: walks the sorted series forward once instead of searching it
+    /// for every value.
+    /// </summary>
+    private ref struct Cursor(double[] xs, double[] ys)
+    {
+        private readonly double[] xs = xs;
+        private readonly double[] ys = ys;
+        private int next;
+
+        public double? At(double x)
+        {
+            while (next < xs.Length && xs[next] < x) next++;
+            if (next < xs.Length && xs[next] == x) return ys[next];
+            if (next <= 0 || next >= xs.Length) return null;
+            var (x0, x1) = (xs[next - 1], xs[next]);
+            if (x1 - x0 > MaxDeviceGapSeconds) return null;
+            return ys[next - 1] + (ys[next] - ys[next - 1]) * (x - x0) / (x1 - x0);
+        }
     }
 
     /// <summary>Runs of consecutive moving intervals (no pause between them) of at least one lap, with device distance.</summary>

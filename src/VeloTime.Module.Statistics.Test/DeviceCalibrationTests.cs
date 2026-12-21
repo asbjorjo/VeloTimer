@@ -189,11 +189,34 @@ public sealed class DeviceCalibrationTests
 
         Assert.False(result.SpeedAvailable);
         Assert.InRange(result.Scale!.Value, 1.19, 1.21);
+        // Rejected, the fitted offset is not applied: the samples stay on the device's whole seconds.
+        Assert.Equal(0, result.OffsetSeconds);
         Assert.NotEmpty(result.Samples);
+        Assert.All(result.Samples, s => Assert.Equal(0, s.Time.Ticks % TimeSpan.TicksPerSecond));
         Assert.All(result.Samples, s => Assert.Null(s.DistanceMetres));
         Assert.All(result.Samples, s => Assert.Null(s.Speed));
         Assert.All(result.Samples, s => Assert.Equal((150, 300, 100), (s.HeartRate, s.Power, s.Cadence)));
         Assert.All(result.ExtraDistanceRatios, Assert.Null);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1.4)]
+    public void A_rejected_calibration_keeps_the_device_clock(double offset)
+    {
+        // A watch without a speed sensor: its distance is GPS, tens of metres off every second, so no lap lines up within 2 %.
+        var ride = TwoSets(laps: 8);
+        var noise = new Random(7);
+        double Gps(double t, double metres) => metres + (noise.NextDouble() - 0.5) * 100;
+
+        var result = DeviceCalibration.Calibrate(ride.Samples(), Device(ride, offset, scale: 1.0, Gps), ride.Sets);
+
+        Assert.False(result.SpeedAvailable);
+        Assert.Equal(0, result.OffsetSeconds);
+        Assert.NotEmpty(result.Samples);
+        Assert.All(result.Samples, s => Assert.Equal(0, s.Time.Ticks % TimeSpan.TicksPerSecond));
+        Assert.All(result.Samples, s => Assert.Null(s.Speed));
+        Assert.All(result.Samples, s => Assert.Equal((150, 300, 100), (s.HeartRate, s.Power, s.Cadence)));
     }
 
     [Fact]
