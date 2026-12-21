@@ -100,6 +100,15 @@ public sealed class McpOAuthTests : IClassFixture<McpOAuthTests.Factory>
         Assert.DoesNotContain(factory.Statistics.Calls, c => c.Path.Contains(Factory.Refused.ToString("D"), StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task AnEndedSignInAsksTheRiderToSignInAgain()
+    {
+        await using var client = await ConnectAsync(Token(subject: Factory.Ended));
+        var result = await client.CallToolAsync("list_sessions", new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
+        Assert.True(result.IsError);
+        Assert.Contains("Sign in to VeloTime again", string.Concat(result.Content.OfType<TextContentBlock>().Select(b => b.Text)));
+    }
+
     private async Task<McpClient> ConnectAsync(string token)
     {
         var http = factory.CreateClient();
@@ -128,6 +137,7 @@ public sealed class McpOAuthTests : IClassFixture<McpOAuthTests.Factory>
     public sealed class Factory : WebApplicationFactory<Program>
     {
         public static readonly Guid Refused = Guid.Parse("00000000-0000-0000-0000-0000000000bf");
+        public static readonly Guid Ended = Guid.Parse("00000000-0000-0000-0000-0000000000be");
         public McpServerTests.FakeStatistics Statistics { get; } = new();
         public FakeKeycloak Keycloak { get; } = new();
 
@@ -170,6 +180,8 @@ public sealed class McpOAuthTests : IClassFixture<McpOAuthTests.Factory>
             var subject = new JsonWebToken(form["subject_token"]).Subject;
             if (subject == Factory.Refused.ToString())
                 return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            if (subject == Factory.Ended.ToString())
+                return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { error = "invalid_grant", error_description = "Session not active" }) };
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { access_token = $"exchanged-{form["subject_token"].GetHashCode()}", expires_in = 300, token_type = "Bearer" })

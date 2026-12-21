@@ -30,7 +30,7 @@ public sealed class McpOAuthOptions
     public string Scope { get; set; } = "velotime-mcp";
 
     /// <summary>The confidential Keycloak client that exchanges tokens (standard token exchange enabled).</summary>
-    public string ClientId { get; set; } = "velotime.mcp.server";
+    public string ClientId { get; set; } = McpDelegatedTokens.ExchangeClientId;
 
     /// <summary>Its secret, when the pod's service account token (KeycloakIdentity:TokenPath) is not used.</summary>
     public string? ClientSecret { get; set; }
@@ -55,7 +55,12 @@ public static class McpCaller
     }
 }
 
-public sealed class ApiTokenUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class ApiTokenUnavailableException(string message, Exception? inner = null, bool signInAgain = false)
+    : Exception(message, inner)
+{
+    /// <summary>Keycloak answered invalid_grant: the rider's session ended or was revoked, so only a new sign-in helps.</summary>
+    public bool SignInAgain { get; } = signInAgain;
+}
 
 /// <summary>
 /// Swaps a caller's Keycloak token for one the domain APIs accept (audience https://veloti.me, same subject, so Access
@@ -70,28 +75,32 @@ public sealed class ApiTokenExchange(IHttpClientFactory clients, IMemoryCache ca
     private const string AccessTokenType = "urn:ietf:params:oauth:token-type:access_token";
     private const string JwtBearerAssertion = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
     private static readonly TimeSpan Margin = TimeSpan.FromSeconds(30);
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks = new();
+    private static readonly ConcurrentDictionary<string, Task<string>> InFlight = new();
 
     public async Task<string> ExchangeAsync(string subjectToken, CancellationToken cancellationToken)
     {
         var key = "mcp-api-token:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(subjectToken)));
         if (cache.TryGetValue(key, out string? cached) && cached is not null) return cached;
-        var gate = Locks.GetOrAdd(key, static _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken);
+        // One exchange per token at a time: concurrent tool calls share it, later ones find the cached token. The
+        // shared request is not cancelled with any one caller (the HttpClient timeout bounds it).
+        var flight = InFlight.GetOrAdd(key, _ => ExchangeAndCacheAsync(key, subjectToken));
         try
         {
-            if (cache.TryGetValue(key, out cached) && cached is not null) return cached;
-            var (token, expiresIn) = await RequestAsync(subjectToken, cancellationToken);
-            var lifetime = TimeSpan.FromSeconds(expiresIn) - Margin;
-            if (lifetime > TimeSpan.Zero)
-                cache.Set(key, token, new MemoryCacheEntryOptions { AbsoluteExpiration = time.GetUtcNow() + lifetime, Size = 1 });
-            return token;
+            return await flight.WaitAsync(cancellationToken);
         }
         finally
         {
-            gate.Release();
-            Locks.TryRemove(new KeyValuePair<string, SemaphoreSlim>(key, gate));
+            if (flight.IsCompleted) InFlight.TryRemove(new KeyValuePair<string, Task<string>>(key, flight));
         }
+    }
+
+    private async Task<string> ExchangeAndCacheAsync(string key, string subjectToken)
+    {
+        var (token, expiresIn) = await RequestAsync(subjectToken, CancellationToken.None);
+        var lifetime = TimeSpan.FromSeconds(expiresIn) - Margin;
+        if (lifetime > TimeSpan.Zero)
+            cache.Set(key, token, new MemoryCacheEntryOptions { AbsoluteExpiration = time.GetUtcNow() + lifetime, Size = 1 });
+        return token;
     }
 
     private async Task<(string Token, int ExpiresIn)> RequestAsync(string subjectToken, CancellationToken cancellationToken)
@@ -119,7 +128,11 @@ public sealed class ApiTokenExchange(IHttpClientFactory clients, IMemoryCache ca
             using var response = await clients.CreateClient(ClientName)
                 .PostAsync("protocol/openid-connect/token", new FormUrlEncodedContent(form), cancellationToken);
             if (!response.IsSuccessStatusCode)
-                throw new ApiTokenUnavailableException($"Keycloak refused the token exchange ({(int)response.StatusCode}).");
+            {
+                var ended = response.StatusCode == System.Net.HttpStatusCode.BadRequest
+                            && (await response.Content.ReadAsStringAsync(cancellationToken)).Contains("\"invalid_grant\"", StringComparison.Ordinal);
+                throw new ApiTokenUnavailableException($"Keycloak refused the token exchange ({(int)response.StatusCode}).", signInAgain: ended);
+            }
             using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken),
                 cancellationToken: cancellationToken);
             var token = body.RootElement.GetProperty("access_token").GetString()
