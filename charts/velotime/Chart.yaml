@@ -47,6 +47,11 @@ dependencies:
   - name: module-conditions-api
     version: 0.1.0
     repository: "file://charts/module-conditions-api"
+  # The MCP server for AI assistants (docs/mcp-server-plan.md), off unless mcp.enabled.
+  - name: mcp
+    version: 0.1.0
+    repository: "file://charts/mcp"
+    condition: mcp.enabled
   - name: module-statistics-processor
     version: 0.2.0
     repository: "file://charts/module-statistics-processor"
