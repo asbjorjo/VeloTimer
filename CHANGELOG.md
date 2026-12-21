@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.14"></a>
+## [2.12.0-alpha.14](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.14) (2026-12-21)
+
+### Features
+
+* **statistics:** public busy hours and conditions profile for the MCP server ([#513](https://www.github.com/asbjorjo/VeloTimer/issues/513)) ([7ff8e09](https://www.github.com/asbjorjo/VeloTimer/commit/7ff8e098a1cd8d646c52b83ecdbe8fde78310b9a))
+
 <a name="2.12.0-alpha.13"></a>
 ## [2.12.0-alpha.13](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.13) (2026-12-21)
 
