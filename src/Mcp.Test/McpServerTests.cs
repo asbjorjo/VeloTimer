@@ -45,7 +45,7 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         return await McpClient.CreateAsync(transport, cancellationToken: CancellationToken.None);
     }
 
-    private async Task<HttpStatusCode> PostToolsListAsync(string? token)
+    private async Task<HttpStatusCode> PostToolsListAsync(string? token, string? forwardedFor = null)
     {
         using var http = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/")
@@ -55,6 +55,7 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.Accept.ParseAdd("text/event-stream");
         if (token is not null) request.Headers.Authorization = new("Bearer", token);
+        if (forwardedFor is not null) request.Headers.Add("X-Forwarded-For", forwardedFor);
         using var response = await http.SendAsync(request, CancellationToken.None);
         return response.StatusCode;
     }
@@ -65,6 +66,17 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(null));
         Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(Token(Guid.NewGuid())));
         Assert.Equal(HttpStatusCode.Forbidden, await PostToolsListAsync(LiveToken));
+    }
+
+    [Fact]
+    public async Task OneAddressSendingBadTokensIsThrottledBeforeSignIn()
+    {
+        // The gateway appends the client's address last; the per-address limit counts requests that never sign in.
+        var bad = Token(Guid.NewGuid());
+        for (var i = 0; i < McpClientAddressLimit.PermitsPerMinute; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(bad, "198.51.100.1, 203.0.113.7"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await PostToolsListAsync(bad, "198.51.100.2, 203.0.113.7"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(bad, "203.0.113.8"));
     }
 
     [Fact]

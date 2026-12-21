@@ -66,3 +66,47 @@ public sealed class McpCallerLimiter() : RateLimiter
         }
     }
 }
+
+/// <summary>
+/// Runs before authentication: at most 120 requests a minute from one client address, so a client sending bad tokens
+/// cannot make this server ask Access about each one without limit (the per-caller limit only counts signed-in callers).
+/// The address is the last X-Forwarded-For entry (the one the gateway appended), else the connection's address.
+/// </summary>
+public static class McpClientAddressLimit
+{
+    public const int PermitsPerMinute = 120;
+
+    public static IApplicationBuilder UseMcpClientAddressLimit(this IApplicationBuilder app)
+    {
+        var limiter = PartitionedRateLimiter.Create<HttpContext, string>(context => RateLimitPartition.GetFixedWindowLimiter(
+            ClientAddress(context), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = PermitsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true,
+            }));
+        return app.Use(async (context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments("/health") || context.Request.Path.StartsWithSegments("/alive"))
+            {
+                await next(context);
+                return;
+            }
+            using var lease = limiter.AttemptAcquire(context);
+            if (!lease.IsAcquired)
+            {
+                context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                context.Response.Headers.RetryAfter = "60";
+                return;
+            }
+            await next(context);
+        });
+    }
+
+    public static string ClientAddress(HttpContext context)
+    {
+        var forwarded = context.Request.Headers["X-Forwarded-For"].ToString();
+        var last = forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
+        return last is not null && System.Net.IPAddress.TryParse(last, out var address)
+            ? address.ToString()
+            : context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
+}

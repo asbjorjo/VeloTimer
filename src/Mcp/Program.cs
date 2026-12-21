@@ -49,6 +49,7 @@ builder.Services.AddMcpServer(options =>
 
 var app = builder.Build();
 
+app.UseMcpClientAddressLimit();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

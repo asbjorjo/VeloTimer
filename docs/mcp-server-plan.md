@@ -96,7 +96,9 @@ to show local times in the track's IANA time zone (`list_facilities`). Condition
 limits.
 
 Phase 1 reads every rider through `GET /riders/{riderId}/...` (the rider themself or their coach), with `riderId`
-defaulting to the caller, so only those routes and the live reads accept `mcp:read`.
+defaulting to the caller, so only those routes, `/riders/{riderId}/live/session` and `/me/coached-riders` accept
+`mcp:read` (not the live streams). A per-address limit (120 requests a minute) runs before sign-in, so bad tokens
+can't make the server ask Access without limit.
 
 ### Rider and coach
 
