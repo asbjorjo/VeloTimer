@@ -166,7 +166,25 @@ approves the Strava upload.
 3. **Garmin Connect (after Garmin's approval).** Connection on Account › Security, webhook, raw notification store,
    matching, FIT fetch, deregistration and permission handling, deletion of unmatched activities; the push trigger and
    6-hour fallback for connected riders; one upload per Garmin activity; duplicate guidance; Garmin attribution.
-4. **Later.** intervals.icu, circumference suggestion.
+4. **Later.** intervals.icu.
+
+## Phase 0 findings (2026-12-21)
+
+Offline prototype on two of the owner's Sola sessions (fēnix 8, Garmin speed sensor gen 3, power meter, Polar strap):
+
+| Session | Clock offset | Scale k | Lap error median / p95 | Device coverage |
+| --- | --- | --- | --- | --- |
+| Steady ride, 1,580 passings | -0.25 s | 1.003 | 0.5 % / 7 % | 87 % of the session, 36 gaps over 2 s |
+| 200 m sprint session, 672 passings | -1.72 s | 0.976 | n/a (older run) | 32 %, long rests unrecorded |
+
+- k changes per session with the riding line (sprints high on the banking read about 2.4 % long), so calibration is per
+  recording; a per-rider circumference suggestion is dropped.
+- Acceptance is per lap (runs of at least 250 m), not per loop segment: segment errors are dominated by whole wheel
+  turns (about 2 m) and bend/straight line changes. Accept when 0.9 ≤ k ≤ 1.1 and the median lap error is under 2 %.
+- Laps with more than 5 % error (the tail, mostly around auto-pause and stops) fall back to constant speed between
+  their passings; heart rate, power and cadence are kept.
+- Heart rate, power, cadence and wheel distance were present for 98 to 100 % of recorded seconds. Watch temperature
+  is wrist temperature and is not used.
 
 ## Decisions
 
