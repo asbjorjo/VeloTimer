@@ -13,6 +13,8 @@ public static class McpServer
     public const string PublicPath = "/public";
     /// <summary>Picks the personal token or the Keycloak scheme by the bearer's shape.</summary>
     public const string CallerScheme = "Mcp.Bearer";
+    /// <summary>Picks the scheme that answers a request without an accepted caller.</summary>
+    public const string ChallengeScheme = "Mcp.Challenge";
 
     public static string Version { get; } =
         typeof(McpServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";

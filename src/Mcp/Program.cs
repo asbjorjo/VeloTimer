@@ -22,13 +22,18 @@ var oauth = builder.Configuration.GetSection(McpOAuthOptions.Section).Get<McpOAu
 var authentication = builder.Services.AddAuthentication(options =>
     {
         options.DefaultScheme = McpServer.CallerScheme;
-        // With OAuth on, a 401 names the Protected Resource Metadata so clients find Keycloak (RFC 9728).
-        options.DefaultChallengeScheme = oauth.Enabled ? McpAuthenticationDefaults.AuthenticationScheme : PersonalTokenAuthentication.Scheme;
+        options.DefaultChallengeScheme = McpServer.ChallengeScheme;
     })
     .AddScheme<AuthenticationSchemeOptions, PersonalTokenAuthenticationHandler>(PersonalTokenAuthentication.Scheme, null)
     .AddPolicyScheme(McpServer.CallerScheme, null, options => options.ForwardDefaultSelector = context =>
         oauth.Enabled && !PersonalTokenFormat.LooksLikeToken(PersonalTokenAuthentication.BearerValue(context.Request))
             ? McpOAuthOptions.Scheme
+            : PersonalTokenAuthentication.Scheme)
+    // With OAuth on, a 401 names the Protected Resource Metadata so clients find Keycloak (RFC 9728). A personal token
+    // that could not be checked is a 503 from its own scheme instead: signing in again would not help.
+    .AddPolicyScheme(McpServer.ChallengeScheme, null, options => options.ForwardDefaultSelector = context =>
+        oauth.Enabled && !PersonalTokenAuthentication.CouldNotBeChecked(context)
+            ? McpAuthenticationDefaults.AuthenticationScheme
             : PersonalTokenAuthentication.Scheme);
 if (oauth.Enabled)
 {
