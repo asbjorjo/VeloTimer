@@ -55,10 +55,12 @@ No raw k, residual or acceptance figure is returned to riders (owner, 2026-12-21
 one `file` part, at most 10 MB.
 
 - The session must be the caller's (else 404). The file must parse as a FIT activity with record messages (else 400
-  problem `device-recording.unreadable`), and its records must overlap the session (else 422 problem
-  `device-recording.no-overlap`).
+  problem `device-recording.unreadable`; a request without the `file` part gets the same), and its records must overlap
+  the session (else 422 problem `device-recording.no-overlap`). A file over 10 MB gets 413 problem
+  `device-recording.too-large`. Problem codes are in the problem's `code` extension (`DeviceRecordingProblems`).
 - Stores the overlapping part (all of the rider's sessions it overlaps, ±10 minutes) and returns 201 with
-  `DeviceRecordingDTO`. The same file again returns 200 with the existing recording.
+  `DeviceRecordingDTO` (`SpeedAvailable` against the session in the path). The same file again returns 200 with the
+  existing recording.
 
 ### Read for a session
 
@@ -70,9 +72,11 @@ coach with `rider.view`. Not open to personal access tokens (`mcp:read`): device
 
 - `Recordings`: `DeviceRecordingDTO[]` overlapping the session (`Id`, `Source`, `DeviceName`, `TimeStart`, `TimeEnd`,
   `UploadedAt`, `SpeedAvailable` (calibration accepted)).
-- `Samples`: `DeviceSampleDTO[]` inside the session window, time order: `Time`, `DistanceMetres` (pinned, session
+- `Samples`: `DeviceSampleDTO[]` inside the session window, time order: `Time` (the device's whole second shifted by
+  the clock offset, so on the session's clock and not a whole UTC second), `DistanceMetres` (pinned, session
   distance from its start; null in pauses or without accepted speed), `Speed` (pinned; null likewise), `HeartRate`,
-  `Power`, `Cadence`. When recordings overlap each other, the latest upload wins for its seconds.
+  `Power`, `Cadence`. When recordings overlap each other, the latest upload wins for its seconds (whole seconds of the
+  session's clock).
 - `Sets`: `DeviceSetDTO[]` (`Start`, `End`, `ExtraDistanceRatio` nullable).
 
 An empty `Recordings` list returns 200 with empty arrays.
