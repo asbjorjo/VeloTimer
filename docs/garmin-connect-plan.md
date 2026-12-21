@@ -148,18 +148,25 @@ and secret in the vault, the webhook route through the gateway like Strava's, th
 
 ## Phases
 
-0. **Check and prototype.** Read the portal docs and fill in every *(confirm)*: tier, token lifetimes, push format,
-   file callback, signing, sample rate. Ask Garmin for written approval of the Strava upload. Connect the owner's own
-   account on dev, capture a few pushes and FIT files from Sola sessions, run the calibration offline (#488 phase 0)
-   and test Strava's duplicate check with a merged file.
-1. **Connect and intake.** Garmin connection on Account › Security, webhook, raw notification store, matching,
-   FIT fetch, deregistration and permission handling, deletion of unmatched activities. No merge yet; the session
-   page shows "Garmin activity found".
-2. **Device recording.** Statistics model and calibration, session page chart (speed with passing marks, heart rate
-   and power), Garmin attribution. The #488 manual FIT upload comes almost for free here.
-3. **Merged upload and Garmin trigger.** Merged FIT/TCX for downloads and Strava, the trigger and fallback, duplicate
-   guidance, attribution in the description.
-4. **Later.** Coach view (existing `rider.view` grant), intervals.icu, circumference suggestion.
+Most of the work doesn't depend on Garmin: the device recording, calibration, session chart, coach view and merged
+export work the same for a FIT file the rider uploads by hand (#488 option 1), and a rider's own upload is not covered
+by Garmin's agreement. So the generic parts come first, and Garmin Connect plugs in as a second source once Garmin
+approves the Strava upload.
+
+0. **Check and prototype.** Read the portal docs and fill in every *(confirm)*: token lifetimes, push format, file
+   callback, signing, sample rate. Ask Garmin for written approval of the Strava upload. Run the calibration offline on
+   FIT files from Sola sessions (#488 phase 0) and test Strava's duplicate check with a merged file.
+1. **Device file upload and recording (generic).** FIT upload on the session page (and My sessions, matching several),
+   Statistics `device_recording`/`device_sample` and calibration, session chart (speed with passing marks, heart rate
+   and power), coach view with `rider.view`, delete by the rider. Source recorded per recording (`upload`, later
+   `garmin`).
+2. **Merged export (generic).** Merged FIT/TCX downloads and merged Strava upload whenever a recording exists.
+   Auto-export keeps its schedule for uploaded files: a file uploaded before the session is sent goes into the
+   automatic upload; one uploaded after it is merged into downloads and offers **Send again**.
+3. **Garmin Connect (after Garmin's approval).** Connection on Account › Security, webhook, raw notification store,
+   matching, FIT fetch, deregistration and permission handling, deletion of unmatched activities; the push trigger and
+   6-hour fallback for connected riders; one upload per Garmin activity; duplicate guidance; Garmin attribution.
+4. **Later.** intervals.icu, circumference suggestion.
 
 ## Decisions
 
