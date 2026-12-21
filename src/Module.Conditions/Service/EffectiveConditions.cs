@@ -148,6 +148,31 @@ public static class EffectiveConditions
             ? AirDensity.Of(pressure, t, h) : null;
     }
 
+    /// <summary>
+    /// One forecast hour from MET and the facility's settings alone (no sensor: a sensor has no forecast). Indoors the
+    /// hall's typical values stand in for the hours ahead, as they do for the hours past.
+    /// </summary>
+    public static FacilityConditionsForecastHourDTO Forecast(ConditionsFacility facility, ConditionsReading reading)
+    {
+        var air = Air(facility, reading, []);
+        var pressure = StationPressure(facility, reading);
+        double? density = pressure is { } p && air.Temperature is { } t && air.Humidity is { } h ? AirDensity.Of(p, t, h) : null;
+        return new FacilityConditionsForecastHourDTO
+        {
+            Time = reading.Time,
+            Pressure = pressure,
+            Temperature = air.Temperature,
+            RelativeHumidity = air.Humidity,
+            TemperatureSource = air.Source,
+            OutsideTemperature = reading.Temperature,
+            OutsideRelativeHumidity = reading.RelativeHumidity,
+            WindSpeed = reading.WindSpeed,
+            WindFromDirection = reading.WindFromDirection,
+            AirDensity = density,
+            AirDensityEstimated = density is not null && air.Estimated,
+        };
+    }
+
     /// <summary>The pressure at the track: the sea-level pressure brought up the outside air column to the elevation.</summary>
     public static double? StationPressure(ConditionsFacility facility, ConditionsReading reading) =>
         facility.Elevation is { } elevation && reading is { PressureSeaLevel: { } seaLevel, Temperature: { } temperature }

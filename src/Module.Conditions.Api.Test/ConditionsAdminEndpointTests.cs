@@ -21,6 +21,8 @@ public sealed class ConditionsAdminEndpointTests(PostgresFixture database) : ICl
         // Conditions now, shown on Today and the facilities map; the Website rule is checked in the handlers.
         "GET " + ConditionsRoutes.FacilityCurrent,
         "GET " + ConditionsRoutes.FacilitiesCurrent,
+        // MET's forecast for the next two days (the MCP server's get_density_forecast); same Website rule.
+        "GET " + ConditionsRoutes.FacilityForecast,
         // Internal: Statistics reads it inside the cluster; not routed outside.
         "GET " + ConditionsRoutes.Hours,
     ];

@@ -149,8 +149,7 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
             case MetForecastResult.Updated updated:
                 if (!sameRequest && source.LastQuery is not null)
                     await RecomputePressureAsync(source, facility, cancellationToken);
-                foreach (var hour in updated.Hours)
-                    await StoreAsync(source, facility, hour, now, cancellationToken);
+                await StoreAsync(source, facility, updated.Hours, now, cancellationToken);
                 source.LastModified = updated.LastModified;
                 source.LastQuery = query;
                 source.LastFetchedAt = now;
@@ -178,23 +177,29 @@ public sealed class MetForecastFetcher(ConditionsDbContext storage, ConditionsFa
         storage.ChangeTracker.Clear();
     }
 
-    private async Task StoreAsync(ConditionsSource source, ConditionsFacility facility, MetForecastHour hour, DateTimeOffset now,
-        CancellationToken cancellationToken)
+    private async Task StoreAsync(ConditionsSource source, ConditionsFacility facility, IReadOnlyList<MetForecastHour> hours,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var reading = await storage.Readings.SingleOrDefaultAsync(
-            candidate => candidate.SourceId == source.Id && candidate.Time == hour.Time, cancellationToken);
-        if (reading is null)
+        // One read for the stored hours this forecast covers (the current one and up to two days ahead).
+        var times = hours.Select(hour => hour.Time).ToList();
+        var stored = await storage.Readings
+            .Where(candidate => candidate.SourceId == source.Id && times.Contains(candidate.Time))
+            .ToDictionaryAsync(candidate => candidate.Time, cancellationToken);
+        foreach (var hour in hours)
         {
-            reading = new ConditionsReading { SourceId = source.Id, FacilityId = facility.Id, Time = hour.Time };
-            storage.Readings.Add(reading);
+            if (!stored.TryGetValue(hour.Time, out var reading))
+            {
+                reading = new ConditionsReading { SourceId = source.Id, FacilityId = facility.Id, Time = hour.Time };
+                storage.Readings.Add(reading);
+            }
+            reading.Temperature = hour.Temperature;
+            reading.RelativeHumidity = hour.RelativeHumidity;
+            reading.PressureSeaLevel = hour.PressureSeaLevel;
+            reading.WindSpeed = hour.WindSpeed;
+            reading.WindFromDirection = hour.WindFromDirection;
+            reading.FetchedAt = now;
+            SetPressure(reading, facility.Elevation);
         }
-        reading.Temperature = hour.Temperature;
-        reading.RelativeHumidity = hour.RelativeHumidity;
-        reading.PressureSeaLevel = hour.PressureSeaLevel;
-        reading.WindSpeed = hour.WindSpeed;
-        reading.WindFromDirection = hour.WindFromDirection;
-        reading.FetchedAt = now;
-        SetPressure(reading, facility.Elevation);
     }
 
     /// <summary>

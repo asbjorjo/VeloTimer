@@ -7,6 +7,10 @@ public static class ConditionsRoutes
 {
     public const string FacilityCurrent = "/api/conditions/facilities/{facilityId:guid}/current";
     public const string FacilitiesCurrent = "/api/conditions/facilities/current";
+    /// <summary>MET's forecast for the hours ahead, worked out as the conditions now are (MCP phase 4).</summary>
+    public const string FacilityForecast = "/api/conditions/facilities/{facilityId:guid}/forecast";
+    /// <summary>How far ahead the forecast is stored and served.</summary>
+    public static readonly TimeSpan ForecastHorizon = TimeSpan.FromHours(48);
     public const string AdminFacility = "/api/conditions/admin/facilities/{facilityId:guid}";
     public const string AdminFacilityHistory = "/api/conditions/admin/facilities/{facilityId:guid}/history";
     /// <summary>Starts (or restarts) fetching MET Norway observations from Frost for a facility from a date.</summary>
@@ -222,5 +226,46 @@ public sealed class FacilityConditionsHourDTO
     public double? OutsideRelativeHumidity { get; set; }
     /// <summary>Air density at the track; null when pressure, temperature or humidity is unknown.</summary>
     public double? AirDensity { get; set; }
+    public bool AirDensityEstimated { get; set; }
+}
+
+/// <summary>
+/// MET's forecast for a facility's hours ahead (api/conditions-contract.md, "Forecast"), each hour worked out as the
+/// conditions now are but from MET and the facility's settings alone: outdoors MET's temperature and humidity, indoors
+/// the hall's typical values (or, without them, the latest indoor sensor reading held steady, marked estimated), and
+/// MET's sea-level pressure brought up to the facility's elevation. <see cref="AirDensityMean"/> is the 30-day mean of
+/// the conditions now, to compare against. SI units; times are the UTC hour starts.
+/// </summary>
+public sealed class FacilityConditionsForecastDTO
+{
+    public Guid FacilityId { get; set; }
+    public ConditionsEnvironment Environment { get; set; }
+    /// <summary>When MET's forecast was last fetched or confirmed.</summary>
+    public DateTimeOffset UpdatedAt { get; set; }
+    /// <summary>The mean density over the last 30 days; null with too little history.</summary>
+    public double? AirDensityMean { get; set; }
+    /// <summary>The hours after the current one, oldest first, up to <see cref="ConditionsRoutes.ForecastHorizon"/>.</summary>
+    public List<FacilityConditionsForecastHourDTO> Hours { get; set; } = [];
+    public ConditionsAttributionDTO Attribution { get; set; } = ConditionsAttributionDTO.MetNorway;
+}
+
+/// <summary>One forecast hour at a facility. SI units: pascal, kelvin, relative humidity as a fraction, m/s, kg/m³.</summary>
+public sealed class FacilityConditionsForecastHourDTO
+{
+    /// <summary>The start of the hour.</summary>
+    public DateTimeOffset Time { get; set; }
+    /// <summary>Pressure at the track; null when the facility has no elevation.</summary>
+    public double? Pressure { get; set; }
+    /// <summary>The temperature riders would meet; null for a hall without typical values or an indoor sensor.</summary>
+    public double? Temperature { get; set; }
+    public double? RelativeHumidity { get; set; }
+    public ConditionsSourceKind? TemperatureSource { get; set; }
+    public double? OutsideTemperature { get; set; }
+    public double? OutsideRelativeHumidity { get; set; }
+    public double? WindSpeed { get; set; }
+    public double? WindFromDirection { get; set; }
+    /// <summary>Air density at the track; null when pressure, temperature or humidity is unknown.</summary>
+    public double? AirDensity { get; set; }
+    /// <summary>The density rests on typical or held hall values rather than a forecast of them.</summary>
     public bool AirDensityEstimated { get; set; }
 }

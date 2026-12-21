@@ -26,6 +26,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
     private readonly List<HttpRequestMessage> requests = [];
     private Func<HttpRequestMessage, HttpResponseMessage> answer = _ => Forecast();
     private double? outdoorElevation = 40;
+    private double? hallTypical = 294.15;
 
     [PostgresFact]
     public async Task First_round_schedules_sources_and_the_next_round_fetches_each_facility_once()
@@ -522,6 +523,67 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         Assert.Contains(hours, hour => hour.Time.Hour == 14);
     }
 
+    [PostgresFact]
+    public async Task Forecast_serves_the_hours_ahead_as_the_conditions_now_are_worked_out()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+
+        // 14:38: the 15:00 timestep is ahead; the current hour is not part of the forecast.
+        var outdoor = (await ForecastAsync(Outdoor))!;
+        var hour = Assert.Single(outdoor.Hours);
+        Assert.Equal(new DateTimeOffset(2026, 12, 20, 15, 0, 0, TimeSpan.Zero), hour.Time);
+        Assert.Equal(ConditionsSourceKind.MetForecast, hour.TemperatureSource);
+        Assert.Equal(2.4 + AirDensity.ZeroCelsius, hour.Temperature!.Value, 6);
+        var pressure = AirDensity.StationPressure(100300, 40, 2.4 + AirDensity.ZeroCelsius);
+        Assert.Equal(pressure, hour.Pressure!.Value, 6);
+        Assert.Equal(AirDensity.Of(pressure, 2.4 + AirDensity.ZeroCelsius, 0.75), hour.AirDensity!.Value, 9);
+        Assert.False(hour.AirDensityEstimated);
+        Assert.Equal(clock.Now, outdoor.UpdatedAt);
+        Assert.Equal("MET Norway", outdoor.Attribution.Text);
+
+        // A hall: its typical values over MET's pressure, estimated.
+        var hall = Assert.Single((await ForecastAsync(Hall))!.Hours);
+        Assert.Equal((ConditionsSourceKind.Typical, 294.15, true), (hall.TemperatureSource!.Value, hall.Temperature!.Value, hall.AirDensityEstimated));
+        Assert.Equal(2.4 + AirDensity.ZeroCelsius, hall.OutsideTemperature!.Value, 6);
+
+        // Facilities without a forecast, or with conditions off, have none.
+        Assert.Null(await ForecastAsync(NoPin));
+        Assert.Null(await ForecastAsync(Off));
+
+        // A forecast older than three hours is not served.
+        answer = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new ByteArrayContent([]) };
+        clock.Now = clock.Now.AddHours(3).AddMinutes(-30);
+        Assert.Null(await ForecastAsync(Outdoor));
+    }
+
+    [PostgresFact]
+    public async Task Forecast_holds_a_hall_sensor_steady_without_typical_values()
+    {
+        await database.ResetAsync();
+        hallTypical = null;
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        Assert.Null(Assert.Single((await ForecastAsync(Hall))!.Hours).AirDensity);
+
+        Assert.True(await SensorAsync(Hall, clock.Now.AddMinutes(-1), 291.25, 0.46, 99_010));
+        var hour = Assert.Single((await ForecastAsync(Hall))!.Hours);
+        Assert.Equal((ConditionsSourceKind.Typical, 291.25, 0.46, true),
+            (hour.TemperatureSource!.Value, hour.Temperature!.Value, hour.RelativeHumidity!.Value, hour.AirDensityEstimated));
+        // The pressure ahead is MET's, brought up to the hall's elevation: a sensor has no forecast.
+        Assert.Equal(AirDensity.StationPressure(100300, 100, 2.4 + AirDensity.ZeroCelsius), hour.Pressure!.Value, 6);
+    }
+
+    private async Task<FacilityConditionsForecastDTO?> ForecastAsync(Guid id)
+    {
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>().ForecastAsync(id, default);
+    }
+
     private async Task<IReadOnlyList<FacilityConditionsDTO>> ReaderAsync(IReadOnlyCollection<Guid> ids)
     {
         await using var provider = Services();
@@ -561,7 +623,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
             new() { Id = Outdoor, Name = "Outdoor", Latitude = 58.89999, Longitude = 5.70001, Elevation = outdoorElevation, TimeZone = "Europe/Oslo",
                 Environment = FacilityEnvironment.Outdoor, AtmosphericConditions = true },
             new() { Id = Hall, Name = "Hall", Latitude = 59.9, Longitude = 10.7, Elevation = 100,
-                Environment = FacilityEnvironment.Indoor, AtmosphericConditions = true, IndoorTemperature = 294.15 },
+                Environment = FacilityEnvironment.Indoor, AtmosphericConditions = true, IndoorTemperature = hallTypical },
             new() { Id = NoPin, Name = "No pin", Environment = FacilityEnvironment.Indoor, AtmosphericConditions = true },
             new() { Id = Off, Name = "Off", Latitude = 60, Longitude = 11, Environment = FacilityEnvironment.Indoor,
                 AtmosphericConditions = false },

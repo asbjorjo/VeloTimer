@@ -85,7 +85,7 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         await using var client = await ConnectAsync(McpToken);
         var tools = await client.ListToolsAsync(cancellationToken: CancellationToken.None);
         Assert.Equal(
-            ["get_activity", "get_best_results", "get_busy_hours", "get_conditions_profile", "get_current_conditions", "get_facility",
+            ["get_activity", "get_best_results", "get_busy_hours", "get_conditions_profile", "get_current_conditions", "get_density_forecast", "get_facility",
              "get_hall_of_fame", "get_latest_results",
              "get_leaderboard", "get_live_session", "get_personal_bests", "get_progress", "get_results_vs_conditions", "get_session",
              "get_session_laps", "get_session_results", "get_sprint_drop_off", "list_facilities", "list_sessions",

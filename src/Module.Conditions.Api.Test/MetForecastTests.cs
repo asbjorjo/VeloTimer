@@ -76,7 +76,7 @@ public class MetForecastTests
     [Fact]
     public void Upcoming_stops_after_the_hours_ahead_and_skips_six_hourly_steps_off_the_hour()
     {
-        var steps = string.Join(",", Enumerable.Range(0, 8).Select(i => $$"""
+        var steps = string.Join(",", Enumerable.Range(0, MetForecastClient.HoursAhead + 6).Select(i => $$"""
             { "time": "{{Now.Date.AddHours(14 + i):yyyy-MM-ddTHH:mm:ssZ}}", "data": { "instant": { "details": {
               "air_pressure_at_sea_level": 1000, "air_temperature": 1, "relative_humidity": 50 } } } }
             """));

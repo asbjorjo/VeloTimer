@@ -150,6 +150,7 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 | `list_statistics_items` | `public/discovery`: the result types (flying 200 m, 250 m lap, ...) and their ids |
 | `get_busy_hours` | Statistics `public/facilities/{id}/busy-hours` (phase 3) in the track's time zone, plus riders on track now from `activity` |
 | `get_conditions_profile` | Statistics `public/facilities/{id}/conditions-profile` (phase 3) in the track's time zone |
+| `get_density_forecast` | Conditions `facilities/{id}/forecast` (phase 4): MET's next 48 hours against the 30-day mean |
 
 Leaderboards show only public profiles, exactly as the website does. Private riders never appear by name in any tool.
 
@@ -192,6 +193,12 @@ Contract: [api/statistics-public-patterns-contract.md](../api/statistics-public-
 Later, **`get_density_forecast`** (phase 4): air density for the next 48 hours from MET's forecast. Today the
 Conditions module stores only the current hour, so this needs it to keep the forecast's future timesteps. Indoors the
 forecast pressure is good enough to say "Thursday evening looks fast: a low passes through".
+
+**Built (phase 4):** each MET fetch now stores the hourly timesteps up to 48 hours ahead (it stored 3) in the same
+readings, overwritten until each hour begins; every past-hour read already stops at now. `GET
+/api/conditions/facilities/{id}/forecast` serves the hours after now from a forecast at most 3 hours old, worked out as
+the conditions now are from MET and the facility's settings (a hall without typical values holds its sensor reading
+steady). Contract: [api/conditions-contract.md](../api/conditions-contract.md#forecast).
 
 Combined with the rider's own `get_results_vs_conditions`, the assistant can say how much faster the rider was on thin
 air days, and when the next one is.

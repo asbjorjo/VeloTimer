@@ -65,6 +65,46 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
     }
 
     /// <summary>
+    /// MET's forecast for the hours after the current one, up to <see cref="ConditionsRoutes.ForecastHorizon"/>, from a
+    /// fetch at most <see cref="EffectiveConditions.MaximumAge"/> old. Null when the facility shows no conditions or has no
+    /// such forecast. A hall without typical values holds its latest indoor sensor reading steady over the hours ahead.
+    /// </summary>
+    public async Task<FacilityConditionsForecastDTO?> ForecastAsync(Guid facilityId, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        if ((await facilities.GetAsync(cancellationToken)).FirstOrDefault(facility => facility.Id == facilityId) is not { ConditionsOff: false } facility)
+            return null;
+        var fresh = now - EffectiveConditions.MaximumAge;
+        var until = now + ConditionsRoutes.ForecastHorizon;
+        var readings = await storage.Readings.AsNoTracking()
+            .Where(reading => reading.FacilityId == facilityId && reading.Time > now && reading.Time <= until && reading.FetchedAt >= fresh
+                && storage.Sources.Any(source => source.Id == reading.SourceId && source.Kind == ConditionsSourceKind.MetForecast))
+            .OrderBy(reading => reading.Time)
+            .ToListAsync(cancellationToken);
+        if (readings.Count == 0) return null;
+
+        var current = (await CurrentAsync([facilityId], cancellationToken)).FirstOrDefault();
+        var settings = facility;
+        if (facility.Environment == ConditionsEnvironment.Indoor && facility.IndoorTemperature is null
+            && current is { TemperatureSource: ConditionsSourceKind.FacilitySensor, Temperature: { } held })
+            // The hall's climate now, held steady: the forecast then marks the density estimated, as typical values are.
+            settings = new ConditionsFacility
+            {
+                Id = facility.Id, Latitude = facility.Latitude, Longitude = facility.Longitude, Elevation = facility.Elevation,
+                Environment = facility.Environment, IndoorTemperature = held,
+                IndoorRelativeHumidity = current.RelativeHumidity ?? facility.IndoorRelativeHumidity, TimeZone = facility.TimeZone,
+            };
+        return new FacilityConditionsForecastDTO
+        {
+            FacilityId = facilityId,
+            Environment = facility.Environment,
+            UpdatedAt = readings.Max(reading => reading.FetchedAt),
+            AirDensityMean = current?.AirDensityMean,
+            Hours = readings.Select(reading => EffectiveConditions.Forecast(settings, reading)).ToList(),
+        };
+    }
+
+    /// <summary>
     /// The effective conditions of every hour in [<paramref name="from"/>, <paramref name="to"/>) that has started, for
     /// every facility that shows conditions, ordered by facility and hour: the hour's MET forecast and each facility
     /// sensor's mean over the hour. Hours ahead are forecasts that later fetches overwrite, so they are left out until
