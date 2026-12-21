@@ -70,6 +70,8 @@ device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not
   the same file. The same file again is read and checked against the session like a new one, then the records now near
   one of the rider's sessions that are not stored yet (a session added since by late passings or a recompute) are added
   and the recording's `time_start`/`time_end` widened; it returns 200 with the recording, also when nothing was added.
+  A concurrent upload of the same file storing the rows first (a unique or primary key violation) is answered the same
+  way; any other storage failure is an error, not a 200.
 - At most 10 recordings overlap one session: an upload that would make an 11th overlapping any of the rider's sessions
   gets 422 problem `device-recording.too-many` (delete one first). Reads calibrate the latest 10.
 - At most two files are parsed at once per Statistics API process; further uploads wait for a turn.

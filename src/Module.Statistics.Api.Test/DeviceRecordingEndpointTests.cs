@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dynastream.Fit;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -257,6 +259,91 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(route, Form(Fit(Start, session.TimeEnd, laps, heartRate: 120)))).StatusCode);
         var data = (await client.GetFromJsonAsync<SessionDeviceDataDTO>($"/api/statistics/me/sessions/{session.Id}/device-data"))!;
         Assert.Equal(Endpoints.DeviceRecordingEndpoints.MaxRecordingsPerSession, data.Recordings.Count);
+    }
+
+    [Fact]
+    public async Task A_failed_save_of_the_same_file_again_is_not_answered_as_success()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        var fit = Fit(Start.AddMinutes(-1), Start.AddMinutes(40), laps);
+        using (var client = Client(rider.ToString()))
+            Assert.Equal(HttpStatusCode.Created,
+                (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit))).StatusCode);
+        var (later, _) = await SeedAsync(rider, Start.AddMinutes(25));
+        var failing = new FailingSampleSave();
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<StatisticsDbContext>(options => options.AddInterceptors(failing))));
+        factory.Visibility.WebsiteUntil[Facility] = DateTimeOffset.UtcNow.AddDays(1);
+        using var failingClient = host.CreateClient();
+        failingClient.DefaultRequestHeaders.Add("X-Test-Subject", rider.ToString());
+
+        HttpStatusCode? status = null;
+        try
+        {
+            using var response = await failingClient.PostAsync($"/api/statistics/me/sessions/{later.Id}/device-recordings", Form(fit));
+            status = response.StatusCode;
+        }
+        catch (DbUpdateException)
+        {
+            // The test server rethrows the unhandled failure to the client.
+        }
+
+        Assert.True(failing.Fired);
+        Assert.NotEqual(HttpStatusCode.OK, status);
+        Assert.NotEqual(HttpStatusCode.Created, status);
+    }
+
+    [Fact]
+    public async Task The_same_file_again_concurrently_is_answered_with_the_stored_recording()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        var fit = Fit(Start.AddMinutes(-1), Start.AddMinutes(40), laps);
+        DeviceRecordingDTO created;
+        using (var client = Client(rider.ToString()))
+            created = (await (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit)))
+                .Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        var (later, _) = await SeedAsync(rider, Start.AddMinutes(25));
+        // The other request stores one of the new records just before this one saves: a primary key violation.
+        var racing = new FailingSampleSave(async (context, sample) =>
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var other = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            other.Add(new DeviceSample { RecordingId = sample.RecordingId, Time = sample.Time, DistanceMetres = sample.DistanceMetres });
+            await other.SaveChangesAsync();
+        });
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<StatisticsDbContext>(options => options.AddInterceptors(racing))));
+        factory.Visibility.WebsiteUntil[Facility] = DateTimeOffset.UtcNow.AddDays(1);
+        using var racingClient = host.CreateClient();
+        racingClient.DefaultRequestHeaders.Add("X-Test-Subject", rider.ToString());
+
+        var again = await racingClient.PostAsync($"/api/statistics/me/sessions/{later.Id}/device-recordings", Form(fit));
+
+        Assert.True(racing.Fired);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(created.Id, (await again.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!.Id);
+    }
+
+    /// <summary>Intercepts the save that adds records to an existing recording: by default fails it with an error that is
+    /// not a unique violation, or runs <paramref name="before"/> with one of the added records first.</summary>
+    private sealed class FailingSampleSave(Func<DbContext, DeviceSample, Task>? before = null) : SaveChangesInterceptor
+    {
+        public bool Fired { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var entries = eventData.Context!.ChangeTracker.Entries().ToList();
+            if (!Fired && entries.Any(e => e is { Entity: DeviceRecording, State: EntityState.Modified }) &&
+                entries.FirstOrDefault(e => e is { Entity: DeviceSample, State: EntityState.Added })?.Entity is DeviceSample added)
+            {
+                Fired = true;
+                if (before is null)
+                    throw new DbUpdateException("injected save failure", new InvalidOperationException("not a unique violation"));
+                await before(eventData.Context, added);
+            }
+            return result;
+        }
     }
 
     [Fact]

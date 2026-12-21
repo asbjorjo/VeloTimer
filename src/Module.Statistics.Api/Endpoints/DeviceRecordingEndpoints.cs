@@ -198,7 +198,7 @@ internal static class DeviceRecordingEndpoints
         {
             await storage.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
         {
             // The same file uploaded concurrently: the other request stored it.
             storage.ChangeTracker.Clear();
@@ -238,7 +238,7 @@ internal static class DeviceRecordingEndpoints
             {
                 await storage.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException exception) when (IsUniqueViolation(exception))
             {
                 // The same file uploaded again concurrently: the other request added the records.
             }
@@ -263,6 +263,16 @@ internal static class DeviceRecordingEndpoints
         return windows.Where(w => start <= w.End && end >= w.Start)
             .Any(w => others.Count(r => r.TimeStart <= w.End && r.TimeEnd >= w.Start) >= MaxRecordingsPerSession);
     }
+
+    /// <summary>A unique or primary key violation (PostgreSQL 23505; SQLite constraint codes 2067 and 1555 in the test
+    /// host): a concurrent upload of the same file stored the rows first. Any other failure is not swallowed.</summary>
+    private static bool IsUniqueViolation(DbUpdateException exception) => exception.InnerException switch
+    {
+        Npgsql.PostgresException postgres => postgres.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation,
+        { } inner when inner.GetType().FullName == "Microsoft.Data.Sqlite.SqliteException" =>
+            inner.GetType().GetProperty("SqliteExtendedErrorCode")?.GetValue(inner) is 2067 or 1555,
+        _ => false,
+    };
 
     private static DeviceSample Sample(Guid recordingId, DeviceRecord record) => new()
     {
