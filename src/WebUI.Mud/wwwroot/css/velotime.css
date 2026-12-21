@@ -371,6 +371,8 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-coach-invite-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .vt-coach-invite-date { flex: 0 1 260px; }
 .vt-coach-invite-email { flex: 1 1 260px; }
+/* Account → Security: what a new personal token may read. */
+.vt-token-scopes { display: flex; flex-direction: column; margin: 4px 0 8px; }
 /* Access history: the coach history on Account → Privacy and the audit table on Admin → Access. */
 .vt-coach-history { display: grid; gap: 8px; margin-top: 16px; justify-items: start; }
 .vt-coach-history > div { width: 100%; }

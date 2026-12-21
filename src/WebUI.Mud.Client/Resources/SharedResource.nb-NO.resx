@@ -1909,10 +1909,14 @@
   <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>Ingen endringer ennå.</value></data>
   <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>Kunne ikke laste abonnementet.</value></data>
   <data name="TokensTitle" xml:space="preserve"><value>Personlige tilgangsnøkler</value></data>
-  <data name="TokensHelp" xml:space="preserve"><value>Nøkler lar dine egne apper og skript lese de direkte rundetidene dine, og rundetidene til utøvere du er trener for. Alle som har en nøkkel kan lese disse dataene, så hold den hemmelig.</value></data>
+  <data name="TokensHelp" xml:space="preserve"><value>Nøkler lar dine egne apper, skript og KI-assistenter lese rundetidene dine, og rundetidene til utøvere du er trener for. Alle som har en nøkkel kan lese disse dataene, så hold den hemmelig.</value></data>
   <data name="TokenCreate" xml:space="preserve"><value>Ny nøkkel</value></data>
-  <data name="TokenCreateHelp" xml:space="preserve"><value>Gi nøkkelen navn etter appen eller skriptet som skal bruke den. Den kan bare lese direkteøkter.</value></data>
+  <data name="TokenCreateHelp" xml:space="preserve"><value>Gi nøkkelen navn etter appen, skriptet eller assistenten som skal bruke den, og velg hva den kan lese.</value></data>
   <data name="TokenName" xml:space="preserve"><value>Navn</value></data>
+  <data name="TokenScopeLive" xml:space="preserve"><value>Direkteøkter (apper og skript)</value></data>
+  <data name="TokenScopeMcp" xml:space="preserve"><value>Økter, resultater og forhold (KI-assistenter via VeloTimes MCP-server)</value></data>
+  <data name="TokenScopeLiveShort" xml:space="preserve"><value>Direkte</value></data>
+  <data name="TokenScopeMcpShort" xml:space="preserve"><value>KI-assistenter</value></data>
   <data name="TokenCreateSubmit" xml:space="preserve"><value>Lag nøkkel</value></data>
   <data name="TokenCreated" xml:space="preserve"><value>Nøkkelen «{0}» er laget.</value></data>
   <data name="TokenCopy" xml:space="preserve"><value>Kopier nøkkelen</value></data>

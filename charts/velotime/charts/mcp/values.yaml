@@ -1,0 +1,40 @@
+# The VeloTime MCP server (docs/mcp-server-plan.md): read-only tools for AI assistants over the Statistics, Facilities
+# and Conditions APIs. Phase 1 signs callers in with personal access tokens (scope mcp:read), checked with Access, so it
+# needs no secrets of its own. Off by default; the cluster turns it on and gives it a host.
+enabled: false
+# When set, this Secret replaces the chart-managed (empty) Secret.
+existingSecret: ""
+replicaCount: 1
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+image:
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+# The MCP endpoint is the host's root (Streamable HTTP, POST /). Only that exact path is routed, so /health and
+# /alive stay inside the cluster. Set hostnames per cluster, for example mcp.development.veloti.me.
+httpRoute:
+  enabled: true
+  parentRefs:
+  - name: gateway
+  hostnames: []
+  rules:
+  - matches:
+    - path:
+        type: Exact
+        value: /
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    memory: 384Mi
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.12.0-alpha.10
+  imagePullSecrets:
+    - name: ghcr

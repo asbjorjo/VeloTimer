@@ -389,6 +389,33 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task McpTokenReadsRiderRoutesForItsOwnerAndCoachedRidersOnly()
+    {
+        // docs/mcp-server-plan.md phase 1: the MCP server reads through /riders/{id}/... with mcp:read tokens.
+        tokens.Coached[coach] = [rider];
+        using var own = TokenClient(tokens.Issue(rider, scopes: [PersonalTokenScopes.McpRead]));
+        Assert.Equal(HttpStatusCode.OK, (await own.GetAsync($"/api/statistics/riders/{rider:D}/riding-sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await own.GetAsync($"/api/statistics/riders/{rider:D}/personal-bests")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await own.GetAsync($"/api/statistics/riders/{rider:D}/live/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await own.GetAsync("/api/statistics/me/coached-riders")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync($"/api/statistics/riders/{other:D}/riding-sessions")).StatusCode);
+        // Not opened for mcp:read: the /me routes, the live streams and anything that writes.
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync("/api/statistics/me/sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync("/api/statistics/me/live/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync($"/api/statistics/riders/{rider:D}/live", HttpCompletionOption.ResponseHeadersRead)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync($"/api/statistics/coach/live?riders={rider:D}", HttpCompletionOption.ResponseHeadersRead)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.PutAsJsonAsync("/api/statistics/me/session-items", new { })).StatusCode);
+
+        using var coaching = TokenClient(tokens.Issue(coach, scopes: [PersonalTokenScopes.McpRead]));
+        Assert.Equal(HttpStatusCode.OK, (await coaching.GetAsync($"/api/statistics/riders/{rider:D}/riding-sessions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await coaching.GetAsync($"/api/statistics/riders/{other:D}/personal-bests")).StatusCode);
+
+        // A live:read token does not open the MCP reads.
+        using var liveOnly = TokenClient(tokens.Issue(rider));
+        Assert.Equal(HttpStatusCode.Forbidden, (await liveOnly.GetAsync($"/api/statistics/riders/{rider:D}/riding-sessions")).StatusCode);
+    }
+
+    [Fact]
     public async Task PersonalTokenFollowsOnlyRidersWhoGrantedItsOwner()
     {
         tokens.Coached[coach] = [rider];

@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-21",
+      "title": {
+        "en": "Ask an AI assistant about your lap times",
+        "nb": "Spør en KI-assistent om rundetidene dine"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "AI assistants such as Claude can now read your sessions, results, personal bests and the conditions you rode in, and the riders you coach. Make a token under Account, Security with AI assistants ticked and add it to your assistant. The assistant can only read, never change anything.",
+          "nb": "KI-assistenter som Claude kan nå lese øktene, resultatene og personlige rekorder dine og forholdene du syklet i, og utøverne du er trener for. Lag en nøkkel under Konto, Sikkerhet med KI-assistenter krysset av, og legg den inn i assistenten. Assistenten kan bare lese, aldri endre noe."
+        }
+      ]
+    },
+    {
       "date": "2026-12-20",
       "title": {
         "en": "Info screen columns and track activity for any period",

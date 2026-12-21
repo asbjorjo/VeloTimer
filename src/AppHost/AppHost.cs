@@ -201,6 +201,15 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(timingapi)
     .WithEnvironment("USER_DIRECTORY_CLIENT_SECRET", userdirectorysecret);
 
+// MCP server for AI assistants (docs/mcp-server-plan.md): read-only tools over Statistics, Facilities and Conditions;
+// personal access tokens with mcp:read are checked with Access.
+builder.AddProject<Projects.VeloTime_Mcp>("mcp")
+    .WithExternalHttpEndpoints()
+    .WithReference(statisticsapi)
+    .WithReference(facilityapi)
+    .WithReference(conditionsapi)
+    .WithReference(accessapi);
+
 var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-processor")
     .WithReference(cache)
     .WithReference(velotimedb)

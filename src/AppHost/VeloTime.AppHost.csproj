@@ -35,6 +35,7 @@
     <ProjectReference Include="..\Module.Conditions.Migration\VeloTime.Module.Conditions.Migration.csproj" />
     <ProjectReference Include="..\Module.Export.Api\VeloTime.Module.Export.Api.csproj" />
     <ProjectReference Include="..\Module.Export.Migration\VeloTime.Module.Export.Migration.csproj" />
+    <ProjectReference Include="..\Mcp\VeloTime.Mcp.csproj" />
     <ProjectReference Include="..\Module.Access.Api\VeloTime.Module.Access.Api.csproj" />
     <ProjectReference Include="..\Module.Access.Migration\VeloTime.Module.Access.Migration.csproj" />
     <ProjectReference Include="..\Module.Statistics.Api\VeloTime.Module.Statistics.Api.csproj" />

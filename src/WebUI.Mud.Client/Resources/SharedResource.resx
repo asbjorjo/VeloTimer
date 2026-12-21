@@ -1909,10 +1909,14 @@
   <data name="FacilitySubscriptionNoHistory" xml:space="preserve"><value>No changes yet.</value></data>
   <data name="FacilitySubscriptionLoadFailed" xml:space="preserve"><value>The subscription could not be loaded.</value></data>
   <data name="TokensTitle" xml:space="preserve"><value>Personal access tokens</value></data>
-  <data name="TokensHelp" xml:space="preserve"><value>Tokens let your own apps and scripts read your live lap times, and those of riders you coach. Anyone with a token can read that data, so keep it secret.</value></data>
+  <data name="TokensHelp" xml:space="preserve"><value>Tokens let your own apps, scripts and AI assistants read your lap times, and those of riders you coach. Anyone with a token can read that data, so keep it secret.</value></data>
   <data name="TokenCreate" xml:space="preserve"><value>New token</value></data>
-  <data name="TokenCreateHelp" xml:space="preserve"><value>Name the token after the app or script that will use it. It can read live sessions only.</value></data>
+  <data name="TokenCreateHelp" xml:space="preserve"><value>Name the token after the app, script or assistant that will use it, and choose what it may read.</value></data>
   <data name="TokenName" xml:space="preserve"><value>Name</value></data>
+  <data name="TokenScopeLive" xml:space="preserve"><value>Live sessions (apps and scripts)</value></data>
+  <data name="TokenScopeMcp" xml:space="preserve"><value>Sessions, results and conditions (AI assistants through the VeloTime MCP server)</value></data>
+  <data name="TokenScopeLiveShort" xml:space="preserve"><value>Live</value></data>
+  <data name="TokenScopeMcpShort" xml:space="preserve"><value>AI assistants</value></data>
   <data name="TokenCreateSubmit" xml:space="preserve"><value>Create token</value></data>
   <data name="TokenCreated" xml:space="preserve"><value>Token "{0}" created.</value></data>
   <data name="TokenCopy" xml:space="preserve"><value>Copy token</value></data>

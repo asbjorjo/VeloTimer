@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "velotime.fullname" . }}
+data:
+  # Rider reads with the caller's personal access token; public track reads without one.
+  services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
+  services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  services__module-conditions-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "conditions")}}
+  # Personal access tokens are checked with Access (GET /api/access/me/token) on every request.
+  services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}

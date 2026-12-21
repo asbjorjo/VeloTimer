@@ -39,6 +39,15 @@ If `module-displays-api.existingSecret` is set, it must include
 used for composed screen snapshots). Administrators need a Displays grant on the Access
 page or the `velotime-admin` Keycloak realm role.
 
+# MCP server deployment notes
+
+The MCP server for AI assistants ([docs/mcp-server-plan.md](../../docs/mcp-server-plan.md), image
+`ghcr.io/asbjorjo/velotime-mcp`) is off by default. `mcp.enabled: true` deploys it with an HTTPRoute on
+the gateway; give it a host in `mcp.httpRoute.hostnames` (for example `mcp.development.veloti.me`), since the
+MCP endpoint is the host's root. It has no database, cache or Service Bus: it calls the Statistics,
+Facilities, Conditions and Access APIs through `services__module-*-api__http__0`, and phase 1 signs
+callers in with personal access tokens (scope `mcp:read`) checked with Access, so it needs no secrets.
+
 # Conditions deployment notes
 
 The Conditions API (atmospheric conditions and air density, see

@@ -75,6 +75,25 @@ public sealed class PersonalTokenTests(PostgresFixture database) : IAsyncLifetim
     }
 
     [PostgresFact]
+    public async Task Mcp_token_carries_its_scope_and_reads_the_snapshot()
+    {
+        // docs/mcp-server-plan.md phase 1: the MCP server's tokens; Statistics reads the snapshot with them for coach checks.
+        var owner = factory.ClientFor(rider);
+        var response = await owner.PostAsJsonAsync(AccessRoutes.MyPersonalTokens,
+            new CreatePersonalTokenRequest("Claude", Scopes: [PersonalTokenScopes.McpRead, PersonalTokenScopes.LiveRead]));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<PersonalTokenCreatedDTO>())!;
+        Assert.Equal([PersonalTokenScopes.LiveRead, PersonalTokenScopes.McpRead], created.Token.Scopes);
+
+        var mcpOnly = await owner.PostAsJsonAsync(AccessRoutes.MyPersonalTokens,
+            new CreatePersonalTokenRequest("Assistant", Scopes: [PersonalTokenScopes.McpRead]));
+        var token = TokenClient((await mcpOnly.Content.ReadFromJsonAsync<PersonalTokenCreatedDTO>())!.Value);
+        Assert.Equal(rider, (await token.GetFromJsonAsync<AccessSnapshotDTO>(AccessRoutes.MySnapshot))!.UserId);
+        Assert.Equal([PersonalTokenScopes.McpRead], (await token.GetFromJsonAsync<PersonalTokenIdentityDTO>(AccessRoutes.MyPersonalToken))!.Scopes);
+        Assert.Equal(HttpStatusCode.Forbidden, (await token.GetAsync(AccessRoutes.MyPersonalTokens)).StatusCode);
+    }
+
+    [PostgresFact]
     public async Task Tokens_cannot_reach_other_access_endpoints()
     {
         var created = await CreateAsync(factory.ClientFor(rider));

@@ -6,7 +6,9 @@ server that lets AI assistants (Claude, Claude Code, ChatGPT and other MCP clien
 own lap times and about the tracks, such as "how did my flying 200 m develop this month?", "when is Sola Arena
 quiet on a Tuesday?" or "which hours usually have the thinnest air?".
 
-Status: plan only, no code. Decisions marked **Recommended** wait for the owner (see [Open questions](#open-questions)).
+Status: plan approved by the owner on 2026-12-21 ("Mcp plan is good, merge and start phase 1"), recommendations
+taken as decisions. Phase 1 is built: `src/Mcp/` (`VeloTime.Mcp`), chart `charts/velotime/charts/mcp` (off unless
+`mcp.enabled`), development only.
 
 ## Summary
 
@@ -87,10 +89,16 @@ uses is marked `AllowPersonalToken(mcp:read)`. This works with no Keycloak chang
 
 ## Tools
 
-Tool results are compact JSON plus a one-line text summary. Times are UTC with the facility's IANA zone alongside
-and a local time string; durations are seconds with three decimals; speeds are m/s and km/h; distances are metres.
-Every result that holds MET data carries MET Norway's CC BY 4.0 credit. Lists are capped (50 rows by default) and
-say when they were cut.
+Tool results are the APIs' own JSON (camelCase, nulls left out): SI units and UTC, durations as
+`[d.]hh:mm:ss.fffffff`, speeds in m/s, distances in metres. The server instructions tell the assistant the units and
+to show local times in the track's IANA time zone (`list_facilities`). Conditions results carry MET Norway's CC BY
+4.0 attribution, and the instructions ask the assistant to credit it. Page sizes are capped below the APIs' own
+limits.
+
+Phase 1 reads every rider through `GET /riders/{riderId}/...` (the rider themself or their coach), with `riderId`
+defaulting to the caller, so only those routes, `/riders/{riderId}/live/session` and `/me/coached-riders` accept
+`mcp:read` (not the live streams). A per-address limit (120 requests a minute) runs before sign-in, so bad tokens
+can't make the server ask Access without limit.
 
 ### Rider and coach
 
@@ -99,7 +107,7 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 
 | Tool | Calls |
 | --- | --- |
-| `whoami` | Statistics `owner-profiles/me`, `me/coached-riders`: name, ranking profile, riders I coach |
+| `whoami` | Statistics `riders/{me}/profile`, `me/coached-riders`: name, visibility, riders I coach |
 | `list_sessions` | `me/sessions` (`from`, `to`, `facilityId`): date, track, laps, distance, best results |
 | `get_session` | `me/sessions/{id}` with `sets`, `entries` and `conditions`: the whole session in one call |
 | `get_session_laps` | `me/sessions/{id}/samples`: every split and lap, for pacing questions |
@@ -107,7 +115,8 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 | `get_progress` | `me/items/{id}/session-bests` and `drop-off`: best per session over time, and how a sprint fades |
 | `get_results_vs_conditions` | `me/items/{id}/conditions`: best per session against air density, with adjusted times |
 | `get_live_session` | `me/live/session`: the session running now, if any |
-| `list_statistics_items` | `me/session-items`: the result types (flying 200 m, 250 m lap, ...) and their ids |
+| `get_session_results` | `riding-sessions/{id}/entries`: every result in a session, optionally one item |
+| `get_sprint_drop_off` | `items/{id}/drop-off`: how sprint efforts fade per session |
 
 ### Tracks (public)
 
@@ -116,10 +125,14 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 | `list_facilities` | Facilities `facility?feature=website`: published tracks, time zone, sport, environment |
 | `get_facility` | `facility/{id}`, `layouts`: track lengths, timing points |
 | `get_current_conditions` | Conditions `facilities/{id}/current`: air density now and against the 30-day mean |
-| `get_leaderboard` | Statistics `public/facilities/{id}/leaderboard`, `hall-of-fame` (gender and age groups) |
-| `get_latest_results` | `public/facilities/{id}/latest`, `best-results` |
-| `get_busy_hours` | **New** public read, see below |
-| `get_conditions_profile` | **New** public read, see below |
+| `get_leaderboard` | Statistics `public/facilities/{id}/leaderboard` |
+| `get_latest_results` | `public/facilities/{id}/latest` |
+| `get_best_results` | `best-results`: best per item in a period |
+| `get_hall_of_fame` | `hall-of-fame` and its categories |
+| `get_activity` | public `activity`: sessions, riders and distance in a period, riders on track now |
+| `list_statistics_items` | `public/discovery`: the result types (flying 200 m, 250 m lap, ...) and their ids |
+| `get_busy_hours` | **New** public read, see below (phase 3) |
+| `get_conditions_profile` | **New** public read, see below (phase 3) |
 
 Leaderboards show only public profiles, exactly as the website does. Private riders never appear by name in any tool.
 
@@ -168,8 +181,8 @@ air days, and when the next one is.
   fields, never as instructions, and is length-capped.
 - **Rate limits:** per user, 60 tool calls a minute and 5 concurrent; `429` with `Retry-After`. Results go through the
   APIs' existing caches.
-- **Audit and telemetry:** a counter per tool and client id (`VeloTime.Mcp` meter), no arguments or results in logs.
-  Access audit gets an entry when a coach reads a rider through an assistant, as it does for the coach pages.
+- **Audit and telemetry:** requests are traced like every service (ServiceDefaults: ASP.NET Core and HttpClient); no tool arguments or results in logs.
+  A per-tool counter and an Access audit entry for coach reads through an assistant are left for a later phase.
 - **Off switch:** `mcp.enabled` in the chart; the Keycloak client scope can be removed to cut every OAuth client at
   once, and the `mcp:read` scope can be refused in Access.
 

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -49,7 +50,10 @@ internal static class RiderPersonalBestEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization().WithTags(["RiderSessions"]);
+        // The MCP server reads riders, the caller included, through these routes with mcp:read personal tokens
+        // (docs/mcp-server-plan.md); every route here is a GET.
+        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization()
+            .AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderSessions"]);
         rider.MapGet("/personal-bests", RiderGet).WithName("GetRiderPersonalBests")
             .WithSummary("Get a rider's all-time best valid result per statistics item and their lap count (the rider themself or their coach)")
             .Produces<RiderPersonalBestsDTO>(StatusCodes.Status200OK)

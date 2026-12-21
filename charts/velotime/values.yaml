@@ -43,6 +43,10 @@ module-access-api:
   cache: *sharedCache
 module-conditions-api:
   cache: *sharedCache
+# The MCP server for AI assistants (docs/mcp-server-plan.md). Turn it on per cluster with a host in
+# mcp.httpRoute.hostnames.
+mcp:
+  enabled: false
 module-statistics-processor:
   cache: *sharedCache
 module-timing-processor:

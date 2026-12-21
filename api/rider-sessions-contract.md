@@ -258,7 +258,9 @@ reconnect with a fresh token and `Last-Event-ID`.
 
 Personal access tokens (`Authorization: Bearer vt_pat_...`, see
 [access-contract.md](access-contract.md#personal-access-tokens)) with the `live:read` scope may call every route in
-this table, and no other Statistics route (403 `insufficient_scope`). The `PersonalToken` scheme resolves a token
+this table, and no other Statistics route (403 `insufficient_scope`). Tokens with `mcp:read` (the MCP server's,
+docs/mcp-server-plan.md) may call `GET /riders/{riderId}/live/session`, `GET /me/coached-riders` and every other
+`GET /riders/{riderId}/...` read, but not the streams, `/me/live/session` or any other `/me/...` read. The `PersonalToken` scheme resolves a token
 through Access (`GET /api/access/me/token`) and caches the answer for 30 seconds in the module cache; Access evicts
 it when the token is revoked. The caller is the token's owner, with the owner's grants. A stream opened with a token
 re-checks it every `GrantRecheckInterval` and ends once it is revoked or has ended.

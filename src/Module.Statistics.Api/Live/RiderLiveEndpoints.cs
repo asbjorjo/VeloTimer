@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
@@ -50,7 +51,7 @@ internal static class RiderLiveEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
-        endpoints.MapGet("/me/coached-riders", CoachedRiders).RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"])
+        endpoints.MapGet("/me/coached-riders", CoachedRiders).RequireAuthorization().AllowPersonalToken().AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderLive"])
             .WithName("ListCoachedRiders")
             .WithSummary("List the riders the signed-in user coaches (holds rider.view on), with their profile names, by name")
             .Produces<IReadOnlyList<RiderProfileDTO>>(StatusCodes.Status200OK)
@@ -73,7 +74,9 @@ internal static class RiderLiveEndpoints
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status402PaymentRequired)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            // The MCP server's get_live_session reads this one; the streams stay live:read only.
+            .AllowPersonalToken(PersonalTokenScopes.McpRead);
 
         endpoints.MapGet("/coach/live", StreamSquad).RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"]).WithName("StreamSquadLiveSessions")
             .WithSummary($"Stream the live sessions of up to {RiderLiveOptions.MaxSquadRiders} riders the caller coaches as one Server-Sent Events stream")

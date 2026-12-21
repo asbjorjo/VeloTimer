@@ -53,8 +53,9 @@ public client `velotime-apps`. There is no client secret, and riders see a conse
 For scripts and your own tools, a rider can skip the sign-in flow and make a personal access token on VeloTime under
 **Account, Security**. Send it like an access token: `Authorization: Bearer vt_pat_...`.
 
-- **What it reads:** the live endpoints only (scope `live:read`): `/me/live`, `/me/live/session`,
-  `/me/coached-riders`, `/riders/{riderId}/live`, `/riders/{riderId}/live/session` and `/coach/live`. Any other
+- **What it reads:** with **Live sessions** (scope `live:read`), the live endpoints only: `/me/live`,
+  `/me/live/session`, `/me/coached-riders`, `/riders/{riderId}/live`, `/riders/{riderId}/live/session` and
+  `/coach/live`. With **AI assistants** (scope `mcp:read`), the [VeloTime MCP server](#ai-assistants-mcp). Any other
   endpoint answers `403`.
 - **Whose data:** the token's owner, and riders who invited the owner as their coach.
 - **Lifetime:** until the rider revokes it, or until the end date they chose. A revoked or ended token gets `401`,
@@ -130,6 +131,27 @@ the track. Cache names and layouts for a session; they change rarely. Unknown id
 - Don't poll faster than every 2 seconds.
 - Back off on `429` and `5xx`.
 - Show riders only their own data, or data of riders who invited the signed-in coach.
+
+## AI assistants (MCP)
+
+VeloTime runs a [Model Context Protocol](https://modelcontextprotocol.io) server so AI assistants can read a rider's
+sessions, results, personal bests and conditions, a coached rider's too, and public track data. It is read-only.
+Background: [mcp-server-plan.md](mcp-server-plan.md).
+
+| | Development |
+| --- | --- |
+| MCP endpoint (Streamable HTTP) | `https://mcp.development.veloti.me/` |
+
+Sign-in through Keycloak comes in a later phase. Until then, make a personal access token with **AI assistants**
+ticked and send it as a bearer header, for example in Claude Code:
+
+```text
+claude mcp add --transport http velotime https://mcp.development.veloti.me/ --header "Authorization: Bearer vt_pat_..."
+```
+
+A token without `mcp:read` gets `403`. Each account can make 60 tool calls a minute, 5 at a time, and one network
+address 120 requests a minute. An `mcp:read` token also works directly on the Statistics reads the server uses
+(`/riders/{riderId}/...`), without those limits; it reads nothing there that the rider can't already see on the web.
 
 ## Timing agents
 
