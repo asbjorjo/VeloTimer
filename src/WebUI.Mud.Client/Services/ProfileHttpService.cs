@@ -23,4 +23,14 @@ public class ProfileHttpService(HttpClient httpClient) : IProfileService
         using var response = await httpClient.DeleteAsync($"api/profile/accounts/{Uri.EscapeDataString(Provider)}", cancellationToken);
         response.EnsureSuccessStatusCode();
     }
+
+    public async Task<AssistantConnectionView> GetAssistantConnectionAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<AssistantConnectionView>("api/profile/assistants", cancellationToken)
+        ?? throw new InvalidOperationException("The assistant connection is missing.");
+
+    public async Task DisconnectAssistantsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync("api/profile/assistants", cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 }

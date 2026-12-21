@@ -2650,4 +2650,21 @@
   <data name="RiderConditionsTop" xml:space="preserve"><value>Dine {0} beste resultater og forholdene</value></data>
   <data name="RiderConditionsAdjusted" xml:space="preserve"><value>Justert</value></data>
   <data name="RiderConditionsAdjustedNote" xml:space="preserve"><value>Justert = tiden ved anleggets gjennomsnittlige lufttetthet i perioden (et anslag).</value></data>
+  <data name="AssistantsTitle" xml:space="preserve"><value>Tilkoblede assistenter</value></data>
+  <data name="AssistantsHelp" xml:space="preserve"><value>KI-assistenter som Claude og GitHub Copilot kan lese rundetidene, øktene og baneforholdene dine etter at du har godkjent dem. Fjerner du tilgangen, blir alle assistentene logget ut.</value></data>
+  <data name="AssistantsName" xml:space="preserve"><value>KI-assistenter</value></data>
+  <data name="AssistantsConnected" xml:space="preserve"><value>Tilkoblet</value></data>
+  <data name="AssistantsNotConnected" xml:space="preserve"><value>Ikke tilkoblet</value></data>
+  <data name="AssistantsDisconnect" xml:space="preserve"><value>Fjern tilgang</value></data>
+  <data name="AssistantsHowTo" xml:space="preserve"><value>For å koble til legger du til VeloTime som egendefinert kobling (MCP-server) i assistenten, skriver inn klient-ID-en under hvis den spør, og logger inn med VeloTime-kontoen din.</value></data>
+  <data name="AssistantsServerUrl" xml:space="preserve"><value>Serveradresse</value></data>
+  <data name="AssistantsClientId" xml:space="preserve"><value>Klient-ID</value></data>
+  <data name="AssistantsSince" xml:space="preserve"><value>Godkjent {0}</value></data>
+  <data name="AssistantsUpdated" xml:space="preserve"><value>sist endret {0}</value></data>
+  <data name="AssistantsOffline" xml:space="preserve"><value>Forblir innlogget til du fjerner tilgangen</value></data>
+  <data name="AssistantsDisconnectQuestion" xml:space="preserve"><value>Fjerne tilgang for assistenter?</value></data>
+  <data name="AssistantsDisconnectConfirm" xml:space="preserve"><value>Alle tilkoblede KI-assistenter blir logget ut og må be om godkjenning på nytt.</value></data>
+  <data name="AssistantsDisconnected" xml:space="preserve"><value>Tilgangen for assistenter er fjernet</value></data>
+  <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Kunne ikke fjerne tilgangen for assistenter. Prøv igjen.</value></data>
+  <data name="AssistantsLoadFailed" xml:space="preserve"><value>Kunne ikke laste tilkoblede assistenter.</value></data>
 </root>

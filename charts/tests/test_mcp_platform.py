@@ -53,6 +53,11 @@ class McpPlatformTests(unittest.TestCase):
         self.assertTrue(deployment["spec"]["template"]["spec"]["serviceAccountName"].endswith("-mcp"))
         self.assertEqual(1, len(self.named(documents, "ServiceAccount", "mcp")))
 
+    def test_webui_shows_the_server_address_only_when_set(self):
+        self.assertNotIn("Mcp__Url", self.named(render(), "ConfigMap", "webui")[0]["data"])
+        config = self.named(render("webui.mcpUrl=https://mcp.example.net/"), "ConfigMap", "webui")[0]["data"]
+        self.assertEqual("https://mcp.example.net/", config["Mcp__Url"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -983,6 +983,14 @@ public sealed class DisplaySettingsBrowserHostTests
             Task.FromResult<IEnumerable<LinkedAccountView>>([new() { DisplayName = "Harness Strava", ProviderName = "strava", IsConnected = true, IsSocial = true }]);
         public Task<string> GetLinkAccountAsync(string RedirectUri, string Provider, CancellationToken cancellation = default) => Task.FromResult("/me/account");
         public Task DeleteLinkedAccountAsync(string Provider, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        private bool _assistant = true;
+        public Task<AssistantConnectionView> GetAssistantConnectionAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new AssistantConnectionView
+            {
+                ServerUrl = "https://mcp.example.invalid/", Connected = _assistant, OfflineAccess = _assistant,
+                ConnectedSince = _assistant ? new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero) : null,
+            });
+        public Task DisconnectAssistantsAsync(CancellationToken cancellationToken = default) { _assistant = false; return Task.CompletedTask; }
     }
 
     private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");

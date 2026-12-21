@@ -18,4 +18,8 @@ data:
   services__module-export-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "export")}}
   services__module-timing-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "timing")}}
   services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
+  {{- with .Values.mcpUrl }}
+  # The MCP server's address, shown under Account → Security "Connected assistants" (docs/mcp-server-plan.md).
+  Mcp__Url: {{ . | quote }}
+  {{- end }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}
