@@ -376,7 +376,8 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         await cache.RequirePolicyAsync(AccessPolicies.Installations, cancellationToken);
         var body = new VeloTime.Module.Timing.Client.SaveInstallationRequest { FacilityId = request.FacilityId, AgentId = request.AgentId, TimingSystem = request.TimingSystem, Description = request.Description, AgentType = request.AgentType,
             FacilityValidFromUtc = request.FacilityValidFromUtc is { } from ? new DateTimeOffset(DateTime.SpecifyKind(from.Kind == DateTimeKind.Local ? from.ToUniversalTime() : from, DateTimeKind.Utc)) : null,
-            FacilityAppliesToAllHistory = request.FacilityAppliesToAllHistory == true ? true : null };
+            FacilityAppliesToAllHistory = request.FacilityAppliesToAllHistory == true ? true : null,
+            FacilityReplacedAssignmentIds = request.FacilityReplacedAssignmentIds?.ToList() };
         var response = id.HasValue ? await timing.UpdateManagedInstallationAsync(id.Value, body, cancellationToken) : await timing.CreateManagedInstallationAsync(body, cancellationToken);
         if (response is null || response.Id == Guid.Empty || (id.HasValue && response.Id != id.Value) ||
             response.FacilityId != (request.FacilityId ?? Guid.Empty))

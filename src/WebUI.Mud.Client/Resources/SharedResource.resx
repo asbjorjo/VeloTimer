@@ -2708,6 +2708,7 @@
   <data name="InstallationFacilityAllHistoryHelp" xml:space="preserve"><value>The selected facility applies to every recorded passing and replaces all earlier facilities. The installation's results are recomputed in the background.</value></data>
   <data name="InstallationFacilityConflict" xml:space="preserve"><value>This change replaces recorded facility history with {0}:</value></data>
   <data name="InstallationFacilityConflictRecompute" xml:space="preserve"><value>Results from passings in this time are recomputed.</value></data>
+  <data name="InstallationFacilityAlreadyApplies" xml:space="preserve"><value>{0} already applies from {1}, so nothing would change. To move the start later, first save the earlier facility from {1}, then save {0} from the later time.</value></data>
   <data name="InstallationFacilityHistory" xml:space="preserve"><value>Facility history</value></data>
   <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>This installation has never belonged to a facility.</value></data>
   <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>The facility history could not be loaded. Please try again.</value></data>

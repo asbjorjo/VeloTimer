@@ -343,12 +343,13 @@ public sealed class FacilityScopedAdministrationTests
 
         await service.SaveInstallationAsync(id, request);
         await service.SaveInstallationAsync(id, request with { FacilityValidFromUtc = moved });
-        await service.SaveInstallationAsync(id, request with { FacilityAppliesToAllHistory = true });
+        await service.SaveInstallationAsync(id, request with { FacilityAppliesToAllHistory = true, FacilityReplacedAssignmentIds = [id] });
         // Leaving an installation unassigned is a valid save.
         Assert.Equal(Guid.Empty, (await service.SaveInstallationAsync(id, request with { FacilityId = null })).FacilityId);
 
         Assert.Equal([(null, null), (new DateTimeOffset(moved), null), (null, true), (null, null)],
             saved.Select(body => (body.FacilityValidFromUtc, body.FacilityAppliesToAllHistory)));
+        Assert.Equal([null, null, 1, null], saved.Select(body => body.FacilityReplacedAssignmentIds?.Count));
         var history = await service.GetInstallationFacilityAssignmentsAsync(id);
         Assert.Equal([(FacilityB, null, moved), (FacilityA, moved, null)],
             history.Select(assignment => (assignment.FacilityId, assignment.ValidFromUtc, assignment.ValidToUtc)));

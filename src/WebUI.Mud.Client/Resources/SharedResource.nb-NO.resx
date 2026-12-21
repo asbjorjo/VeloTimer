@@ -2708,6 +2708,7 @@
   <data name="InstallationFacilityAllHistoryHelp" xml:space="preserve"><value>Det valgte anlegget gjelder for alle registrerte passeringer og erstatter alle tidligere anlegg. Resultatene fra installasjonen beregnes på nytt i bakgrunnen.</value></data>
   <data name="InstallationFacilityConflict" xml:space="preserve"><value>Denne endringen erstatter registrert anleggshistorikk med {0}:</value></data>
   <data name="InstallationFacilityConflictRecompute" xml:space="preserve"><value>Resultater fra passeringer i dette tidsrommet beregnes på nytt.</value></data>
+  <data name="InstallationFacilityAlreadyApplies" xml:space="preserve"><value>{0} gjelder allerede fra {1}, så ingenting ville blitt endret. Vil du flytte starten til senere, lagrer du først det tidligere anlegget fra {1} og deretter {0} fra det senere tidspunktet.</value></data>
   <data name="InstallationFacilityHistory" xml:space="preserve"><value>Anleggshistorikk</value></data>
   <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>Denne installasjonen har aldri hørt til et anlegg.</value></data>
   <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>Kunne ikke laste anleggshistorikken. Prøv igjen.</value></data>

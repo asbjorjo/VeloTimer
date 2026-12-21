@@ -110,7 +110,7 @@
                 else if (_facilityAssignments.Count == 0) { <MudText>@L["InstallationFacilityHistoryEmpty"]</MudText> }
                 else
                 {
-                    <MudTable T="FacilityRow" Items="FacilityRows()" Dense="true" Hover="true" Elevation="0">
+                    <MudTable T="FacilityRow" Items="FacilityRows(_facilityAssignments)" Dense="true" Hover="true" Elevation="0">
                         <HeaderContent><MudTh>@L["Facility"]</MudTh><MudTh>@L["From"]</MudTh><MudTh>@L["To"]</MudTh></HeaderContent>
                         <RowTemplate>
                             <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd>
@@ -384,10 +384,23 @@
         _facilityAssignments = current;
         var replaced = current.Where(assignment => assignment.FacilityId != _facilityId &&
             (from is null || assignment.ValidToUtc is null || assignment.ValidToUtc > from)).ToList();
+        // Moving a start later would leave the time before it without an answer, so the server keeps the earlier start.
+        if (from is { } later && AppliesSince(current, later) is { } since)
+        {
+            ClearFacilityConflicts();
+            _facilityError = L["InstallationFacilityAlreadyApplies", FacilityName(_facilityId), FacilityStart(since.From)];
+            return false;
+        }
         if (replaced.Count == 0 || (_facilityConflicts is { } confirmed && confirmed.SequenceEqual(replaced))) return true;
         _facilityConflicts = replaced;
         _facilityConflictFrom = from;
         return false;
+    }
+    /// <summary>When the chosen facility (or none) already applies without a break from before <paramref name="from"/>, since when.</summary>
+    private FacilityRow? AppliesSince(IReadOnlyList<InstallationFacilityAssignmentDTO> history, DateTime from)
+    {
+        var latest = FacilityRows(history).FirstOrDefault();
+        return latest is { To: null } && latest.FacilityId == _facilityId && (latest.From is null || latest.From < from) ? latest : null;
     }
     private string FacilityName(Guid? id) => id is { } facilityId && facilityId != Guid.Empty
         ? _facilities.FirstOrDefault(facility => facility.Id == facilityId)?.Name ?? L["MissingFacility"].Value : L["Unassigned"].Value;
@@ -396,11 +409,11 @@
     private string FacilityEnd(DateTime? to) => to is { } end ? Timestamp(end) : L["InstallationFacilityOngoing"].Value;
     private string Timestamp(DateTime utc) => Display.Timestamp(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)));
     /// <summary>The facility history newest first, with the times without a facility as rows of their own.</summary>
-    private IReadOnlyList<FacilityRow> FacilityRows()
+    private static IReadOnlyList<FacilityRow> FacilityRows(IReadOnlyList<InstallationFacilityAssignmentDTO> history)
     {
         List<FacilityRow> rows = [];
         DateTime? cursor = null;
-        foreach (var assignment in _facilityAssignments ?? [])
+        foreach (var assignment in history)
         {
             if (assignment.ValidFromUtc is { } start && (cursor is null || cursor < start)) rows.Add(new(null, cursor, start));
             rows.Add(new(assignment.FacilityId, assignment.ValidFromUtc, assignment.ValidToUtc));
@@ -439,12 +452,19 @@
         {
             if (mode != FacilityEffectiveMode.Now && _installation is { } existing && !await ConfirmedFacilityReplacement(existing.Id, facilityFrom)) return;
             var saved = await Service.SaveInstallationAsync(_installation?.Id, new(_facilityId, _agentId, _system, _description, facilityFrom,
-                _installation?.Capabilities is null ? _agentType ?? "" : null, mode == FacilityEffectiveMode.AllHistory ? true : null), _lifetime.Token);
+                _installation?.Capabilities is null ? _agentType ?? "" : null, mode == FacilityEffectiveMode.AllHistory ? true : null,
+                mode != FacilityEffectiveMode.Now && _installation is not null ? _facilityConflicts?.Select(assignment => assignment.Id).ToList() ?? [] : null), _lifetime.Token);
             _dirty = false; Snackbar.Add(L["InstallationSaved"], Severity.Success);
             if (!InstallationId.HasValue) Navigation.NavigateTo($"/admin/timing/installations/{saved.Id}");
             else await Load();
         }
-        catch (HttpRequestException exception) { _error = ErrorFor(exception); }
+        catch (HttpRequestException exception)
+        {
+            // The history changed after it was confirmed: show what the change replaces now and ask again.
+            if (exception.StatusCode == System.Net.HttpStatusCode.Conflict && mode != FacilityEffectiveMode.Now && _installation is { } changed &&
+                !await ConfirmedFacilityReplacement(changed.Id, facilityFrom)) return;
+            _error = ErrorFor(exception);
+        }
         catch (Exception) { _error = L["InstallationSaveFailed"]; }
         finally { _busy = false; }
     }

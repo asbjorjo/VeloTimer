@@ -58,6 +58,60 @@ public sealed class InstallationFacilityDateTests
         await page.SaveAsync();
         var saved = Assert.Single(page.Saved);
         Assert.Equal((FacilityA, null, true), (saved.FacilityId, saved.FacilityValidFromUtc, saved.FacilityAppliesToAllHistory));
+        Assert.Equal([page.History[0].Id], saved.FacilityReplacedAssignmentIds);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DatedChangeListsOnlyWhatItReplacesFromThatDate(bool unassign)
+    {
+        await using var page = await Page.OpenAsync(MovedHistory());
+        page.Set("_facilityId", unassign ? null : (Guid?)FacilityB);
+        page.ChooseMode("Date");
+        var from = Moved.AddDays(10);
+        page.ChooseDate(from);
+
+        await page.SaveAsync();
+        Assert.Empty(page.Saved);
+        var warning = (await page.HtmlAsync()).Split("This change replaces recorded facility history with ")[1].Split("Results from passings")[0];
+        Assert.StartsWith(unassign ? "Unassigned:" : "Track B:", warning);
+        Assert.Contains("Track A: 10/11/2026", warning);
+        Assert.DoesNotContain("Track B: ", warning);
+
+        await page.SaveAsync();
+        var saved = Assert.Single(page.Saved);
+        Assert.Equal((unassign ? null : FacilityB, from), (saved.FacilityId, saved.FacilityValidFromUtc));
+        Assert.Equal([page.History[1].Id], saved.FacilityReplacedAssignmentIds);
+    }
+
+    [Fact]
+    public async Task MovingTheStartLaterIsExplainedInsteadOfReportedAsSaved()
+    {
+        await using var page = await Page.OpenAsync(MovedHistory());
+        page.ChooseMode("Date");
+        page.ChooseDate(Moved.AddDays(13));
+
+        await page.SaveAsync();
+
+        Assert.Empty(page.Saved);
+        Assert.Matches("Track A already applies from 10/0?1/2026", await page.HtmlAsync());
+    }
+
+    [Fact]
+    public async Task AHistoryChangeRefusedByTheServerIsShownForConfirmation()
+    {
+        await using var page = await Page.OpenAsync(MovedHistory());
+        page.ChooseMode("AllHistory");
+        await page.SaveAsync();
+        page.ConflictingHistory = [new(Guid.NewGuid(), Installation, FacilityB, null, Moved), page.History[1]];
+
+        await page.SaveAsync();
+        Assert.Empty(page.Saved);
+        Assert.Contains("This change replaces recorded facility history with Track A:", await page.HtmlAsync());
+
+        await page.SaveAsync();
+        Assert.Equal([page.History[0].Id], Assert.Single(page.Saved).FacilityReplacedAssignmentIds);
     }
 
     [Fact]
@@ -110,6 +164,8 @@ public sealed class InstallationFacilityDateTests
         private InstallationEditor _editor = null!;
         public IReadOnlyList<InstallationFacilityAssignmentDTO> History { get; set; } = [];
         public bool HistoryFails { get; set; }
+        /// <summary>Another administrator's change that lands just before the next save, which the server then refuses.</summary>
+        public IReadOnlyList<InstallationFacilityAssignmentDTO>? ConflictingHistory { get; set; }
         public List<SaveInstallationRequest> Saved { get; } = [];
 
         public static async Task<Page> OpenAsync(IReadOnlyList<InstallationFacilityAssignmentDTO> history)
@@ -151,6 +207,11 @@ public sealed class InstallationFacilityDateTests
 
         private Task<InstallationDTO> Save(SaveInstallationRequest request, InstallationDTO installation)
         {
+            if (ConflictingHistory is { } changed)
+            {
+                (History, ConflictingHistory) = (changed, null);
+                return Task.FromException<InstallationDTO>(new HttpRequestException("changed", null, System.Net.HttpStatusCode.Conflict));
+            }
             Saved.Add(request);
             return Task.FromResult(installation);
         }
@@ -172,7 +233,7 @@ public sealed class InstallationFacilityDateTests
         public Task<string> HtmlAsync() => _renderer.Dispatcher.InvokeAsync(() => System.Net.WebUtility.HtmlDecode(_root.ToHtmlString()));
 
         public (Guid?, DateTime?, DateTime?)[] Rows() =>
-            ((System.Collections.IEnumerable)typeof(InstallationEditor).GetMethod("FacilityRows", Private)!.Invoke(_editor, null)!).Cast<object>()
+            ((System.Collections.IEnumerable)typeof(InstallationEditor).GetMethod("FacilityRows", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(_editor, [typeof(InstallationEditor).GetField("_facilityAssignments", Private)!.GetValue(_editor)])!).Cast<object>()
             .Select(row => ((Guid?)Value(row, "FacilityId"), (DateTime?)Value(row, "From"), (DateTime?)Value(row, "To"))).ToArray();
 
         private static object? Value(object row, string name) => row.GetType().GetProperty(name)!.GetValue(row);
