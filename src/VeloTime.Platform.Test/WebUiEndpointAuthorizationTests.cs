@@ -49,6 +49,7 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /api/facilities",
         "GET /api/facilities/visible",
         "GET /api/facilities/map",
+        "GET /api/facilities/conditions", "GET /api/facilities/{facilityId:guid}/conditions",
         "GET /api/facilities/{facilityId:guid}/layouts",
         "GET /api/layouts/{layoutId:guid}",
         "GET /api/statistics/activity",

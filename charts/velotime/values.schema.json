@@ -51,6 +51,9 @@
             },
             "export": {
               "$ref": "#/definitions/domain"
+            },
+            "conditions": {
+              "$ref": "#/definitions/domain"
             }
           }
         }

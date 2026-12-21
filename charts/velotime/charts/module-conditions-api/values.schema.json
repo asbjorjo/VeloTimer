@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "existingSecret": {
+      "type": "string"
+    },
+    "met": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "contact": {
+          "type": "string"
+        }
+      }
+    },
+    "frost": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "clientId": {
+          "type": "string"
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "properties": {
+        "MessageBus": {
+          "type": "string"
+        }
+      }
+    },
+    "azureIdentity": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "keycloakClientId": {
+          "type": "string"
+        },
+        "keycloakScope": {
+          "type": "string"
+        },
+        "serviceBusNamespace": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "tenantId": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

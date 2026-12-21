@@ -37,6 +37,7 @@ IResourceBuilder<ProjectResource> notificationsmigrator;
 IResourceBuilder<ProjectResource> displaysmigrator;
 IResourceBuilder<ProjectResource> accessmigrator;
 IResourceBuilder<ProjectResource> exportmigrator;
+IResourceBuilder<ProjectResource> conditionsmigrator;
 IResourceBuilder<IResourceWithConnectionString> velotimedb;
 
 var k8s = builder.AddKubernetesEnvironment("k8s");
@@ -139,6 +140,20 @@ var displaysapi = builder.AddProject<Projects.VeloTime_Module_Displays_Api>("mod
     .WithReference(velotimedb)
     .WithReference(keycloak)
     .WaitFor(velotimedb);
+// Atmospheric conditions (docs/atmospheric-conditions-plan.md). MET Norway's terms need a contact in the User-Agent:
+// the fetcher stays off until the AppHost configuration has Conditions:Met:Contact (an e-mail or URL), e.g. in user
+// secrets. The public reads then work from whatever has been fetched. Readings from sensors at the track (the dummy
+// agent has one) come from the Timing processor over the message bus (velotime-timing, subscription conditions).
+var conditionsapi = builder.AddProject<Projects.VeloTime_Module_Conditions_Api>("module-conditions-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(servicebusconnection)
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WaitFor(velotimedb);
+if (builder.Configuration["Conditions:Met:Contact"] is { Length: > 0 } metContact)
+    conditionsapi.WithEnvironment("Conditions__Met__Contact", metContact);
 // Session export (docs/session-export-plan.md). Strava stays off unless the AppHost configuration has
 // Export:Strava:ClientId, ClientSecret and RedirectUri (https://<frontend>/export/strava/callback), e.g. in user secrets.
 // Auto-export (phase 3) consumes RidingSessionChangedV1 from velotime-statistics and reads closed sessions from Statistics
@@ -160,11 +175,13 @@ foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "Webh
 statisticsapi.WithReference(facilityapi);
 exportapi.WithReference(statisticsapi).WithReference(facilityapi).WithReference(notificationsapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
-// Info screens show their facility's notices; facility notices check that the facility exists.
-displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi);
+// Info screens show their facility's notices and conditions; facility notices check that the facility exists.
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi).WithReference(conditionsapi);
 notificationsapi.WithReference(facilityapi);
+// Conditions are fetched for facilities with a map pin and shown only for those with Website in effect.
+conditionsapi.WithReference(facilityapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
-foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi })
+foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi, conditionsapi })
 {
     moduleapi.WithReference(accessapi);
 }
@@ -179,9 +196,19 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(notificationsapi)
     .WithReference(displaysapi)
     .WithReference(exportapi)
+    .WithReference(conditionsapi)
     .WithReference(accessapi)
     .WithReference(timingapi)
     .WithEnvironment("USER_DIRECTORY_CLIENT_SECRET", userdirectorysecret);
+
+// MCP server for AI assistants (docs/mcp-server-plan.md): read-only tools over Statistics, Facilities and Conditions;
+// personal access tokens with mcp:read are checked with Access.
+builder.AddProject<Projects.VeloTime_Mcp>("mcp")
+    .WithExternalHttpEndpoints()
+    .WithReference(statisticsapi)
+    .WithReference(facilityapi)
+    .WithReference(conditionsapi)
+    .WithReference(accessapi);
 
 var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor>("module-statistics-processor")
     .WithReference(cache)
@@ -190,6 +217,8 @@ var statsproc = builder.AddProject<Projects.VeloTime_Module_Statistics_Processor
     .WithReference(facilityapi)
     .WithReference(timingapi)
     .WithReference(notificationsapi)
+    // Hourly facility conditions for the session page and rider analysis (docs/atmospheric-conditions-plan.md).
+    .WithReference(conditionsapi)
     .WithReference(keycloak)
     .WithEnvironment("CLIENT_SECRET", statisticsprocsecret)
     .WaitFor(velotimedb)
@@ -246,6 +275,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:MessageB
     timingproc.WaitForCompletion(messagebustopology);
     statsreplayproc.WaitForCompletion(messagebustopology);
     exportapi.WaitForCompletion(messagebustopology);
+    conditionsapi.WaitForCompletion(messagebustopology);
     timingreplayproc.WaitForCompletion(messagebustopology);
 }
 
@@ -283,6 +313,9 @@ if (migrate)
     accessmigrator = builder.AddProject<Projects.VeloTime_Module_Access_Migration>("module-access-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
+    conditionsmigrator = builder.AddProject<Projects.VeloTime_Module_Conditions_Migration>("module-conditions-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
     exportmigrator = builder.AddProject<Projects.VeloTime_Module_Export_Migration>("module-export-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
@@ -295,6 +328,7 @@ if (migrate)
     displaysapi.WaitForCompletion(displaysmigrator);
     accessapi.WaitForCompletion(accessmigrator);
     exportapi.WaitForCompletion(exportmigrator);
+    conditionsapi.WaitForCompletion(conditionsmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 

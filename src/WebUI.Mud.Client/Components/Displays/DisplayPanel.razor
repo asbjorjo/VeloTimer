@@ -30,6 +30,9 @@
             case DisplayPanelKind.Activity when Ok && Panel.Activity is { } activity:
                 <DisplayActivityPanel Data="activity" Format="Format" />
                 break;
+            case DisplayPanelKind.Conditions when Ok && Panel.Conditions is { } conditions:
+                <DisplayConditionsPanel Data="conditions" Format="Format" />
+                break;
             case DisplayPanelKind.Text when Ok && Panel.Text is { } text:
                 <DisplayTextPanel Data="text" />
                 break;
@@ -57,6 +60,7 @@
         DisplayPanelKind.LapTotals => (Panel.Settings.Measure ?? Panel.LapTotals?.Measure) == DisplayLapMeasure.Distance
             ? Format["ScreenMostDistance"] : Format["ScreenMostLaps"],
         DisplayPanelKind.Activity => Format["ScreenActivity"],
+        DisplayPanelKind.Conditions => Format["ConditionsTitle"],
         _ => null
     };
 

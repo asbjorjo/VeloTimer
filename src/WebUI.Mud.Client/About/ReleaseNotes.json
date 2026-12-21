@@ -2,6 +2,104 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-21",
+      "title": {
+        "en": "Ask an AI assistant about your lap times",
+        "nb": "Spør en KI-assistent om rundetidene dine"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "AI assistants such as Claude can now read your sessions, results, personal bests and the conditions you rode in, and the riders you coach. Make a token under Account, Security with AI assistants ticked and add it to your assistant. The assistant can only read, never change anything.",
+          "nb": "KI-assistenter som Claude kan nå lese øktene, resultatene og personlige rekorder dine og forholdene du syklet i, og utøverne du er trener for. Lag en nøkkel under Konto, Sikkerhet med KI-assistenter krysset av, og legg den inn i assistenten. Assistenten kan bare lese, aldri endre noe."
+        },
+        {
+          "audience": "riders",
+          "en": "Claude and GitHub Copilot can now sign in with your VeloTime account: add VeloTime as a connector with client id velotime-mcp, and approve the assistant once.",
+          "nb": "Claude og GitHub Copilot kan nå logge inn med VeloTime-kontoen din: legg til VeloTime som kobling med klient-ID velotime-mcp, og godkjenn assistenten én gang."
+        },
+        {
+          "audience": "riders",
+          "en": "Ask your AI assistant when a track is usually quiet or busy, and when the air is usually thin enough for fast times.",
+          "nb": "Spør KI-assistenten når banen pleier å være rolig eller full, og når lufta pleier å være tynn nok til raske tider."
+        },
+        {
+          "audience": "riders",
+          "en": "See and remove the AI assistants you have approved under Account, Security, Connected assistants. Your assistant can also tell you how fast the air will be at a track over the next two days.",
+          "nb": "Se og fjern KI-assistentene du har godkjent under Konto, Sikkerhet, Tilkoblede assistenter. Assistenten kan også fortelle deg hvor rask lufta blir på en bane de neste to døgnene."
+        },
+        {
+          "audience": "riders",
+          "en": "Results and conditions: choose what adjusted times are converted to. Pick a track and its average or current conditions, or type your own altitude, temperature and pressure, for example to see what a time at sea level would be at a high-altitude track.",
+          "nb": "Resultater og forhold: velg hva justerte tider regnes om til. Velg en bane og snittet eller forholdene nå, eller skriv inn egen høyde, temperatur og lufttrykk, for eksempel for å se hva en tid ved havnivå ville vært på en bane i høyden."
+        },
+        {
+          "audience": "everyone",
+          "en": "AI assistants can now read public track data, such as leaderboards, busy hours and the air density forecast, without signing in: add VeloTime's public address as a connector.",
+          "nb": "KI-assistenter kan nå lese offentlige banedata, som resultatlister, travle timer og prognosen for lufttetthet, uten å logge inn: legg til VeloTimes offentlige adresse som kobling."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-20",
+      "title": {
+        "en": "Info screen columns and track activity for any period",
+        "nb": "Nye kolonner på infoskjermer og aktivitet på banen for valgfri periode"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "You stay signed in for 30 days after your last visit, also after closing the browser, instead of having to sign in again during the day.",
+          "nb": "Du forblir innlogget i 30 dager etter siste besøk, også etter at du har lukket nettleseren, i stedet for å måtte logge inn på nytt i løpet av dagen."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility admins in Norway can fetch measured weather from the nearest MET Norway station back to a chosen date. It is kept up to date afterwards and replaces the forecast in the conditions charts wherever it exists.",
+          "nb": "Anleggsadministratorer i Norge kan hente målt vær fra nærmeste stasjon hos Meteorologisk institutt tilbake til en valgt dato. Det holdes oppdatert etterpå og erstatter varselet i grafene over forholdene der det finnes."
+        },
+        {
+          "audience": "admins",
+          "en": "The admin facility page has an Atmospheric conditions section: whether riders see the conditions, what is still missing (map pin, elevation, typical hall temperature), when the weather was last fetched, and charts of air density, pressure and temperature over the last 30 days or 12 months.",
+          "nb": "Administrasjonssiden for anlegget har en del for atmosfæriske forhold: om utøverne ser forholdene, hva som mangler (kartnål, høyde over havet, vanlig temperatur i hallen), når været sist ble hentet, og grafer over lufttetthet, lufttrykk og temperatur de siste 30 dagene eller 12 månedene."
+        },
+        {
+          "audience": "admins",
+          "en": "Info screens have a new Conditions now panel with the facility's air density, pressure and temperature.",
+          "nb": "Infoskjermer har et nytt panel, Forhold nå, med lufttetthet, lufttrykk og temperatur på anlegget."
+        },
+        {
+          "audience": "everyone",
+          "en": "Today shows the conditions at the selected facility right now: air density, air pressure and temperature, with how the air density compares to the last 30 days (thinner air is faster). Outdoor tracks also show the wind. The facilities map shows the same on each facility's card. Weather data comes from MET Norway.",
+          "nb": "I dag viser forholdene på valgt anlegg akkurat nå: lufttetthet, lufttrykk og temperatur, og hvordan lufttettheten er mot de siste 30 dagene (tynnere luft går raskere). Utendørsbaner viser også vinden. Anleggskartet viser det samme på kortet til hvert anlegg. Værdata kommer fra Meteorologisk institutt."
+        },
+        {
+          "audience": "riders",
+          "en": "Your session pages show the conditions you rode in: air density against the facility's last 30 days, air pressure and the hall's temperature. The new Results and conditions page under My riding plots your results for one distance against air density, lists your best result in each density band, and can show times adjusted to the facility's usual air (a rough guide that assumes the same effort). Coaches see the same for their riders.",
+          "nb": "Øktsidene dine viser forholdene du syklet i: lufttetthet mot anleggets siste 30 dager, lufttrykk og temperaturen i hallen. Den nye siden Resultater og forhold under Min sykling viser resultatene dine på én distanse mot lufttetthet, ditt beste resultat i hvert tetthetsintervall, og kan vise tider justert til anleggets vanlige luft (en grov pekepinn som forutsetter samme innsats). Trenere ser det samme for rytterne sine."
+        },
+        {
+          "audience": "admins",
+          "en": "Timing agents can now send readings from a temperature, humidity or pressure sensor at the track. Measured values replace the hall's typical values and the forecast pressure on Today and the facilities map, marked \"Measured at the track\". If the sensor goes quiet for 15 minutes, the typical values and the forecast take over again.",
+          "nb": "Tidtakeragenter kan nå sende målinger fra en sensor for temperatur, luftfuktighet eller lufttrykk ved banen. Målte verdier erstatter hallens vanlige verdier og varslet lufttrykk på I dag og anleggskartet, merket «Målt ved banen». Blir sensoren stille i 15 minutter, tar de vanlige verdiene og varselet over igjen."
+        },
+        {
+          "audience": "admins",
+          "en": "Facility settings have a new Atmospheric conditions part: switch conditions on or off, say whether the track is indoors or outdoors, and give an indoor hall's typical temperature and humidity. The map pin now also takes the elevation, which air density needs.",
+          "nb": "Anleggsinnstillingene har en ny del for atmosfæriske forhold: slå forholdene av eller på, velg om banen er innendørs eller utendørs, og oppgi vanlig temperatur og luftfuktighet i hallen. Kartnålen tar nå også høyde over havet, som lufttettheten trenger."
+        },
+        {
+          "audience": "admins",
+          "en": "Latest results panels on info screens can show two new columns: each rider's best time of the day for the panel's result, and how many laps the rider had ridden today when that result was set, so a rider shown several times counts up. Turn them on under Columns in the panel settings.",
+          "nb": "Paneler med siste resultater på infoskjermer kan vise to nye kolonner: hver rytters beste tid i dag for panelets resultat, og hvor mange runder rytteren hadde kjørt i dag da resultatet ble satt, så en rytter som vises flere ganger teller oppover. Slå dem på under Kolonner i panelinnstillingene."
+        },
+        {
+          "audience": "admins",
+          "en": "On the admin Overview, \"When the track is busy\" now follows the period chosen for the activity chart, and a new Custom choice shows the chart and the heatmap for any dates up to a year. Hours outside a short period are shaded. The 30 days choice is now 28 days, four whole weeks, so every weekday counts the same in the heatmap.",
+          "nb": "På admin-oversikten følger «Når banen er full» nå perioden som er valgt for aktivitetsgrafen, og det nye valget Egendefinert viser grafen og varmekartet for valgfrie datoer opptil ett år. Timer utenfor en kort periode er skravert. Valget 30 dager er nå 28 dager, fire hele uker, så alle ukedager teller like mye i varmekartet."
+        }
+      ]
+    },
+    {
       "date": "2026-12-19",
       "title": {
         "en": "Sprint breakdown for 200 m training",

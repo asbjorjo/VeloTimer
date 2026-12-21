@@ -209,7 +209,7 @@ public sealed class DisplayPanelDraft
     public bool HasColumns => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public bool HasThreshold => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public IEnumerable<DisplayResultColumn> ColumnChoices =>
-        Kind == DisplayPanelKind.Leaderboard ? AllColumns.Where(column => column != DisplayResultColumn.Split) : AllColumns;
+        Kind == DisplayPanelKind.Leaderboard ? AllColumns.Where(column => !DisplayColumnRules.LatestResultsOnly(column)) : AllColumns;
 
     public void Toggle(DisplayResultColumn column, bool on)
     {
@@ -271,7 +271,7 @@ public sealed class DisplayPanelDraft
             DisplayPanelKind.LatestResults => new DisplayPanelSettingsDTO(ItemId: ItemId, Rows: Rows, Columns: Columns.ToArray(),
                 HighlightSeconds: HighlightSeconds, Threshold: Threshold, HideBestOfDay: ShowBestOfDay ? null : true),
             DisplayPanelKind.Leaderboard => new DisplayPanelSettingsDTO(ItemId: ItemId, Period: Period(zone), Rows: Rows,
-                Columns: Columns.Where(column => column != DisplayResultColumn.Split).ToArray(), Threshold: Threshold),
+                Columns: Columns.Where(column => !DisplayColumnRules.LatestResultsOnly(column)).ToArray(), Threshold: Threshold),
             DisplayPanelKind.LapTotals => new DisplayPanelSettingsDTO(Period: Period(zone), Rows: Rows, Measure: Measure, ColumnCount: ColumnCount),
             DisplayPanelKind.Activity => new DisplayPanelSettingsDTO(Period: Period(zone)),
             DisplayPanelKind.Text => new DisplayPanelSettingsDTO(Text: Text),

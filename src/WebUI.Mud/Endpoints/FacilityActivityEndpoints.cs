@@ -16,16 +16,18 @@ internal static class FacilityActivityEndpoints
         var activity = endpoints.MapGroup("/admin/facilities/{facilityId:guid}/activity")
             .RequireAuthorization(AccessPolicies.FacilityOverview);
         activity.MapGet("", async (Guid facilityId, [FromServices] IFacilityActivityService service, HttpContext http,
-            CancellationToken cancellationToken, string bucket = "day", int count = 30, string timeZone = "Europe/Oslo") =>
+            CancellationToken cancellationToken, string bucket = "day", int count = 30, string timeZone = "Europe/Oslo",
+            DateTimeOffset? from = null, DateTimeOffset? to = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await service.GetSeriesAsync(facilityId, bucket, count, timeZone, cancellationToken));
+            return Results.Ok(await service.GetSeriesAsync(facilityId, new FacilityActivityPeriod(bucket, count, from, to), timeZone, cancellationToken));
         });
         activity.MapGet("/heatmap", async (Guid facilityId, [FromServices] IFacilityActivityService service, HttpContext http,
-            CancellationToken cancellationToken, int weeks = 8, string timeZone = "Europe/Oslo") =>
+            CancellationToken cancellationToken, string bucket = "day", int count = 30, string timeZone = "Europe/Oslo",
+            DateTimeOffset? from = null, DateTimeOffset? to = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await service.GetHeatmapAsync(facilityId, weeks, timeZone, cancellationToken));
+            return Results.Ok(await service.GetHeatmapAsync(facilityId, new FacilityActivityPeriod(bucket, count, from, to), timeZone, cancellationToken));
         });
         endpoints.MapGet("/admin/facilities/{facilityId:guid}/attention", async (Guid facilityId,
                 [FromServices] IFacilityActivityService service, HttpContext http, CancellationToken cancellationToken) =>

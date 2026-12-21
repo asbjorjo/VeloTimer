@@ -28,7 +28,11 @@ public sealed class FacilityOpeningDateTests
         "/api/statistics/hall-of-fame/categories", "/api/statistics/public/discovery", "/api/statistics/public/results",
         "/api/statistics/public/facilities/{facilityId}/latest", "/api/statistics/public/facilities/{facilityId}/leaderboard",
         "/api/statistics/public/facilities/{facilityId}/lap-totals", "/api/statistics/public/lap-totals",
+        "/api/statistics/public/facilities/{facilityId:guid}/busy-hours",
     ];
+
+    /// <summary>Anonymous reads with no times ridden in them: air density is the same before and after opening.</summary>
+    private static readonly string[] NoRiddenTimes = ["/api/statistics/public/facilities/{facilityId:guid}/conditions-profile"];
 
     [Fact]
     public async Task PublicReadsLeaveOutTimesBeforeOpening() => await AssertSweep(postgres: false, admin: false);
@@ -53,7 +57,7 @@ public sealed class FacilityOpeningDateTests
             .Where(route => route.StartsWith("/api/statistics/", StringComparison.Ordinal) && !route.Contains("/openapi/", StringComparison.Ordinal))
             .Distinct().Order().ToArray();
         // A new anonymous read must leave out times before a facility's opening and join the sweep below.
-        Assert.Equal(Swept.Order().ToArray(), anonymous);
+        Assert.Equal(Swept.Concat(NoRiddenTimes).Order().ToArray(), anonymous);
     }
 
     private static async Task AssertSweep(bool postgres, bool admin)
@@ -125,6 +129,9 @@ public sealed class FacilityOpeningDateTests
             var activity = await Get<ActivitySummaryDTO>($"/api/statistics/activity?from={from}&to={to}{scope}");
             Assert.Equal((1, 1), (activity.Sessions, activity.Riders));
         }
+        // Busy hours' periods end at today's local midnight, long after this opening; PublicFacilityPatternsEndpointTests
+        // covers a period that starts at the opening.
+        await Get<PublicBusyHoursDTO>($"/api/statistics/{facility}/busy-hours");
         await Get<HallOfFameCategoriesDTO>("/api/statistics/hall-of-fame/categories");
         await Get<PublicStatisticsDiscoveryDTO>("/api/statistics/public/discovery");
         // Results pages compare (time, id) tuples, which only PostgreSQL translates.

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "velotime.fullname" . }}
+data:
+  # Rider reads with the caller's personal access token; public track reads without one.
+  services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
+  services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  services__module-conditions-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "conditions")}}
+  # Personal access tokens are checked with Access (GET /api/access/me/token) on every request.
+  services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
+  {{- with .Values.oauth.resource }}
+  # Sign-in through Keycloak (docs/mcp-server-plan.md "Signing in"): tokens for this resource, swapped for API tokens
+  # by the token exchange client.
+  {{- if not ($.Values.global | default dict).oidcAuthority }}{{ fail "mcp.oauth.resource needs global.oidcAuthority (the Keycloak realm)" }}{{ end }}
+  {{- include "velotime.oidcConfig" $ | nindent 2 }}
+  Mcp__OAuth__Resource: {{ . | quote }}
+  Mcp__OAuth__ClientId: {{ $.Values.oauth.clientId | quote }}
+  Mcp__OAuth__Scope: {{ $.Values.oauth.scope | quote }}
+  {{- with $.Values.oauth.authorizationServer }}
+  Mcp__OAuth__AuthorizationServer: {{ . | quote }}
+  {{- end }}
+  {{- end }}

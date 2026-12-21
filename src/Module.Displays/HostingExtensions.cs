@@ -1,3 +1,4 @@
+using VeloTime.Module.Conditions.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using VeloTime.Module.Displays.Content;
@@ -19,6 +20,8 @@ public static class HostingExtensions
         builder.Services.AddFacilitiesClient();
         // Anonymous Notifications reads: the facility's notices for everyone, shown on screens.
         builder.Services.AddNotificationsClient();
+        // Anonymous Conditions reads: the facility's conditions now, for the conditions panel.
+        builder.Services.AddConditionsClient();
         // Facility subscriptions: screens show content only while Info screens (and Website) are in effect.
         builder.Services.AddFacilityVisibility();
         builder.Services.AddScoped<DisplayContentComposer>();

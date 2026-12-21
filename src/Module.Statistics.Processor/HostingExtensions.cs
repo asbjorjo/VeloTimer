@@ -156,6 +156,17 @@ internal static class StartupExtensions
                 .ValidateOnStart();
             services.AddHostedService<StatisticsBacklogMonitor>();
             builder.AddOutboxMonitor<StatisticsDbContext>("statistics", "statistics");
+            // Hourly facility conditions for the session page and rider analysis (docs/atmospheric-conditions-plan.md,
+            // phase 3), read from the Conditions API's anonymous internal hours route. One lane copies; the replay lane
+            // would only repeat it.
+            services.AddOptions<ConditionsSyncOptions>()
+                .Bind(configuration.GetSection(ConditionsSyncOptions.Section))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+            if (services.All(descriptor => descriptor.ServiceType != typeof(TimeProvider))) services.AddSingleton(TimeProvider.System);
+            services.AddConditionsClient();
+            services.AddScoped<FacilityConditionsCopy>();
+            services.AddHostedService<ConditionsSyncWorker>();
         }
 
         services.AddFacilitiesClient()

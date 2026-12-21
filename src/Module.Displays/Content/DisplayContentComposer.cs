@@ -75,6 +75,7 @@ public sealed class DisplayContentComposer(
     StatisticsClient.IStatisticsClient statistics,
     FacilitiesClient.IFacilitiesClient facilities,
     NotificationsClient.INotificationsClient notifications,
+    VeloTime.Module.Conditions.Client.IConditionsClient conditions,
     HybridCache cache,
     TimeProvider clock,
     ILogger<DisplayContentComposer> logger)
@@ -204,6 +205,7 @@ public sealed class DisplayContentComposer(
             },
             DisplayPanelKind.Leaderboard => result with { Leaderboard = data.Leaderboard },
             DisplayPanelKind.Activity => result with { Activity = data.Activity },
+            DisplayPanelKind.Conditions => result with { Conditions = data.Conditions },
             _ => result
         };
     }
@@ -216,7 +218,8 @@ public sealed class DisplayContentComposer(
         IReadOnlyList<DisplayLatestResultRowDTO>? Latest = null,
         DisplayLeaderboardDTO? Leaderboard = null,
         DisplayLapTotalsDTO? LapTotals = null,
-        DisplayActivityDTO? Activity = null)
+        DisplayActivityDTO? Activity = null,
+        DisplayConditionsDTO? Conditions = null)
     {
         public bool Failed => Status == DisplayPanelStatus.Unavailable;
     }
@@ -250,13 +253,16 @@ public sealed class DisplayContentComposer(
                 case DisplayPanelKind.LatestResults:
                 {
                     var response = await statistics.GetPublicFacilityLatestEntriesAsync(facility, settings.ItemId!.Value.ToString("D"), limit,
-                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone, token);
+                        ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone,
+                        Shows(settings, DisplayResultColumn.DayBest), Shows(settings, DisplayResultColumn.LapsToday), token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
                             e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false,
                             e.IsBirthday, e.IsBestOfDay)
                         {
-                            Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray()
+                            Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray(),
+                            RiderDayBest = e.RiderDayBest is { } best ? Duration(best) : null,
+                            RiderLapCount = e.RiderLapCount
                         }).ToArray());
                 }
                 case DisplayPanelKind.Leaderboard:
@@ -281,6 +287,8 @@ public sealed class DisplayContentComposer(
                 }
                 case DisplayPanelKind.Activity:
                     return await ActivityAsync(facilityId, period, token);
+                case DisplayPanelKind.Conditions:
+                    return await ConditionsAsync(facilityId, token);
                 default:
                     return new PanelData(DisplayPanelStatus.NotConfigured);
             }
@@ -307,6 +315,27 @@ public sealed class DisplayContentComposer(
             response.DistanceMetres, Duration(response.ActiveWindow)));
     }
 
+    /// <summary>
+    /// The facility's conditions now. The Conditions API answers 404 when the facility shows none and 402 when it does not
+    /// publish data: both are notConfigured/noConditions rather than a failure.
+    /// </summary>
+    private async Task<PanelData> ConditionsAsync(Guid facilityId, CancellationToken ct)
+    {
+        try
+        {
+            var now = await conditions.GetFacilityConditionsAsync(facilityId, ct);
+            if (now is null) return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions);
+            return new(DisplayPanelStatus.Ok, Conditions: new DisplayConditionsDTO(
+                now.Environment == VeloTime.Module.Conditions.Interface.ConditionsEnvironment.Indoor, now.UpdatedAt, now.AirDensity,
+                now.AirDensityEstimated, now.AirDensityMean, now.Pressure, now.PressureSeaLevel, now.Temperature, now.RelativeHumidity,
+                now.OutsideTemperature, now.WindSpeed, now.WindFromDirection, now.Attribution?.Text, now.Attribution?.Url));
+        }
+        catch (VeloTime.Module.Conditions.Client.ApiException e) when (e.StatusCode is 402 or 404)
+        {
+            return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions);
+        }
+    }
+
     private async Task<PanelData> CallAsync(DisplayPanelKind kind, Func<CancellationToken, Task<PanelData>> call, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -317,7 +346,7 @@ public sealed class DisplayContentComposer(
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(e, "Statistics read for a {Kind} display panel failed.", kind);
+            logger.LogWarning(e, "The read for a {Kind} display panel failed.", kind);
             return new(DisplayPanelStatus.Unavailable, DisplayPanelStatusReason.DependencyFailed);
         }
     }
@@ -498,6 +527,10 @@ public sealed class DisplayContentComposer(
 
     /// <summary>Statistics' excludeDernyPaced: sent only when the panel hides derny-paced times.</summary>
     private static string? ExcludeDernyPaced(DisplayPanelSettingsDTO settings) => settings.ExcludeDernyPaced == true ? "true" : null;
+
+    /// <summary>"true" when the panel shows the column (Statistics then adds the rider's value), otherwise left out.</summary>
+    private static string? Shows(DisplayPanelSettingsDTO settings, DisplayResultColumn column) =>
+        settings.Columns?.Contains(column) == true ? "true" : null;
 
     private static string Seconds(double seconds) => seconds.ToString("0.###", CultureInfo.InvariantCulture);
 

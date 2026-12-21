@@ -14,6 +14,7 @@ internal static class AdministrationClientCall
             Module.Facilities.Client.ApiException api => api.StatusCode is >= 200 and <= 299,
             Module.Timing.Client.ApiException api => api.StatusCode is >= 200 and <= 299,
             Module.Statistics.Client.ApiException api => api.StatusCode is >= 200 and <= 299,
+            Module.Conditions.Client.ApiException api => api.StatusCode is >= 200 and <= 299,
             Keycloak.ApiException api => api.StatusCode is >= 200 and <= 299,
             _ => false
         })
@@ -24,13 +25,15 @@ internal static class AdministrationClientCall
     internal static async Task<TResult> Execute<TResult>(Func<Task<TResult>> action)
     {
         try { return await action(); }
-        catch (Exception exception) when (exception is Module.Facilities.Client.ApiException or Module.Timing.Client.ApiException or Module.Statistics.Client.ApiException)
+        catch (Exception exception) when (exception is Module.Facilities.Client.ApiException or Module.Timing.Client.ApiException or Module.Statistics.Client.ApiException
+            or Module.Conditions.Client.ApiException)
         {
             var (status, response) = exception switch
             {
                 Module.Facilities.Client.ApiException api => (api.StatusCode, api.Response),
                 Module.Timing.Client.ApiException api => (api.StatusCode, api.Response),
                 Module.Statistics.Client.ApiException api => (api.StatusCode, api.Response),
+                Module.Conditions.Client.ApiException api => (api.StatusCode, api.Response),
                 _ => (502, "")
             };
             if (status is not (400 or 401 or 403 or 404 or 409 or 422 or 503)) throw;

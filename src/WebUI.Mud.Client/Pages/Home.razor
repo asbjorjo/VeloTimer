@@ -4,6 +4,7 @@
 @using VeloTime.Module.Statistics.Interface.Data
 @using VeloTime.Module.Facilities.Interface.Sports
 @using VeloTime.WebUI.Mud.Client.ViewModel
+@using VeloTime.WebUI.Mud.Client.Conditions
 @inject IStatisticsService Statistics
 @inject IFacilityService Facilities
 @inject IHomeFacilityService HomeFacility
@@ -67,6 +68,11 @@
         <StatTile Label="@L[_showingYesterday ? "YesterdayDistance" : "TodayDistance"]" Value="@(_activity is { } d ? Display.DistanceParts(d.DistanceMetres, "N0").Value : null)"
                   Unit="@(_activity is { } u ? Display.DistanceParts(u.DistanceMetres, "N0").Unit : null)" Loading="@(_activity is null)" />
     </div>
+
+    @if (_facilityId is { } conditionsFacility)
+    {
+        <FacilityConditionsSection FacilityId="conditionsFacility" />
+    }
 
     <PageSection Title="@L[_showingYesterday ? "YesterdayBest" : "TodayBest"]" Subtitle="@L["FastestPublicResult"]" TestId="today-best">
         @if (_best is null)

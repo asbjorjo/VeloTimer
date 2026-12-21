@@ -1,0 +1,129 @@
+@* Atmospheric conditions at one facility (docs/atmospheric-conditions-plan.md, phase 1): air density against the facility's
+   30-day mean, pressure, the hall's or the weather's temperature and humidity (from a sensor at the track when there is one,
+   phase 4), wind outdoors, and the MET Norway credit when MET data is shown.
+   Hidden when the facility shows no conditions or they cannot be read. *@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Conditions.Interface
+@inject IFacilityConditionsService Conditions
+@inject ILogger<FacilityConditionsSection> Logger
+@implements IDisposable
+
+@if (_conditions is { } conditions && Display.IsReady)
+{
+    var culture = Display.NumberCulture;
+    var deviation = ConditionsFormat.DeviationPercent(conditions);
+    <PageSection Title="@L["ConditionsTitle"]" TestId="facility-conditions">
+        <div class="vt-tiles mb-0">
+            @if (conditions.AirDensity is { } density)
+            {
+                <StatTile Label="@L["ConditionsAirDensity"]" Value="@ConditionsFormat.Density(density, culture)" Unit="kg/m³" Tone="StatusTone.Info"
+                          Delta="@(deviation is { } percent ? L["ConditionsDensityDeviation", ConditionsFormat.Signed(percent, culture)].Value : null)"
+                          DeltaPositive="@(deviation is { } sign ? sign <= 0 : null)"
+                          Caption="@(conditions.AirDensityEstimated ? L["ConditionsDensityEstimated"].Value : null)" TestId="conditions-density" />
+            }
+            @if ((conditions.Pressure ?? conditions.PressureSeaLevel) is { } pressure)
+            {
+                <StatTile Label="@L["ConditionsPressure"]" Value="@ConditionsFormat.Pressure(pressure, culture)" Unit="hPa"
+                          Caption="@(conditions.Pressure is null ? L["ConditionsPressureSeaLevel"].Value
+                              : conditions.PressureSource == ConditionsSourceKind.FacilitySensor ? L["ConditionsMeasuredAtTrack"].Value : null)"
+                          TestId="conditions-pressure" />
+            }
+            @if (conditions.Temperature is { } temperature)
+            {
+                <StatTile Label="@L[conditions.Environment == ConditionsEnvironment.Indoor ? "ConditionsHallTemperature" : "ConditionsTemperature"]"
+                          Value="@ConditionsFormat.Temperature(temperature, culture)" Unit="°C"
+                          Caption="@TemperatureCaption(conditions, culture)"
+                          TestId="conditions-temperature" />
+            }
+            @if (conditions.Environment == ConditionsEnvironment.Indoor && conditions.OutsideTemperature is { } outside)
+            {
+                <StatTile Label="@L["ConditionsOutside"]" Value="@ConditionsFormat.Temperature(outside, culture)" Unit="°C"
+                          Caption="@(conditions.OutsideRelativeHumidity is { } outsideHumidity ? L["ConditionsHumidityCaption", ConditionsFormat.Humidity(outsideHumidity, culture)].Value : null)"
+                          TestId="conditions-outside" />
+            }
+            else if (conditions.WindSpeed is { } wind)
+            {
+                <StatTile Label="@L["ConditionsWind"]" Value="@ConditionsFormat.Wind(wind, culture)" Unit="m/s"
+                          Caption="@(conditions.WindFromDirection is { } direction ? L["ConditionsWindFrom", ConditionsFormat.Compass(direction)].Value : null)"
+                          TestId="conditions-wind" />
+            }
+        </div>
+        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-2" data-testid="conditions-credit">
+            @L["ConditionsUpdated", Display.ShortDateAndTime(conditions.UpdatedAt).Time]
+            @if (conditions.Attribution is { } attribution)
+            {
+                <text> · @L["ConditionsCreditPrefix"] </text><MudLink Href="@attribution.Url" Target="_blank" rel="noopener" Typo="Typo.caption">@attribution.Text</MudLink>
+                <text>(</text><MudLink Href="@attribution.LicenseUrl" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink><text>)</text>
+            }
+        </MudText>
+    </PageSection>
+}
+
+@code {
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
+
+    [Parameter, EditorRequired] public Guid FacilityId { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private FacilityConditionsDTO? _conditions;
+    private Guid? _loaded;
+    private PeriodicTimer? _refresh;
+
+    /// <summary>The humidity, and "Measured at the track" when a sensor gave the temperature.</summary>
+    private string? TemperatureCaption(FacilityConditionsDTO conditions, IFormatProvider culture)
+    {
+        var parts = new List<string>();
+        if (conditions.RelativeHumidity is { } humidity) parts.Add(L["ConditionsHumidityCaption", ConditionsFormat.Humidity(humidity, culture)]);
+        if (conditions.TemperatureSource == ConditionsSourceKind.FacilitySensor) parts.Add(L["ConditionsMeasuredAtTrack"]);
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == FacilityId) return;
+        _loaded = FacilityId;
+        _conditions = null;
+        await LoadAsync();
+        if (RendererInfo.IsInteractive && _refresh is null)
+        {
+            _refresh = new PeriodicTimer(RefreshInterval);
+            _ = RefreshAsync(_refresh);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var facilityId = FacilityId;
+        try
+        {
+            var conditions = await Conditions.GetAsync(facilityId, _lifetime.Token);
+            if (facilityId == FacilityId) _conditions = conditions;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Conditions are extra: the page works without them.
+            Logger.LogWarning(exception, "Conditions for facility {FacilityId} could not be loaded.", facilityId);
+        }
+    }
+
+    private async Task RefreshAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_lifetime.Token))
+            {
+                await LoadAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _refresh?.Dispose();
+        _lifetime.Dispose();
+    }
+}

@@ -21,6 +21,136 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.16"></a>
+## [2.12.0-alpha.16](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.16) (2026-12-21)
+
+### Features
+
+* **statistics:** choose the reference conditions for adjusted results ([#515](https://www.github.com/asbjorjo/VeloTimer/issues/515)) ([97e9fa0](https://www.github.com/asbjorjo/VeloTimer/commit/97e9fa045866eb0c78cb1157871bfecb1c3762cf))
+
+### Bug Fixes
+
+* **webui:** remove assistant access without Keycloak 405 ([#516](https://www.github.com/asbjorjo/VeloTimer/issues/516)) ([351d57f](https://www.github.com/asbjorjo/VeloTimer/commit/351d57f58b4aa4ad7d934de0cc1cf7833c6c98e2))
+
+<a name="2.12.0-alpha.15"></a>
+## [2.12.0-alpha.15](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.15) (2026-12-21)
+
+### Features
+
+* **mcp:** density forecast and connected assistants (phase 4) ([#514](https://www.github.com/asbjorjo/VeloTimer/issues/514)) ([ff26d1f](https://www.github.com/asbjorjo/VeloTimer/commit/ff26d1fcd4cce9acc598c6d692c6a93d5a82b426))
+
+<a name="2.12.0-alpha.14"></a>
+## [2.12.0-alpha.14](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.14) (2026-12-21)
+
+### Features
+
+* **statistics:** public busy hours and conditions profile for the MCP server ([#513](https://www.github.com/asbjorjo/VeloTimer/issues/513)) ([7ff8e09](https://www.github.com/asbjorjo/VeloTimer/commit/7ff8e098a1cd8d646c52b83ecdbe8fde78310b9a))
+
+<a name="2.12.0-alpha.13"></a>
+## [2.12.0-alpha.13](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.13) (2026-12-21)
+
+### Features
+
+* **platform:** let AI assistants sign in to the MCP server through Keycloak ([#512](https://www.github.com/asbjorjo/VeloTimer/issues/512)) ([c889968](https://www.github.com/asbjorjo/VeloTimer/commit/c8899686570db93b34bfb48fc8d81e476fd42d50))
+
+<a name="2.12.0-alpha.12"></a>
+## [2.12.0-alpha.12](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.12) (2026-12-21)
+
+### Features
+
+* **platform:** add a read-only MCP server for AI assistants ([#510](https://www.github.com/asbjorjo/VeloTimer/issues/510)) ([d04e769](https://www.github.com/asbjorjo/VeloTimer/commit/d04e7698a9466577cc747f2dbc9905d3996add22))
+
+<a name="2.12.0-alpha.11"></a>
+## [2.12.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.11) (2026-12-21)
+
+### Bug Fixes
+
+* **webui:** keep users signed in for 30 days across browser restarts ([ac33e9c](https://www.github.com/asbjorjo/VeloTimer/commit/ac33e9c16be204bea0490f63d4459bb75fdde1f5))
+* **webui:** keep users signed in for 30 days across browser restarts ([#507](https://www.github.com/asbjorjo/VeloTimer/issues/507)) ([503e978](https://www.github.com/asbjorjo/VeloTimer/commit/503e9780a757bc776310d5de53f75b9607a791b1))
+
+<a name="2.12.0-alpha.10"></a>
+## [2.12.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.10) (2026-12-21)
+
+### Bug Fixes
+
+* **webui:** keep users signed in for 30 days across browser restarts ([#506](https://www.github.com/asbjorjo/VeloTimer/issues/506)) ([623dc5a](https://www.github.com/asbjorjo/VeloTimer/commit/623dc5a8b9398e4c9bd1baaedbdd1180b44e3728))
+
+<a name="2.12.0-alpha.9"></a>
+## [2.12.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.9) (2026-12-20)
+
+### Bug Fixes
+
+* **statistics:** copy the whole conditions history every hour ([#505](https://www.github.com/asbjorjo/VeloTimer/issues/505)) ([7cc4cd8](https://www.github.com/asbjorjo/VeloTimer/commit/7cc4cd8f69548ee85a35f7e48375b6b8d5a0850c))
+
+<a name="2.12.0-alpha.8"></a>
+## [2.12.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.8) (2026-12-20)
+
+### Features
+
+* **conditions:** backfill MET station observations from Frost ([#502](https://www.github.com/asbjorjo/VeloTimer/issues/502)) ([7c98f08](https://www.github.com/asbjorjo/VeloTimer/commit/7c98f084594805e9fbf82bee5d7a41041c513943))
+
+<a name="2.12.0-alpha.7"></a>
+## [2.12.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.7) (2026-12-20)
+
+### Features
+
+* **conditions:** conditions history, facility admin view and info screen panel ([#500](https://www.github.com/asbjorjo/VeloTimer/issues/500)) ([f460fe2](https://www.github.com/asbjorjo/VeloTimer/commit/f460fe27f5c960bcc6324d0b425dc1475fd1e110))
+
+<a name="2.12.0-alpha.6"></a>
+## [2.12.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.6) (2026-12-20)
+
+### Features
+
+* **statistics:** results against air density (conditions phase 3) ([#501](https://www.github.com/asbjorjo/VeloTimer/issues/501)) ([769e6ed](https://www.github.com/asbjorjo/VeloTimer/commit/769e6ed2476ba74fc45f5b4fca2ab693ec9fcaff))
+
+<a name="2.12.0-alpha.5"></a>
+## [2.12.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.5) (2026-12-20)
+
+### Features
+
+* **conditions:** read conditions from track sensors through the agent ([#499](https://www.github.com/asbjorjo/VeloTimer/issues/499)) ([eb71fdb](https://www.github.com/asbjorjo/VeloTimer/commit/eb71fdb81da40c5cd4b627bba0b859f93aec15c5))
+
+### Bug Fixes
+
+* **access:** treat pod-token service clients as service accounts ([fae7082](https://www.github.com/asbjorjo/VeloTimer/commit/fae70825210b27310137e35f05b49065b17fcf99))
+* **access:** treat pod-token service clients as service accounts ([#503](https://www.github.com/asbjorjo/VeloTimer/issues/503)) ([2cb5bef](https://www.github.com/asbjorjo/VeloTimer/commit/2cb5bef82e6516b5d75bd37ac332bcbd2ff0f23d))
+* **access:** treat pod-token service clients as service accounts ([#504](https://www.github.com/asbjorjo/VeloTimer/issues/504)) ([ab7fa83](https://www.github.com/asbjorjo/VeloTimer/commit/ab7fa8332d836bab9dd26098a78d8f3b3d292289))
+
+<a name="2.12.0-alpha.4"></a>
+## [2.12.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.4) (2026-12-20)
+
+### Bug Fixes
+
+* **webui:** drop the explanation under Today's conditions title ([#498](https://www.github.com/asbjorjo/VeloTimer/issues/498)) ([993eabb](https://www.github.com/asbjorjo/VeloTimer/commit/993eabb16af2d11c8594801010e2f378543ceec2))
+
+<a name="2.12.0-alpha.3"></a>
+## [2.12.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.3) (2026-12-20)
+
+### Features
+
+* **conditions:** show atmospheric conditions and air density per facility ([#497](https://www.github.com/asbjorjo/VeloTimer/issues/497)) ([744f83c](https://www.github.com/asbjorjo/VeloTimer/commit/744f83c86377cb2363e80486733f432018bcb839))
+
+<a name="2.12.0-alpha.2"></a>
+## [2.12.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.2) (2026-12-20)
+
+### Features
+
+* **webui:** use 28 days instead of 30 for the track activity range ([#495](https://www.github.com/asbjorjo/VeloTimer/issues/495)) ([3cb372b](https://www.github.com/asbjorjo/VeloTimer/commit/3cb372b020b68416d0fece4e5ccce6af8d82e0a3))
+
+<a name="2.12.0-alpha.1"></a>
+## [2.12.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.1) (2026-12-20)
+
+### Features
+
+* **webui:** make the track heatmap follow the activity range and add custom dates ([#494](https://www.github.com/asbjorjo/VeloTimer/issues/494)) ([38b19cf](https://www.github.com/asbjorjo/VeloTimer/commit/38b19cf87289641216a2a8b3db3d911373cc2b53))
+
+<a name="2.12.0-alpha.0"></a>
+## [2.12.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.0) (2026-12-20)
+
+### Features
+
+* **displays:** show each rider's best time and laps today on latest results ([#493](https://www.github.com/asbjorjo/VeloTimer/issues/493)) ([dcc3eba](https://www.github.com/asbjorjo/VeloTimer/commit/dcc3eba5f14657ace6c3e015d8d6db961c58723a))
+
 <a name="2.11.3"></a>
 ## [2.11.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.11.3) (2026-12-21)
 

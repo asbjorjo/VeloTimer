@@ -95,6 +95,19 @@ internal static class BffEndpoints
         api.MapGet("/facilities/map", async ([Microsoft.AspNetCore.Mvc.FromServices] VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilityMapAsync(cancellationToken)).ToArray())).AllowAnonymous()
             .CacheOutput(PublicOutputCache.Facilities);
+        // Current atmospheric conditions (api/conditions-contract.md): the Today section and the facility map cards.
+        api.MapGet("/facilities/conditions", async ([Microsoft.AspNetCore.Mvc.FromQuery(Name = "ids")] Guid[]? ids,
+            [Microsoft.AspNetCore.Mvc.FromServices] VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService service,
+            CancellationToken cancellationToken) =>
+            TypedResults.Ok((await service.GetManyAsync(ids ?? [], cancellationToken)).ToArray())).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
+        api.MapGet("/facilities/{facilityId:guid}/conditions", async Task<IResult> (Guid facilityId,
+            [Microsoft.AspNetCore.Mvc.FromServices] VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService service,
+            CancellationToken cancellationToken) =>
+            await service.GetAsync(facilityId, cancellationToken) is { } conditions
+                ? TypedResults.Ok(conditions)
+                : TypedResults.NotFound()).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
         api.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous()
@@ -135,6 +148,7 @@ internal static class BffEndpoints
         api.MapLoopHealthEndpoints();
         api.MapTranspondersSeenEndpoints();
         api.MapDernyTransponderEndpoints();
+        api.MapFacilityConditionsAdminEndpoints();
         api.MapFacilityActivityEndpoints();
         api.MapAdminLookupEndpoints();
 
@@ -208,6 +222,15 @@ internal static class BffEndpoints
             IProfileService service, CancellationToken cancellationToken) =>
         {
             await service.DeleteLinkedAccountAsync(provider, cancellationToken);
+            return TypedResults.NoContent();
+        });
+        // Connected AI assistants (docs/mcp-server-plan.md, phase 4): the rider's own Keycloak account, read and removed
+        // with the rider's token.
+        api.MapGet("/profile/assistants", async (IProfileService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await service.GetAssistantConnectionAsync(cancellationToken)));
+        api.MapDelete("/profile/assistants", async (IProfileService service, CancellationToken cancellationToken) =>
+        {
+            await service.DisconnectAssistantsAsync(cancellationToken);
             return TypedResults.NoContent();
         });
     }

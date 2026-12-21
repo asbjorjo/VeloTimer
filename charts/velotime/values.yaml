@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.11.3
+    tag: 2.12.0-alpha.16
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
@@ -41,6 +41,12 @@ module-displays-api:
   cache: *sharedCache
 module-access-api:
   cache: *sharedCache
+module-conditions-api:
+  cache: *sharedCache
+# The MCP server for AI assistants (docs/mcp-server-plan.md). Turn it on per cluster with a host in
+# mcp.httpRoute.hostnames.
+mcp:
+  enabled: false
 module-statistics-processor:
   cache: *sharedCache
 module-timing-processor:
@@ -110,6 +116,8 @@ messageBusTopology:
               sqlFilter: MessageName = 'LoopStatusV1'
             - name: AgentCapabilitiesV1
               sqlFilter: MessageName = 'AgentCapabilitiesV1'
+            - name: AtmosphericReadingV1
+              sqlFilter: MessageName = 'AtmosphericReadingV1'
             - name: PassingReplayStatusV1
               sqlFilter: MessageName = 'PassingReplayStatusV1'
     # Commands to agents. Each agent provisions its own subscription at runtime, named
@@ -133,6 +141,12 @@ messageBusTopology:
           rules:
             - name: PassingRecordedV1
               sqlFilter: MessageName = 'PassingRecordedV1' AND Replay IS NOT NULL
+        # Track sensor readings for the Conditions API (docs/atmospheric-conditions-plan.md, phase 4).
+        - name: conditions
+          requiresSession: false
+          rules:
+            - name: FacilityAtmosphericReadingV1
+              sqlFilter: MessageName = 'FacilityAtmosphericReadingV1'
     - name: velotime-facilities
       subscriptions:
         - name: statistics
@@ -166,6 +180,7 @@ migrationJobs:
     displays: {}
     access: {}
     export: {}
+    conditions: {}
 # Dev seed data (Sola Arena facility, timing installation, statistics items and info screens).
 # Runs as a hook after the schema migration Jobs, so it needs no migrations of its own.
 # Off by default; enable only in environments that should get the seed data.

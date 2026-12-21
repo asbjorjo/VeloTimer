@@ -168,6 +168,37 @@ internal static class RiderSessionEndpoints
             if (from >= to) return Results.Problem(statusCode: 400, detail: "Use from before to.");
             return Results.Ok(await sessions.GetTrendAsync(Rider(http), statisticsItemId, limit, from, to, cancellationToken));
         });
+        // Results against conditions (docs/atmospheric-conditions-plan.md, phase 3).
+        group.MapGet("/sessions/{id:guid}/conditions", async (Guid id, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService conditions, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return await conditions.GetSessionAsync(Rider(http), id, cancellationToken) is { } found ? Results.Ok(found) : Results.NotFound();
+        });
+        group.MapGet("/items/{statisticsItemId:guid}/conditions", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService conditions, CancellationToken cancellationToken,
+            DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? referenceFacilityId = null, string? referenceConditions = null,
+            double? referenceAirDensity = null, double? referenceElevation = null, double? referencePressure = null,
+            double? referenceSeaLevelPressure = null, double? referenceTemperature = null, double? referenceHumidity = null) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (from >= to) return Results.Problem(statusCode: 400, detail: "Use from before to.");
+            if (referenceConditions is not null && !string.Equals(referenceConditions, "Current", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(referenceConditions, "Average", StringComparison.OrdinalIgnoreCase))
+                return Results.Problem(statusCode: 400, detail: "Use referenceConditions Average or Current.");
+            var reference = new VeloTime.WebUI.Mud.Client.Conditions.RiderConditionsReference(referenceFacilityId,
+                string.Equals(referenceConditions, "Current", StringComparison.OrdinalIgnoreCase), referenceAirDensity, referenceElevation,
+                referencePressure, referenceSeaLevelPressure, referenceTemperature, referenceHumidity);
+            try
+            {
+                return Results.Ok(await conditions.GetAnalysisAsync(Rider(http), statisticsItemId, from, to, reference, cancellationToken));
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.BadRequest)
+            {
+                // A reference the analysis can't use (a facility without conditions, a meaningless combination).
+                return Results.Problem(statusCode: 400, detail: exception.Message);
+            }
+        });
         group.MapGet("/items/{statisticsItemId:guid}/drop-off", async (Guid statisticsItemId, HttpContext http,
             [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions,
             double? maxSeconds = null, DateTimeOffset? from = null, DateTimeOffset? to = null) =>

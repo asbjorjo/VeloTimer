@@ -69,7 +69,8 @@ public sealed record DisplayContentPanelDTO(
     DisplayLapTotalsDTO? LapTotals = null,
     DisplayActivityDTO? Activity = null,
     DisplayTextDTO? Text = null,
-    DisplayImageDTO? Image = null);
+    DisplayImageDTO? Image = null,
+    DisplayConditionsDTO? Conditions = null);
 
 /// <summary>
 /// A period resolved to UTC bounds <c>[FromUtc, ToUtc)</c> in the display's time zone at request time; a null bound
@@ -108,6 +109,14 @@ public sealed record DisplayLatestResultRowDTO(
     /// <summary>A Simple item's intermediate times in passing order (the 100 m of a 200 m); empty for Multi items and
     /// items without intermediate points.</summary>
     public IReadOnlyList<DisplayIntermediateTimeDTO> Intermediates { get; init; } = [];
+
+    /// <summary>The rider's best time of the item at the facility today in the display's time zone (derny filter applies,
+    /// threshold does not), when the panel shows the <c>dayBest</c> column and the result is from today; otherwise null.</summary>
+    public TimeSpan? RiderDayBest { get; init; }
+
+    /// <summary>The rider's laps at the facility today (display time zone) up to this result: a running count, when the
+    /// panel shows the <c>lapsToday</c> column, the result is from today and the facility's lap is known; otherwise null.</summary>
+    public long? RiderLapCount { get; init; }
 }
 
 /// <summary>Time from a result's start to an intermediate point, and the distance ridden to it in metres when known.</summary>
@@ -139,6 +148,27 @@ public sealed record DisplayLapTotalsRowDTO(int Rank, string ProfileName, long L
 /// passing within ActiveWindow; Sessions, Riders and DistanceMetres (metres) cover the period up to now.
 /// </summary>
 public sealed record DisplayActivityDTO(int ActiveNow, int Sessions, int Riders, double DistanceMetres, TimeSpan ActiveWindow);
+
+/// <summary>
+/// The facility's atmospheric conditions now, from the Conditions API (api/conditions-contract.md), in SI units: pascal,
+/// kelvin, relative humidity as a fraction, m/s, degrees, kg/m³. Indoors <see cref="Temperature"/> is the hall's typical
+/// value and the density is estimated from it. The credit is required wherever the data is shown (CC BY 4.0).
+/// </summary>
+public sealed record DisplayConditionsDTO(
+    bool Indoor,
+    DateTimeOffset UpdatedAt,
+    double? AirDensity,
+    bool AirDensityEstimated,
+    double? AirDensityMean,
+    double? Pressure,
+    double? PressureSeaLevel,
+    double? Temperature,
+    double? RelativeHumidity,
+    double? OutsideTemperature,
+    double? WindSpeed,
+    double? WindFromDirection,
+    string? Credit,
+    string? CreditUrl);
 
 /// <summary>Panel text: bold (**), italic (*) and line breaks are rendered by the UI.</summary>
 public sealed record DisplayTextDTO(string Text);

@@ -18,7 +18,7 @@ public sealed class DisplayContentComposerTests
     private readonly TestClock clock = new(Now);
 
     private DisplayContentComposer Composer() =>
-        new(fake.StatisticsClient(), fake.FacilitiesClient(), fake.NotificationsClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
+        new(fake.StatisticsClient(), fake.FacilitiesClient(), fake.NotificationsClient(), fake.ConditionsClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
 
     internal static DisplayDraftDTO AllKinds(int refreshSeconds = 10) => Normalised(Draft(
         Page(DisplayPageLayout.TwoColumns,
@@ -106,6 +106,29 @@ public sealed class DisplayContentComposerTests
         // The panel switch hides only the day's best; the birthday stays.
         var hidden = Assert.Single(content.Pages[0].Panels[1].LatestResults!.Rows);
         Assert.Equal((true, false), (hidden.IsBirthday, hidden.IsBestOfDay));
+    }
+
+    [Fact]
+    public async Task DayColumnsAskStatisticsForEachRidersBestAndLapsToday()
+    {
+        fake.Latest.Add(new
+        {
+            id = Guid.Parse("0e100000-0000-4000-8000-000000000004"), profileName = "Steady", duration = "00:00:12.5", speedMetresPerSecond = 16.0,
+            distanceMetres = 200.0, timeEnd = Now.AddMinutes(-1), splitDurations = Array.Empty<string>(), riderDayBest = "00:00:11.25", riderLapCount = 42
+        });
+        var shown = Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200,
+                Columns: [DisplayResultColumn.Time, DisplayResultColumn.DayBest, DisplayResultColumn.LapsToday])),
+            Panel(1, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200, Rows: 9))))));
+
+        var content = await Composer().ComposeAsync(shown);
+
+        var queries = fake.Calls("latest").Select(call => HttpUtility.ParseQueryString(call.Query)).ToList();
+        var asked = Assert.Single(queries, query => query["riderDayBest"] is not null);
+        Assert.Equal(("true", "true", "Europe/Oslo"), (asked["riderDayBest"], asked["riderLapCount"], asked["timeZone"]));
+        Assert.Single(queries, query => query["riderDayBest"] is null && query["riderLapCount"] is null);
+        var row = Assert.Single(content.Pages[0].Panels[0].LatestResults!.Rows);
+        Assert.Equal((TimeSpan.FromSeconds(11.25), 42L), (row.RiderDayBest, row.RiderLapCount));
     }
 
     [Fact]
@@ -328,6 +351,45 @@ public sealed class DisplayContentComposerTests
         var latest = content.Pages[0].Panels[0];
         Assert.Equal((DisplayPanelStatus.Ok, null), (latest.Status, latest.ItemName));
         Assert.Equal(2, latest.LatestResults!.Rows.Count);
+    }
+
+    [Fact]
+    public async Task ConditionsPanelShowsTheFacilityConditionsAndSurvivesTheCache()
+    {
+        var draft = Normalised(Draft(Page(DisplayPageLayout.Single, Panel(0, DisplayPanelKind.Conditions, new()))));
+        var panel = (await Composer().ComposeAsync(Saved(draft))).Pages[0].Panels[0];
+        Assert.Equal(DisplayPanelStatus.Ok, panel.Status);
+        var conditions = panel.Conditions!;
+        Assert.True(conditions.Indoor);
+        Assert.Equal((1.172, true, 1.181), (conditions.AirDensity, conditions.AirDensityEstimated, conditions.AirDensityMean));
+        Assert.Equal((99790.0, 295.15, 275.25), (conditions.Pressure, conditions.Temperature, conditions.OutsideTemperature));
+        Assert.Equal(("MET Norway", "https://www.met.no/en"), (conditions.Credit, conditions.CreditUrl));
+        Assert.Single(fake.Calls("current"), uri => uri.AbsolutePath == $"/api/conditions/facilities/{FakeDependencies.FacilityId}/current");
+
+        // A second composer reads the cached panel back from the distributed layer.
+        var again = (await Composer().ComposeAsync(Saved(draft))).Pages[0].Panels[0];
+        Assert.Equal(conditions, again.Conditions);
+    }
+
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.NotFound)]
+    [InlineData(System.Net.HttpStatusCode.PaymentRequired)]
+    public async Task ConditionsPanelWithoutConditionsIsNotConfigured(System.Net.HttpStatusCode status)
+    {
+        fake.ConditionsStatus = status;
+        var draft = Normalised(Draft(Page(DisplayPageLayout.Single, Panel(0, DisplayPanelKind.Conditions, new()))));
+        var panel = (await Composer().ComposeAsync(Saved(draft))).Pages[0].Panels[0];
+        Assert.Equal((DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions, null),
+            (panel.Status, panel.Reason, panel.Conditions));
+    }
+
+    [Fact]
+    public async Task ConditionsPanelIsUnavailableWhenConditionsFails()
+    {
+        fake.Fail("current");
+        var draft = Normalised(Draft(Page(DisplayPageLayout.Single, Panel(0, DisplayPanelKind.Conditions, new()))));
+        var panel = (await Composer().ComposeAsync(Saved(draft))).Pages[0].Panels[0];
+        Assert.Equal((DisplayPanelStatus.Unavailable, DisplayPanelStatusReason.DependencyFailed), (panel.Status, panel.Reason));
     }
 
     [Fact]

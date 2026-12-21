@@ -39,6 +39,40 @@ If `module-displays-api.existingSecret` is set, it must include
 used for composed screen snapshots). Administrators need a Displays grant on the Access
 page or the `velotime-admin` Keycloak realm role.
 
+# MCP server deployment notes
+
+The MCP server for AI assistants ([docs/mcp-server-plan.md](../../docs/mcp-server-plan.md), image
+`ghcr.io/asbjorjo/velotime-mcp`) is off by default. `mcp.enabled: true` deploys it with an HTTPRoute on
+the gateway; give it a host in `mcp.httpRoute.hostnames` (for example `mcp.development.veloti.me`), since the
+MCP endpoint is the host's root. It has no database, cache or Service Bus: it calls the Statistics,
+Facilities, Conditions and Access APIs through `services__module-*-api__http__0`. Personal access tokens
+(scope `mcp:read`) are checked with Access. Sign-in through Keycloak (phase 2) is on when
+`mcp.oauth.resource` names the server's URL (needs `global.oidcAuthority`): the realm needs the
+`velotime-mcp` public client and client scope and the `velotime.mcp.server` token exchange client (velotime-infra
+keycloak-app-clients job). With `mcp.keycloakIdentity.enabled` the exchange client signs in with the pod's
+service account token; otherwise put `Mcp__OAuth__ClientSecret` in `mcp.existingSecret`.
+
+# Conditions deployment notes
+
+The Conditions API (atmospheric conditions and air density, see
+[docs/atmospheric-conditions-plan.md](../../docs/atmospheric-conditions-plan.md)) is included in the
+chart by default with its own image (`ghcr.io/asbjorjo/velotime-module-conditions-api`). The
+`conditions` migration hook (`velotime-module-conditions-migration`) runs before the API, controlled
+by `module-conditions-api.migration.enabled` and `migrationJobs.domains.conditions`. There is no
+processor and no Service Bus topic: the API fetches MET Norway's Locationforecast itself, hourly per
+facility with a map pin (one replica claims each fetch).
+
+MET's terms of service need a contact (an e-mail address or URL) in the User-Agent. Set
+`module-conditions-api.met.contact` in the deployment's values, or, where the values are public, put
+`Conditions__Met__Contact` in the `existingSecret` (the pod reads the Secret as environment; infra
+uses the vault secret `velotime-met-contact`). While it is empty the fetcher stays off and logs a warning. `module-conditions-api.met.enabled: false` turns fetching off altogether.
+Pods need egress to `https://api.met.no`.
+
+The API is internal only (`ClusterIP`, no HTTPRoute). WebUI discovers it through
+`services__module-conditions-api__http__0`, and it reads facilities through
+`services__module-facilities-api__http__0`. If `module-conditions-api.existingSecret` is set, it must
+include `ConnectionStrings__velotimedb` and `ConnectionStrings__cache`.
+
 # Access deployment notes
 
 The Access API (app-owned authorization, see

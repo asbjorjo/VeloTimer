@@ -53,8 +53,9 @@ public client `velotime-apps`. There is no client secret, and riders see a conse
 For scripts and your own tools, a rider can skip the sign-in flow and make a personal access token on VeloTime under
 **Account, Security**. Send it like an access token: `Authorization: Bearer vt_pat_...`.
 
-- **What it reads:** the live endpoints only (scope `live:read`): `/me/live`, `/me/live/session`,
-  `/me/coached-riders`, `/riders/{riderId}/live`, `/riders/{riderId}/live/session` and `/coach/live`. Any other
+- **What it reads:** with **Live sessions** (scope `live:read`), the live endpoints only: `/me/live`,
+  `/me/live/session`, `/me/coached-riders`, `/riders/{riderId}/live`, `/riders/{riderId}/live/session` and
+  `/coach/live`. With **AI assistants** (scope `mcp:read`), the [VeloTime MCP server](#ai-assistants-mcp). Any other
   endpoint answers `403`.
 - **Whose data:** the token's owner, and riders who invited the owner as their coach.
 - **Lifetime:** until the rider revokes it, or until the end date they chose. A revoked or ended token gets `401`,
@@ -130,6 +131,49 @@ the track. Cache names and layouts for a session; they change rarely. Unknown id
 - Don't poll faster than every 2 seconds.
 - Back off on `429` and `5xx`.
 - Show riders only their own data, or data of riders who invited the signed-in coach.
+
+## AI assistants (MCP)
+
+VeloTime runs a [Model Context Protocol](https://modelcontextprotocol.io) server so AI assistants can read a rider's
+sessions, results, personal bests and conditions, a coached rider's too, and public track data. It is read-only.
+Background: [mcp-server-plan.md](mcp-server-plan.md).
+
+| | Development |
+| --- | --- |
+| MCP endpoint (Streamable HTTP) | `https://mcp.development.veloti.me/` |
+| Public MCP endpoint, no sign-in | `https://mcp.development.veloti.me/public` |
+
+**Public tracks without signing in.** The `/public` endpoint has the track tools only: tracks, leaderboards, latest
+results, Hall of Fame, activity, busy hours, conditions and the density forecast. Add it as a connector with no
+authentication. It allows 60 tool calls a minute, 5 at a time, per network address. A rider's own sessions and
+personal bests need the signed-in endpoint below.
+
+**Sign in with your VeloTime account.** Clients that sign in by themselves find Keycloak from the server's Protected
+Resource Metadata; enter the client id **`velotime-mcp`** (no secret) where they ask for one:
+
+- **Claude** (claude.ai, Desktop, mobile): Settings → Connectors → Add custom connector, the endpoint above as the URL,
+  and under Advanced settings OAuth Client ID `velotime-mcp`.
+- **GitHub Copilot** in VS Code: add the server (`MCP: Add Server`, HTTP) with the endpoint; when VS Code asks for a
+  client id, enter `velotime-mcp` and leave the secret empty.
+
+Keycloak asks once whether the assistant may read your lap times and the tracks. **Account → Security → Connected
+assistants** shows that approval and the server address; **Remove access** withdraws it and signs every assistant out,
+long-lived sign-ins included, so each must ask again (an assistant mid-conversation keeps its current access token for its last few minutes). A personal access token is removed under Personal access tokens
+instead.
+
+**Or use a personal access token.** Make one with **AI assistants** ticked and send it as a bearer header, for
+example in Claude Code:
+
+```text
+claude mcp add --transport http velotime https://mcp.development.veloti.me/ --header "Authorization: Bearer vt_pat_..."
+```
+
+Besides the rider's own data, the tools read public track data: busy hours, the conditions a track usually has, and
+the density forecast for the next 48 hours (`get_density_forecast`, from MET Norway's forecast, credit "MET Norway").
+
+A token without `mcp:read` gets `403`. Each account can make 60 tool calls a minute, 5 at a time, and one network
+address 120 requests a minute. An `mcp:read` token also works directly on the Statistics reads the server uses
+(`/riders/{riderId}/...`), without those limits; it reads nothing there that the rider can't already see on the web.
 
 ## Timing agents
 

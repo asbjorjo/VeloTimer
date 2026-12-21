@@ -1,0 +1,64 @@
+# When set, this Secret replaces the chart-managed Secret. It must include
+# ConnectionStrings__velotimedb and ConnectionStrings__cache, and for track sensors ConnectionStrings__MessageBus
+# (unless azureIdentity is on).
+existingSecret: ""
+# Track sensors (docs/atmospheric-conditions-plan.md, phase 4): with a message bus the service consumes
+# FacilityAtmosphericReadingV1 (topic velotime-timing, subscription conditions), forwarded by the Timing processor from
+# agents' AtmosphericReadingV1. Without one, conditions come from MET and typical hall values only.
+secrets:
+  # Listen rights on velotime-timing are enough.
+  MessageBus: ""
+# Service Bus through a Keycloak-brokered Azure managed identity instead of the connection string
+# (docs/azure-workload-identity-plan.md); same settings as module-export-api.
+azureIdentity:
+  enabled: false
+  keycloakClientId: ""
+  keycloakScope: ""
+  serviceBusNamespace: ""
+  clientId: ""
+  tenantId: ""
+oidcAudience: ""
+replicaCount: 1
+# MET Norway Locationforecast (docs/atmospheric-conditions-plan.md). Hourly per facility with a map pin; one replica
+# claims each fetch, so several replicas never fetch twice.
+met:
+  enabled: true
+  # Contact for the User-Agent (an e-mail or URL), required by MET's terms of service. Empty keeps the fetcher off.
+  contact: ""
+# MET Norway Frost station observations (backfill from a date, then followed). Needs a Frost client id
+# (https://frost.met.no/auth/requestCredentials.html); empty keeps observations off. It goes into the chart Secret, or
+# set Conditions__Frost__ClientId in existingSecret.
+frost:
+  enabled: true
+  clientId: ""
+cache:
+  host: cache-service
+  port: 6379
+  user: default
+  password: ""
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+image:
+  pullPolicy: IfNotPresent
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.12.0-alpha.2
+  oidcAudience: ""
+  oidcAuthority: ""
+  imagePullSecrets:
+    - name: ghcr

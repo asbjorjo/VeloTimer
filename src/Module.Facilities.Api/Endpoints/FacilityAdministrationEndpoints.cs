@@ -7,6 +7,7 @@ using System.Data;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Facilities.Interface.Course;
 using VeloTime.Module.Facilities.Interface.Data;
@@ -285,12 +286,16 @@ internal static class FacilityAdministrationEndpoints
         var facility = await storage.Set<Facility>().Include(candidate => candidate.Layouts)
             .SingleOrDefaultAsync(candidate => candidate.Id == facilityId, cancellationToken);
         if (facility is null) return TypedResults.NotFound();
+        if (!FacilityAtmosphere.IsValidElevation(request.Elevation))
+            return Invalid($"Elevation must be between {FacilityAtmosphere.MinimumElevation} and {FacilityAtmosphere.MaximumElevation} metres.");
         if (request is { Latitude: null, Longitude: null }) facility.Location = null;
         else if (request is { Latitude: { } latitude, Longitude: { } longitude }
             && double.IsFinite(latitude) && latitude is >= -90 and <= 90
             && double.IsFinite(longitude) && longitude is >= -180 and <= 180)
             facility.Location = LayoutOutlineMapping.ToPoint(longitude, latitude);
         else return Invalid("Give both latitude (-90 to 90) and longitude (-180 to 180), or neither to clear the location.");
+        // Elevation belongs to the pin: clearing the pin clears it.
+        facility.Elevation = facility.Location is null ? null : request.Elevation;
         await storage.SaveChangesAsync(cancellationToken);
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
         return TypedResults.Ok(await FacilityEndpoints.ToDtoAsync(storage, clock, facility, cancellationToken));

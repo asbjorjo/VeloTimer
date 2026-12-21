@@ -69,6 +69,7 @@ public static class HostingExtensions
                     options.TokenValidationParameters.ValidAudience = audience;
                     options.TokenValidationParameters.IgnoreTrailingSlashWhenValidatingAudience = false;
                     options.TokenValidationParameters.ValidIssuer = authority;
+                    McpDelegatedTokens.Restrict(options);
                });
 
         return builder;

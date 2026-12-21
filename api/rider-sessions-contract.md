@@ -104,6 +104,48 @@ stay out of the median. The median and the entry speed cover those efforts; the 
 what counts as a sprint effort (so rolling laps drop out); sessions with no such effort are left out. Out of range is 400.
 An item without switched-on configurations returns an empty list; an empty item ID or a bad limit returns 400.
 
+## Conditions
+
+Phase 3 of [docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md). Both read Statistics' hourly
+copy of each facility's effective conditions (`statistics.facility_conditions_hour`, copied from the Conditions API by
+the live processor, see [conditions-contract.md](conditions-contract.md)), joined by the session's facility and hour.
+Nothing here changes a result, and Hall of Fame and records stay on raw times. SI units: kg/m³, Pa, K, fraction.
+
+`GET /api/statistics/me/sessions/{id}/conditions` (`GetOwnRidingSessionConditions`)
+
+The conditions during the session as `RiderSessionConditionsDTO`: the means over the hours from the one the session
+started in to the one it ended in (`Hours`), the lowest and highest hourly density, whether the density is estimated
+(typical hall values), and `AirDensityReference`, the facility's mean density over the 30 days before the session ended
+(null with fewer than 24 hours). 404 for a session the rider does not own or one with no conditions hour; 402 for a
+hidden facility, as the session detail.
+
+`GET /api/statistics/me/items/{statisticsItemId}/conditions?limit=200&from&to&reference*` (`GetOwnItemConditionsAnalysis`)
+
+The best valid result of each of the rider's latest `limit` sessions (1-500) with the item, `from`/`to` as in the
+trend, against the density in the hour the result ended (else the nearest earlier hour of its session, up to 6), as
+`RiderConditionsAnalysisDTO`. Results without a density count in `SessionsWithoutConditions` and are left out of `Points`. Each point carries `ReferenceAirDensity`, the mean
+density of its facility over the analysed period (from `from` or the earliest result, at least 30 days, to `to` or now;
+the points' own mean when that has fewer than 24 hours), and `AdjustedDuration = Duration · (ReferenceAirDensity /
+AirDensity)^(1/3)`: the time at the reference density if speed is set by air drag at steady effort, an estimate the UI
+labels as such. `Bands` holds the best result per 0.01 kg/m³ band (`[AirDensityFrom, AirDensityTo)`), densest first.
+An empty item ID, a bad limit or `from >= to` returns 400.
+
+The `reference*` parameters choose what the adjusted times are normalised to; `Reference`
+(`RiderConditionsReferenceDTO`) says what was used (`Kind` `Own`, `Facility` or `Custom`; `AirDensity` when every point
+shares one reference):
+
+- `referenceFacilityId`: another facility instead of each result's own (402 when it is hidden). With
+  `referenceConditions=Average` (default) its mean over the analysed period, at least 24 hours of it; with
+  `Current` its latest hour with a density in the last day (`Reference.Time`). A chosen facility without that returns
+  400. For each result's own facility, `Current` falls back to that facility's average when it has no recent hour
+  (`Reference.AverageFallback`).
+- Custom values (SI units), in these combinations only, else 400: `referenceAirDensity` alone (0.5-1.6 kg/m³);
+  `referencePressure` (Pa at the track) with `referenceTemperature` (K); `referenceSeaLevelPressure` with
+  `referenceElevation` (m) and `referenceTemperature`, reduced to the track as the Conditions module does; or
+  `referenceElevation` with an optional `referenceTemperature`, using the standard atmosphere's pressure there (and its
+  temperature when none is given). `referenceHumidity` (0-1) goes with any but the density; without it the air is dry.
+  Custom values can't be combined with `referenceFacilityId` or `referenceConditions`.
+
 ## Personal bests
 
 `GET /api/statistics/me/personal-bests` (`GetOwnPersonalBests`)
@@ -162,6 +204,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30&from&to` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/drop-off?limit=30&maxSeconds&from&to` | `GetRiderItemDropOffTrend` | `GetOwnItemDropOffTrend` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/conditions?limit=200&from&to&reference*` | `GetRiderItemConditionsAnalysis` | `GetOwnItemConditionsAnalysis` |
 | `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
 | `GET /riders/{riderId}/activity?from&to&bucket&timeZone` | `GetRiderActivity` | `GetOwnActivity` |
@@ -171,6 +214,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/riding-sessions/{id}/samples?from&to` | `ListRiderRidingSessionSamples` | `ListOwnRidingSessionSamples` |
 | `GET /riders/{riderId}/riding-sessions/{id}/entries/{entryId}/parts` | `ListRiderRidingSessionEntryParts` | `ListOwnRidingSessionEntryParts` |
 | `GET /riders/{riderId}/riding-sessions/{id}/sets` | `ListRiderRidingSessionSets` | `ListOwnRidingSessionSets` |
+| `GET /riders/{riderId}/riding-sessions/{id}/conditions` | `GetRiderRidingSessionConditions` | `GetOwnRidingSessionConditions` |
 
 A session the rider does not own returns 404, as on the `/me` routes; the authorization check runs first, so a
 caller without access gets 403 whether or not the session exists.
@@ -230,7 +274,11 @@ reconnect with a fresh token and `Last-Event-ID`.
 
 Personal access tokens (`Authorization: Bearer vt_pat_...`, see
 [access-contract.md](access-contract.md#personal-access-tokens)) with the `live:read` scope may call every route in
-this table, and no other Statistics route (403 `insufficient_scope`). The `PersonalToken` scheme resolves a token
+this table, and no other Statistics route (403 `insufficient_scope`). Tokens with `mcp:read` (the MCP server's,
+docs/mcp-server-plan.md) may call `GET /riders/{riderId}/live/session`, `GET /me/coached-riders` and every other
+`GET /riders/{riderId}/...` read, but not the streams, `/me/live/session` or any other `/me/...` read. Keycloak
+tokens the MCP server got by token exchange (`azp` `velotime.mcp.server`) are held to the same endpoints in every
+API (401 elsewhere). The `PersonalToken` scheme resolves a token
 through Access (`GET /api/access/me/token`) and caches the answer for 30 seconds in the module cache; Access evicts
 it when the token is revoked. The caller is the token's owner, with the owner's grants. A stream opened with a token
 re-checks it every `GrantRecheckInterval` and ends once it is revoked or has ended.

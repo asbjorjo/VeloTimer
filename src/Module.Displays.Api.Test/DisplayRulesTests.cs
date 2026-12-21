@@ -143,6 +143,8 @@ public sealed class DisplayRulesTests
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Rows: 2), "rows", DisplayRules.OutOfRange },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Rows: 26), "rows", DisplayRules.OutOfRange },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Columns: [DisplayResultColumn.Split]), "columns", DisplayRules.NotAllowed },
+        { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Columns: [DisplayResultColumn.Time, DisplayResultColumn.DayBest]), "columns", DisplayRules.NotAllowed },
+        { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.AllTime), Columns: [DisplayResultColumn.LapsToday]), "columns", DisplayRules.NotAllowed },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.LastNDays)), "period.days", DisplayRules.Required },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.LastNDays, Days: 0)), "period.days", DisplayRules.OutOfRange },
         { DisplayPanelKind.Leaderboard, new(ItemId: Guid.NewGuid(), Period: new(DisplayPeriodKind.LastNDays, Days: 367)), "period.days", DisplayRules.OutOfRange },

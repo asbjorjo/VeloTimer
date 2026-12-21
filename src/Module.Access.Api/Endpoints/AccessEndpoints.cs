@@ -16,7 +16,7 @@ public static class AccessEndpoints
 
         api.MapGet(AccessRoutes.MySnapshot, MySnapshot).WithName("GetMyAccessSnapshot")
             .WithSummary("The caller's grant-based permissions; services merge the token's realm roles themselves")
-            .AllowPersonalToken();
+            .AllowPersonalToken().AllowPersonalToken(PersonalTokenScopes.McpRead);
         api.MapGet(AccessRoutes.MyPersonalToken, MyPersonalToken).WithName("GetMyPersonalToken")
             .WithSummary("With a personal access token as the bearer: the token's id, owner, scopes and end. Services resolve presented tokens through it")
             .AllowPersonalToken(scope: null);

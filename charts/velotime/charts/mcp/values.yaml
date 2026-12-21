@@ -1,0 +1,59 @@
+# The VeloTime MCP server (docs/mcp-server-plan.md): read-only tools for AI assistants over the Statistics, Facilities
+# and Conditions APIs. Phase 1 signs callers in with personal access tokens (scope mcp:read), checked with Access, so it
+# needs no secrets of its own. Off by default; the cluster turns it on and gives it a host.
+enabled: false
+# When set, this Secret replaces the chart-managed (empty) Secret.
+existingSecret: ""
+replicaCount: 1
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+image:
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+# Sign-in through Keycloak (phase 2). Off while resource is empty: then only personal access tokens with mcp:read work.
+# resource is the server's own URL as clients enter it (https://mcp.development.veloti.me/), the audience of the
+# velotime-mcp client scope. Needs global.oidcAuthority. The token exchange client authenticates with the pod's
+# service account token when keycloakIdentity.enabled (federated-jwt), otherwise with Mcp__OAuth__ClientSecret from the
+# Secret (existingSecret).
+oauth:
+  resource: ""
+  clientId: velotime.mcp.server
+  scope: velotime-mcp
+  # The issuer named in the Protected Resource Metadata, when it differs from global.oidcAuthority's realm.
+  authorizationServer: ""
+keycloakIdentity:
+  enabled: false
+# The MCP endpoint is the host's root (Streamable HTTP, POST /), the endpoint without sign-in is /public, and the root's
+# Protected Resource Metadata. Only those paths are routed, so /health and /alive stay inside the cluster. Set hostnames per cluster, for example mcp.development.veloti.me.
+httpRoute:
+  enabled: true
+  parentRefs:
+  - name: gateway
+  hostnames: []
+  rules:
+  - matches:
+    - path:
+        type: Exact
+        value: /
+    - path:
+        type: Exact
+        value: /public
+    - path:
+        type: PathPrefix
+        value: /.well-known/oauth-protected-resource
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    memory: 384Mi
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.12.0-alpha.10
+  imagePullSecrets:
+    - name: ghcr

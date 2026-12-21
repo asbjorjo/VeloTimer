@@ -13,11 +13,13 @@ internal static class StatisticsEndpoints
         statistics.MapHallOfFameEndpoints();
         statistics.MapPublicStatisticsEndpoints();
         statistics.MapPublicFacilityStatisticsEndpoints();
+        statistics.MapPublicFacilityPatternsEndpoints();
         statistics.MapStatsProfileEndpoints();
         statistics.MapOwnerProfileEndpoints();
         statistics.MapRiderSessionEndpoints();
         statistics.MapRankingProfileEndpoints();
         statistics.MapRiderPersonalBestEndpoints();
+        statistics.MapRiderConditionsEndpoints();
         statistics.MapRiderActivityEndpoints();
         statistics.MapRiderLiveEndpoints();
         statistics.MapStatisticsDefinitionEndpoints();

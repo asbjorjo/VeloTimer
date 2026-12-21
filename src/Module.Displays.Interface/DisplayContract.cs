@@ -79,7 +79,9 @@ public enum DisplayPanelKind
     [JsonStringEnumMemberName("lapTotals")] LapTotals = 3,
     [JsonStringEnumMemberName("activity")] Activity = 4,
     [JsonStringEnumMemberName("text")] Text = 5,
-    [JsonStringEnumMemberName("image")] Image = 6
+    [JsonStringEnumMemberName("image")] Image = 6,
+    /// <summary>The facility's atmospheric conditions now (docs/atmospheric-conditions-plan.md, phase 2).</summary>
+    [JsonStringEnumMemberName("conditions")] Conditions = 7
 }
 
 /// <summary>Resolved to UTC bounds on the server at request time, in the display's time zone.</summary>
@@ -96,14 +98,20 @@ public enum DisplayPeriodKind
     [JsonStringEnumMemberName("fixedWindow")] FixedWindow = 8
 }
 
-/// <summary>Result table columns. <c>speed</c> shows speed or pace, following the facility's sport.</summary>
+/// <summary>
+/// Result table columns. <c>speed</c> shows speed or pace, following the facility's sport. <c>dayBest</c> (the rider's
+/// best time of the panel's item today) and <c>lapsToday</c> (a running count of the rider's laps today up to the result) are for latest results only; "today"
+/// is the day in the display's time zone.
+/// </summary>
 [JsonConverter(typeof(DisplayEnumConverter<DisplayResultColumn>))]
 public enum DisplayResultColumn
 {
     [JsonStringEnumMemberName("time")] Time = 1,
     [JsonStringEnumMemberName("speed")] Speed = 2,
     [JsonStringEnumMemberName("split")] Split = 3,
-    [JsonStringEnumMemberName("clockTime")] ClockTime = 4
+    [JsonStringEnumMemberName("clockTime")] ClockTime = 4,
+    [JsonStringEnumMemberName("dayBest")] DayBest = 5,
+    [JsonStringEnumMemberName("lapsToday")] LapsToday = 6
 }
 
 /// <summary>Result threshold: <c>better</c> keeps times strictly below the value, <c>worse</c> strictly above.</summary>
@@ -150,7 +158,17 @@ public enum DisplayPanelStatusReason
     /// <summary>notConfigured: lap totals, but the facility has no default lap item.</summary>
     [JsonStringEnumMemberName("noDefaultLapItem")] NoDefaultLapItem = 3,
     /// <summary>notConfigured: activity over more than 31 days (or all time), which Statistics does not summarise.</summary>
-    [JsonStringEnumMemberName("periodTooLong")] PeriodTooLong = 4
+    [JsonStringEnumMemberName("periodTooLong")] PeriodTooLong = 4,
+    /// <summary>notConfigured: conditions, but the facility shows none (switched off, no map pin, or nothing fetched yet).</summary>
+    [JsonStringEnumMemberName("noConditions")] NoConditions = 5
+}
+
+/// <summary>Which result columns a panel kind may show.</summary>
+public static class DisplayColumnRules
+{
+    /// <summary>Columns only latest results may show: splits and the rider's day (best time and laps today).</summary>
+    public static bool LatestResultsOnly(DisplayResultColumn column) =>
+        column is DisplayResultColumn.Split or DisplayResultColumn.DayBest or DisplayResultColumn.LapsToday;
 }
 
 public static class DisplayRoutes

@@ -8,6 +8,7 @@ using ZiggyCreatures.Caching.Fusion;
 using FacilitiesClient = VeloTime.Module.Facilities.Client;
 using StatisticsClient = VeloTime.Module.Statistics.Client;
 using NotificationsClient = VeloTime.Module.Notifications.Client;
+using ConditionsClient = VeloTime.Module.Conditions.Client;
 
 namespace VeloTime.Module.Displays.Api.Test;
 
@@ -22,7 +23,7 @@ public sealed class FakeDependencies : HttpMessageHandler
     public static readonly Guid ItemLap = Guid.Parse("0f000000-0000-4000-8000-0000000001a9");
 
     public ConcurrentQueue<Uri> Requests { get; } = new();
-    /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility.</summary>
+    /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility, current (conditions).</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new();
     public string? FacilityName { get; set; } = "Sola Arena";
     public string FacilitySport { get; set; } = "TrackCycling";
@@ -32,6 +33,17 @@ public sealed class FakeDependencies : HttpMessageHandler
     public List<object> Latest { get; } = [];
     /// <summary>The Notifications active list (route "active"), as the API serializes NotificationDTO.</summary>
     public List<object> Notices { get; } = [];
+    /// <summary>The Conditions API's current conditions (route "current"), as it serializes FacilityConditionsDTO; null answers 404.</summary>
+    public object? Conditions { get; set; } = new
+    {
+        facilityId = FacilityId, environment = "Indoor", time = "2026-11-29T08:00:00+00:00", updatedAt = "2026-11-29T08:12:00+00:00",
+        pressure = 99790.0, pressureSeaLevel = 100240.0, temperature = 295.15, relativeHumidity = 0.5, temperatureSource = "Typical",
+        outsideTemperature = 275.25, outsideRelativeHumidity = 0.77, windSpeed = 4.2, windFromDirection = 225.0,
+        airDensity = 1.172, airDensityEstimated = true, airDensityMean = 1.181,
+        attribution = new { text = "MET Norway", url = "https://www.met.no/en", licenseUrl = "https://creativecommons.org/licenses/by/4.0/" },
+    };
+    /// <summary>The status the Conditions API answers instead of <see cref="Conditions"/> (402 for a facility without Website).</summary>
+    public HttpStatusCode? ConditionsStatus { get; set; }
 
     public static object Notice(Guid id, string severity, string english, string norwegian, DateTimeOffset start, DateTimeOffset? end = null,
         Guid? facilityId = null) => new
@@ -61,6 +73,9 @@ public sealed class FakeDependencies : HttpMessageHandler
     public NotificationsClient.INotificationsClient NotificationsClient() =>
         new NotificationsClient.NotificationsClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://notifications.test/") });
 
+    public ConditionsClient.IConditionsClient ConditionsClient() =>
+        new ConditionsClient.ConditionsClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://conditions.test/") });
+
     public FacilitiesClient.IFacilitiesClient FacilitiesClient() =>
         new FacilitiesClient.FacilitiesClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://facilities.test/") });
 
@@ -82,6 +97,7 @@ public sealed class FakeDependencies : HttpMessageHandler
         Requests.Enqueue(uri);
         var route = Route(uri);
         if (Failing.ContainsKey(route)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        if (route == "current" && ConditionsStatus is { } status) return Task.FromResult(new HttpResponseMessage(status));
         object? body = route switch
         {
             "facility" when FacilityName is null => null,
@@ -111,6 +127,7 @@ public sealed class FakeDependencies : HttpMessageHandler
                 ? new { isAvailable = true, statisticsItemId = ItemLap, rows = new object[] { new { rank = 1, profileName = "Ada", lapCount = 42L, totalDistanceMetres = 10_500.0 } } }
                 : new { isAvailable = false, statisticsItemId = (Guid?)null, rows = Array.Empty<object>() },
             "active" => new { serverNowUtc = DateTimeOffset.UtcNow, nextChangeAtUtc = (DateTimeOffset?)null, items = Notices },
+            "current" => Conditions,
             "activity" => new { sessions = 7, riders = 5, activeNow = 2, distanceMetres = 123_456.5, activeWindow = "00:02:00", asOfUtc = DateTimeOffset.UtcNow },
             _ => null
         };

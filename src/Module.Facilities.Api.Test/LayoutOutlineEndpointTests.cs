@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using VeloTime.Module.Facilities.Interface;
 using VeloTime.Module.Facilities.Interface.Course;
 using VeloTime.Module.Facilities.Interface.Data;
 
@@ -149,6 +150,66 @@ public sealed class LayoutOutlineEndpointTests(FacilitiesApiFactory factory) : I
         Assert.Null((await cleared.Content.ReadFromJsonAsync<FacilityDTO>())!.Latitude);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/api/facilities/facility/{Guid.NewGuid()}/location",
             new SetFacilityLocationRequest(58, 5))).StatusCode);
+    }
+
+    [TimingAssociationPostgresFact]
+    public async Task Location_CarriesTheElevation_AndClearingThePinClearsIt()
+    {
+        using var client = factory.CreateClient();
+        var (facility, _) = await CreateLoopAsync(client, "High track");
+        var url = $"/api/facilities/facility/{facility.Id}/location";
+
+        using (var set = await client.PutAsJsonAsync(url, new SetFacilityLocationRequest(60.79, 11.08, 124)))
+            Assert.Equal(124, (await set.Content.ReadFromJsonAsync<FacilityDTO>())!.Elevation);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url, new SetFacilityLocationRequest(60.79, 11.08, 12000))).StatusCode);
+        using var cleared = await client.PutAsJsonAsync(url, new SetFacilityLocationRequest(null, null, 124));
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<FacilityDTO>())!.Elevation);
+    }
+
+    /// <summary>Atmospheric conditions settings (docs/atmospheric-conditions-plan.md): defaults, round trip, kept when left out.</summary>
+    [TimingAssociationPostgresFact]
+    public async Task Facility_ConditionsSettings_DefaultRoundTripAndKeepWhenLeftOut()
+    {
+        using var client = factory.CreateClient();
+        var (facility, _) = await CreateLoopAsync(client, "Conditions hall");
+        Assert.Equal(FacilityEnvironment.Indoor, facility.Environment);
+        Assert.True(facility.AtmosphericConditions);
+        Assert.Null(facility.IndoorTemperature);
+        var url = $"/api/facilities/facility/{facility.Id}";
+
+        using (var saved = await client.PutAsJsonAsync(url, new SaveFacilityRequest("Conditions hall", "Europe/Oslo",
+                   Environment: FacilityEnvironment.Indoor, AtmosphericConditions: false, IndoorTemperature: 294.15, IndoorRelativeHumidity: 0.45)))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            var dto = (await saved.Content.ReadFromJsonAsync<FacilityDTO>())!;
+            Assert.False(dto.AtmosphericConditions);
+            Assert.Equal(294.15, dto.IndoorTemperature);
+            Assert.Equal(0.45, dto.IndoorRelativeHumidity);
+        }
+
+        // An older client leaves the environment and switch out: both stay; the indoor values follow the request.
+        using (var renamed = await client.PutAsJsonAsync(url, new SaveFacilityRequest("Renamed hall", "Europe/Oslo")))
+        {
+            var dto = (await renamed.Content.ReadFromJsonAsync<FacilityDTO>())!;
+            Assert.Equal(FacilityEnvironment.Indoor, dto.Environment);
+            Assert.False(dto.AtmosphericConditions);
+            Assert.Null(dto.IndoorTemperature);
+        }
+
+        using (var outdoor = await client.PutAsJsonAsync(url, new SaveFacilityRequest("Renamed hall", "Europe/Oslo",
+                   Environment: FacilityEnvironment.Outdoor, AtmosphericConditions: true)))
+        {
+            var dto = (await outdoor.Content.ReadFromJsonAsync<FacilityDTO>())!;
+            Assert.Equal(FacilityEnvironment.Outdoor, dto.Environment);
+            Assert.True(dto.AtmosphericConditions);
+        }
+        var listed = (await client.GetFromJsonAsync<List<FacilityDTO>>("/api/facilities/facility"))!.Single(candidate => candidate.Id == facility.Id);
+        Assert.Equal(FacilityEnvironment.Outdoor, listed.Environment);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url,
+            new SaveFacilityRequest("Renamed hall", "Europe/Oslo", IndoorTemperature: 400))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(url,
+            new SaveFacilityRequest("Renamed hall", "Europe/Oslo", IndoorRelativeHumidity: 1.5))).StatusCode);
     }
 
     private static string Outline(Guid facilityId, Guid layoutId) => $"/api/facilities/facility/{facilityId}/layouts/{layoutId}/outline";

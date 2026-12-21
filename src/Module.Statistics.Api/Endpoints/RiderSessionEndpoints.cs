@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -104,7 +105,10 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
 
-        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization().WithTags(["RiderSessions"]);
+        // The MCP server reads riders, the caller included, through these routes with mcp:read personal tokens
+        // (docs/mcp-server-plan.md); every route here is a GET.
+        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization()
+            .AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderSessions"]);
         rider.MapGet("/profile", GetRiderProfile).WithName("GetRiderProfile")
             .WithSummary("Get a rider's profile name and visibility (the rider themself or their coach)")
             .Produces<RiderProfileDTO>(StatusCodes.Status200OK)
@@ -696,7 +700,7 @@ internal static class RiderSessionEndpoints
         await Owned(storage, rider, FacilityScope.All).Where(s => s.Id == id).Select(s => (Guid?)s.FacilityId).SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>The rider's sessions at facilities in <paramref name="scope"/>; lists and trends leave the others out.</summary>
-    private static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider, FacilityScope scope) =>
+    internal static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider, FacilityScope scope) =>
         storage.Set<RidingSession>().AsNoTracking().Where(s => s.StatsProfileUserId == rider).Visible(scope);
 
     internal static async Task<Dictionary<Guid, List<RiderSessionItemDTO>>> ItemsAsync(StatisticsDbContext storage, Guid rider,
@@ -723,7 +727,7 @@ internal static class RiderSessionEndpoints
         s.SampleCount > 0 ? s.MaxSpeed : null, s.ValidEntryCount, items, s.SportType.ToString(), Utc(s.TimeEnd + s.SessionGap));
 
     /// <summary>Sessions that overlap [<paramref name="from"/>, <paramref name="to"/>); an open end does not limit.</summary>
-    private static IQueryable<RidingSession> Overlapping(this IQueryable<RidingSession> sessions, DateTimeOffset? from, DateTimeOffset? to)
+    internal static IQueryable<RidingSession> Overlapping(this IQueryable<RidingSession> sessions, DateTimeOffset? from, DateTimeOffset? to)
     {
         if (from is { } start) { var utc = start.UtcDateTime; sessions = sessions.Where(s => s.TimeEnd >= utc); }
         if (to is { } end) { var utc = end.UtcDateTime; sessions = sessions.Where(s => s.TimeStart < utc); }

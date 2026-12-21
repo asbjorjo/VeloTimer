@@ -173,6 +173,12 @@ builder.Services
     .AddDefaultAccessTokenResiliency()
     .AddSignedInUserAccessTokenHandler();
 
+// Public conditions reads are anonymous and the same with or without a token; the facility admin routes need the user's.
+builder.Services
+    .AddConditionsClient()
+    .AddDefaultAccessTokenResiliency()
+    .AddSignedInUserAccessTokenHandler();
+
 builder.Services
     .AddExportClient()
     .AddDefaultAccessTokenResiliency()
@@ -199,9 +205,12 @@ builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Privacy.CookieConsentState>
 builder.Services.AddScoped<IAuthDebugService, AuthDebugService>();
 builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService>(services => (FacilityService)services.GetRequiredService<IFacilityService>());
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService, FacilityConditionsService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsAdminService, FacilityConditionsAdminService>();
 builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IMapBasemapService, VeloTime.WebUI.Mud.Client.Maps.ConfiguredMapBasemapService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, RiderConditionsService>();
 builder.Services.AddScoped<IRiderOverviewService, RiderOverviewService>();
 builder.Services.AddScoped<IRankingProfileService, RankingProfileService>();
 // The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.

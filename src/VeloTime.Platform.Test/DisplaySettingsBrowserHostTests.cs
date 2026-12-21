@@ -164,7 +164,11 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddScoped<IStatisticsService, FakeStatisticsService>();
         builder.Services.AddScoped<IFacilityService, FakeFacilityService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService, FakeFacilityMapService>();
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService>(HarnessConditions());
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsAdminService>(
+            FakeFacilityConditionsAdminService.Hall(FacilityId, DateTimeOffset.UtcNow));
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, HarnessRiderConditionsService>();
         builder.Services.AddSingleton<IExportService, FakeExportService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
@@ -605,12 +609,14 @@ public sealed class DisplaySettingsBrowserHostTests
         private static readonly double[] Weekday = [18, 24, 20, 26, 12, 30, 22]; // Monday first
         private static double HourShare(int hour) => hour is < 6 or > 22 ? 0 : hour switch { >= 17 and <= 20 => 0.14, >= 7 and <= 9 => 0.08, _ => 0.03 };
 
-        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId, string bucket,
-            int count, string timeZone, CancellationToken cancellationToken = default)
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivitySeriesDTO> GetSeriesAsync(Guid facilityId,
+            FacilityActivityPeriod period, string timeZone, CancellationToken cancellationToken = default)
         {
+            var (bucket, count) = (period.Bucket, period.Count);
             var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
             var now = DateTimeOffset.UtcNow;
-            var local = TimeZoneInfo.ConvertTime(now, zone).DateTime;
+            // A custom period ends with the bucket before `To`; its count is the buckets from `From`.
+            var local = period.To is { } end ? TimeZoneInfo.ConvertTime(end, zone).DateTime.AddTicks(-1) : TimeZoneInfo.ConvertTime(now, zone).DateTime;
             DateTime Floor(DateTime t) => bucket switch
             {
                 "hour" => new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0),
@@ -619,6 +625,11 @@ public sealed class DisplaySettingsBrowserHostTests
             };
             DateTime Step(DateTime t, int n) => bucket switch { "hour" => t.AddHours(n), "week" => t.AddDays(7 * n), _ => t.AddDays(n) };
             var current = Floor(local);
+            if (period.From is { } start)
+            {
+                count = 0;
+                for (var at = Floor(TimeZoneInfo.ConvertTime(start, zone).DateTime); at <= current; at = Step(at, 1)) count++;
+            }
             VeloTime.Module.Statistics.Interface.Data.FacilityActivityBucketDTO Bucket(DateTime start, double factor)
             {
                 var day = Weekday[((int)start.DayOfWeek + 6) % 7] * (1 + 0.15 * Math.Sin(start.DayOfYear));
@@ -647,17 +658,26 @@ public sealed class DisplaySettingsBrowserHostTests
                 [Guid.Parse("0000000b-0000-0000-0000-000000000001"), Guid.Parse("0000000b-0000-0000-0000-000000000002")], 0,
                 DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow));
 
-        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId, int weeks,
-            string timeZone, CancellationToken cancellationToken = default)
+        public Task<VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO> GetHeatmapAsync(Guid facilityId,
+            FacilityActivityPeriod period, string timeZone, CancellationToken cancellationToken = default)
         {
             var now = DateTimeOffset.UtcNow;
+            // The series' period: the dates, or the preset's span up to now.
+            var to = period.To is { } end && end < now ? end : now;
+            var from = period.From ?? now - period.Bucket switch
+            {
+                "hour" => TimeSpan.FromHours(period.Count),
+                "week" => TimeSpan.FromDays(7 * period.Count),
+                _ => TimeSpan.FromDays(period.Count)
+            };
+            var weeks = (int)((to - from).TotalDays / 7);
             var cells = (from day in Enumerable.Range(1, 7)
                          from hour in Enumerable.Range(6, 17)
                          let average = Weekday[day - 1] * HourShare(hour) * 1.6
                          where average > 0
                          select new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapCellDTO(day, hour, Math.Round(average, 1))).ToList();
             return Task.FromResult(new VeloTime.Module.Statistics.Interface.Data.FacilityActivityHeatmapDTO(facilityId, timeZone, weeks,
-                now.Date.AddDays(-7 * weeks), now.Date, cells));
+                from, to, cells));
         }
     }
 
@@ -963,6 +983,14 @@ public sealed class DisplaySettingsBrowserHostTests
             Task.FromResult<IEnumerable<LinkedAccountView>>([new() { DisplayName = "Harness Strava", ProviderName = "strava", IsConnected = true, IsSocial = true }]);
         public Task<string> GetLinkAccountAsync(string RedirectUri, string Provider, CancellationToken cancellation = default) => Task.FromResult("/me/account");
         public Task DeleteLinkedAccountAsync(string Provider, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        private bool _assistant = true;
+        public Task<AssistantConnectionView> GetAssistantConnectionAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new AssistantConnectionView
+            {
+                ServerUrl = "https://mcp.example.invalid/", Connected = _assistant, OfflineAccess = _assistant,
+                ConnectedSince = _assistant ? new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero) : null,
+            });
+        public Task DisconnectAssistantsAsync(CancellationToken cancellationToken = default) { _assistant = false; return Task.CompletedTask; }
     }
 
     private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
@@ -1030,6 +1058,56 @@ public sealed class DisplaySettingsBrowserHostTests
             throw new NotSupportedException();
         public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>>([]);
+    }
+
+    /// <summary>Invented hall conditions for every session, and results spread over a season of air densities, so the
+    /// session section and the rider's Results and conditions page have something to show.</summary>
+    public sealed class HarnessRiderConditionsService : VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService
+    {
+        public Task<Stats.RiderSessionConditionsDTO?> GetSessionAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stats.RiderSessionConditionsDTO?>(new(sessionId, FacilityId, "Indoor", 3, 1.172, 1.169, 1.175, true, 1.184,
+                99790, 295.15, 0.45, "Typical", 275.25, 0.765));
+
+        public Task<Stats.RiderConditionsAnalysisDTO> GetAnalysisAsync(Guid? riderId, Guid statisticsItemId, DateTimeOffset? from,
+            DateTimeOffset? to, VeloTime.WebUI.Mud.Client.Conditions.RiderConditionsReference? chosen = null,
+            CancellationToken cancellationToken = default)
+        {
+            const double metres = 200, own = 1.180;
+            var now = DateTimeOffset.UtcNow;
+            // The harness's own hall averages 1.180 and reads 1.172 now; any other track averages 1.105 and reads 1.098 now.
+            var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+            var (reference, described) = chosen switch
+            {
+                { IsCustom: true } custom => (VeloTime.WebUI.Mud.Client.Conditions.ConditionsReferenceDensity.Of(custom)!.Value,
+                    new Stats.RiderConditionsReferenceDTO("Custom", null, null, VeloTime.WebUI.Mud.Client.Conditions.ConditionsReferenceDensity.Of(custom),
+                        null, false, custom.Elevation, custom.Pressure ?? (custom.Elevation is { } e && custom.SeaLevelPressure is null
+                            ? VeloTime.Module.Conditions.Interface.AirDensity.StandardPressure(e) : custom.SeaLevelPressure is { } sl
+                            ? VeloTime.Module.Conditions.Interface.AirDensity.StationPressure(sl, custom.Elevation ?? 0, custom.Temperature ?? 288.15) : null),
+                        custom.Temperature ?? (custom.Elevation is { } t && custom.AirDensity is null
+                            ? VeloTime.Module.Conditions.Interface.AirDensity.StandardTemperature(t) : null),
+                        custom.AirDensity is null ? custom.RelativeHumidity ?? 0 : null)),
+                { FacilityId: { } other } when other != FacilityId => chosen.Current
+                    ? (1.098, new Stats.RiderConditionsReferenceDTO("Facility", "Current", other, 1.098, hour.AddHours(-1), false))
+                    : (1.105, new Stats.RiderConditionsReferenceDTO("Facility", "Average", other, 1.105, null, false)),
+                { Current: true } => (1.172, new Stats.RiderConditionsReferenceDTO(chosen.FacilityId is null ? "Own" : "Facility", "Current",
+                    chosen.FacilityId, 1.172, hour.AddHours(-1), false)),
+                _ => (own, new Stats.RiderConditionsReferenceDTO(chosen?.FacilityId is null ? "Own" : "Facility", "Average", chosen?.FacilityId, own,
+                    null, false)),
+            };
+            var points = Enumerable.Range(0, 48).Select(i =>
+            {
+                var density = 1.150 + (i * 37 % 48) / 48.0 * 0.055;
+                var seconds = 11.45 * Math.Pow(density / own, 1.0 / 3) * (1 + (i * 13 % 9) * 0.0035);
+                var adjusted = seconds * Math.Pow(reference / density, 1.0 / 3);
+                return new Stats.RiderConditionsPointDTO(Guid.NewGuid(), Guid.NewGuid(), FacilityId, now.AddDays(-i * 6.5),
+                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, density, true, 99000 + density * 700, 295.15,
+                    reference, TimeSpan.FromSeconds(Math.Round(adjusted, 3)));
+            }).Where(p => from is null || p.TimeEnd >= from).ToList();
+            var bands = points.GroupBy(p => Math.Floor(p.AirDensity / 0.01 + 1e-9) * 0.01).OrderByDescending(g => g.Key)
+                .Select(g => new Stats.RiderConditionsBandDTO(g.Key, g.Key + 0.01, g.Count(), g.Min(p => p.Duration),
+                    g.MinBy(p => p.Duration)!.SessionId)).ToList();
+            return Task.FromResult(new Stats.RiderConditionsAnalysisDTO(statisticsItemId, points.Count + 3, 3, points, bands, 0.01, described));
+        }
     }
 
     public sealed class FakeRiderSessionService : IRiderSessionService
@@ -1380,6 +1458,31 @@ public sealed class DisplaySettingsBrowserHostTests
     }
 
     /// <summary>The public facility map: the harness velodrome (the admin editor's oval), an ice oval in Hamar and one without a pin.</summary>
+    /// <summary>A heated hall with typical values (estimated density) and an outdoor ice oval with wind.</summary>
+    private static FakeFacilityConditionsService HarnessConditions()
+    {
+        var conditions = new FakeFacilityConditionsService();
+        var hour = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, DateTime.UtcNow.Day, DateTime.UtcNow.Hour, 0, 0, TimeSpan.Zero);
+        conditions.Conditions[FacilityId] = new VeloTime.Module.Conditions.Interface.FacilityConditionsDTO
+        {
+            FacilityId = FacilityId, Environment = VeloTime.Module.Conditions.Interface.ConditionsEnvironment.Indoor,
+            Time = hour, UpdatedAt = hour.AddMinutes(12), Pressure = 99790, PressureSeaLevel = 100240,
+            Temperature = 295.15, RelativeHumidity = 0.5, TemperatureSource = VeloTime.Module.Conditions.Interface.ConditionsSourceKind.Typical,
+            OutsideTemperature = 275.25, OutsideRelativeHumidity = 0.765, WindSpeed = 4.2, WindFromDirection = 225,
+            AirDensity = 1.172, AirDensityEstimated = true, AirDensityMean = 1.181,
+        };
+        var ice = Guid.Parse("1ce00000-0000-4000-8000-0000000000f1");
+        conditions.Conditions[ice] = new VeloTime.Module.Conditions.Interface.FacilityConditionsDTO
+        {
+            FacilityId = ice, Environment = VeloTime.Module.Conditions.Interface.ConditionsEnvironment.Outdoor,
+            Time = hour, UpdatedAt = hour.AddMinutes(8), Pressure = 98420, PressureSeaLevel = 101380,
+            Temperature = 266.35, RelativeHumidity = 0.82, TemperatureSource = VeloTime.Module.Conditions.Interface.ConditionsSourceKind.MetForecast,
+            OutsideTemperature = 266.35, OutsideRelativeHumidity = 0.82, WindSpeed = 2.6, WindFromDirection = 20,
+            AirDensity = 1.287, AirDensityMean = 1.270,
+        };
+        return conditions;
+    }
+
     public sealed class FakeFacilityMapService : VeloTime.WebUI.Mud.Client.Maps.IFacilityMapService
     {
         public Task<IReadOnlyList<VeloTime.WebUI.Mud.Client.Maps.FacilityMapView>> GetFacilityMapAsync(CancellationToken cancellationToken = default)

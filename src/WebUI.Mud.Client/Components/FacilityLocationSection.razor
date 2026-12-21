@@ -14,6 +14,8 @@
             <MudGrid Spacing="2">
                 <MudItem xs="12" sm="4"><MudNumericField T="double?" @bind-Value="_latitude" @bind-Value:after="Typed" Label="@L["Latitude"]" Min="-90" Max="90" Step="0.0001" Format="0.######" Culture="System.Globalization.CultureInfo.InvariantCulture" Margin="Margin.Dense" Disabled="_busy" /></MudItem>
                 <MudItem xs="12" sm="4"><MudNumericField T="double?" @bind-Value="_longitude" @bind-Value:after="Typed" Label="@L["Longitude"]" Min="-180" Max="180" Step="0.0001" Format="0.######" Culture="System.Globalization.CultureInfo.InvariantCulture" Margin="Margin.Dense" Disabled="_busy" /></MudItem>
+                @* Turns the weather's sea-level pressure into the pressure at the track (docs/atmospheric-conditions-plan.md). *@
+                <MudItem xs="12" sm="4"><MudNumericField T="double?" @bind-Value="_elevation" @bind-Value:after="ElevationTyped" Label="@L["FacilityElevation"]" HelperText="@L["FacilityElevationHelp"]" Min="-500" Max="9000" Step="1" Format="0" Adornment="Adornment.End" AdornmentText="m" Clearable="true" Margin="Margin.Dense" Disabled="_busy" data-testid="facility-elevation" /></MudItem>
             </MudGrid>
             @if (_error is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@_error</MudAlert> }
             <MudStack Row="true" Wrap="Wrap.Wrap">
@@ -33,7 +35,7 @@
     [Parameter] public IReadOnlyList<CourseLayoutDTO> Layouts { get; set; } = [];
     [Parameter] public EventCallback<FacilityDTO> Saved { get; set; }
 
-    private double? _latitude, _longitude;
+    private double? _latitude, _longitude, _elevation;
     private bool _busy, _dirty;
     private string? _error;
     private TrackMapOverlay _overlay = TrackMapOverlay.Empty;
@@ -48,7 +50,7 @@
     protected override void OnParametersSet()
     {
         if (ReferenceEquals(_loaded, Facility) && ReferenceEquals(_loadedLayouts, Layouts)) return;
-        if (!ReferenceEquals(_loaded, Facility)) { _latitude = Facility.Latitude; _longitude = Facility.Longitude; _dirty = false; }
+        if (!ReferenceEquals(_loaded, Facility)) { _latitude = Facility.Latitude; _longitude = Facility.Longitude; _elevation = Facility.Elevation; _dirty = false; }
         _loaded = Facility; _loadedLayouts = Layouts;
         Refresh();
         _fitVersion++;
@@ -86,7 +88,11 @@
         Refresh();
     }
 
-    private Task Save() => Pin is { } pin ? Submit(new(pin[1], pin[0]), L["LocationSaved"]) : Task.CompletedTask;
+    private void ElevationTyped() => _dirty = true;
+
+    private Task Save() => Pin is { } pin
+        ? Submit(new(pin[1], pin[0], _elevation is { } metres ? Math.Clamp(Math.Round(metres), -500, 9000) : null), L["LocationSaved"])
+        : Task.CompletedTask;
     private Task Clear() => Submit(new(null, null), L["LocationCleared"]);
 
     private async Task Submit(SetFacilityLocationRequest request, string done)
@@ -98,7 +104,7 @@
             var saved = await Service.SetFacilityLocationAsync(facilityId, request, _lifetime.Token);
             // The page moved on to another facility (the component is reused) while this saved: don't touch it.
             if (facilityId != Facility.Id || _lifetime.IsCancellationRequested) return;
-            _latitude = saved.Latitude; _longitude = saved.Longitude; _dirty = false;
+            _latitude = saved.Latitude; _longitude = saved.Longitude; _elevation = saved.Elevation; _dirty = false;
             Refresh();
             Snackbar.Add(done, Severity.Success);
             await Saved.InvokeAsync(saved);

@@ -472,6 +472,7 @@ public sealed class StatisticsTableRenderingTests
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton(service);
         services.AddSingleton<IHomeFacilityService>(new DisplaySettingsBrowserHostTests.FakeHomeFacilityService());
+        services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService, FakeFacilityConditionsService>();
         return services;
     }
 

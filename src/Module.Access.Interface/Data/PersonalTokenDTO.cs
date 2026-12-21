@@ -35,7 +35,13 @@ public static class PersonalTokenScopes
     /// <summary>The live stream and live session reads: the owner's own data and riders who granted them <c>rider.view</c>.</summary>
     public const string LiveRead = "live:read";
 
-    public static IReadOnlyList<string> All { get; } = [LiveRead];
+    /// <summary>
+    /// The VeloTime MCP server's reads (docs/mcp-server-plan.md): the owner's sessions, results, personal bests and
+    /// conditions, the same for riders who granted them <c>rider.view</c>, and the live session.
+    /// </summary>
+    public const string McpRead = "mcp:read";
+
+    public static IReadOnlyList<string> All { get; } = [LiveRead, McpRead];
 }
 
 public static class PersonalTokenLimits
