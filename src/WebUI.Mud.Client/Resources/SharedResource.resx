@@ -2701,4 +2701,15 @@
   <data name="AssistantsDisconnected" xml:space="preserve"><value>Assistant access removed</value></data>
   <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Could not remove assistant access. Try again.</value></data>
   <data name="AssistantsLoadFailed" xml:space="preserve"><value>Could not load connected assistants.</value></data>
+  <data name="To" xml:space="preserve"><value>To</value></data>
+  <data name="InstallationFacilityApplies" xml:space="preserve"><value>When the facility applies</value></data>
+  <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>A changed facility applies from now. Earlier passings keep the facility they were recorded at.</value></data>
+  <data name="InstallationFacilityDateHelp" xml:space="preserve"><value>The selected facility applies from this time on and replaces any later facility change. Results from this time are recomputed in the background.</value></data>
+  <data name="InstallationFacilityAllHistoryHelp" xml:space="preserve"><value>The selected facility applies to every recorded passing and replaces all earlier facilities. The installation's results are recomputed in the background.</value></data>
+  <data name="InstallationFacilityConflict" xml:space="preserve"><value>This change replaces recorded facility history with {0}:</value></data>
+  <data name="InstallationFacilityConflictRecompute" xml:space="preserve"><value>Results from passings in this time are recomputed.</value></data>
+  <data name="InstallationFacilityHistory" xml:space="preserve"><value>Facility history</value></data>
+  <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>This installation has never belonged to a facility.</value></data>
+  <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>The facility history could not be loaded. Please try again.</value></data>
+  <data name="InstallationFacilityOngoing" xml:space="preserve"><value>Ongoing</value></data>
 </root>

@@ -247,7 +247,7 @@ policy (`.RequireAuthorization()`); anonymous callers get 401:
 | --- | --- |
 | `GET /api/timing/installations` (`?facilityId=`) | WebUI BFF `GET /api/facilities/{id}/installations`, `GET /api/timing/installations`, `GET /api/admin/lookups/installations`, all signed-in routes, with the user's token |
 | `GET /api/timing/installations/{id}` | WebUI BFF `GET /api/timing/installations/{id}` (signed in), with the user's token |
-| `GET /api/timing/installations/{id}/facility-assignments` (`GetInstallationFacilityAssignments`) | the Statistics processor, with its `velotime.statistics.processor` client-credentials token |
+| `GET /api/timing/installations/{id}/facility-assignments` (`GetInstallationFacilityAssignments`) | the Statistics processor, with its `velotime.statistics.processor` client-credentials token; WebUI BFF `GET /api/admin/timing/installations/{id}/facility-assignments` (`Timing.Installations.Admin`), with the user's token |
 
 Removed, with no remaining caller: `GET /api/timing/agents` and `GET /api/timing/agents/{id}` (duplicates of the
 installation reads), and the raw sample lists that exposed transponder ids to anyone: Timing `GET /api/timing/sample`,

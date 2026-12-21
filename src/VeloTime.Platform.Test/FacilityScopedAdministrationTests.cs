@@ -316,6 +316,52 @@ public sealed class FacilityScopedAdministrationTests
     }
 
     [Fact]
+    public async Task InstallationFacilityChange_SendsItsDateAsUtcAndReadsTheHistory()
+    {
+        var (id, moved) = (Guid.NewGuid(), new DateTime(2026, 6, 1, 8, 30, 0, DateTimeKind.Utc));
+        var foreign = false;
+        var saved = new List<VeloTime.Module.Timing.Client.SaveInstallationRequest>();
+        var timing = PlatformServiceTests.TestProxy.Create<ITimingClient>((method, args) =>
+        {
+            if (method.Name == nameof(ITimingClient.GetInstallationFacilityAssignmentsAsync))
+                return new List<VeloTime.Module.Timing.Client.InstallationFacilityAssignmentDTO>
+                {
+                    new() { Id = Guid.NewGuid(), InstallationId = foreign ? Guid.NewGuid() : id, FacilityId = FacilityB, ValidToUtc = moved },
+                    new() { Id = Guid.NewGuid(), InstallationId = id, FacilityId = FacilityA, ValidFromUtc = moved }
+                };
+            Assert.Equal(nameof(ITimingClient.UpdateManagedInstallationAsync), method.Name);
+            var body = (VeloTime.Module.Timing.Client.SaveInstallationRequest)args[1]!;
+            saved.Add(body);
+            return new VeloTime.Module.Timing.Client.InstallationDTO
+                { Id = id, AgentId = body.AgentId, FacilityId = body.FacilityId ?? Guid.Empty, TimingSystem = new() { Name = "MyLaps_X2" }, TimingPoints = [] };
+        });
+        var facilities = PlatformServiceTests.TestProxy.Create<VeloTime.Module.Facilities.Client.IFacilitiesClient>((method, _) => throw new NotSupportedException(method.Name));
+        using var host = new WebUiCacheTestHost(timing, facilities);
+        host.Authentication.User = FacilityPrincipal((AccessPermissions.TimingManage, FacilityA));
+        var service = new InfrastructureAdministrationService(facilities, timing, host.Cache);
+        var request = new VeloTime.Module.Timing.Interface.Data.SaveInstallationRequest(FacilityA, "agent", "MyLaps_X2", "");
+
+        await service.SaveInstallationAsync(id, request);
+        await service.SaveInstallationAsync(id, request with { FacilityValidFromUtc = moved });
+        await service.SaveInstallationAsync(id, request with { FacilityAppliesToAllHistory = true });
+        // Leaving an installation unassigned is a valid save.
+        Assert.Equal(Guid.Empty, (await service.SaveInstallationAsync(id, request with { FacilityId = null })).FacilityId);
+
+        Assert.Equal([(null, null), (new DateTimeOffset(moved), null), (null, true), (null, null)],
+            saved.Select(body => (body.FacilityValidFromUtc, body.FacilityAppliesToAllHistory)));
+        var history = await service.GetInstallationFacilityAssignmentsAsync(id);
+        Assert.Equal([(FacilityB, null, moved), (FacilityA, moved, null)],
+            history.Select(assignment => (assignment.FacilityId, assignment.ValidFromUtc, assignment.ValidToUtc)));
+        Assert.Equal(DateTimeKind.Utc, history[1].ValidFromUtc!.Value.Kind);
+
+        foreign = true;
+        await Assert.ThrowsAnyAsync<Exception>(() => service.GetInstallationFacilityAssignmentsAsync(id));
+        host.Authentication.User = FacilityPrincipal((AccessPermissions.TimingView, FacilityA));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.GetInstallationFacilityAssignmentsAsync(id))).StatusCode);
+    }
+
+    [Fact]
     public async Task FacilitySports_MapTheSportAndSessionGapBothWays()
     {
         var from = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);

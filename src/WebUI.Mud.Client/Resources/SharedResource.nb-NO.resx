@@ -2701,4 +2701,15 @@
   <data name="AssistantsDisconnected" xml:space="preserve"><value>Tilgangen for assistenter er fjernet</value></data>
   <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Kunne ikke fjerne tilgangen for assistenter. Prøv igjen.</value></data>
   <data name="AssistantsLoadFailed" xml:space="preserve"><value>Kunne ikke laste tilkoblede assistenter.</value></data>
+  <data name="To" xml:space="preserve"><value>Til</value></data>
+  <data name="InstallationFacilityApplies" xml:space="preserve"><value>Når anlegget gjelder</value></data>
+  <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>Et endret anlegg gjelder fra nå. Tidligere passeringer beholder anlegget de ble registrert på.</value></data>
+  <data name="InstallationFacilityDateHelp" xml:space="preserve"><value>Det valgte anlegget gjelder fra dette tidspunktet og erstatter eventuelle senere anleggsendringer. Resultatene fra dette tidspunktet beregnes på nytt i bakgrunnen.</value></data>
+  <data name="InstallationFacilityAllHistoryHelp" xml:space="preserve"><value>Det valgte anlegget gjelder for alle registrerte passeringer og erstatter alle tidligere anlegg. Resultatene fra installasjonen beregnes på nytt i bakgrunnen.</value></data>
+  <data name="InstallationFacilityConflict" xml:space="preserve"><value>Denne endringen erstatter registrert anleggshistorikk med {0}:</value></data>
+  <data name="InstallationFacilityConflictRecompute" xml:space="preserve"><value>Resultater fra passeringer i dette tidsrommet beregnes på nytt.</value></data>
+  <data name="InstallationFacilityHistory" xml:space="preserve"><value>Anleggshistorikk</value></data>
+  <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>Denne installasjonen har aldri hørt til et anlegg.</value></data>
+  <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>Kunne ikke laste anleggshistorikken. Prøv igjen.</value></data>
+  <data name="InstallationFacilityOngoing" xml:space="preserve"><value>Pågår</value></data>
 </root>
