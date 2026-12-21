@@ -30,9 +30,28 @@ class McpPlatformTests(unittest.TestCase):
         route = self.named(documents, "HTTPRoute", "mcp")[0]
         self.assertEqual(["mcp.example.net"], route["spec"]["hostnames"])
         self.assertEqual("mcp", route["spec"]["rules"][0]["backendRefs"][0]["name"])
-        # Only the MCP endpoint itself is public; /health and /alive stay inside the cluster.
-        self.assertEqual([{"path": {"type": "Exact", "value": "/"}}], route["spec"]["rules"][0]["matches"])
+        # Only the MCP endpoint and its Protected Resource Metadata are public; /health and /alive stay inside.
+        self.assertEqual([{"path": {"type": "Exact", "value": "/"}},
+                          {"path": {"type": "PathPrefix", "value": "/.well-known/oauth-protected-resource"}}],
+                         route["spec"]["rules"][0]["matches"])
         self.assertEqual(1, len(self.named(documents, "Service", "mcp")))
+        # No Keycloak sign-in until oauth.resource is set.
+        self.assertNotIn("Mcp__OAuth__Resource", config)
+
+    def test_oauth_names_the_resource_and_the_realm_and_signs_the_exchange_with_the_pod_identity(self):
+        documents = render("mcp.enabled=true", "global.oidcAuthority=https://auth.example.net",
+                           "mcp.oauth.resource=https://mcp.example.net/", "mcp.keycloakIdentity.enabled=true")
+        config = self.named(documents, "ConfigMap", "mcp")[0]["data"]
+        self.assertEqual("https://mcp.example.net/", config["Mcp__OAuth__Resource"])
+        self.assertEqual("velotime.mcp.server", config["Mcp__OAuth__ClientId"])
+        self.assertEqual("velotime-mcp", config["Mcp__OAuth__Scope"])
+        self.assertEqual("https://auth.example.net/realms/velotime", config["ConnectionStrings__keycloak"])
+        deployment = self.named(documents, "Deployment", "mcp")[0]
+        env = {item["name"]: item.get("value") for item in container(deployment).get("env", [])}
+        self.assertEqual("/var/run/secrets/velotime/identity/token", env["KeycloakIdentity__TokenPath"])
+        # The ServiceAccount Keycloak binds the exchange client to (release velotime: velotime-mcp).
+        self.assertTrue(deployment["spec"]["template"]["spec"]["serviceAccountName"].endswith("-mcp"))
+        self.assertEqual(1, len(self.named(documents, "ServiceAccount", "mcp")))
 
 
 if __name__ == "__main__":

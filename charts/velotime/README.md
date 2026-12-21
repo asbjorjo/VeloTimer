@@ -45,8 +45,12 @@ The MCP server for AI assistants ([docs/mcp-server-plan.md](../../docs/mcp-serve
 `ghcr.io/asbjorjo/velotime-mcp`) is off by default. `mcp.enabled: true` deploys it with an HTTPRoute on
 the gateway; give it a host in `mcp.httpRoute.hostnames` (for example `mcp.development.veloti.me`), since the
 MCP endpoint is the host's root. It has no database, cache or Service Bus: it calls the Statistics,
-Facilities, Conditions and Access APIs through `services__module-*-api__http__0`, and phase 1 signs
-callers in with personal access tokens (scope `mcp:read`) checked with Access, so it needs no secrets.
+Facilities, Conditions and Access APIs through `services__module-*-api__http__0`. Personal access tokens
+(scope `mcp:read`) are checked with Access. Sign-in through Keycloak (phase 2) is on when
+`mcp.oauth.resource` names the server's URL (needs `global.oidcAuthority`): the realm needs the
+`velotime-mcp` public client and client scope and the `velotime.mcp.server` token exchange client (velotime-infra
+keycloak-app-clients job). With `mcp.keycloakIdentity.enabled` the exchange client signs in with the pod's
+service account token; otherwise put `Mcp__OAuth__ClientSecret` in `mcp.existingSecret`.
 
 # Conditions deployment notes
 

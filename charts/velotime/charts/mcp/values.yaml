@@ -14,8 +14,21 @@ image:
 service:
   type: ClusterIP
   port: 80
-# The MCP endpoint is the host's root (Streamable HTTP, POST /). Only that exact path is routed, so /health and
-# /alive stay inside the cluster. Set hostnames per cluster, for example mcp.development.veloti.me.
+# Sign-in through Keycloak (phase 2). Off while resource is empty: then only personal access tokens with mcp:read work.
+# resource is the server's own URL as clients enter it (https://mcp.development.veloti.me/), the audience of the
+# velotime-mcp client scope. Needs global.oidcAuthority. The token exchange client authenticates with the pod's
+# service account token when keycloakIdentity.enabled (federated-jwt), otherwise with Mcp__OAuth__ClientSecret from the
+# Secret (existingSecret).
+oauth:
+  resource: ""
+  clientId: velotime.mcp.server
+  scope: velotime-mcp
+  # The issuer named in the Protected Resource Metadata, when it differs from global.oidcAuthority's realm.
+  authorizationServer: ""
+keycloakIdentity:
+  enabled: false
+# The MCP endpoint is the host's root (Streamable HTTP, POST /) and its Protected Resource Metadata. Only those paths are
+# routed, so /health and /alive stay inside the cluster. Set hostnames per cluster, for example mcp.development.veloti.me.
 httpRoute:
   enabled: true
   parentRefs:
@@ -26,6 +39,9 @@ httpRoute:
     - path:
         type: Exact
         value: /
+    - path:
+        type: PathPrefix
+        value: /.well-known/oauth-protected-resource
 resources:
   requests:
     cpu: 25m
