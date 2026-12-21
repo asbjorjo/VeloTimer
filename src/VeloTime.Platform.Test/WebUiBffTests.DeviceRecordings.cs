@@ -124,6 +124,17 @@ public sealed partial class WebUiBffTests
         using var empty = await client.PostAsync(DeviceRecordingRoutes.UploadUrl(DeviceSession), new MultipartFormDataContent { { new StringContent("x"), "other" } });
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
         Assert.Contains(DeviceRecordingProblems.Unreadable, await empty.Content.ReadAsStringAsync());
+
+        // A malformed body, and one that ends inside the file part, are unreadable too, not too large or a bad gateway.
+        foreach (var body in new[] { "--b\r\nnot a part", "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.fit\"\r\n\r\nabc" })
+        {
+            using var broken = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(body));
+            broken.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=b");
+            using var refused = await client.PostAsync(DeviceRecordingRoutes.UploadUrl(DeviceSession), broken);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains(DeviceRecordingProblems.Unreadable, await refused.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(calls, sent.Count);
     }
 
     [Fact]

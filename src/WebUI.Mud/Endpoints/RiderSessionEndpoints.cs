@@ -103,8 +103,11 @@ internal static class RiderSessionEndpoints
         if (!request.HasFormContentType) return Unreadable();
         IFormCollection form;
         try { form = await request.ReadFormAsync(cancellationToken); }
-        catch (InvalidDataException) { return TooLarge(); } // the multipart body limit
         catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge) { return TooLarge(); }
+        // The form reader's limits (multipart body length, value count) throw this as well as malformed input.
+        catch (InvalidDataException exception) { return exception.Message.Contains("limit", StringComparison.OrdinalIgnoreCase) ? TooLarge() : Unreadable(); }
+        // A body that ends inside a part ("Unexpected end of Stream"); other BadHttpRequestExceptions keep the framework's status.
+        catch (IOException exception) when (exception is not BadHttpRequestException && !cancellationToken.IsCancellationRequested) { return Unreadable(); }
         if (form.Files.GetFile(DeviceRecordingRoutes.FilePart) is not { Length: > 0 } file) return Unreadable();
         if (file.Length > DeviceRecordingRoutes.MaxFileBytes) return TooLarge();
         await using var stream = file.OpenReadStream();
