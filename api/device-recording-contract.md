@@ -58,7 +58,8 @@ device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not
 
 - The session must be the caller's (else 404). The file must parse as a FIT activity with record messages, at most
   200,000 of them (else 400 problem `device-recording.unreadable`; a request without the `file` part, a malformed
-  multipart body, and a ZIP with no `.fit` entry or several get the same). At least one record must fall inside the
+  multipart body, a body that ends inside a part, and a ZIP with no `.fit` entry or several get the same; the BFF
+  answers malformed and truncated bodies the same way). At least one record must fall inside the
   session (else 422 problem `device-recording.no-overlap`; records only before and after it do not count). A file over
   10 MB, a `.fit` entry decompressing past 10 MB (counted while reading, not the declared size) and a request body over
   the route's limits get 413 problem `device-recording.too-large`. Problem codes are in the problem's `code` extension

@@ -107,10 +107,14 @@ internal static class DeviceRecordingEndpoints
         catch (InvalidDataException exception)
         {
             // The form reader's limits (multipart body length, value count) throw this as well as malformed input.
-            await WriteAsync(exception.Message.Contains("limit", StringComparison.OrdinalIgnoreCase)
-                ? TooLarge()
-                : Problem(StatusCodes.Status400BadRequest, DeviceRecordingProblems.Unreadable, "Unreadable device file",
-                    "Send the device's FIT file as the multipart part 'file'."));
+            await WriteAsync(exception.Message.Contains("limit", StringComparison.OrdinalIgnoreCase) ? TooLarge() : UnreadableForm());
+            return;
+        }
+        catch (IOException exception) when (exception is not BadHttpRequestException && !context.RequestAborted.IsCancellationRequested)
+        {
+            // A body that ends inside a part ("Unexpected end of Stream"). Other BadHttpRequestExceptions keep the
+            // framework's status; an aborted request has no one to answer.
+            await WriteAsync(UnreadableForm());
             return;
         }
         await next(context);
@@ -120,6 +124,9 @@ internal static class DeviceRecordingEndpoints
             context.Response.Headers.CacheControl = "no-store";
             await problem.ExecuteAsync(context);
         }
+
+        static ProblemHttpResult UnreadableForm() => Problem(StatusCodes.Status400BadRequest, DeviceRecordingProblems.Unreadable,
+            "Unreadable device file", "Send the device's FIT file as the multipart part 'file'.");
     });
 
     private static async Task<Results<Created<DeviceRecordingDTO>, Ok<DeviceRecordingDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> Upload(

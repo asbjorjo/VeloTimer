@@ -307,6 +307,13 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         var broken = await client.PostAsync(route, malformed);
         Assert.Equal(HttpStatusCode.BadRequest, broken.StatusCode);
         Assert.Equal(DeviceRecordingProblems.Unreadable, await CodeAsync(broken));
+
+        // A body that ends inside the file part.
+        using var truncated = new ByteArrayContent("--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.fit\"\r\n\r\nabc"u8.ToArray());
+        truncated.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=b");
+        var cut = await client.PostAsync(route, truncated);
+        Assert.Equal(HttpStatusCode.BadRequest, cut.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.Unreadable, await CodeAsync(cut));
     }
 
     /// <summary>A body sent without a Content-Length.</summary>
