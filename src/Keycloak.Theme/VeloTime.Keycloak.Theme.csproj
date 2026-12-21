@@ -6,7 +6,7 @@
        /opt/keycloak/themes/velotime and Keycloak's own entrypoint. See README.md. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>2.12.0-alpha.15</Version>
+    <Version>2.12.0-alpha.16</Version>
     <KeycloakVersion>26.8.1</KeycloakVersion>
     <IsPackable>false</IsPackable>
     <IsPublishable>true</IsPublishable>
