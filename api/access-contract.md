@@ -282,8 +282,8 @@ and scripts, used instead of signing in with Keycloak. Model `PersonalAccessToke
 - **Scopes** (`PersonalTokenScopes`), for the owner's own data and riders who granted the owner `rider.view`:
   - `live:read`, the default: the live stream and live session reads (api/rider-sessions-contract.md "Live").
   - `mcp:read`: what the VeloTime MCP server reads for AI assistants (docs/mcp-server-plan.md): the Statistics
-    `/riders/{riderId}/...` reads (sessions, results, samples, sets, personal bests, trends, conditions), the live
-    session reads and `/me/coached-riders`. The MCP server accepts only tokens with this scope.
+    `/riders/{riderId}/...` reads (sessions, results, samples, sets, personal bests, trends, conditions),
+    `/riders/{riderId}/live/session` and `/me/coached-riders`; not the live streams or `/me/live/session`. The MCP server accepts only tokens with this scope.
 
   A token may carry both. Unknown scopes are 400.
 - **Limit:** 10 live (not revoked, not ended) tokens per account; one more is 409 `token_limit`.

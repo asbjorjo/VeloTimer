@@ -149,7 +149,9 @@ ticked and send it as a bearer header, for example in Claude Code:
 claude mcp add --transport http velotime https://mcp.development.veloti.me/ --header "Authorization: Bearer vt_pat_..."
 ```
 
-A token without `mcp:read` gets `403`. Each account can make 60 tool calls a minute, 5 at a time.
+A token without `mcp:read` gets `403`. Each account can make 60 tool calls a minute, 5 at a time, and one network
+address 120 requests a minute. An `mcp:read` token also works directly on the Statistics reads the server uses
+(`/riders/{riderId}/...`), without those limits; it reads nothing there that the rider can't already see on the web.
 
 ## Timing agents
 

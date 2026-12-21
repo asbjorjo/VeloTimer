@@ -34,7 +34,7 @@ internal static class RiderLiveEndpoints
 
     internal static void MapRiderLiveEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var live = endpoints.MapGroup("/me/live").RequireAuthorization().AllowPersonalToken().AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderLive"]);
+        var live = endpoints.MapGroup("/me/live").RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"]);
         live.MapGet("", Stream).WithName("StreamOwnLiveSession")
             .WithSummary("Stream the signed-in rider's live session as Server-Sent Events (session, sample, entry, revised, heartbeat)")
             .WithDescription(StreamDescription)
@@ -58,7 +58,7 @@ internal static class RiderLiveEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
-        var rider = endpoints.MapGroup("/riders/{riderId:guid}/live").RequireAuthorization().AllowPersonalToken().AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderLive"]);
+        var rider = endpoints.MapGroup("/riders/{riderId:guid}/live").RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"]);
         rider.MapGet("", StreamRider).WithName("StreamRiderLiveSession")
             .WithSummary("Stream a rider's live session as Server-Sent Events (the rider themself or their coach)")
             .WithDescription(StreamDescription + " The caller's rider.view grant is checked again every few minutes; the "
@@ -74,9 +74,11 @@ internal static class RiderLiveEndpoints
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status402PaymentRequired)
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            // The MCP server's get_live_session reads this one; the streams stay live:read only.
+            .AllowPersonalToken(PersonalTokenScopes.McpRead);
 
-        endpoints.MapGet("/coach/live", StreamSquad).RequireAuthorization().AllowPersonalToken().AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderLive"]).WithName("StreamSquadLiveSessions")
+        endpoints.MapGet("/coach/live", StreamSquad).RequireAuthorization().AllowPersonalToken().WithTags(["RiderLive"]).WithName("StreamSquadLiveSessions")
             .WithSummary($"Stream the live sessions of up to {RiderLiveOptions.MaxSquadRiders} riders the caller coaches as one Server-Sent Events stream")
             .WithDescription("riders is a comma-separated list of rider ids; the caller needs rider.view on each. " + StreamDescription
                 + " Grants are checked again every few minutes; the stream ends when one is gone.")
