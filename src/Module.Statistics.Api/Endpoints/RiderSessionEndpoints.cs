@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -104,7 +105,10 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
 
-        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization().WithTags(["RiderSessions"]);
+        // The MCP server reads riders, the caller included, through these routes with mcp:read personal tokens
+        // (docs/mcp-server-plan.md); every route here is a GET.
+        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization()
+            .AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderSessions"]);
         rider.MapGet("/profile", GetRiderProfile).WithName("GetRiderProfile")
             .WithSummary("Get a rider's profile name and visibility (the rider themself or their coach)")
             .Produces<RiderProfileDTO>(StatusCodes.Status200OK)

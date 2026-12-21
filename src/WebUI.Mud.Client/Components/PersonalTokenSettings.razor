@@ -18,6 +18,10 @@
         {
             <div class="vt-coach-invite-form" data-testid="token-form">
                 <MudText Typo="Typo.body2" Class="vt-muted">@L["TokenCreateHelp"]</MudText>
+                <div class="vt-token-scopes">
+                    <MudCheckBox T="bool" @bind-Value="_live" Label="@L["TokenScopeLive"]" Disabled="_busy" Dense="true" data-testid="token-scope-live" />
+                    <MudCheckBox T="bool" @bind-Value="_mcp" Label="@L["TokenScopeMcp"]" Disabled="_busy" Dense="true" data-testid="token-scope-mcp" />
+                </div>
                 <div class="vt-coach-invite-fields">
                     <MudTextField T="string" @bind-Value="_name" Label="@L["TokenName"]" Variant="Variant.Outlined" Disabled="_busy"
                                   MaxLength="PersonalTokenLimits.NameMaxLength" Immediate="true" Class="vt-coach-invite-email" data-testid="token-name" />
@@ -25,7 +29,7 @@
                                    MinDate="DateTime.Today.AddDays(1)" Class="vt-coach-invite-date" />
                     <MudButton OnClick="() => _formOpen = false" Disabled="_busy">@L["Cancel"]</MudButton>
                     <MudButton StartIcon="@Icons.Material.Filled.Key" Color="Color.Primary" Variant="Variant.Filled" OnClick="Create"
-                               Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" data-testid="token-create-submit">@L["TokenCreateSubmit"]</MudButton>
+                               Disabled="@(_busy || string.IsNullOrWhiteSpace(_name) || !(_live || _mcp))" data-testid="token-create-submit">@L["TokenCreateSubmit"]</MudButton>
                 </div>
                 @if (_formError is not null) { <MudAlert Severity="Severity.Error" Dense="true" role="alert">@L[_formError]</MudAlert> }
             </div>
@@ -91,7 +95,7 @@
     private PersonalTokenCreatedDTO? _created;
     private DateTime? _ends;
     private string? _name;
-    private bool _loading = true, _busy, _formOpen;
+    private bool _loading = true, _busy, _formOpen, _live = true, _mcp;
     private string? _error, _formError;
 
     private bool _limitReached => _tokens.Count(IsActive) >= PersonalTokenLimits.MaxActivePerUser;
@@ -114,12 +118,19 @@
 
     private string Details(PersonalTokenDTO token)
     {
-        var parts = new List<string> { L["TokenCreatedOn", ShortDate(token.CreatedAt)] };
+        var parts = new List<string> { ScopeNames(token.Scopes), L["TokenCreatedOn", ShortDate(token.CreatedAt)] };
         parts.Add(token.LastUsedAt is { } used ? L["TokenLastUsed", ShortDate(used)] : L["TokenNeverUsed"]);
         if (token.RevokedAt is { } revoked) parts.Add(L["TokenRevokedOn", ShortDate(revoked)]);
         else if (token.ExpiresAt is { } ends) parts.Add(L["TokenEnds", ShortDate(ends)]);
         return string.Join(" · ", parts);
     }
+
+    private string ScopeNames(IReadOnlyList<string> scopes) => string.Join(", ", scopes.Select(scope => scope switch
+    {
+        PersonalTokenScopes.LiveRead => L["TokenScopeLiveShort"].Value,
+        PersonalTokenScopes.McpRead => L["TokenScopeMcpShort"].Value,
+        _ => scope,
+    }));
 
     private string ShortDate(DateTimeOffset value) => Display.ShortTimestamp(value);
 
@@ -129,19 +140,24 @@
         _ends = null;
         _created = null;
         _formError = null;
+        _live = true;
+        _mcp = false;
         _formOpen = true;
     }
 
     private async Task Create()
     {
-        if (_busy || string.IsNullOrWhiteSpace(_name)) return;
+        if (_busy || string.IsNullOrWhiteSpace(_name) || !(_live || _mcp)) return;
         _busy = true;
         _formError = null;
         try
         {
             // The token ends at the start of the chosen day, UTC (as coach access does).
             var ends = _ends is { } date ? new DateTimeOffset(date.Date, TimeSpan.Zero) : (DateTimeOffset?)null;
-            _created = await AccessService.CreateTokenAsync(new CreatePersonalTokenRequest(_name.Trim(), ends), _lifetime.Token);
+            List<string> scopes = [];
+            if (_live) scopes.Add(PersonalTokenScopes.LiveRead);
+            if (_mcp) scopes.Add(PersonalTokenScopes.McpRead);
+            _created = await AccessService.CreateTokenAsync(new CreatePersonalTokenRequest(_name.Trim(), ends, scopes), _lifetime.Token);
             _formOpen = false;
             _tokens = await AccessService.MyTokensAsync(_lifetime.Token);
         }

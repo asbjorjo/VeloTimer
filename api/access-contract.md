@@ -279,16 +279,20 @@ and scripts, used instead of signing in with Keycloak. Model `PersonalAccessToke
   (`PersonalTokenFormat`). Only the SHA-256 of the secret is stored; the value is shown once, on creation.
 - **Fields:** name (1 to 64 characters), scopes, optional end (`expiresAt`, must be in the future), created, last
   used, revoked. Revoked rows are kept.
-- **Scopes:** only `live:read` (`PersonalTokenScopes`), the default: the live stream and live session reads,
-  for the owner's own data and riders who granted the owner `rider.view` (api/rider-sessions-contract.md "Live").
-  Unknown scopes are 400.
+- **Scopes** (`PersonalTokenScopes`), for the owner's own data and riders who granted the owner `rider.view`:
+  - `live:read`, the default: the live stream and live session reads (api/rider-sessions-contract.md "Live").
+  - `mcp:read`: what the VeloTime MCP server reads for AI assistants (docs/mcp-server-plan.md): the Statistics
+    `/riders/{riderId}/...` reads (sessions, results, samples, sets, personal bests, trends, conditions), the live
+    session reads and `/me/coached-riders`. The MCP server accepts only tokens with this scope.
+
+  A token may carry both. Unknown scopes are 400.
 - **Limit:** 10 live (not revoked, not ended) tokens per account; one more is 409 `token_limit`.
 - **Signing in:** a bearer starting `vt_pat_` goes to the `PersonalToken` scheme (Module.Common
   `PersonalTokenAuthentication`), any other to the Keycloak JWT scheme. A malformed, unknown, revoked or ended token
   is 401. The principal has `sub` set to the owner, one `scope` claim per scope and `velotime_token_id`.
 - **Where tokens work:** only on endpoints marked `AllowPersonalToken(scope)`; `UsePersonalTokenScopes` answers 403
   (`WWW-Authenticate: Bearer error="insufficient_scope"`) everywhere else. In Access that is `GET /me/snapshot`
-  (`live:read`, so services can check the owner's grants with the same bearer) and `GET /me/token`. Tokens cannot
+  (`live:read` or `mcp:read`, so services can check the owner's grants with the same bearer) and `GET /me/token`. Tokens cannot
   list, create or revoke tokens, or reach grants, invites or the audit.
 - **Resolution in services:** `HttpPersonalTokenResolver` calls `GET /api/access/me/token` with the token and
   caches the answer for 30 seconds under `AccessCacheKeys.PersonalToken(tokenId)`, with the secret's hash so only the

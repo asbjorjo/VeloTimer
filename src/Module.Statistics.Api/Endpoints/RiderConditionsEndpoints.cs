@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
@@ -44,7 +45,10 @@ internal static class RiderConditionsEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden);
 
-        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization().WithTags(["RiderSessions"]);
+        // The MCP server reads riders, the caller included, through these routes with mcp:read personal tokens
+        // (docs/mcp-server-plan.md); every route here is a GET.
+        var rider = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization()
+            .AllowPersonalToken(PersonalTokenScopes.McpRead).WithTags(["RiderSessions"]);
         rider.MapGet("/riding-sessions/{id:guid}/conditions", RiderSession).WithName("GetRiderRidingSessionConditions")
             .WithSummary("Get the atmospheric conditions during one of a rider's sessions (the rider themself or their coach)")
             .Produces<RiderSessionConditionsDTO>(StatusCodes.Status200OK)
