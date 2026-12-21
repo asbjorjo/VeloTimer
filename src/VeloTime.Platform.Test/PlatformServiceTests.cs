@@ -165,6 +165,54 @@ public sealed class PlatformServiceTests
         }
     }
 
+    [Fact]
+    public async Task ApiBearerAuthentication_LimitsTokensExchangedForAiAssistantsToMcpReads()
+    {
+        // docs/mcp-server-plan.md "Calling the APIs": the MCP server's exchanged tokens (azp velotime.mcp.server) reach
+        // only what an mcp:read personal access token reaches; other clients' tokens are unaffected.
+        const string issuer = "https://keycloak.example/realms/velotime";
+        const string audience = "https://veloti.me";
+        var key = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration["ConnectionStrings:keycloak"] = issuer;
+        builder.Configuration["OIDC_AUDIENCE"] = audience;
+        builder.AddModuleAuthentication();
+        UseSource(builder.Services, new FakeAccessSnapshotSource());
+        builder.Services.Configure<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>(
+            Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                options.Configuration = new Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration { Issuer = issuer };
+                options.Configuration.SigningKeys.Add(key);
+            });
+        await using var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapGet("/riders/read", () => "read").RequireAuthorization().AllowPersonalToken(VeloTime.Module.Access.Interface.Data.PersonalTokenScopes.McpRead);
+        app.MapGet("/live", () => "live").RequireAuthorization().AllowPersonalToken();
+        app.MapPut("/me/write", () => "written").RequireAuthorization();
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+
+        string Token(string azp) => new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(
+            new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
+            {
+                Issuer = issuer,
+                Audience = audience,
+                Expires = DateTime.UtcNow.AddMinutes(5),
+                SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(key, Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
+                Claims = new Dictionary<string, object> { ["sub"] = AccessUserId.ToString(), ["azp"] = azp },
+            });
+
+        client.DefaultRequestHeaders.Authorization = new("Bearer", Token(McpDelegatedTokens.ExchangeClientId));
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.GetAsync("/riders/read")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.GetAsync("/live")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.PutAsync("/me/write", null)).StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new("Bearer", Token("velotime.webui"));
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PutAsync("/me/write", null)).StatusCode);
+    }
+
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]

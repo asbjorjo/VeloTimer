@@ -89,8 +89,11 @@ exchange (RFC 8693, supported since Keycloak 26.2) through a confidential client
 caller for the token's lifetime. The `velotime-mcp` scope adds that client to the token's audience, which Keycloak's
 standard token exchange requires; the exchange client's own `velotime` scope gives the API audience. It
 authenticates with the pod's service account token (`federated-jwt`, as the other service clients in development),
-so it has no secret. When Keycloak refuses or is down, the tool answers "try again later" and nothing reaches the
-APIs. The exchanged token keeps the rider's `sub`, so Access grants, privacy and
+so it has no secret, and it carries no roles. Every API refuses (401) an exchanged token (`azp`
+`velotime.mcp.server`, Module.Common `McpDelegatedTokens`) on any endpoint not marked `AllowPersonalToken(mcp:read)`,
+so it reaches exactly what an `mcp:read` personal token reaches and a fault in the MCP server cannot write. When
+Keycloak refuses or is down, the tool answers "try again later" and nothing reaches the APIs; when the rider's
+sign-in has ended (`invalid_grant`), it asks them to sign in again. The exchanged token keeps the rider's `sub`, so Access grants, privacy and
 subscription gates (`402`) apply unchanged.
 
 ### Personal access tokens
