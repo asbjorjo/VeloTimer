@@ -58,6 +58,8 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UsePersonalTokenScopes();
 app.UseAuthorization();
+// The device upload route answers its coded 413 even when the body is over the framework's limits.
+app.UseDeviceUploadLimit();
 app.MapDefaultEndpoints();
 app.MapStatisticsEndpoints();
 

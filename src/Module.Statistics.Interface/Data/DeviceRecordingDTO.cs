@@ -12,12 +12,14 @@ public static class DeviceRecordingSources
 /// <summary>Problem codes (the <c>code</c> extension) of the device recording routes.</summary>
 public static class DeviceRecordingProblems
 {
-    /// <summary>The file is not a FIT activity with record messages.</summary>
+    /// <summary>The file is not a FIT activity with record messages, nor a ZIP holding exactly one <c>.fit</c> file.</summary>
     public const string Unreadable = "device-recording.unreadable";
-    /// <summary>The file's records do not overlap the session.</summary>
+    /// <summary>The file has no records during the session.</summary>
     public const string NoOverlap = "device-recording.no-overlap";
-    /// <summary>The file is over the size limit.</summary>
+    /// <summary>The file, or the FIT file inside a ZIP, is over the size limit.</summary>
     public const string TooLarge = "device-recording.too-large";
+    /// <summary>A session already has the most device recordings overlapping it.</summary>
+    public const string TooMany = "device-recording.too-many";
 }
 
 /// <summary>

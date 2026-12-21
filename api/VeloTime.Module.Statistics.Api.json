@@ -3448,7 +3448,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Upload a FIT file from the signed-in rider's device for one of their sessions (multipart part 'file', at most 10 MB); the part overlapping their sessions (±10 minutes) is stored, the same file again returns the existing recording",
+        "summary": "Upload a FIT file (or a ZIP holding exactly one) from the signed-in rider's device for one of their sessions (multipart part 'file', at most 10 MB); the part overlapping their sessions (±10 minutes) is stored, the same file again returns the existing recording with any records it now has near a session added",
         "operationId": "UploadOwnDeviceRecording",
         "parameters": [
           {

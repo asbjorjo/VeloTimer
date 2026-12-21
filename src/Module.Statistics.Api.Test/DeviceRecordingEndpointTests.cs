@@ -92,6 +92,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         var large = new byte[Endpoints.DeviceRecordingEndpoints.MaxFileBytes + 1];
         var tooLarge = await client.PostAsync(route, Form(large));
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.TooLarge, await CodeAsync(tooLarge));
 
         await using var scope = factory.Services.CreateAsyncScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<DeviceRecording>().AnyAsync());
@@ -172,6 +173,180 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit))).StatusCode);
     }
 
+    [Fact]
+    public async Task Upload_needs_records_during_the_session_not_only_around_it()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        var (later, _) = await SeedAsync(rider, Start.AddHours(2));
+        using var client = Client(rider.ToString());
+        var route = $"/api/statistics/me/sessions/{session.Id}/device-recordings";
+
+        // Records before and after the session, none within 10 minutes of any session.
+        var gap = Fit(Start.AddHours(-1), session.TimeEnd.AddMinutes(40), laps,
+            include: t => t < Start.AddMinutes(-30) || t > session.TimeEnd.AddMinutes(30));
+        var response = await client.PostAsync(route, Form(gap));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.NoOverlap, await CodeAsync(response));
+
+        // Records before the session and during another one, none during this one.
+        var other = Fit(Start.AddHours(-1), later.TimeEnd, laps, include: t => t < Start.AddMinutes(-30) || t >= later.TimeStart);
+        response = await client.PostAsync(route, Form(other));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.NoOverlap, await CodeAsync(response));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<DeviceRecording>().AnyAsync(r => r.UserId == rider));
+    }
+
+    [Fact]
+    public async Task The_same_file_again_is_checked_for_overlap_and_adds_the_records_now_near_a_session()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        var (yesterday, _) = await SeedAsync(rider, Start.AddDays(-1));
+        using var client = Client(rider.ToString());
+        // From a minute before the session to 40 minutes after its start.
+        var fit = Fit(Start.AddMinutes(-1), Start.AddMinutes(40), laps);
+        var created = (await (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit)))
+            .Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        Assert.Equal(session.TimeEnd.AddMinutes(10), created.TimeEnd.UtcDateTime, TimeSpan.FromSeconds(1));
+
+        // (a) Not "already uploaded" for a session the file does not overlap.
+        var elsewhere = await client.PostAsync($"/api/statistics/me/sessions/{yesterday.Id}/device-recordings", Form(fit));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, elsewhere.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.NoOverlap, await CodeAsync(elsewhere));
+
+        // (b) A session that was not there at the first upload (late passings, a recompute) gets its records.
+        var (later, _) = await SeedAsync(rider, Start.AddMinutes(25));
+        var again = await client.PostAsync($"/api/statistics/me/sessions/{later.Id}/device-recordings", Form(fit));
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        var widened = (await again.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        Assert.Equal(created.Id, widened.Id);
+        Assert.Equal(created.TimeStart, widened.TimeStart);
+        Assert.Equal(Start.AddMinutes(40), widened.TimeEnd.UtcDateTime);
+        var data = (await client.GetFromJsonAsync<SessionDeviceDataDTO>($"/api/statistics/me/sessions/{later.Id}/device-data"))!;
+        Assert.Equal(created.Id, Assert.Single(data.Recordings).Id);
+        Assert.NotEmpty(data.Samples);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            // Contiguous now: the minutes between the sessions are within 10 minutes of one of them.
+            Assert.Equal(41 * 60 + 1, await storage.Set<DeviceSample>().CountAsync(s => s.RecordingId == created.Id));
+        }
+
+        // Nothing new: 200 with the same recording.
+        var unchanged = await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit));
+        Assert.Equal(HttpStatusCode.OK, unchanged.StatusCode);
+        Assert.Equal(widened with { SpeedAvailable = true }, await unchanged.Content.ReadFromJsonAsync<DeviceRecordingDTO>());
+    }
+
+    [Fact]
+    public async Task A_session_takes_at_most_ten_recordings()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        using var client = Client(rider.ToString());
+        var route = $"/api/statistics/me/sessions/{session.Id}/device-recordings";
+        for (var i = 0; i < Endpoints.DeviceRecordingEndpoints.MaxRecordingsPerSession; i++)
+            Assert.Equal(HttpStatusCode.Created,
+                (await client.PostAsync(route, Form(Fit(Start, session.TimeEnd, laps, heartRate: (byte)(120 + i))))).StatusCode);
+
+        var eleventh = await client.PostAsync(route, Form(Fit(Start, session.TimeEnd, laps, heartRate: 100)));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, eleventh.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.TooMany, await CodeAsync(eleventh));
+        // A file already stored is still answered.
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(route, Form(Fit(Start, session.TimeEnd, laps, heartRate: 120)))).StatusCode);
+        var data = (await client.GetFromJsonAsync<SessionDeviceDataDTO>($"/api/statistics/me/sessions/{session.Id}/device-data"))!;
+        Assert.Equal(Endpoints.DeviceRecordingEndpoints.MaxRecordingsPerSession, data.Recordings.Count);
+    }
+
+    [Fact]
+    public async Task A_zipped_FIT_file_is_read_and_is_the_same_file_as_the_FIT_file()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        using var client = Client(rider.ToString());
+        var route = $"/api/statistics/me/sessions/{session.Id}/device-recordings";
+        var fit = Fit(Start.AddMinutes(-1), session.TimeEnd.AddMinutes(1), laps);
+
+        var zipped = await client.PostAsync(route, Form(Zip(("12345_ACTIVITY.fit", fit)), "12345.zip"));
+        Assert.Equal(HttpStatusCode.Created, zipped.StatusCode);
+        var recording = (await zipped.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        Assert.Equal("Garmin Fenix 8", recording.DeviceName);
+        var plain = await client.PostAsync(route, Form(fit));
+        Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
+        Assert.Equal(recording.Id, (await plain.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!.Id);
+
+        var two = await client.PostAsync(route, Form(Zip(("a.fit", fit), ("b.fit", fit)), "two.zip"));
+        Assert.Equal(HttpStatusCode.BadRequest, two.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.Unreadable, await CodeAsync(two));
+        // Named .fit, but a ZIP whose entry decompresses past 10 MB.
+        var bomb = await client.PostAsync(route, Form(Zip(("ride.fit", new byte[Endpoints.DeviceRecordingEndpoints.MaxFileBytes + 1])), "ride.fit"));
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, bomb.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.TooLarge, await CodeAsync(bomb));
+    }
+
+    [Fact]
+    public async Task A_body_over_the_framework_limits_gets_the_coded_413()
+    {
+        var (session, _) = await SeedAsync(rider);
+        using var client = Client(rider.ToString());
+        var route = $"/api/statistics/me/sessions/{session.Id}/device-recordings";
+        var large = new byte[Endpoints.DeviceRecordingEndpoints.MaxRequestBytes + 1024 * 1024];
+
+        // With a Content-Length, and chunked (read until the form reader's limit).
+        var sized = await client.PostAsync(route, Form(large));
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, sized.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.TooLarge, await CodeAsync(sized));
+        using var chunked = new UnsizedContent(Form(large));
+        var streamed = await client.PostAsync(route, chunked);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, streamed.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.TooLarge, await CodeAsync(streamed));
+
+        // A malformed multipart body is unreadable, not too large.
+        using var malformed = new ByteArrayContent("--x\r\nnot a part"u8.ToArray());
+        malformed.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=x");
+        var broken = await client.PostAsync(route, malformed);
+        Assert.Equal(HttpStatusCode.BadRequest, broken.StatusCode);
+        Assert.Equal(DeviceRecordingProblems.Unreadable, await CodeAsync(broken));
+    }
+
+    /// <summary>A body sent without a Content-Length.</summary>
+    private sealed class UnsizedContent : HttpContent
+    {
+        private readonly HttpContent inner;
+
+        public UnsizedContent(HttpContent inner)
+        {
+            this.inner = inner;
+            Headers.ContentType = inner.Headers.ContentType;
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) => inner.CopyToAsync(stream);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) inner.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    private static byte[] Zip(params (string Name, byte[] Content)[] entries)
+    {
+        using var stream = new MemoryStream();
+        using (var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, content) in entries)
+            {
+                using var entry = archive.CreateEntry(name).Open();
+                entry.Write(content);
+            }
+        return stream.ToArray();
+    }
+
     /// <summary>A session of <see cref="Laps"/> 250 m laps with lap times varying between about 16 and 20 seconds.</summary>
     private async Task<(RidingSession Session, List<(double Time, double Distance)> Laps)> SeedAsync(Guid owner, DateTime? start = null)
     {
@@ -205,7 +380,8 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
     /// A FIT activity with one record per second from <paramref name="from"/> to <paramref name="to"/>: the device clock
     /// runs <paramref name="offsetSeconds"/> ahead of the timing clock and its wheel reads the measuring line.
     /// </summary>
-    private static byte[] Fit(DateTime from, DateTime to, List<(double Time, double Distance)> laps, double offsetSeconds = 0, bool records = true)
+    private static byte[] Fit(DateTime from, DateTime to, List<(double Time, double Distance)> laps, double offsetSeconds = 0, bool records = true,
+        Func<DateTime, bool>? include = null, byte heartRate = 150)
     {
         // The rider rolls onto the line and on past the last passing at the speed of the first and last laps.
         double Truth(double t)
@@ -227,10 +403,11 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         encoder.Write(fileId);
         for (var time = from; records && time <= to; time = time.AddSeconds(1))
         {
+            if (include is not null && !include(time)) continue;
             var record = new RecordMesg();
             record.SetTimestamp(new FitDateTime(time));
             record.SetDistance((float)(100_000 + Truth((time - Start).TotalSeconds - offsetSeconds)));
-            record.SetHeartRate(150);
+            record.SetHeartRate(heartRate);
             record.SetPower(300);
             record.SetCadence(95);
             encoder.Write(record);
@@ -239,11 +416,11 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         return stream.ToArray();
     }
 
-    private static MultipartFormDataContent Form(byte[] content)
+    private static MultipartFormDataContent Form(byte[] content, string fileName = "ride.fit")
     {
         var file = new ByteArrayContent(content);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.ant.fit");
-        return new MultipartFormDataContent { { file, "file", "ride.fit" } };
+        return new MultipartFormDataContent { { file, "file", fileName } };
     }
 
     private static async Task<string?> CodeAsync(HttpResponseMessage response)

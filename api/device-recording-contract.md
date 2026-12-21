@@ -15,7 +15,7 @@ file, and the file itself, are discarded after parsing.
 
 - `statistics.device_recording`: `id`, `user_id`, `source` (`upload`; later `garmin`), `device_name` (e.g. "Garmin
   fenix 8", from the FIT `file_id`/`device_info`), `time_start`, `time_end` (UTC, the stored part), `uploaded_at`,
-  `content_hash` (SHA-256 of the file; the same file twice for the same rider returns the existing recording).
+  `content_hash` (SHA-256 of the FIT file; the same file twice for the same rider updates the existing recording).
 - `statistics.device_sample`: `recording_id` (FK, cascade delete), `time` (UTC, whole seconds as recorded),
   `distance_metres` (device cumulative wheel distance, nullable), `speed` (device, nullable), `heart_rate`, `power`,
   `cadence` (nullable). Primary key (`recording_id`, `time`). About 3,600 rows an hour.
@@ -53,15 +53,25 @@ No raw k, residual or acceptance figure is returned to riders (owner, 2026-12-21
 ### Upload
 
 `POST /api/statistics/me/sessions/{id}/device-recordings` (`UploadOwnDeviceRecording`), `multipart/form-data` with
-one `file` part, at most 10 MB.
+one `file` part, at most 10 MB: a FIT file, or a ZIP holding exactly one `.fit` entry (an "original" export from a
+device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not its name; other entries are ignored.
 
-- The session must be the caller's (else 404). The file must parse as a FIT activity with record messages (else 400
-  problem `device-recording.unreadable`; a request without the `file` part gets the same), and its records must overlap
-  the session (else 422 problem `device-recording.no-overlap`). A file over 10 MB gets 413 problem
-  `device-recording.too-large`. Problem codes are in the problem's `code` extension (`DeviceRecordingProblems`).
-- Stores the overlapping part (all of the rider's sessions it overlaps, ±10 minutes) and returns 201 with
-  `DeviceRecordingDTO` (`SpeedAvailable` against the session in the path). The same file again returns 200 with the
-  existing recording.
+- The session must be the caller's (else 404). The file must parse as a FIT activity with record messages, at most
+  200,000 of them (else 400 problem `device-recording.unreadable`; a request without the `file` part, a malformed
+  multipart body, and a ZIP with no `.fit` entry or several get the same). At least one record must fall inside the
+  session (else 422 problem `device-recording.no-overlap`; records only before and after it do not count). A file over
+  10 MB, a `.fit` entry decompressing past 10 MB (counted while reading, not the declared size) and a request body over
+  the route's limits get 413 problem `device-recording.too-large`. Problem codes are in the problem's `code` extension
+  (`DeviceRecordingProblems`).
+- Stores the records near any of the rider's sessions (±10 minutes, not only this one) and returns 201 with
+  `DeviceRecordingDTO` (`SpeedAvailable` against the session in the path).
+- `content_hash` is the SHA-256 of the FIT file (of the `.fit` entry for a ZIP), so the same recording zipped or not is
+  the same file. The same file again is read and checked against the session like a new one, then the records now near
+  one of the rider's sessions that are not stored yet (a session added since by late passings or a recompute) are added
+  and the recording's `time_start`/`time_end` widened; it returns 200 with the recording, also when nothing was added.
+- At most 10 recordings overlap one session: an upload that would make an 11th overlapping any of the rider's sessions
+  gets 422 problem `device-recording.too-many` (delete one first). Reads calibrate the latest 10.
+- At most two files are parsed at once per Statistics API process; further uploads wait for a turn.
 
 ### Read for a session
 
@@ -71,8 +81,8 @@ coach with `rider.view`. Not open to personal access tokens (`mcp:read`): device
 
 `SessionDeviceDataDTO`:
 
-- `Recordings`: `DeviceRecordingDTO[]` overlapping the session (`Id`, `Source`, `DeviceName`, `TimeStart`, `TimeEnd`,
-  `UploadedAt`, `SpeedAvailable` (calibration accepted)).
+- `Recordings`: `DeviceRecordingDTO[]` overlapping the session, the latest 10 at most (`Id`, `Source`, `DeviceName`,
+  `TimeStart`, `TimeEnd`, `UploadedAt`, `SpeedAvailable` (calibration accepted)).
 - `Samples`: `DeviceSampleDTO[]` inside the session window, time order: `Time` (the device's whole second shifted by
   the clock offset, so on the session's clock and not a whole UTC second), `DistanceMetres` (pinned, session
   distance from its start; null in pauses or without accepted speed), `Speed` (pinned; null likewise), `HeartRate`,

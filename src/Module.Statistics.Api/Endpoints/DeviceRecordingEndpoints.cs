@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,8 +19,13 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 /// </summary>
 internal static class DeviceRecordingEndpoints
 {
-    /// <summary>The largest FIT file accepted (10 MB).</summary>
-    internal const long MaxFileBytes = 10 * 1024 * 1024;
+    /// <summary>The largest file accepted (10 MB), uploaded or decompressed from a ZIP.</summary>
+    internal const long MaxFileBytes = DeviceUploadReader.MaxFileBytes;
+    /// <summary>The largest upload request: the file and its multipart framing. Over it the request gets the coded 413 too
+    /// (<see cref="UseDeviceUploadLimit"/>).</summary>
+    internal const long MaxRequestBytes = MaxFileBytes + 64 * 1024;
+    /// <summary>The most recordings overlapping one session: each is calibrated on every read of the session.</summary>
+    internal const int MaxRecordingsPerSession = 10;
     /// <summary>Records this close to one of the rider's sessions are stored; the rest of the file is discarded.</summary>
     internal static readonly TimeSpan SessionMargin = TimeSpan.FromMinutes(10);
     /// <summary>Device records read around a session on top of its window, for the clock offset search.</summary>
@@ -31,10 +35,10 @@ internal static class DeviceRecordingEndpoints
     {
         var me = endpoints.MapGroup("/me").RequireAuthorization().WithTags(["RiderSessions"]);
         me.MapPost("/sessions/{id:guid}/device-recordings", Upload).WithName("UploadOwnDeviceRecording")
-            .WithSummary("Upload a FIT file from the signed-in rider's device for one of their sessions (multipart part 'file', at most 10 MB); the part overlapping their sessions (±10 minutes) is stored, the same file again returns the existing recording")
+            .WithSummary("Upload a FIT file (or a ZIP holding exactly one) from the signed-in rider's device for one of their sessions (multipart part 'file', at most 10 MB); the part overlapping their sessions (±10 minutes) is stored, the same file again returns the existing recording with any records it now has near a session added")
             .DisableAntiforgery()
-            .WithMetadata(new RequestSizeLimitAttribute(MaxFileBytes + 64 * 1024))
-            .WithFormOptions(multipartBodyLengthLimit: MaxFileBytes + 64 * 1024)
+            .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes), new DeviceUploadLimitMetadata())
+            .WithFormOptions(multipartBodyLengthLimit: MaxRequestBytes)
             .Produces<DeviceRecordingDTO>(StatusCodes.Status201Created)
             .Produces<DeviceRecordingDTO>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -69,6 +73,55 @@ internal static class DeviceRecordingEndpoints
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
     }
 
+    /// <summary>Marks the upload route for <see cref="UseDeviceUploadLimit"/>.</summary>
+    private sealed class DeviceUploadLimitMetadata;
+
+    /// <summary>
+    /// Reads the upload route's form before the endpoint binds it, so a body over the route's limits gets problem
+    /// <c>device-recording.too-large</c> (413) and a malformed form <c>device-recording.unreadable</c> (400) instead of
+    /// the framework's bare status. The endpoint binds the form read here. Runs after authorization: an anonymous body is
+    /// never read.
+    /// </summary>
+    internal static IApplicationBuilder UseDeviceUploadLimit(this IApplicationBuilder app) => app.Use(async (context, next) =>
+    {
+        var request = context.Request;
+        if (context.GetEndpoint()?.Metadata.GetMetadata<DeviceUploadLimitMetadata>() is null || !request.HasFormContentType)
+        {
+            await next(context);
+            return;
+        }
+        if (request.ContentLength > MaxRequestBytes)
+        {
+            await WriteAsync(TooLarge());
+            return;
+        }
+        try
+        {
+            await request.ReadFormAsync(context.RequestAborted);
+        }
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            await WriteAsync(TooLarge());
+            return;
+        }
+        catch (InvalidDataException exception)
+        {
+            // The form reader's limits (multipart body length, value count) throw this as well as malformed input.
+            await WriteAsync(exception.Message.Contains("limit", StringComparison.OrdinalIgnoreCase)
+                ? TooLarge()
+                : Problem(StatusCodes.Status400BadRequest, DeviceRecordingProblems.Unreadable, "Unreadable device file",
+                    "Send the device's FIT file as the multipart part 'file'."));
+            return;
+        }
+        await next(context);
+
+        async Task WriteAsync(ProblemHttpResult problem)
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            await problem.ExecuteAsync(context);
+        }
+    });
+
     private static async Task<Results<Created<DeviceRecordingDTO>, Ok<DeviceRecordingDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> Upload(
         Guid id, IFormFile? file, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, TimeProvider clock,
         CancellationToken cancellationToken)
@@ -81,9 +134,7 @@ internal static class DeviceRecordingEndpoints
         if (file is null || file.Length == 0)
             return Problem(StatusCodes.Status400BadRequest, DeviceRecordingProblems.Unreadable, "Unreadable device file",
                 "Send the device's FIT file as the multipart part 'file'.");
-        if (file.Length > MaxFileBytes)
-            return Problem(StatusCodes.Status413PayloadTooLarge, DeviceRecordingProblems.TooLarge, "Device file too large",
-                $"The FIT file may be at most {MaxFileBytes / (1024 * 1024)} MB.");
+        if (file.Length > MaxFileBytes) return TooLarge();
 
         byte[] content;
         await using (var stream = file.OpenReadStream())
@@ -92,28 +143,37 @@ internal static class DeviceRecordingEndpoints
             await stream.CopyToAsync(buffer, cancellationToken);
             content = buffer.ToArray();
         }
-        var hash = Convert.ToHexStringLower(SHA256.HashData(content));
-        if (await ExistingAsync(storage, rider, hash, cancellationToken) is { } existing)
-            return TypedResults.Ok(await DtoAsync(storage, existing, session, cancellationToken));
-
-        if (DeviceFitReader.Read(content) is not { } device)
+        var upload = await DeviceUploadReader.ReadAsync(content, cancellationToken);
+        if (upload.Status == DeviceUploadStatus.TooLarge) return TooLarge();
+        if (upload is not { Status: DeviceUploadStatus.Read, File: { } device, ContentHash: { } hash })
             return Problem(StatusCodes.Status400BadRequest, DeviceRecordingProblems.Unreadable, "Unreadable device file",
-                "The file is not a FIT activity with record messages.");
-        var first = device.Records[0].Time;
-        var last = device.Records[^1].Time;
-        if (first > session.TimeEnd || last < session.TimeStart)
+                "The file is not a FIT activity with record messages, nor a ZIP holding exactly one.");
+        // At least one record inside this session: first and last alone say nothing about a gap over it.
+        if (!device.Records.Any(r => r.Time >= session.TimeStart && r.Time <= session.TimeEnd))
             return Problem(StatusCodes.Status422UnprocessableEntity, DeviceRecordingProblems.NoOverlap, "Device file does not overlap the session",
-                "The file's records do not overlap the session.");
+                "The file has no records during the session.");
 
         // Store only the records near any of the rider's sessions (not only this one): one file can cover several.
-        var (from, to) = (first - SessionMargin, last + SessionMargin);
-        var windows = await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
-            .Where(s => s.TimeStart <= to && s.TimeEnd >= from)
-            .Select(s => new { s.TimeStart, s.TimeEnd })
-            .ToListAsync(cancellationToken);
-        var kept = device.Records
-            .Where(r => windows.Any(w => r.Time >= w.TimeStart - SessionMargin && r.Time <= w.TimeEnd + SessionMargin))
+        var (from, to) = (device.Records[0].Time - SessionMargin, device.Records[^1].Time + SessionMargin);
+        var windows = (await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
+                .Where(s => s.TimeStart <= to && s.TimeEnd >= from)
+                .Select(s => new { s.TimeStart, s.TimeEnd })
+                .ToListAsync(cancellationToken))
+            .Select(w => (Start: w.TimeStart, End: w.TimeEnd))
             .ToList();
+        var kept = device.Records
+            .Where(r => windows.Any(w => r.Time >= w.Start - SessionMargin && r.Time <= w.End + SessionMargin))
+            .ToList();
+        if (kept.Count == 0) // the session is one of the windows and has records, so this does not happen
+            return Problem(StatusCodes.Status422UnprocessableEntity, DeviceRecordingProblems.NoOverlap, "Device file does not overlap the session",
+                "The file has no records during the session.");
+
+        if (await storage.Set<DeviceRecording>().SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken)
+            is { } existing)
+            return await AddMissingAsync(storage, rider, existing, kept, windows, session, cancellationToken);
+
+        if (await TooManyAsync(storage, rider, null, kept[0].Time, kept[^1].Time, windows, cancellationToken))
+            return TooMany();
         var recording = new DeviceRecording
         {
             Id = Guid.NewGuid(),
@@ -125,16 +185,7 @@ internal static class DeviceRecordingEndpoints
             UploadedAt = clock.GetUtcNow().UtcDateTime,
             ContentHash = hash,
         };
-        recording.Samples.AddRange(kept.Select(r => new DeviceSample
-        {
-            RecordingId = recording.Id,
-            Time = r.Time,
-            DistanceMetres = r.DistanceMetres,
-            Speed = r.Speed,
-            HeartRate = (short?)r.HeartRate,
-            Power = r.Power,
-            Cadence = (short?)r.Cadence,
-        }));
+        recording.Samples.AddRange(kept.Select(r => Sample(recording.Id, r)));
         storage.Add(recording);
         try
         {
@@ -152,6 +203,76 @@ internal static class DeviceRecordingEndpoints
         return TypedResults.Created($"/api/statistics/me/sessions/{session.Id}/device-data",
             await DtoAsync(storage, recording, session, cancellationToken));
     }
+
+    /// <summary>
+    /// The same file again: adds the records now near one of the rider's sessions that are not stored yet (a session that
+    /// was not there at the first upload, after late passings or a recompute) and widens the recording; 200 either way.
+    /// </summary>
+    private static async Task<Results<Created<DeviceRecordingDTO>, Ok<DeviceRecordingDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> AddMissingAsync(
+        StatisticsDbContext storage, Guid rider, DeviceRecording existing, List<DeviceRecord> kept, List<(DateTime Start, DateTime End)> windows,
+        RidingSession session, CancellationToken cancellationToken)
+    {
+        var (first, last) = (kept[0].Time, kept[^1].Time);
+        var stored = (await storage.Set<DeviceSample>().AsNoTracking()
+                .Where(s => s.RecordingId == existing.Id && s.Time >= first && s.Time <= last)
+                .Select(s => s.Time)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+        var missing = kept.Where(r => !stored.Contains(r.Time)).ToList();
+        if (missing.Count > 0)
+        {
+            var (start, end) = (first < existing.TimeStart ? first : existing.TimeStart, last > existing.TimeEnd ? last : existing.TimeEnd);
+            if (await TooManyAsync(storage, rider, existing.Id, start, end, windows, cancellationToken))
+                return TooMany();
+            existing.TimeStart = start;
+            existing.TimeEnd = end;
+            storage.AddRange(missing.Select(r => Sample(existing.Id, r)));
+            try
+            {
+                await storage.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                // The same file uploaded again concurrently: the other request added the records.
+            }
+        }
+        storage.ChangeTracker.Clear();
+        var recording = await ExistingAsync(storage, rider, existing.ContentHash, cancellationToken)
+                        ?? throw new InvalidOperationException("The device recording was deleted during the upload.");
+        return TypedResults.Ok(await DtoAsync(storage, recording, session, cancellationToken));
+    }
+
+    /// <summary>
+    /// Whether a recording spanning <paramref name="start"/> to <paramref name="end"/> would be one more than
+    /// <see cref="MaxRecordingsPerSession"/> overlapping one of the rider's sessions in <paramref name="windows"/>.
+    /// </summary>
+    private static async Task<bool> TooManyAsync(StatisticsDbContext storage, Guid rider, Guid? self, DateTime start, DateTime end,
+        List<(DateTime Start, DateTime End)> windows, CancellationToken cancellationToken)
+    {
+        var others = await storage.Set<DeviceRecording>().AsNoTracking()
+            .Where(r => r.UserId == rider && r.Id != self && r.TimeStart <= end && r.TimeEnd >= start)
+            .Select(r => new { r.TimeStart, r.TimeEnd })
+            .ToListAsync(cancellationToken);
+        return windows.Where(w => start <= w.End && end >= w.Start)
+            .Any(w => others.Count(r => r.TimeStart <= w.End && r.TimeEnd >= w.Start) >= MaxRecordingsPerSession);
+    }
+
+    private static DeviceSample Sample(Guid recordingId, DeviceRecord record) => new()
+    {
+        RecordingId = recordingId,
+        Time = record.Time,
+        DistanceMetres = record.DistanceMetres,
+        Speed = record.Speed,
+        HeartRate = (short?)record.HeartRate,
+        Power = record.Power,
+        Cadence = (short?)record.Cadence,
+    };
+
+    private static ProblemHttpResult TooLarge() => Problem(StatusCodes.Status413PayloadTooLarge, DeviceRecordingProblems.TooLarge,
+        "Device file too large", $"The FIT file may be at most {MaxFileBytes / (1024 * 1024)} MB.");
+
+    private static ProblemHttpResult TooMany() => Problem(StatusCodes.Status422UnprocessableEntity, DeviceRecordingProblems.TooMany,
+        "Too many device recordings", $"A session can have at most {MaxRecordingsPerSession} device recordings; delete one first.");
 
     private static async Task<Results<Ok<SessionDeviceDataDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> Get(
         Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate, CancellationToken cancellationToken) =>
@@ -189,7 +310,7 @@ internal static class DeviceRecordingEndpoints
             return TypedResults.NotFound();
         if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
 
-        var recordings = await Overlapping(storage, rider, session).ToListAsync(cancellationToken);
+        var recordings = await OverlappingAsync(storage, rider, session, cancellationToken);
         if (recordings.Count == 0) return TypedResults.Ok(new SessionDeviceDataDTO([], [], []));
         var (sets, calibrated) = await CalibrateAsync(storage, session, recordings, cancellationToken);
 
@@ -208,11 +329,19 @@ internal static class DeviceRecordingEndpoints
             calibrated.Select(c => Dto(c.Recording, c.Result.SpeedAvailable)).ToList(), samples, setDtos));
     }
 
-    /// <summary>The rider's recordings overlapping the session, oldest upload first.</summary>
-    private static IQueryable<DeviceRecording> Overlapping(StatisticsDbContext storage, Guid rider, RidingSession session) =>
-        storage.Set<DeviceRecording>().AsNoTracking()
+    /// <summary>The rider's latest <see cref="MaxRecordingsPerSession"/> recordings overlapping the session (the upload keeps
+    /// to the cap; concurrent uploads could pass it), oldest upload first.</summary>
+    private static async Task<List<DeviceRecording>> OverlappingAsync(StatisticsDbContext storage, Guid rider, RidingSession session,
+        CancellationToken cancellationToken)
+    {
+        var latest = await storage.Set<DeviceRecording>().AsNoTracking()
             .Where(r => r.UserId == rider && r.TimeStart <= session.TimeEnd && r.TimeEnd >= session.TimeStart)
-            .OrderBy(r => r.UploadedAt).ThenBy(r => r.Id);
+            .OrderByDescending(r => r.UploadedAt).ThenByDescending(r => r.Id)
+            .Take(MaxRecordingsPerSession)
+            .ToListAsync(cancellationToken);
+        latest.Reverse();
+        return latest;
+    }
 
     /// <summary>
     /// Calibrates each recording against the session's current samples: the sets as <c>/sets</c> splits them, and the lap as
