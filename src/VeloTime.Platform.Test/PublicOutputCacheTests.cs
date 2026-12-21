@@ -143,6 +143,11 @@ public sealed class PublicOutputCacheTests
         await using var __ = second;
 
         var filled = await first.GetTestClient().GetAsync($"/bff/displays/{slug}/frame?page=0");
+        // The store writes to Valkey in the background (the response does not wait for it), so wait for the entry
+        // before the second replica asks; otherwise a busy runner lets it miss and render a frame of its own.
+        RedisKey[] Keys() => redis.GetServers()[0].Keys(pattern: "*" + PublicOutputCache.KeyPrefix + "*" + slug.ToUpperInvariant() + "*").ToArray();
+        var stored = System.Diagnostics.Stopwatch.StartNew();
+        while (Keys().Length == 0 && stored.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20);
         var shared = await second.GetTestClient().GetAsync($"/bff/displays/{slug}/frame?page=0");
 
         Assert.Equal(HttpStatusCode.OK, filled.StatusCode);
@@ -150,8 +155,7 @@ public sealed class PublicOutputCacheTests
         Assert.Equal(await filled.Content.ReadAsStringAsync(), await shared.Content.ReadAsStringAsync());
         Assert.Equal(1, ContentReads(firstApi));
         Assert.Equal(0, ContentReads(secondApi));
-        var keys = redis.GetServers()[0].Keys(pattern: "*" + PublicOutputCache.KeyPrefix + "*" + slug.ToUpperInvariant() + "*").ToArray();
-        Assert.NotEmpty(keys);
+        Assert.NotEmpty(Keys());
     }
 
     [Theory]
