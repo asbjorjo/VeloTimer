@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.12.0-alpha.12"></a>
+## [2.12.0-alpha.12](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.12) (2026-12-21)
+
+### Features
+
+* **platform:** add a read-only MCP server for AI assistants ([#510](https://www.github.com/asbjorjo/VeloTimer/issues/510)) ([d04e769](https://www.github.com/asbjorjo/VeloTimer/commit/d04e7698a9466577cc747f2dbc9905d3996add22))
+
 <a name="2.12.0-alpha.11"></a>
 ## [2.12.0-alpha.11](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.12.0-alpha.11) (2026-12-21)
 
