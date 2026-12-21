@@ -111,16 +111,25 @@ public sealed class RiderTools(VeloTimeApis apis, IHttpContextAccessor accessor)
             from, to, cancellationToken));
 
     [McpServerTool(Name = "get_results_vs_conditions", ReadOnly = true, OpenWorld = false, Idempotent = true)]
-    [Description("A rider's best result per session for one statistics item against air density (kg/m³) during it, with conditions-adjusted times, latest sessions first (at most 500). Lower air density means faster times.")]
+    [Description("A rider's best result per session for one statistics item against air density (kg/m³) during it, with conditions-adjusted times, latest sessions first (at most 500). Lower air density means faster times. Adjusted times normalise to each result's own track's average density unless a reference is given: another track (referenceFacilityId) and/or its current conditions (referenceConditions Current), or custom values in one of these combinations: referenceAirDensity alone; referencePressure with referenceTemperature; referenceSeaLevelPressure with referenceElevation and referenceTemperature; referenceElevation with an optional referenceTemperature (standard atmosphere). referenceHumidity can go with any custom combination but the density. The answer's reference says what was used.")]
     public Task<string> GetResultsVsConditions(
         [Description("The statistics item id.")] Guid itemId,
         [Description(RiderIdHelp)] Guid? riderId = null,
         [Description("Only sessions overlapping this range: start, UTC ISO 8601.")] DateTimeOffset? from = null,
         [Description("End of the range, UTC ISO 8601.")] DateTimeOffset? to = null,
         [Description("Latest sessions to include, 1 to 500 (default 100).")] int? limit = null,
+        [Description("Normalise to this track (list_facilities) instead of each result's own.")] Guid? referenceFacilityId = null,
+        [Description("Average (default: the track's mean over the analysed period) or Current (its latest hour, within a day).")] string? referenceConditions = null,
+        [Description("Custom reference air density, kg/m³ (0.5-1.6).")] double? referenceAirDensity = null,
+        [Description("Custom reference elevation, metres (-500 to 5000).")] double? referenceElevation = null,
+        [Description("Custom reference pressure at the track, pascals.")] double? referencePressure = null,
+        [Description("Custom reference pressure reduced to sea level (as weather reports give it), pascals.")] double? referenceSeaLevelPressure = null,
+        [Description("Custom reference temperature, kelvin.")] double? referenceTemperature = null,
+        [Description("Custom reference relative humidity, a fraction 0-1 (dry air when left out).")] double? referenceHumidity = null,
         CancellationToken cancellationToken = default) =>
-        McpCalls.Json(() => apis.Rider.GetRiderItemConditionsAnalysisAsync(Rider(riderId), itemId, Math.Clamp(limit ?? 100, 1, 500), from, to,
-            cancellationToken));
+        McpCalls.Json(() => apis.Rider.GetRiderItemConditionsAnalysisAsync(Rider(riderId), itemId, referenceFacilityId, referenceConditions!,
+            referenceAirDensity, referenceElevation, referencePressure, referenceSeaLevelPressure, referenceTemperature, referenceHumidity,
+            Math.Clamp(limit ?? 100, 1, 500), from, to, cancellationToken));
 
     [McpServerTool(Name = "get_live_session", ReadOnly = true, OpenWorld = false, Idempotent = true)]
     [Description("The session the rider is riding now, with every split, lap and result so far; null when they are not riding. A session is live until an hour after its last passing.")]

@@ -13,6 +13,7 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
 {
     private static readonly DateTime Now = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddHours(-12), DateTimeKind.Utc);
     private static readonly Guid Facility = Guid.Parse("10000000-0000-0000-0000-0000000000c1");
+    private static readonly Guid Other = Guid.Parse("10000000-0000-0000-0000-0000000000c2");
     private readonly Guid rider = Guid.NewGuid();
     private readonly StatisticsItem flying = new() { Id = Guid.NewGuid(), Name = "Flying 200 m", Distance = 200 };
 
@@ -149,6 +150,128 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
         Assert.Empty((await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions"))!.Points);
     }
 
+    [Fact]
+    public async Task Analysis_normalises_to_a_chosen_facility_average()
+    {
+        await SeedAsync();
+        await SeedOtherAsync();
+        using var client = RiderClient();
+
+        var analysis = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>(
+            $"/api/statistics/me/items/{flying.Id}/conditions?referenceFacilityId={Other}"))!;
+        Assert.All(analysis.Points, p => Assert.Equal(1.10, p.ReferenceAirDensity, 9));
+        Assert.All(analysis.Points, p => Assert.Equal(RiderConditionsEndpoints.Adjusted(p.Duration, p.AirDensity, 1.10), p.AdjustedDuration));
+        Assert.Equal(new RiderConditionsReferenceDTO("Facility", "Average", Other, analysis.Reference!.AirDensity, null, false), analysis.Reference);
+        Assert.Equal(1.10, analysis.Reference.AirDensity!.Value, 9);
+
+        // The default stays each result's own facility, described as such.
+        var own = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions"))!;
+        Assert.Equal(("Own", "Average", (Guid?)null), (own.Reference!.Kind, own.Reference.Conditions, own.Reference.FacilityId));
+        Assert.InRange(own.Reference.AirDensity!.Value, 1.19, 1.21);
+    }
+
+    [Fact]
+    public async Task Analysis_normalises_to_current_conditions()
+    {
+        await SeedAsync();
+        await SeedOtherAsync();
+        var recent = DateTime.SpecifyKind(DateTime.UtcNow.AddHours(-2), DateTimeKind.Utc);
+        recent = new DateTime(recent.Year, recent.Month, recent.Day, recent.Hour, 0, 0, DateTimeKind.Utc);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(ConditionsHour(recent.AddHours(-1), 1.16, Other));
+            storage.Add(ConditionsHour(recent, 1.15, Other));
+            await storage.SaveChangesAsync();
+        }
+        using var client = RiderClient();
+
+        var other = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>(
+            $"/api/statistics/me/items/{flying.Id}/conditions?referenceFacilityId={Other}&referenceConditions=Current"))!;
+        Assert.All(other.Points, p => Assert.Equal(1.15, p.ReferenceAirDensity, 9));
+        Assert.Equal("Current", other.Reference!.Conditions);
+        Assert.Equal(new DateTimeOffset(recent), other.Reference.Time);
+
+        // Without an hour in the last day, the rider's own facility's average stands in, and the answer says so.
+        var own = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>(
+            $"/api/statistics/me/items/{flying.Id}/conditions?referenceConditions=current"))!;
+        var latestOwn = DateTime.SpecifyKind(Now.Date.AddHours(10), DateTimeKind.Utc); // the seeded thin hour
+        if (latestOwn >= DateTime.UtcNow - RiderConditionsEndpoints.CurrentWindow)
+        {
+            Assert.False(own.Reference!.AverageFallback);
+            Assert.All(own.Points, p => Assert.Equal(1.18, p.ReferenceAirDensity, 9));
+        }
+        else
+        {
+            Assert.True(own.Reference!.AverageFallback);
+            Assert.All(own.Points, p => Assert.InRange(p.ReferenceAirDensity, 1.19, 1.21));
+        }
+    }
+
+    [Fact]
+    public async Task Analysis_rejects_a_reference_facility_without_conditions()
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+        factory.Visibility.WebsiteUntil[Other] = DateTimeOffset.UtcNow.AddDays(1);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"/api/statistics/me/items/{flying.Id}/conditions?referenceFacilityId={Other}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"/api/statistics/me/items/{flying.Id}/conditions?referenceFacilityId={Other}&referenceConditions=Current")).StatusCode);
+        factory.Visibility.Hide(Other);
+        Assert.Equal(HttpStatusCode.PaymentRequired,
+            (await client.GetAsync($"/api/statistics/me/items/{flying.Id}/conditions?referenceFacilityId={Other}")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("referenceAirDensity=1.2", 1.2)]
+    // The standard atmosphere at sea level: 101325 Pa, 15 °C, dry.
+    [InlineData("referenceElevation=0", 1.2250)]
+    // The standard atmosphere's pressure at 1000 m (89875 Pa) at 20 °C instead of its 8.5 °C.
+    [InlineData("referenceElevation=1000&referenceTemperature=293.15", 1.0680)]
+    [InlineData("referencePressure=100000&referenceTemperature=293.15", 1.1883)]
+    [InlineData("referencePressure=100000&referenceTemperature=293.15&referenceHumidity=0.5", 1.1831)]
+    // 1013.25 hPa at sea level is about 1001.3 hPa at 100 m and 20 °C.
+    [InlineData("referenceSeaLevelPressure=101325&referenceElevation=100&referenceTemperature=293.15", 1.1901)]
+    // −50 °C typed in the picker arrives as 223.14999999999998 K.
+    [InlineData("referenceElevation=0&referenceTemperature=223.14999999999998", 1.5818)]
+    public async Task Analysis_normalises_to_custom_values(string query, double density)
+    {
+        await SeedAsync();
+        using var client = RiderClient();
+        var analysis = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions?{query}"))!;
+        Assert.Equal("Custom", analysis.Reference!.Kind);
+        Assert.Equal(density, analysis.Reference.AirDensity!.Value, 3);
+        Assert.All(analysis.Points, p => Assert.Equal(analysis.Reference.AirDensity!.Value, p.ReferenceAirDensity, 9));
+    }
+
+    [Theory]
+    [InlineData("referencePressure=100000")]
+    [InlineData("referenceTemperature=293.15")]
+    [InlineData("referenceAirDensity=1.2&referenceTemperature=293.15")]
+    [InlineData("referenceSeaLevelPressure=101325&referenceTemperature=293.15")]
+    [InlineData("referenceAirDensity=2")]
+    [InlineData("referenceElevation=0&referenceHumidity=1.5")]
+    [InlineData("referenceElevation=0&referenceConditions=Current")]
+    [InlineData("referenceConditions=Yesterday")]
+    // 400 hPa at 60 °C is about 0.42 kg/m³: below what a typed density may be.
+    [InlineData("referencePressure=40000&referenceTemperature=333.15")]
+    public async Task Analysis_rejects_meaningless_custom_combinations(string query)
+    {
+        using var client = RiderClient();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/me/items/{flying.Id}/conditions?{query}")).StatusCode);
+    }
+
+    private async Task SeedOtherAsync()
+    {
+        factory.Visibility.WebsiteUntil[Other] = DateTimeOffset.UtcNow.AddDays(1);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        for (var hour = Now.Date.AddDays(-3); hour < Now.Date.AddDays(-1); hour = hour.AddHours(1))
+            storage.Add(ConditionsHour(hour, 1.10, Other));
+        await storage.SaveChangesAsync();
+    }
+
     [Theory]
     [InlineData(1.2, 1.2)]
     [InlineData(1.2099, 1.2)]
@@ -211,9 +334,9 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
         };
     }
 
-    private static FacilityConditionsHour ConditionsHour(DateTime hour, double density) => new()
+    private static FacilityConditionsHour ConditionsHour(DateTime hour, double density, Guid? facility = null) => new()
     {
-        FacilityId = Facility, HourStart = DateTime.SpecifyKind(hour, DateTimeKind.Utc), Environment = "Indoor",
+        FacilityId = facility ?? Facility, HourStart = DateTime.SpecifyKind(hour, DateTimeKind.Utc), Environment = "Indoor",
         Pressure = 100_000, Temperature = 291.15, RelativeHumidity = 0.5, TemperatureSource = "Typical",
         OutsideTemperature = 275.15, OutsideRelativeHumidity = 0.8, AirDensity = density, AirDensityEstimated = true,
         SyncedAtUtc = DateTime.UtcNow,

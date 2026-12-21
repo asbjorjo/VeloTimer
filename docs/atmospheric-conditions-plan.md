@@ -64,6 +64,11 @@ Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/co
   conditions-adjusted time is `t · (ρ_ref / ρ)^(1/3)` with `ρ_ref` the facility's mean density over the analysed
   period when it covers at least 30 days and 24 hours, else the mean of the points' own densities. Density bands are
   0.01 kg/m³ wide. Adjusted times show only on that page, behind a switch, with the caveat; Hall of Fame stays raw.
+- **Reference choice** (2026-12-21): the rider picks what adjusted times normalise to: each result's own facility
+  (default) or another one, with its average over the period or its current hour, or custom values (altitude with the
+  standard atmosphere, altitude and temperature, pressure and temperature, sea-level pressure with altitude and
+  temperature, or a density; optional humidity). See
+  [rider-sessions-contract.md](../api/rider-sessions-contract.md#conditions).
 - Each hour takes the hour's MET forecast and each facility sensor's mean over the hour, with the same precedence as
   the conditions now, so sensor hours (phase 4) reach the analysis; outside values are empty for sensor-only hours.
 - The Frost backfill moves to phase 2's history work. The hourly endpoint prefers its observed hours over forecasts,

@@ -119,7 +119,7 @@ started in to the one it ended in (`Hours`), the lowest and highest hourly densi
 (null with fewer than 24 hours). 404 for a session the rider does not own or one with no conditions hour; 402 for a
 hidden facility, as the session detail.
 
-`GET /api/statistics/me/items/{statisticsItemId}/conditions?limit=200&from&to` (`GetOwnItemConditionsAnalysis`)
+`GET /api/statistics/me/items/{statisticsItemId}/conditions?limit=200&from&to&reference*` (`GetOwnItemConditionsAnalysis`)
 
 The best valid result of each of the rider's latest `limit` sessions (1-500) with the item, `from`/`to` as in the
 trend, against the density in the hour the result ended (else the nearest earlier hour of its session, up to 6), as
@@ -129,6 +129,22 @@ the points' own mean when that has fewer than 24 hours), and `AdjustedDuration =
 AirDensity)^(1/3)`: the time at the reference density if speed is set by air drag at steady effort, an estimate the UI
 labels as such. `Bands` holds the best result per 0.01 kg/m³ band (`[AirDensityFrom, AirDensityTo)`), densest first.
 An empty item ID, a bad limit or `from >= to` returns 400.
+
+The `reference*` parameters choose what the adjusted times are normalised to; `Reference`
+(`RiderConditionsReferenceDTO`) says what was used (`Kind` `Own`, `Facility` or `Custom`; `AirDensity` when every point
+shares one reference):
+
+- `referenceFacilityId`: another facility instead of each result's own (402 when it is hidden). With
+  `referenceConditions=Average` (default) its mean over the analysed period, at least 24 hours of it; with
+  `Current` its latest hour with a density in the last day (`Reference.Time`). A chosen facility without that returns
+  400. For each result's own facility, `Current` falls back to that facility's average when it has no recent hour
+  (`Reference.AverageFallback`).
+- Custom values (SI units), in these combinations only, else 400: `referenceAirDensity` alone (0.5-1.6 kg/m³);
+  `referencePressure` (Pa at the track) with `referenceTemperature` (K); `referenceSeaLevelPressure` with
+  `referenceElevation` (m) and `referenceTemperature`, reduced to the track as the Conditions module does; or
+  `referenceElevation` with an optional `referenceTemperature`, using the standard atmosphere's pressure there (and its
+  temperature when none is given). `referenceHumidity` (0-1) goes with any but the density; without it the air is dry.
+  Custom values can't be combined with `referenceFacilityId` or `referenceConditions`.
 
 ## Personal bests
 
@@ -188,7 +204,7 @@ selection is read only (no PUT).
 | `GET /riders/{riderId}/session-items` | `GetRiderSessionItems` | `GetOwnSessionItems` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/session-bests?limit=30&from&to` | `GetRiderItemSessionTrend` | `GetOwnItemSessionTrend` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/drop-off?limit=30&maxSeconds&from&to` | `GetRiderItemDropOffTrend` | `GetOwnItemDropOffTrend` |
-| `GET /riders/{riderId}/items/{statisticsItemId}/conditions?limit=200&from&to` | `GetRiderItemConditionsAnalysis` | `GetOwnItemConditionsAnalysis` |
+| `GET /riders/{riderId}/items/{statisticsItemId}/conditions?limit=200&from&to&reference*` | `GetRiderItemConditionsAnalysis` | `GetOwnItemConditionsAnalysis` |
 | `GET /riders/{riderId}/personal-bests` | `GetRiderPersonalBests` | `GetOwnPersonalBests` |
 | `GET /riders/{riderId}/items/{statisticsItemId}/personal-bests?limit=10` | `GetRiderItemTopResults` | `GetOwnItemTopResults` |
 | `GET /riders/{riderId}/activity?from&to&bucket&timeZone` | `GetRiderActivity` | `GetOwnActivity` |

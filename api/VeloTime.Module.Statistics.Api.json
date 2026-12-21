@@ -3954,7 +3954,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Get the signed-in rider's best result per session for a statistics item against air density, with conditions-adjusted times (latest sessions, at most 500); from/to keep sessions overlapping that range",
+        "summary": "Get the signed-in rider's best result per session for a statistics item against air density, with conditions-adjusted times (latest sessions, at most 500); from/to keep sessions overlapping that range; the reference* parameters choose the conditions the adjusted times are normalised to",
         "operationId": "GetOwnItemConditionsAnalysis",
         "parameters": [
           {
@@ -3964,6 +3964,69 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "referenceFacilityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "referenceConditions",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "referenceAirDensity",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceElevation",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referencePressure",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceSeaLevelPressure",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceTemperature",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceHumidity",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           },
           {
@@ -4097,7 +4160,7 @@
         "tags": [
           "RiderSessions"
         ],
-        "summary": "Get a rider's best result per session for a statistics item against air density, with conditions-adjusted times (latest sessions, at most 500); from/to keep sessions overlapping that range (the rider themself or their coach)",
+        "summary": "Get a rider's best result per session for a statistics item against air density, with conditions-adjusted times (latest sessions, at most 500); from/to keep sessions overlapping that range; the reference* parameters choose the conditions the adjusted times are normalised to (the rider themself or their coach)",
         "operationId": "GetRiderItemConditionsAnalysis",
         "parameters": [
           {
@@ -4116,6 +4179,69 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "referenceFacilityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "referenceConditions",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "referenceAirDensity",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceElevation",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referencePressure",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceSeaLevelPressure",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceTemperature",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "referenceHumidity",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
             }
           },
           {
@@ -7677,6 +7803,16 @@
           "bandWidth": {
             "type": "number",
             "format": "double"
+          },
+          "reference": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RiderConditionsReferenceDTO"
+              }
+            ]
           }
         }
       },
@@ -7781,6 +7917,80 @@
           "adjustedDuration": {
             "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
             "type": "string"
+          }
+        }
+      },
+      "RiderConditionsReferenceDTO": {
+        "required": [
+          "kind",
+          "conditions",
+          "facilityId",
+          "airDensity",
+          "time",
+          "averageFallback"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "conditions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "facilityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "airDensity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "averageFallback": {
+            "type": "boolean"
+          },
+          "elevation": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pressure": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "temperature": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "relativeHumidity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

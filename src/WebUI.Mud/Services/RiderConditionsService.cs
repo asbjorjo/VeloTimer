@@ -32,18 +32,28 @@ public sealed class RiderConditionsService(IStatisticsClient statistics) : IRide
     }
 
     public Task<Contracts.RiderConditionsAnalysisDTO> GetAnalysisAsync(Guid? riderId, Guid statisticsItemId, DateTimeOffset? from,
-        DateTimeOffset? to, CancellationToken cancellationToken = default) =>
+        DateTimeOffset? to, RiderConditionsReference? reference = null, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {
+            var r = reference ?? new RiderConditionsReference();
+            var conditions = r.Current ? "Current" : null;
             var a = riderId is { } rider
-                ? await statistics.GetRiderItemConditionsAnalysisAsync(rider, statisticsItemId, RiderConditionsRoutes.AnalysisSessions, from, to, cancellationToken)
-                : await statistics.GetOwnItemConditionsAnalysisAsync(statisticsItemId, RiderConditionsRoutes.AnalysisSessions, from, to, cancellationToken);
+                ? await statistics.GetRiderItemConditionsAnalysisAsync(rider, statisticsItemId, r.FacilityId, conditions!, r.AirDensity,
+                    r.Elevation, r.Pressure, r.SeaLevelPressure, r.Temperature, r.RelativeHumidity, RiderConditionsRoutes.AnalysisSessions,
+                    from, to, cancellationToken)
+                : await statistics.GetOwnItemConditionsAnalysisAsync(statisticsItemId, r.FacilityId, conditions!, r.AirDensity, r.Elevation,
+                    r.Pressure, r.SeaLevelPressure, r.Temperature, r.RelativeHumidity, RiderConditionsRoutes.AnalysisSessions, from, to,
+                    cancellationToken);
             return new Contracts.RiderConditionsAnalysisDTO(a.StatisticsItemId, a.Sessions, a.SessionsWithoutConditions,
                 a.Points.Select(p => new Contracts.RiderConditionsPointDTO(p.SessionId, p.EntryId, p.FacilityId, p.TimeEnd,
                     RiderSessionService.Duration(p.Duration), p.Speed, p.AirDensity, p.AirDensityEstimated, p.Pressure, p.Temperature,
                     p.ReferenceAirDensity, RiderSessionService.Duration(p.AdjustedDuration))).ToList(),
                 a.Bands.Select(b => new Contracts.RiderConditionsBandDTO(b.AirDensityFrom, b.AirDensityTo, b.Count,
                     RiderSessionService.Duration(b.BestDuration), b.BestSessionId)).ToList(),
-                a.BandWidth);
+                a.BandWidth,
+                a.Reference is { } d
+                    ? new Contracts.RiderConditionsReferenceDTO(d.Kind, d.Conditions, d.FacilityId, d.AirDensity, d.Time, d.AverageFallback,
+                        d.Elevation, d.Pressure, d.Temperature, d.RelativeHumidity)
+                    : null);
         });
 }
