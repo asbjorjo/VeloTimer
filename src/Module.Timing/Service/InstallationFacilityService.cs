@@ -25,7 +25,7 @@ public static class InstallationFacilityService
         Guid? facilityId, DateTime? fromUtc, CancellationToken cancellationToken)
     {
         if (facilityId == Guid.Empty) facilityId = null;
-        if (fromUtc is { } from) fromUtc = DateTime.SpecifyKind(from.Kind == DateTimeKind.Local ? from.ToUniversalTime() : from, DateTimeKind.Utc);
+        if (fromUtc is { } from) fromUtc = Utc(from);
         var assignments = await storage.Set<InstallationFacilityAssignment>()
             .Where(a => a.InstallationId == installation.Id).ToListAsync(cancellationToken);
         var affected = assignments.Where(a => Overlaps(a, fromUtc)).ToList();
@@ -51,6 +51,10 @@ public static class InstallationFacilityService
             cancellationToken: cancellationToken);
         return true;
     }
+
+    /// <summary>The instant as UTC; one without a kind is already UTC.</summary>
+    public static DateTime Utc(DateTime value) =>
+        DateTime.SpecifyKind(value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value, DateTimeKind.Utc);
 
     public static InstallationFacilityAssignmentDTO ToDto(this InstallationFacilityAssignment assignment) =>
         new(assignment.Id, assignment.InstallationId, assignment.FacilityId, assignment.ValidFromUtc, assignment.ValidToUtc);

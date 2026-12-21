@@ -188,6 +188,38 @@ public sealed partial class TimingEndpointTests(TimingApiFactory factory) : ICla
         }
     }
 
+    [Fact]
+    public async Task FacilityChange_AppliesFromADateOrToAllHistoryButNotInTheFuture()
+    {
+        using var client = factory.CreateClient();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var moved = new DateTime(2026, 6, 1, 8, 30, 0, DateTimeKind.Utc);
+        var request = new SaveInstallationRequest(first, "dated-facility-agent", "MyLaps_X2", "");
+        var installation = (await (await client.PostAsJsonAsync("/api/timing/admin/installations", request)).Content.ReadFromJsonAsync<InstallationDTO>())!;
+        var root = $"/api/timing/admin/installations/{installation.Id}";
+        async Task<(Guid, DateTime?, DateTime?)[]> History() => (await client.GetFromJsonAsync<List<InstallationFacilityAssignmentDTO>>(
+            $"/api/timing/installations/{installation.Id}/facility-assignments"))!.Select(a => (a.FacilityId, a.ValidFromUtc, a.ValidToUtc)).ToArray();
+
+        var future = request with { FacilityId = second, FacilityValidFromUtc = DateTime.UtcNow.AddHours(1) };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(root, future)).StatusCode);
+        var both = request with { FacilityId = second, FacilityValidFromUtc = moved, FacilityAppliesToAllHistory = true };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(root, both)).StatusCode);
+        Assert.Equal([(first, null, null)], await History());
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(root, request with { FacilityId = second, FacilityValidFromUtc = moved })).StatusCode);
+        Assert.Equal([(first, null, moved), (second, moved, null)], await History());
+        Assert.Contains(factory.Messages.FacilityChanges, c => c.InstallationId == installation.Id && c.FromUtc == moved);
+
+        // The same facility from an earlier time corrects when it moved.
+        var earlier = moved.AddDays(-7);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(root, request with { FacilityId = second, FacilityValidFromUtc = earlier })).StatusCode);
+        Assert.Equal([(first, null, earlier), (second, earlier, null)], await History());
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(root, request with { FacilityId = second, FacilityAppliesToAllHistory = true })).StatusCode);
+        Assert.Equal([(second, null, null)], await History());
+        Assert.Contains(factory.Messages.FacilityChanges, c => c.InstallationId == installation.Id && c.FromUtc is null && c.ToUtc is null);
+    }
+
     [Theory]
     [InlineData("user")]
     [InlineData("facilities-admin")]

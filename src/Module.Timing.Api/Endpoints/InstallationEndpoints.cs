@@ -118,7 +118,7 @@ internal static class InstallationEndpoints
     {
         if (installationData.Id != id) throw new ArgumentException("The installation ID must match the route.");
         var facilityId = installationData.FacilityId == Guid.Empty ? (Guid?)null : installationData.FacilityId;
-        if (!await TimingAccess.CanSaveInstallationAsync(user, access, storage, id, facilityId, null, cancellationToken))
+        if (!await TimingAccess.CanSaveInstallationAsync(user, access, storage, id, facilityId, null, false, cancellationToken))
             return TypedResults.Forbid();
         await administration.SaveInstallationAsync(id, new(installationData.FacilityId == Guid.Empty ? null : installationData.FacilityId,
             installationData.AgentId, installationData.TimingSystem?.Name ?? "", installationData.Description), cancellationToken);

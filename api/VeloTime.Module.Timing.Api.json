@@ -4647,6 +4647,12 @@
               "null",
               "string"
             ]
+          },
+          "facilityAppliesToAllHistory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
