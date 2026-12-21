@@ -383,3 +383,6 @@ api/VeloTime.Module.Profiles.Api.json
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Local Redis/Valkey snapshots
+*.rdb

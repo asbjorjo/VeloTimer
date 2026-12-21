@@ -115,6 +115,11 @@ public sealed class FacilityScopeTests(TimingApiFactory factory) : IClassFixture
             new SaveInstallationRequest(FacilityA, "agent-history", "MyLaps_X2", "", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/timing/admin/installations/{installation}",
             new SaveInstallationRequest(FacilityA, "agent-history", "MyLaps_X2", "", new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc)))).StatusCode);
+        // All history rewrites B's time as well.
+        var allHistory = new SaveInstallationRequest(FacilityA, "agent-history", "MyLaps_X2", "", FacilityAppliesToAllHistory: true);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/timing/admin/installations/{installation}", allHistory)).StatusCode);
+        using var both = Client((AccessPermissions.TimingManage, FacilityA), (AccessPermissions.TimingManage, FacilityB));
+        Assert.Equal(HttpStatusCode.OK, (await both.PutAsJsonAsync($"/api/timing/admin/installations/{installation}", allHistory)).StatusCode);
     }
 
     [Fact]

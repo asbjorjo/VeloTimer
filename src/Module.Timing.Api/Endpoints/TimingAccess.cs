@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Common;
 using VeloTime.Module.Timing.Model;
+using VeloTime.Module.Timing.Service;
 using VeloTime.Module.Timing.Storage;
 
 namespace VeloTime.Module.Timing.Api.Endpoints;
@@ -45,12 +46,12 @@ internal static class TimingAccess
 
     /// <summary>
     /// Whether the caller may save <paramref name="installationId"/> (null: create) with <paramref name="newFacilityId"/>
-    /// from <paramref name="validFromUtc"/>. It needs <c>timing.manage</c> on the current facility and on the new one
+    /// from <paramref name="validFromUtc"/>, or over its whole history with <paramref name="allHistory"/>. It needs <c>timing.manage</c> on the current facility and on the new one
     /// (unassigned is the platform). A back-dated change also rewrites the history of every assignment that overlaps the
     /// effective date, so it needs <c>timing.manage</c> on each of those facilities as well.
     /// </summary>
     public static async Task<bool> CanSaveInstallationAsync(ClaimsPrincipal user, IAccessSnapshotResolver access, TimingDbContext storage,
-        Guid? installationId, Guid? newFacilityId, DateTime? validFromUtc, CancellationToken cancellationToken)
+        Guid? installationId, Guid? newFacilityId, DateTime? validFromUtc, bool allHistory, CancellationToken cancellationToken)
     {
         var snapshot = await access.GetAsync(user, cancellationToken);
         List<AccessScope> scopes = [ScopeOf(newFacilityId)];
@@ -62,12 +63,15 @@ internal static class TimingAccess
             if (current is not null)
             {
                 scopes.Add(ScopeOf(current));
-                if (validFromUtc is { } from)
+                if (allHistory || validFromUtc is not null)
                 {
-                    var fromUtc = from.Kind == DateTimeKind.Local ? from.ToUniversalTime() : DateTime.SpecifyKind(from, DateTimeKind.Utc);
-                    var overlapped = await storage.Set<InstallationFacilityAssignment>().AsNoTracking()
-                        .Where(a => a.InstallationId == id && (a.ValidToUtc == null || a.ValidToUtc > fromUtc))
-                        .Select(a => a.FacilityId).Distinct().ToListAsync(cancellationToken);
+                    var assignments = storage.Set<InstallationFacilityAssignment>().AsNoTracking().Where(a => a.InstallationId == id);
+                    if (!allHistory && validFromUtc is { } from)
+                    {
+                        var fromUtc = InstallationFacilityService.Utc(from);
+                        assignments = assignments.Where(a => a.ValidToUtc == null || a.ValidToUtc > fromUtc);
+                    }
+                    var overlapped = await assignments.Select(a => a.FacilityId).Distinct().ToListAsync(cancellationToken);
                     scopes.AddRange(overlapped.Select(facility => ScopeOf(facility)));
                 }
             }
