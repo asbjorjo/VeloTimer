@@ -215,7 +215,13 @@ public sealed partial class TimingEndpointTests(TimingApiFactory factory) : ICla
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(root, request with { FacilityId = second, FacilityValidFromUtc = earlier })).StatusCode);
         Assert.Equal([(first, null, earlier), (second, earlier, null)], await History());
 
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(root, request with { FacilityId = second, FacilityAppliesToAllHistory = true })).StatusCode);
+        // The replaced assignments must be the ones the user confirmed.
+        var replaced = (await client.GetFromJsonAsync<List<InstallationFacilityAssignmentDTO>>($"/api/timing/installations/{installation.Id}/facility-assignments"))![0].Id;
+        var allHistory = request with { FacilityId = second, FacilityAppliesToAllHistory = true };
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(root, allHistory with { FacilityReplacedAssignmentIds = [] })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(root, allHistory with { FacilityReplacedAssignmentIds = [Guid.NewGuid()] })).StatusCode);
+        Assert.Equal([(first, null, earlier), (second, earlier, null)], await History());
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(root, allHistory with { FacilityReplacedAssignmentIds = [replaced] })).StatusCode);
         Assert.Equal([(second, null, null)], await History());
         Assert.Contains(factory.Messages.FacilityChanges, c => c.InstallationId == installation.Id && c.FromUtc is null && c.ToUtc is null);
     }

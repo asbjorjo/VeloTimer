@@ -176,10 +176,12 @@ internal static class TimingAdministrationEndpoints
     private static async Task<IResult> UpdateInstallation(Guid id, SaveInstallationRequest request, ClaimsPrincipal user,
         IAccessSnapshotResolver access, TimingDbContext storage, TimingAdministrationService service, CancellationToken cancellationToken)
     {
-        if (!await TimingAccess.CanSaveInstallationAsync(user, access, storage, id, request.FacilityId, request.FacilityValidFromUtc,
-            request.FacilityAppliesToAllHistory == true, cancellationToken))
-            return Results.Forbid();
-        return Results.Ok((await service.SaveInstallationAsync(id, request, cancellationToken)).ToDto());
+        try
+        {
+            return Results.Ok((await service.SaveInstallationAsync(id, request, cancellationToken, token => TimingAccess.CanSaveInstallationAsync(
+                user, access, storage, id, request.FacilityId, request.FacilityValidFromUtc, request.FacilityAppliesToAllHistory == true, token))).ToDto());
+        }
+        catch (InstallationSaveForbiddenException) { return Results.Forbid(); }
     }
 
     private static async Task<Ok<List<InstallationDTO>>> ListManagedInstallations(ClaimsPrincipal user, IAccessSnapshotResolver access,
