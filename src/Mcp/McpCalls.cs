@@ -57,6 +57,8 @@ public static class McpCalls
         StatisticsApiException e => e.StatusCode,
         FacilitiesApiException e => e.StatusCode,
         ConditionsApiException e => e.StatusCode,
+        // Keycloak could not swap the caller's token for an API token: the same as a service being down.
+        ApiTokenUnavailableException => 503,
         _ => null,
     };
 
