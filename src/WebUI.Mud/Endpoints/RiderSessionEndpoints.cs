@@ -59,6 +59,13 @@ internal static class RiderSessionEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = [$"Enter a name of {ProfileNames.MinLength} to {ProfileNames.MaxLength} characters."] });
             return Results.Ok(await ranking.SaveNameAsync(request! with { Name = ProfileNames.Normalize(request.Name) }, cancellationToken));
         });
+        // Device recordings (api/device-recording-contract.md): only the rider uploads and deletes; coaches read below.
+        me.MapPost("/sessions/{id:guid}/device-recordings", UploadDeviceRecordingAsync)
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(DeviceRecordingRoutes.MaxFileBytes + DeviceRecordingRoutes.MultipartOverhead))
+            .WithFormOptions(multipartBodyLengthLimit: DeviceRecordingRoutes.MaxFileBytes + DeviceRecordingRoutes.MultipartOverhead);
+        me.MapDelete("/device-recordings/{recordingId:guid}", async (Guid recordingId, [FromServices] IDeviceRecordingService recordings,
+            CancellationToken cancellationToken) =>
+            await recordings.DeleteAsync(recordingId, cancellationToken) ? Results.NoContent() : Results.NotFound());
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 
@@ -83,6 +90,33 @@ internal static class RiderSessionEndpoints
                     detail: $"Pass riders as 1-{RiderLiveRoutes.MaxSquadRiders} comma-separated rider ids."));
             return RelayAsync(http, live.OpenSquadAsync(ids, cancellationToken), cancellationToken);
         }).RequireAuthorization();
+    }
+
+    /// <summary>Streams the multipart <c>file</c> part to Statistics: 201 for a new recording, 200 for a file uploaded before.
+    /// Refusals keep the Statistics problem code (the shared BFF filter maps <see cref="DeviceRecordingFailure"/>).</summary>
+    private static async Task<IResult> UploadDeviceRecordingAsync(Guid id, HttpRequest request, [FromServices] IDeviceRecordingService recordings,
+        CancellationToken cancellationToken)
+    {
+        request.HttpContext.Response.Headers.CacheControl = "no-store";
+        if (request.ContentLength > DeviceRecordingRoutes.MaxFileBytes + DeviceRecordingRoutes.MultipartOverhead)
+            return TooLarge();
+        if (!request.HasFormContentType) return Unreadable();
+        IFormCollection form;
+        try { form = await request.ReadFormAsync(cancellationToken); }
+        catch (InvalidDataException) { return TooLarge(); } // the multipart body limit
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge) { return TooLarge(); }
+        if (form.Files.GetFile(DeviceRecordingRoutes.FilePart) is not { Length: > 0 } file) return Unreadable();
+        if (file.Length > DeviceRecordingRoutes.MaxFileBytes) return TooLarge();
+        await using var stream = file.OpenReadStream();
+        var upload = await recordings.UploadAsync(id, stream, Path.GetFileName(file.FileName), file.ContentType, cancellationToken);
+        return upload.AlreadyUploaded ? Results.Ok(upload.Recording) : Results.Json(upload.Recording, statusCode: StatusCodes.Status201Created);
+
+        static IResult TooLarge() => Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge,
+            detail: $"The FIT file may be at most {DeviceRecordingRoutes.MaxFileBytes / (1024 * 1024)} MB.",
+            extensions: new Dictionary<string, object?> { ["code"] = DeviceRecordingProblems.TooLarge });
+        static IResult Unreadable() => Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+            detail: "Send the device's FIT file as the multipart part 'file'.",
+            extensions: new Dictionary<string, object?> { ["code"] = DeviceRecordingProblems.Unreadable });
     }
 
     /// <summary>Relays a Statistics API stream to the browser, or its refusal status (403, 429).</summary>
@@ -225,6 +259,12 @@ internal static class RiderSessionEndpoints
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await sessions.GetPartsAsync(Rider(http), id, entryId, cancellationToken));
+        });
+        group.MapGet("/sessions/{id:guid}/device-data", async (Guid id, HttpContext http, [FromServices] IDeviceRecordingService recordings,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await recordings.GetAsync(Rider(http), id, cancellationToken));
         });
         group.MapGet("/sessions/{id:guid}/sets", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {

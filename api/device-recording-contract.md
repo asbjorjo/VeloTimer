@@ -89,3 +89,14 @@ An empty `Recordings` list returns 200 with empty arrays.
 ## Facility gate
 
 The session reads go through the same facility gate as the other session routes (402 for a hidden facility).
+
+## WebUI
+
+The BFF mirrors the routes for the session page (`RiderSessionEndpoints`, `IDeviceRecordingService`):
+`POST /api/me/sessions/{id}/device-recordings` (multipart `file`, 10 MB, also checked at the BFF; antiforgery header),
+`GET /api/me/sessions/{id}/device-data`, `GET /api/riders/{riderId}/sessions/{id}/device-data` (coach) and
+`DELETE /api/me/device-recordings/{recordingId}`. Refusals keep the problem `code`. The generated client answers 200 and
+201 alike, so the BFF answers 200 ("already uploaded") when the returned recording was stored more than 30 s before the
+upload started, else 201. The session page shows the recordings, device speed (or the timing speed when none lined
+up), heart rate, power and cadence as stacked charts on the session's time axis, and the distance over the measuring
+line per set; coaches see it read-only and nothing when there is no recording.
