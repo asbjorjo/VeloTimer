@@ -1,0 +1,87 @@
+# Device recording API contract
+
+A rider's own device recording (a FIT file from a head unit or watch) lined up with VeloTime's passings
+(plan: [docs/garmin-connect-plan.md](../docs/garmin-connect-plan.md), phase 1; method:
+[docs/sensor-speed-calibration-plan.md](../docs/sensor-speed-calibration-plan.md)). Owner: Module.Statistics.
+Times are UTC with offsets, distances metres, speeds metres per second, power watts, heart rate beats per minute,
+cadence revolutions per minute. Responses are `no-store`.
+
+## Model
+
+A recording belongs to the rider (`stats_profile_user_id`), not to a riding session: session IDs change when a
+recompute merges or splits sessions, so a recording is found by time overlap with the session being read. Only the
+part of the file that overlaps the rider's riding sessions (plus 10 minutes either side) is stored; the rest of the
+file, and the file itself, are discarded after parsing.
+
+- `statistics.device_recording`: `id`, `user_id`, `source` (`upload`; later `garmin`), `device_name` (e.g. "Garmin
+  fenix 8", from the FIT `file_id`/`device_info`), `time_start`, `time_end` (UTC, the stored part), `uploaded_at`,
+  `content_hash` (SHA-256 of the file; the same file twice for the same rider returns the existing recording).
+- `statistics.device_sample`: `recording_id` (FK, cascade delete), `time` (UTC, whole seconds as recorded),
+  `distance_metres` (device cumulative wheel distance, nullable), `speed` (device, nullable), `heart_rate`, `power`,
+  `cadence` (nullable). Primary key (`recording_id`, `time`). About 3,600 rows an hour.
+
+Nothing is derived and stored: calibration and pinning run on read against the session's current samples, so a
+recompute never leaves a recording stale.
+
+## Calibration (on read)
+
+Per recording and session, as in the phase 0 prototype (`/mnt/project-files/garmin-connect/prototype/merge_prototype.py`):
+
+1. Moving intervals: consecutive session samples shorter than the sport's moving pause (2 minutes).
+2. Clock offset δ: search ±60 s in 0.1 s steps, then 0.01 s around the best step, minimising the relative residual of
+   track distance ≈ k × device distance gained over each interval (device distance interpolated linearly between its
+   seconds; device gaps over 5 s give no value).
+3. Laps: runs of consecutive intervals of at least one lap length (98 %). Each lap's error is measured against a local
+   k fitted over the lap and its two neighbours on each side.
+4. **Speed accepted** when 0.9 ≤ k ≤ 1.1, the median lap error is under 2 % (a constant, `DeviceCalibration.MaxMedianLapError`)
+   and at least half of the intervals have device distance. Otherwise speed falls back to constant speed between
+   passings for the whole recording; heart rate, power and cadence are still shown.
+5. Pinning: inside each moving interval the device distance (shifted by δ) is stretched so it hits both passings
+   exactly. A lap whose local error is over 5 % falls back to constant speed between its passings. Pauses carry no
+   speed. Speed is the derivative of the pinned distance (central difference over the neighbouring seconds).
+6. Passing times are never rounded: the pinned series is evaluated at the device's whole seconds, and passings keep
+   their exact times in the session samples.
+7. **Distance over the measuring line** per set (riding between track exits, as `/sets`): the reference is the median
+   local k of the session's slowest third of laps (rolling); per set, `extraDistanceRatio = kReference / kSet - 1`
+   (positive = rode further than the line). Null when speed was not accepted or the set has fewer than 2 laps.
+
+No raw k, residual or acceptance figure is returned to riders (owner, 2026-12-21).
+
+## Routes
+
+### Upload
+
+`POST /api/statistics/me/sessions/{id}/device-recordings` (`UploadOwnDeviceRecording`), `multipart/form-data` with
+one `file` part, at most 10 MB.
+
+- The session must be the caller's (else 404). The file must parse as a FIT activity with record messages (else 400
+  problem `device-recording.unreadable`), and its records must overlap the session (else 422 problem
+  `device-recording.no-overlap`).
+- Stores the overlapping part (all of the rider's sessions it overlaps, ±10 minutes) and returns 201 with
+  `DeviceRecordingDTO`. The same file again returns 200 with the existing recording.
+
+### Read for a session
+
+`GET /api/statistics/me/sessions/{id}/device-data` (`GetOwnSessionDeviceData`)
+`GET /api/statistics/riders/{riderId}/riding-sessions/{id}/device-data` (`GetRiderSessionDeviceData`), the rider or a
+coach with `rider.view`. Not open to personal access tokens (`mcp:read`): device data is kept out of the MCP server.
+
+`SessionDeviceDataDTO`:
+
+- `Recordings`: `DeviceRecordingDTO[]` overlapping the session (`Id`, `Source`, `DeviceName`, `TimeStart`, `TimeEnd`,
+  `UploadedAt`, `SpeedAvailable` (calibration accepted)).
+- `Samples`: `DeviceSampleDTO[]` inside the session window, time order: `Time`, `DistanceMetres` (pinned, session
+  distance from its start; null in pauses or without accepted speed), `Speed` (pinned; null likewise), `HeartRate`,
+  `Power`, `Cadence`. When recordings overlap each other, the latest upload wins for its seconds.
+- `Sets`: `DeviceSetDTO[]` (`Start`, `End`, `ExtraDistanceRatio` nullable).
+
+An empty `Recordings` list returns 200 with empty arrays.
+
+### Delete
+
+`DELETE /api/statistics/me/device-recordings/{recordingId}` (`DeleteOwnDeviceRecording`): the caller's recording
+(else 404); 204. Coaches can't upload or delete.
+
+## Facility gate
+
+The session reads go through the same facility gate as the other session routes (402 for a hidden facility).
