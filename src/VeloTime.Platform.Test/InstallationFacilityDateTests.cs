@@ -86,6 +86,19 @@ public sealed class InstallationFacilityDateTests
     }
 
     [Fact]
+    public async Task AWarningWithNothingLeftToReplaceDoesNotBlockTheSave()
+    {
+        await using var page = await Page.OpenAsync(MovedHistory());
+        page.ChooseMode("AllHistory");
+        await page.SaveAsync();
+        page.History = [page.History[1]];
+
+        await page.SaveAsync();
+
+        Assert.Empty(Assert.Single(page.Saved).FacilityReplacedAssignmentIds!);
+    }
+
+    [Fact]
     public async Task MovingTheStartLaterIsExplainedInsteadOfReportedAsSaved()
     {
         await using var page = await Page.OpenAsync(MovedHistory());

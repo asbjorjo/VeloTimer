@@ -391,7 +391,9 @@
             _facilityError = L["InstallationFacilityAlreadyApplies", FacilityName(_facilityId), FacilityStart(since.From)];
             return false;
         }
-        if (replaced.Count == 0 || (_facilityConflicts is { } confirmed && confirmed.SequenceEqual(replaced))) return true;
+        // Nothing left to replace also drops an earlier warning, so the save does not send assignments that are gone.
+        if (replaced.Count == 0) { ClearFacilityConflicts(); return true; }
+        if (_facilityConflicts is { } confirmed && confirmed.SequenceEqual(replaced)) return true;
         _facilityConflicts = replaced;
         _facilityConflictFrom = from;
         return false;
