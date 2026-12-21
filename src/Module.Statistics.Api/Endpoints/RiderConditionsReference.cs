@@ -55,11 +55,23 @@ public sealed class RiderConditionsReferenceQuery
             return (null, "Use referenceConditions Average or Current.");
         if (!IsCustom) return (null, null);
         if (FacilityId is not null || Conditions is not null) return (null, Combinations);
-        if (Outside(AirDensity, 0.5, 1.6) || Outside(Elevation, -500, 5000) || Outside(Pressure, 40_000, 110_000)
+        if (Outside(AirDensity, MinimumDensity, MaximumDensity) || Outside(Elevation, -500, 5000) || Outside(Pressure, 40_000, 110_000)
             || Outside(SeaLevelPressure, 87_000, 110_000) || Outside(Temperature, 223.15, 333.15) || Outside(RelativeHumidity, 0, 1))
             return (null, "A custom value is out of range: air density 0.5-1.6 kg/m³, elevation -500-5000 m, pressure "
                 + "40000-110000 Pa, sea-level pressure 87000-110000 Pa, temperature 223.15-333.15 K, humidity 0-1.");
 
+        var (reference, error) = Combine();
+        // A derived density must be as plausible as a typed one.
+        return reference is { AirDensity: < MinimumDensity or > MaximumDensity }
+            ? (null, $"The values give an air density of {reference.AirDensity:0.###} kg/m³, outside {MinimumDensity}-{MaximumDensity}.")
+            : (reference, error);
+    }
+
+    internal const double MinimumDensity = 0.5;
+    internal const double MaximumDensity = 1.6;
+
+    private (CustomReference? Reference, string? Error) Combine()
+    {
         var humidity = RelativeHumidity ?? 0;
         switch (this)
         {
@@ -83,8 +95,9 @@ public sealed class RiderConditionsReferenceQuery
     private static CustomReference Of(double? elevation, double pressure, double temperature, double humidity) =>
         new(Density.Of(pressure, temperature, humidity), elevation, pressure, temperature, humidity);
 
+    /// <summary>Out of range, with a little slack so a value converted from display units (−50 °C) is not rejected.</summary>
     private static bool Outside(double? value, double min, double max) =>
-        value is { } v && (!double.IsFinite(v) || v < min || v > max);
+        value is { } v && (!double.IsFinite(v) || v < min - 1e-6 || v > max + 1e-6);
 }
 
 /// <summary>A custom reference: its density and the values it came from (null when the density was given).</summary>

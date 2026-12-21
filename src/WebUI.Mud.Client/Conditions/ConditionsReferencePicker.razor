@@ -97,6 +97,8 @@
     [Parameter] public System.Globalization.CultureInfo Culture { get; set; } = System.Globalization.CultureInfo.InvariantCulture;
 
     private string _target = Own;
+    /// <summary>A reference is applied, so a later null Value is a reset to follow.</summary>
+    private bool _resetPending;
     private bool _current;
     private CustomInput _input = CustomInput.ElevationTemperature;
     private double? _elevation = 0, _celsius = 20, _hectopascal = 1013, _seaLevelHectopascal = 1013.25, _density = 1.2, _humidityPercent;
@@ -142,10 +144,11 @@
     /// <summary>The custom reference in SI units, or null while a needed value is missing or out of range.</summary>
     private RiderConditionsReference? Build()
     {
-        double? kelvin = _celsius is { } c ? c + AirDensity.ZeroCelsius : null;
+        // Rounded so −50 °C is 223.15 K, not 223.14999999999998.
+        double? kelvin = _celsius is { } c ? Math.Round(c + AirDensity.ZeroCelsius, 6) : null;
         double? humidity = _humidityPercent is { } h ? h / 100 : null;
         if (humidity is < 0 or > 1) return null;
-        return _input switch
+        var reference = _input switch
         {
             CustomInput.Elevation when _elevation is >= -500 and <= 5000 =>
                 new RiderConditionsReference(Elevation: _elevation, RelativeHumidity: humidity),
@@ -160,14 +163,26 @@
             CustomInput.AirDensity when _density is >= 0.5 and <= 1.6 => new RiderConditionsReference(AirDensity: _density),
             _ => null,
         };
+        // The analysis also rejects values that give an implausible density.
+        return reference is not null && ConditionsReferenceDensity.Of(reference) is >= 0.5 and <= 1.6 ? reference : null;
     }
 
     /// <summary>The density the custom values give, as the analysis computes it.</summary>
     private double? Preview() => Build() is { } r ? ConditionsReferenceDensity.Of(r) : null;
 
+    /// <summary>The picker's values as the analysis takes them, for tests.</summary>
+    public static RiderConditionsReference? BuildFor(CustomInput input, double? elevation, double? celsius, double? hectopascal,
+        double? seaLevelHectopascal, double? density, double? humidityPercent) =>
+        new ConditionsReferencePicker
+        {
+            _input = input, _elevation = elevation, _celsius = celsius, _hectopascal = hectopascal,
+            _seaLevelHectopascal = seaLevelHectopascal, _density = density, _humidityPercent = humidityPercent,
+        }.Build();
+
     protected override void OnParametersSet()
     {
-        // Follow a reference set from outside (a reset after an error).
-        if (Value is null && _target != Custom) (_target, _current) = (Own, false);
+        // Follow a reference set from outside (a reset after an error), custom values included.
+        if (Value is null && _resetPending) (_target, _current) = (Own, false);
+        _resetPending = Value is not null;
     }
 }

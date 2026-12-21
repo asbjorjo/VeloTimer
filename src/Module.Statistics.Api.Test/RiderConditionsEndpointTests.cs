@@ -233,6 +233,8 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
     [InlineData("referencePressure=100000&referenceTemperature=293.15&referenceHumidity=0.5", 1.1831)]
     // 1013.25 hPa at sea level is about 1001.3 hPa at 100 m and 20 °C.
     [InlineData("referenceSeaLevelPressure=101325&referenceElevation=100&referenceTemperature=293.15", 1.1901)]
+    // −50 °C typed in the picker arrives as 223.14999999999998 K.
+    [InlineData("referenceElevation=0&referenceTemperature=223.14999999999998", 1.5818)]
     public async Task Analysis_normalises_to_custom_values(string query, double density)
     {
         await SeedAsync();
@@ -252,6 +254,8 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
     [InlineData("referenceElevation=0&referenceHumidity=1.5")]
     [InlineData("referenceElevation=0&referenceConditions=Current")]
     [InlineData("referenceConditions=Yesterday")]
+    // 400 hPa at 60 °C is about 0.42 kg/m³: below what a typed density may be.
+    [InlineData("referencePressure=40000&referenceTemperature=333.15")]
     public async Task Analysis_rejects_meaningless_custom_combinations(string query)
     {
         using var client = RiderClient();

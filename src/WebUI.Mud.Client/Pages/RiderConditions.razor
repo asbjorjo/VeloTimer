@@ -305,6 +305,8 @@
                 L["RiderConditionsReferenceSummaryFacilityCurrent", FacilityName(facility), When(facility, time)],
             { Kind: "Facility", FacilityId: { } facility } => L["RiderConditionsReferenceSummaryFacilityAverage", FacilityName(facility)],
             { Conditions: "Current", AverageFallback: true } => L["RiderConditionsReferenceSummaryOwnCurrentFallback"],
+            { Conditions: "Current", Time: { } time } when analysis.Points.Select(p => p.FacilityId).Distinct().Count() == 1 =>
+                L["RiderConditionsReferenceSummaryOwnCurrentAt", When(analysis.Points[0].FacilityId, time)],
             { Conditions: "Current" } => L["RiderConditionsReferenceSummaryOwnCurrent"],
             _ => L["RiderConditionsReferenceSummaryOwnAverage"],
         };

@@ -2677,6 +2677,7 @@
   <data name="RiderConditionsReferenceDensity" xml:space="preserve"><value>({0} kg/m³)</value></data>
   <data name="RiderConditionsReferenceSummaryOwnAverage" xml:space="preserve"><value>Justert til hver banes snittlufttetthet i perioden.</value></data>
   <data name="RiderConditionsReferenceSummaryOwnCurrent" xml:space="preserve"><value>Justert til hver banes lufttetthet nå.</value></data>
+  <data name="RiderConditionsReferenceSummaryOwnCurrentAt" xml:space="preserve"><value>Justert til banens lufttetthet {0}.</value></data>
   <data name="RiderConditionsReferenceSummaryOwnCurrentFallback" xml:space="preserve"><value>Justert til hver banes lufttetthet nå; baner uten ferske forhold bruker snittet.</value></data>
   <data name="RiderConditionsReferenceSummaryFacilityAverage" xml:space="preserve"><value>Justert til snittlufttettheten på {0} i perioden.</value></data>
   <data name="RiderConditionsReferenceSummaryFacilityCurrent" xml:space="preserve"><value>Justert til lufttettheten på {0} {1}.</value></data>

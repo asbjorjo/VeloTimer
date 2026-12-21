@@ -2677,6 +2677,7 @@
   <data name="RiderConditionsReferenceDensity" xml:space="preserve"><value>({0} kg/m³)</value></data>
   <data name="RiderConditionsReferenceSummaryOwnAverage" xml:space="preserve"><value>Adjusted to each track's average air density over the period.</value></data>
   <data name="RiderConditionsReferenceSummaryOwnCurrent" xml:space="preserve"><value>Adjusted to each track's current air density.</value></data>
+  <data name="RiderConditionsReferenceSummaryOwnCurrentAt" xml:space="preserve"><value>Adjusted to the track's air density at {0}.</value></data>
   <data name="RiderConditionsReferenceSummaryOwnCurrentFallback" xml:space="preserve"><value>Adjusted to each track's current air density; tracks without recent conditions use their average.</value></data>
   <data name="RiderConditionsReferenceSummaryFacilityAverage" xml:space="preserve"><value>Adjusted to {0}'s average air density over the period.</value></data>
   <data name="RiderConditionsReferenceSummaryFacilityCurrent" xml:space="preserve"><value>Adjusted to {0}'s air density at {1}.</value></data>
