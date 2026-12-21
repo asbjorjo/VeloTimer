@@ -185,6 +185,10 @@ Offline prototype on two of the owner's Sola sessions (fēnix 8, Garmin speed se
   Accept when 0.9 ≤ k ≤ 1.1 and the median lap error against the local k is under 2 % (limit to be confirmed on re-run).
 - Laps with more than 5 % error (the tail, mostly around auto-pause and stops) fall back to constant speed between
   their passings; heart rate, power and cadence are kept.
+- Riders see no scale, residual or acceptance figures (owner, 2026-12-21): a failed check silently falls back to even
+  pace between passings. The one rider-facing figure is **distance over the measuring line**: the local scale of
+  each effort compared with the session's rolling laps, so the tyre-size error cancels (sprint session: efforts about
+  1.3 % further than rolling). Shown on the session page in phase 1.
 - Heart rate, power, cadence and wheel distance were present for 98 to 100 % of recorded seconds. Watch temperature
   is wrist temperature and is not used.
 
