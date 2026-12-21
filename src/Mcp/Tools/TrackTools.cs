@@ -42,7 +42,7 @@ public sealed class TrackTools(VeloTimeApis apis)
     }
 
     [McpServerTool(Name = "get_density_forecast", ReadOnly = true, OpenWorld = false, Idempotent = true)]
-    [Description("MET Norway's forecast for a track's next 48 hours: air density (kg/m³) per hour against the 30-day mean, pressure (Pa), temperature (K), relative humidity (0-1) and wind. Lower air density means faster times; indoors it moves almost only with pressure, so a passing low means thin air. Times are UTC hour starts: use the track's time zone from list_facilities. Always show the attribution (MET Norway, CC BY 4.0). Null when there is no recent forecast.")]
+    [Description("MET Norway's forecast for a track's next 48 hours: air density (kg/m³) per hour against the 30-day mean, pressure (Pa), temperature (K), relative humidity (0-1) and wind. Lower air density means faster times; indoors it moves almost only with pressure, so a passing low means thin air. In a hall with a sensor the hours ahead hold the sensor's current temperature and humidity while the mean may be the sensor's own history, so compare the hours with each other before the mean. Times are UTC hour starts: use the track's time zone from list_facilities. Always show the attribution (MET Norway, CC BY 4.0). Null when there is no recent forecast.")]
     public async Task<string> GetDensityForecast(
         [Description("The facility id from list_facilities.")] Guid facilityId,
         CancellationToken cancellationToken = default)

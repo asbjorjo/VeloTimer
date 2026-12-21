@@ -152,7 +152,7 @@ Resource Metadata; enter the client id **`velotime-mcp`** (no secret) where they
 
 Keycloak asks once whether the assistant may read your lap times and the tracks. **Account → Security → Connected
 assistants** shows that approval and the server address; **Remove access** withdraws it and signs every assistant out,
-long-lived sign-ins included, so each must ask again. A personal access token is removed under Personal access tokens
+long-lived sign-ins included, so each must ask again (an assistant mid-conversation keeps its current access token for its last few minutes). A personal access token is removed under Personal access tokens
 instead.
 
 **Or use a personal access token.** Make one with **AI assistants** ticked and send it as a bearer header, for

@@ -33,7 +33,9 @@ public sealed class FacilityConditionsHistory(ConditionsDbContext storage, Condi
             .Join(storage.Sources.Where(source => source.Kind == ConditionsSourceKind.MetForecast || source.Kind == ConditionsSourceKind.MetObservation),
                 reading => reading.SourceId, source => source.Id, (reading, source) => new { Reading = reading, source.Kind })
             .ToListAsync(cancellationToken);
-        var readings = Prefer(rows.Select(row => (row.Reading, row.Kind == ConditionsSourceKind.MetObservation)));
+        // Forecast guesses left over from a fetch outage are not history (EffectiveConditions.ForecastCounts).
+        var readings = Prefer(rows.Where(row => row.Kind == ConditionsSourceKind.MetObservation || EffectiveConditions.ForecastCountsFor(row.Reading))
+            .Select(row => (row.Reading, row.Kind == ConditionsSourceKind.MetObservation)));
         var zone = Zone(facility.TimeZone);
         var points = bucket == ConditionsBucket.Hour
             ? readings.Select(hour => Point(facility, hour.Reading.Time, [hour])).ToList()

@@ -98,6 +98,27 @@ public sealed class ConditionsAdminEndpointTests(PostgresFixture database) : ICl
     }
 
     [PostgresFact]
+    public async Task Forecast_is_refused_for_a_hidden_facility_and_missing_with_conditions_off()
+    {
+        await database.ResetAsync();
+        // Only Managed has Website in effect, and its conditions are switched off.
+        await using var factory = new ConditionsApiFactory(database,
+        [
+            new FacilityDTO { Id = Managed, Name = "Managed", Latitude = 59.9, Longitude = 10.7, Elevation = 100,
+                Environment = FacilityEnvironment.Indoor, AtmosphericConditions = false },
+            new FacilityDTO { Id = Other, Name = "Other", Latitude = 60, Longitude = 11, Elevation = 100,
+                Environment = FacilityEnvironment.Indoor, AtmosphericConditions = true },
+        ], websiteFacilities: [Managed]);
+        using var anonymous = factory.CreateClient();
+        var path = (Guid facility) => ConditionsRoutes.FacilityForecast.Replace("{facilityId:guid}", facility.ToString());
+
+        using var hidden = await anonymous.GetAsync(path(Other));
+        Assert.Equal(HttpStatusCode.PaymentRequired, hidden.StatusCode);
+        using var off = await anonymous.GetAsync(path(Managed));
+        Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
+    }
+
+    [PostgresFact]
     public async Task Every_route_requires_authorization_unless_listed_as_public()
     {
         await using var factory = Factory();

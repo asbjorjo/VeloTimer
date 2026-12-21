@@ -213,7 +213,8 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
                 context.Readings.Add(new VeloTime.Module.Conditions.Model.ConditionsReading
                 {
                     SourceId = hall, FacilityId = Hall, Time = new DateTimeOffset(2026, 12, 18, hour, 0, 0, TimeSpan.Zero),
-                    Temperature = 270, RelativeHumidity = 0.8, PressureSeaLevel = seaLevel, FetchedAt = clock.Now.AddDays(-2),
+                    Temperature = 270, RelativeHumidity = 0.8, PressureSeaLevel = seaLevel,
+                    FetchedAt = new DateTimeOffset(2026, 12, 18, hour, 0, 0, TimeSpan.Zero).AddMinutes(-40),
                 });
             await context.SaveChangesAsync();
         }
@@ -575,6 +576,72 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
             (hour.TemperatureSource!.Value, hour.Temperature!.Value, hour.RelativeHumidity!.Value, hour.AirDensityEstimated));
         // The pressure ahead is MET's, brought up to the hall's elevation: a sensor has no forecast.
         Assert.Equal(AirDensity.StationPressure(100300, 100, 2.4 + AirDensity.ZeroCelsius), hour.Pressure!.Value, 6);
+    }
+
+    [PostgresFact]
+    public async Task Past_and_current_reads_leave_out_hours_ahead_and_guesses_left_by_a_fetch_outage()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        var hour = new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.Zero);
+        await using (var context = database.CreateContext())
+        {
+            var source = (await context.Sources.AsNoTracking().SingleAsync(candidate => candidate.FacilityId == Outdoor)).Id;
+            ConditionsReading Reading(DateTimeOffset time, double temperature, DateTimeOffset fetched)
+            {
+                var pressure = AirDensity.StationPressure(101000, 40, temperature);
+                return new ConditionsReading
+                {
+                    SourceId = source, FacilityId = Outdoor, Time = time, Temperature = temperature, RelativeHumidity = 0.5,
+                    PressureSeaLevel = 101000, Pressure = pressure, AirDensity = AirDensity.Of(pressure, temperature, 0.5),
+                    FetchedAt = fetched,
+                };
+            }
+            // A month of fetched hours (11 to 40 hours ago, each fetched an hour ahead) and nine hours a fetch outage
+            // left with a cold guess made a day before (2 to 10 hours ago).
+            for (var back = 11; back <= 40; back++)
+                context.Readings.Add(Reading(hour.AddHours(-back), 280, hour.AddHours(-back - 1)));
+            for (var back = 2; back <= 10; back++)
+                context.Readings.Add(Reading(hour.AddHours(-back), 250, hour.AddHours(-back - 24)));
+            // An hour far ahead, as each fetch now stores 48 hours.
+            context.Readings.Add(Reading(hour.AddHours(40), 230, clock.Now));
+            await context.SaveChangesAsync();
+        }
+
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<FacilityConditionsReader>();
+        var history = scope.ServiceProvider.GetRequiredService<FacilityConditionsHistory>();
+
+        // The 30-day mean: the fetched hours up to now only.
+        var outdoor = Assert.Single(await reader.CurrentAsync([Outdoor], default));
+        await using (var context = database.CreateContext())
+        {
+            var readings = await context.Readings.AsNoTracking()
+                .Where(reading => reading.FacilityId == Outdoor && reading.Time <= clock.Now).ToListAsync();
+            var expected = readings.Where(EffectiveConditions.ForecastCountsFor).Average(reading => reading.AirDensity!.Value);
+            Assert.Equal(expected, outdoor.AirDensityMean!.Value, 9);
+            Assert.NotEqual(readings.Average(reading => reading.AirDensity!.Value), outdoor.AirDensityMean!.Value, 4);
+        }
+        Assert.Equal(hour, outdoor.Time);
+
+        // The hours Statistics copies and the admin history: neither the guesses nor any hour ahead.
+        bool Stale(DateTimeOffset time) => time > hour.AddHours(-11) && time < hour.AddHours(-1);
+        var copied = (await reader.HoursAsync(hour.AddDays(-2), hour.AddDays(3), default))
+            .Where(row => row.FacilityId == Outdoor).Select(row => row.Time).ToList();
+        Assert.Contains(hour, copied);
+        Assert.DoesNotContain(copied, time => time > clock.Now || Stale(time));
+        var facility = (await history.FacilityAsync(Outdoor, default))!;
+        var points = (await history.ReadAsync(facility, ConditionsBucket.Hour, hour.AddDays(-2), hour.AddDays(3), default))
+            .Points.Select(point => point.Time).ToList();
+        Assert.Contains(hour, points);
+        Assert.Contains(hour.AddHours(-11), points);
+        Assert.DoesNotContain(points, time => time > clock.Now || Stale(time));
+
+        // The forecast is the only read of the hours ahead.
+        Assert.Contains(hour.AddHours(40), (await reader.ForecastAsync(Outdoor, default))!.Hours.Select(row => row.Time));
     }
 
     private async Task<FacilityConditionsForecastDTO?> ForecastAsync(Guid id)

@@ -81,7 +81,7 @@ Riders see the Keycloak consent screen the first time, naming the client (for ex
 "Read your VeloTime lap times and the tracks". **Account → Security → Connected assistants** (phase 4) shows that
 approval from Keycloak's account API (`GET account/applications`, the `velotime-mcp` entry: consent dates, offline
 access) with the server address (WebUI `Mcp:Url`, chart `webui.mcpUrl`). **Remove access** calls `DELETE
-account/applications/velotime-mcp/consent`, which drops the consent and revokes the client's offline tokens. All
+account/applications/velotime-mcp/consent`, which drops the consent and revokes the client's offline tokens. Access tokens already issued (and the API tokens exchanged for them) run out on their own within minutes; Keycloak only stops the refreshes. All
 assistants share the one client, so it signs every one out; the section is hidden where no server address is set and
 nothing is connected.
 

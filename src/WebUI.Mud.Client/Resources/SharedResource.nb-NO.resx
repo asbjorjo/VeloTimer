@@ -2663,7 +2663,7 @@
   <data name="AssistantsUpdated" xml:space="preserve"><value>sist endret {0}</value></data>
   <data name="AssistantsOffline" xml:space="preserve"><value>Forblir innlogget til du fjerner tilgangen</value></data>
   <data name="AssistantsDisconnectQuestion" xml:space="preserve"><value>Fjerne tilgang for assistenter?</value></data>
-  <data name="AssistantsDisconnectConfirm" xml:space="preserve"><value>Alle tilkoblede KI-assistenter blir logget ut og må be om godkjenning på nytt.</value></data>
+  <data name="AssistantsDisconnectConfirm" xml:space="preserve"><value>Alle tilkoblede KI-assistenter må be om godkjenning på nytt. En assistent som er i gang nå, kan lese videre i noen minutter, til den gjeldende innloggingen går ut.</value></data>
   <data name="AssistantsDisconnected" xml:space="preserve"><value>Tilgangen for assistenter er fjernet</value></data>
   <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Kunne ikke fjerne tilgangen for assistenter. Prøv igjen.</value></data>
   <data name="AssistantsLoadFailed" xml:space="preserve"><value>Kunne ikke laste tilkoblede assistenter.</value></data>

@@ -37,6 +37,7 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
         var withLatest = latest.Keys.ToList();
         var means = await forecasts.Where(reading => withLatest.Contains(reading.FacilityId) && reading.Time >= from
                 && reading.Time <= now && reading.Pressure != null)
+            .Where(EffectiveConditions.ForecastCounts)
             .GroupBy(reading => reading.FacilityId)
             .Select(group => new ConditionsWindow
             {
@@ -123,6 +124,7 @@ public sealed class FacilityConditionsReader(ConditionsDbContext storage, Condit
         // A forecast counts for an hour only when it was fetched or confirmed at most MaximumAge before the hour began,
         // as for the conditions now: during a fetch outage the hours stored ahead stay in, older guesses do not. Station
         // observations (Frost) are measured, so they need no such limit and win over the forecast for their hour.
+        // Same rule as EffectiveConditions.ForecastCounts, written out for the join.
         var maximumAge = EffectiveConditions.MaximumAge.TotalHours;
         var met = (await (
                 from reading in storage.Readings.AsNoTracking()
