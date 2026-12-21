@@ -14,8 +14,8 @@ image:
 service:
   type: ClusterIP
   port: 80
-# The MCP endpoint is the host's root (Streamable HTTP, POST /). Set hostnames per cluster, for example
-# mcp.development.veloti.me.
+# The MCP endpoint is the host's root (Streamable HTTP, POST /). Only that exact path is routed, so /health and
+# /alive stay inside the cluster. Set hostnames per cluster, for example mcp.development.veloti.me.
 httpRoute:
   enabled: true
   parentRefs:
@@ -24,7 +24,7 @@ httpRoute:
   rules:
   - matches:
     - path:
-        type: PathPrefix
+        type: Exact
         value: /
 resources:
   requests:
