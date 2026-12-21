@@ -112,10 +112,10 @@ internal static class RiderSessionEndpoints
         return upload.AlreadyUploaded ? Results.Ok(upload.Recording) : Results.Json(upload.Recording, statusCode: StatusCodes.Status201Created);
 
         static IResult TooLarge() => Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge,
-            detail: $"The FIT file may be at most {DeviceRecordingRoutes.MaxFileBytes / (1024 * 1024)} MB.",
+            detail: $"The file may be at most {DeviceRecordingRoutes.MaxFileBytes / (1024 * 1024)} MB.",
             extensions: new Dictionary<string, object?> { ["code"] = DeviceRecordingProblems.TooLarge });
         static IResult Unreadable() => Results.Problem(statusCode: StatusCodes.Status400BadRequest,
-            detail: "Send the device's FIT file as the multipart part 'file'.",
+            detail: "Send the device's FIT file, or a ZIP holding it, as the multipart part 'file'.",
             extensions: new Dictionary<string, object?> { ["code"] = DeviceRecordingProblems.Unreadable });
     }
 

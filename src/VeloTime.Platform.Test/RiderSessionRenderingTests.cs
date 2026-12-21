@@ -216,9 +216,10 @@ public sealed class RiderSessionRenderingTests
 
         Assert.Contains("data-testid=\"device-data\"", html);
         Assert.Contains("No device data yet", html);
-        Assert.Contains("Export original", html);
+        Assert.Contains("Export original; you can upload the downloaded ZIP file", html);
         Assert.Contains("data-testid=\"device-upload\"", html);
-        Assert.Contains("accept=\".fit", html);
+        Assert.Contains("accept=\".fit,.zip,", html);
+        Assert.Contains("application/zip", html);
         Assert.DoesNotContain("Distance over the measuring line", html);
     }
 

@@ -64,6 +64,7 @@ public sealed partial class WebUiBffTests
             {
                 "garbage.fit" => throw Problem(400, DeviceRecordingProblems.Unreadable),
                 "elsewhere.fit" => throw Problem(422, DeviceRecordingProblems.NoOverlap),
+                "crowded.fit" => throw Problem(422, DeviceRecordingProblems.TooMany),
                 "missing.fit" => throw new Wire.ApiException("Not Found", 404, "", new Dictionary<string, IEnumerable<string>>(), null),
                 "again.fit" => WireRecording(uploadedAt.AddDays(-2)),
                 _ => WireRecording(uploadedAt)
@@ -83,6 +84,16 @@ public sealed partial class WebUiBffTests
         Assert.Equal("application/octet-stream", sent[^1].Type);
         Assert.Equal(fit, sent[^1].Bytes);
 
+        // A ZIP ("Export original") passes through whatever its name or type; Statistics recognises it by content.
+        byte[] zip = [0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00];
+        foreach (var (name, type) in new[] { ("ride.zip", "application/zip"), ("ride.zip", "application/x-zip-compressed"),
+                     ("activity", "application/octet-stream") })
+        {
+            Assert.False((await browser.UploadAsync(DeviceSession, new MemoryStream(zip), name, type)).AlreadyUploaded);
+            Assert.Equal((name, type), (sent[^1].Name, sent[^1].Type));
+            Assert.Equal(zip, sent[^1].Bytes);
+        }
+
         var again = await browser.UploadAsync(DeviceSession, new MemoryStream(fit), "again.fit", null);
         Assert.True(again.AlreadyUploaded);
 
@@ -93,6 +104,10 @@ public sealed partial class WebUiBffTests
         var elsewhere = await Assert.ThrowsAsync<DeviceRecordingFailure>(() => browser.UploadAsync(DeviceSession, new MemoryStream(fit), "elsewhere.fit", null));
         Assert.Equal((HttpStatusCode.UnprocessableEntity, DeviceRecordingProblems.NoOverlap), (elsewhere.StatusCode, elsewhere.Code));
         Assert.Equal("DeviceUploadNoOverlap", DeviceRecordingRoutes.ErrorKey(elsewhere));
+
+        var crowded = await Assert.ThrowsAsync<DeviceRecordingFailure>(() => browser.UploadAsync(DeviceSession, new MemoryStream(fit), "crowded.fit", null));
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, DeviceRecordingProblems.TooMany), (crowded.StatusCode, crowded.Code));
+        Assert.Equal("DeviceUploadTooMany", DeviceRecordingRoutes.ErrorKey(crowded));
 
         var missing = await Assert.ThrowsAsync<DeviceRecordingFailure>(() => browser.UploadAsync(DeviceSession, new MemoryStream(fit), "missing.fit", null));
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);

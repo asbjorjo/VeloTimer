@@ -57,6 +57,7 @@ public static class DeviceRecordingRoutes
         DeviceRecordingProblems.Unreadable => "DeviceUploadUnreadable",
         DeviceRecordingProblems.NoOverlap => "DeviceUploadNoOverlap",
         DeviceRecordingProblems.TooLarge => "DeviceUploadTooLarge",
+        DeviceRecordingProblems.TooMany => "DeviceUploadTooMany",
         _ => failure.StatusCode switch
         {
             HttpStatusCode.RequestEntityTooLarge => "DeviceUploadTooLarge",

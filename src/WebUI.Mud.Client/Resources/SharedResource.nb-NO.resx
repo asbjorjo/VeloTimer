@@ -2707,14 +2707,15 @@
   <data name="DeviceUpload" xml:space="preserve"><value>Last opp FIT-fil</value></data>
   <data name="DeviceUploading" xml:space="preserve"><value>Laster opp og stiller opp fila …</value></data>
   <data name="DeviceUploaded" xml:space="preserve"><value>Fila fra enheten er lastet opp.</value></data>
-  <data name="DeviceUploadAlready" xml:space="preserve"><value>Denne fila er allerede lastet opp. Ingenting er endret.</value></data>
-  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>Fila kunne ikke leses. Last opp den originale FIT-fila fra enheten (i Garmin Connect: Eksporter original).</value></data>
+  <data name="DeviceUploadAlready" xml:space="preserve"><value>Denne fila er allerede lastet opp; eventuelle nye data er lagt til.</value></data>
+  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>Fila kunne ikke leses. Last opp den originale FIT-fila fra enheten, eller ZIP-fila den ligger i (i Garmin Connect: Eksporter original). En ZIP-fil må inneholde nøyaktig én FIT-fil.</value></data>
   <data name="DeviceUploadNoOverlap" xml:space="preserve"><value>Fila har ingen registrering under denne økta. Sjekk at du valgte aktiviteten du syklet her.</value></data>
-  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>Fila er større enn 10 MB.</value></data>
+  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>Fila, eller FIT-fila inne i ZIP-fila, er større enn 10 MB.</value></data>
+  <data name="DeviceUploadTooMany" xml:space="preserve"><value>En økt kan ha høyst 10 filer fra enheter. Slett en først.</value></data>
   <data name="DeviceUploadFailed" xml:space="preserve"><value>Fila kunne ikke lastes opp. Prøv igjen.</value></data>
   <data name="DeviceDataLoadFailed" xml:space="preserve"><value>Dataene fra enheten kunne ikke lastes.</value></data>
   <data name="DeviceDataEmpty" xml:space="preserve"><value>Ingen data fra enheten ennå</value></data>
-  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Last opp FIT-fila fra sykkelcomputeren eller klokka for å se puls, effekt og tråkkfrekvens ved siden av passeringene. I Garmin Connect åpner du aktiviteten og velger Eksporter original.</value></data>
+  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Last opp FIT-fila fra sykkelcomputeren eller klokka for å se puls, effekt og tråkkfrekvens ved siden av passeringene. I Garmin Connect åpner du aktiviteten og velger Eksporter original; du kan laste opp ZIP-fila du får, eller FIT-fila inne i den.</value></data>
   <data name="DeviceRecordedWith" xml:space="preserve"><value>Registrert med {0}</value></data>
   <data name="DeviceRecordedUnnamed" xml:space="preserve"><value>Registrering fra enhet</value></data>
   <data name="DeviceRecordingUnnamed" xml:space="preserve"><value>enheten din</value></data>

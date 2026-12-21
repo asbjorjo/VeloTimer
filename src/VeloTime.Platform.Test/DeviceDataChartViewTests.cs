@@ -71,6 +71,7 @@ public sealed class DeviceDataChartViewTests
     [InlineData(HttpStatusCode.UnprocessableEntity, DeviceRecordingProblems.NoOverlap, "DeviceUploadNoOverlap")]
     [InlineData(HttpStatusCode.RequestEntityTooLarge, DeviceRecordingProblems.TooLarge, "DeviceUploadTooLarge")]
     [InlineData(HttpStatusCode.RequestEntityTooLarge, null, "DeviceUploadTooLarge")]
+    [InlineData(HttpStatusCode.UnprocessableEntity, DeviceRecordingProblems.TooMany, "DeviceUploadTooMany")]
     [InlineData(HttpStatusCode.NotFound, null, "SessionNotFound")]
     [InlineData(HttpStatusCode.BadGateway, null, "DeviceUploadFailed")]
     public void ErrorKey_NamesEachRefusal(HttpStatusCode status, string? code, string key) =>

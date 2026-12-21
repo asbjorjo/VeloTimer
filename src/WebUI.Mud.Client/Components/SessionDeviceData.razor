@@ -18,7 +18,7 @@
         <Actions>
             @if (Own)
             {
-                <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".fit,application/vnd.ant.fit,application/octet-stream" Disabled="_uploading">
+                <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".fit,.zip,application/vnd.ant.fit,application/zip,application/x-zip-compressed,application/octet-stream" Disabled="_uploading">
                     <CustomContent Context="upload">
                         <MudButton StartIcon="@Icons.Material.Filled.Upload" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_uploading"
                                    OnClick="upload.OpenFilePickerAsync" data-testid="device-upload">@L["DeviceUpload"]</MudButton>

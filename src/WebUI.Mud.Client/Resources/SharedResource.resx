@@ -2707,14 +2707,15 @@
   <data name="DeviceUpload" xml:space="preserve"><value>Upload FIT file</value></data>
   <data name="DeviceUploading" xml:space="preserve"><value>Uploading and lining up the file…</value></data>
   <data name="DeviceUploaded" xml:space="preserve"><value>Device file uploaded.</value></data>
-  <data name="DeviceUploadAlready" xml:space="preserve"><value>This file was already uploaded. Nothing changed.</value></data>
-  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>This file could not be read. Upload the original FIT file from your device (in Garmin Connect: Export original).</value></data>
+  <data name="DeviceUploadAlready" xml:space="preserve"><value>This file was already uploaded; any new data was added.</value></data>
+  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>This file could not be read. Upload the original FIT file from your device, or the ZIP file holding it (in Garmin Connect: Export original). A ZIP file must hold exactly one FIT file.</value></data>
   <data name="DeviceUploadNoOverlap" xml:space="preserve"><value>This file has no recording during this session. Check that you picked the activity you rode here.</value></data>
-  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>The file is larger than 10 MB.</value></data>
+  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>The file, or the FIT file inside the ZIP file, is larger than 10 MB.</value></data>
+  <data name="DeviceUploadTooMany" xml:space="preserve"><value>A session can have at most 10 device files. Delete one first.</value></data>
   <data name="DeviceUploadFailed" xml:space="preserve"><value>The file could not be uploaded. Try again.</value></data>
   <data name="DeviceDataLoadFailed" xml:space="preserve"><value>The device data could not be loaded.</value></data>
   <data name="DeviceDataEmpty" xml:space="preserve"><value>No device data yet</value></data>
-  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Upload the FIT file from your head unit or watch to see heart rate, power and cadence next to your passings. In Garmin Connect, open the activity and choose Export original.</value></data>
+  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Upload the FIT file from your head unit or watch to see heart rate, power and cadence next to your passings. In Garmin Connect, open the activity and choose Export original; you can upload the downloaded ZIP file or the FIT file inside it.</value></data>
   <data name="DeviceRecordedWith" xml:space="preserve"><value>Recorded with {0}</value></data>
   <data name="DeviceRecordedUnnamed" xml:space="preserve"><value>Device recording</value></data>
   <data name="DeviceRecordingUnnamed" xml:space="preserve"><value>your device</value></data>
