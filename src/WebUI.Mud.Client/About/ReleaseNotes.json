@@ -22,6 +22,11 @@
           "audience": "riders",
           "en": "Ask your AI assistant when a track is usually quiet or busy, and when the air is usually thin enough for fast times.",
           "nb": "Spør KI-assistenten når banen pleier å være rolig eller full, og når lufta pleier å være tynn nok til raske tider."
+        },
+        {
+          "audience": "riders",
+          "en": "See and remove the AI assistants you have approved under Account, Security, Connected assistants. Your assistant can also tell you how fast the air will be at a track over the next two days.",
+          "nb": "Se og fjern KI-assistentene du har godkjent under Konto, Sikkerhet, Tilkoblede assistenter. Assistenten kan også fortelle deg hvor rask lufta blir på en bane de neste to døgnene."
         }
       ]
     },
