@@ -131,4 +131,23 @@ internal sealed class OfficialStartGate(IFacilityVisibility visibility, Statisti
         }
         return _starts = OfficialStarts.Of(starts);
     }
+
+    /// <summary>
+    /// The official start at one facility straight from the snapshot, for reads over riding sessions, which a facility
+    /// can have before Statistics keys it. Null without one, or while the snapshot cannot be read (as above).
+    /// </summary>
+    public async Task<DateTime?> AtAsync(Guid facilityId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await visibility.GetAsync(cancellationToken)).OfficialStarts().TryGetValue(facilityId, out var from)
+                ? from.UtcDateTime
+                : null;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Facility visibility could not be read; opening dates are not applied until it can.");
+            return null;
+        }
+    }
 }

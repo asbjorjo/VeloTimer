@@ -215,12 +215,8 @@ internal static class FacilityActivityEndpoints
         var (fromUtc, toUtc) = (LocalBuckets.ToUtc(fromLocal, zone), toLocal == nowLocal ? now.UtcDateTime : LocalBuckets.ToUtc(toLocal, zone));
         // A period running up to now is keyed without its end, so it is reused while the short window lasts.
         var closed = toUtc < now.UtcDateTime;
-        var cells = await FacilityActivityCache.GetOrComputeAsync(cache, configuration,
-            $"heatmap:{facilityId:N}:{timeZone}:{fromUtc.Ticks}:{(closed ? toUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) : "now")}", closed,
-            token => storage.Database.IsNpgsql()
-                ? HeatmapSqlAsync(storage, facilityId, timeZone, fromUtc, toUtc, fromLocal, toLocal, token)
-                : HeatmapInMemoryAsync(storage, facilityId, zone, fromUtc, toUtc, fromLocal, toLocal, token),
-            cancellationToken);
+        var cells = await HeatmapRowsAsync(storage, cache, configuration, facilityId, timeZone, zone,
+            fromUtc, toUtc, fromLocal, toLocal, closed, cancellationToken);
 
         // Each cell's average divides by how often its local weekday and hour falls in the period (whole weeks: weeks).
         var occurrences = LocalBuckets.HourOccurrences(fromLocal, toLocal, zone);
@@ -233,6 +229,21 @@ internal static class FacilityActivityEndpoints
                     (double)cell.RiderHours / (wholeWeeks ? weeks ?? 8 : Math.Max(1, occurrences.GetValueOrDefault((cell.DayOfWeek, cell.Hour))))))
                 .ToList()));
     }
+
+    /// <summary>
+    /// Rider-hours per local ISO weekday and hour from <paramref name="fromLocal"/> up to <paramref name="toLocal"/>,
+    /// reused through <see cref="FacilityActivityCache"/>. Shared by the admin heatmap and the public busy hours
+    /// (api/statistics-public-patterns-contract.md), so the same period is grouped once for both.
+    /// </summary>
+    internal static Task<List<HeatmapRow>> HeatmapRowsAsync(StatisticsDbContext storage, HybridCache cache, IConfiguration configuration,
+        Guid facilityId, string timeZone, TimeZoneInfo zone, DateTime fromUtc, DateTime toUtc, DateTime fromLocal, DateTime toLocal,
+        bool closed, CancellationToken cancellationToken) =>
+        FacilityActivityCache.GetOrComputeAsync(cache, configuration,
+            $"heatmap:{facilityId:N}:{timeZone}:{fromUtc.Ticks}:{(closed ? toUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) : "now")}", closed,
+            token => storage.Database.IsNpgsql()
+                ? HeatmapSqlAsync(storage, facilityId, timeZone, fromUtc, toUtc, fromLocal, toLocal, token)
+                : HeatmapInMemoryAsync(storage, facilityId, zone, fromUtc, toUtc, fromLocal, toLocal, token),
+            cancellationToken);
 
     // Sessions count in the local bucket they start in. Riders: the statistics profile, else the (unowned) transponder.
     private static Task<List<BucketRow>> SeriesSqlAsync(StatisticsDbContext storage, Guid facilityId, string bucket,
