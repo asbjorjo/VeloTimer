@@ -9,7 +9,7 @@ namespace VeloTime.WebUI.Mud;
 public class DistributedTicketStore(IFusionCache cache, IDataProtectionProvider dataProtection) : ITicketStore
 {
     private const string KeyPrefix = "velotime:webui:ticket:";
-    private static readonly TimeSpan DefaultLifetime = TimeSpan.FromDays(14);
+    private static readonly TimeSpan DefaultLifetime = VeloTime.WebUI.Mud.Client.Privacy.CookieRegister.SignInLifetime;
     // Short L1 lifetime bounds staleness if a backplane message is missed.
     private static readonly TimeSpan MemoryLifetime = TimeSpan.FromMinutes(1);
 
