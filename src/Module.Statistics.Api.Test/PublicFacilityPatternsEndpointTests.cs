@@ -34,33 +34,34 @@ public sealed class PublicFacilityPatternsEndpointTests
         {
             storage.AddRange(
                 // Tuesday 18:00 local in two weeks: a public rider, a private rider and an unowned transponder all count.
-                Session(Ada, null, new(2026, 11, 24, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 24, 17, 50, 0, TimeSpan.Zero)),
+                Session(Ada, null, new(2026, 11, 10, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 10, 17, 50, 0, TimeSpan.Zero)),
                 Session(Hidden, null, new(2026, 11, 17, 17, 10, 0, TimeSpan.Zero), new(2026, 11, 17, 17, 40, 0, TimeSpan.Zero)),
                 Session(null, Guid.NewGuid(), new(2026, 11, 17, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 17, 17, 30, 0, TimeSpan.Zero)),
-                // Monday 11:00 local once.
-                Session(Ada, null, new(2026, 11, 23, 10, 0, 0, TimeSpan.Zero), new(2026, 11, 23, 10, 30, 0, TimeSpan.Zero)),
-                // Today is not a whole day yet; another facility never counts.
+                // Monday 11:00 local once: too few rider-hours to show.
+                Session(Ada, null, new(2026, 11, 16, 10, 0, 0, TimeSpan.Zero), new(2026, 11, 16, 10, 30, 0, TimeSpan.Zero)),
+                // This week (from Monday 23 November) is not whole yet; another facility never counts.
+                Session(Ada, null, new(2026, 11, 24, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 24, 17, 50, 0, TimeSpan.Zero)),
                 Session(Ada, null, Now.AddMinutes(-30), Now.AddMinutes(-1)),
-                Session(Ada, null, new(2026, 11, 24, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 24, 17, 50, 0, TimeSpan.Zero), PublicStatisticsTestHost.OtherFacility));
+                Session(Ada, null, new(2026, 11, 17, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 17, 17, 50, 0, TimeSpan.Zero), PublicStatisticsTestHost.OtherFacility));
             await storage.SaveChangesAsync();
         });
         using var anonymous = PublicStatisticsDiscoveryTests.Anonymous(host);
 
+        // Four whole weeks up to this week's Monday (23 November local); 26 October is after the daylight saving change.
         var fourWeeks = (await anonymous.GetFromJsonAsync<PublicBusyHoursDTO>(Url(Facility, "busy-hours?weeks=4&timeZone=Europe/Oslo")))!;
         Assert.Equal((4, "Europe/Oslo"), (fourWeeks.Weeks, fourWeeks.TimeZone));
-        Assert.Equal(new DateTimeOffset(2026, 10, 31, 23, 0, 0, TimeSpan.Zero), fourWeeks.From);
-        Assert.Equal(new DateTimeOffset(2026, 11, 28, 23, 0, 0, TimeSpan.Zero), fourWeeks.To);
-        // Three rider-hours over four Tuesdays is 0.75, one over four Mondays 0.25: rounded to one decimal.
-        Assert.Equal([(1, 11, 0.3), (2, 18, 0.8)], fourWeeks.Hours.Select(hour => (hour.DayOfWeek, hour.Hour, hour.AverageRiders)).ToArray());
+        Assert.Equal(new DateTimeOffset(2026, 10, 25, 23, 0, 0, TimeSpan.Zero), fourWeeks.From);
+        Assert.Equal(new DateTimeOffset(2026, 11, 22, 23, 0, 0, TimeSpan.Zero), fourWeeks.To);
+        // Three rider-hours over four Tuesdays is 0.75, rounded to one decimal; the single Monday visit is left out.
+        Assert.Equal([(2, 18, 0.8)], fourWeeks.Hours.Select(hour => (hour.DayOfWeek, hour.Hour, hour.AverageRiders)).ToArray());
 
-        // Over 26 weeks the single Monday visit rounds to 0 and is left out.
         var halfYear = (await anonymous.GetFromJsonAsync<PublicBusyHoursDTO>(Url(Facility, "busy-hours?weeks=26&timeZone=Europe/Oslo")))!;
         Assert.Equal([(2, 18, 0.1)], halfYear.Hours.Select(hour => (hour.DayOfWeek, hour.Hour, hour.AverageRiders)).ToArray());
 
         // The default is eight weeks in Oslo time.
         var defaults = (await anonymous.GetFromJsonAsync<PublicBusyHoursDTO>(Url(Facility, "busy-hours")))!;
         Assert.Equal((8, "Europe/Oslo"), (defaults.Weeks, defaults.TimeZone));
-        Assert.Equal([(1, 11, 0.1), (2, 18, 0.4)], defaults.Hours.Select(hour => (hour.DayOfWeek, hour.Hour, hour.AverageRiders)).ToArray());
+        Assert.Equal([(2, 18, 0.4)], defaults.Hours.Select(hour => (hour.DayOfWeek, hour.Hour, hour.AverageRiders)).ToArray());
     }
 
     [Fact]
@@ -69,28 +70,31 @@ public sealed class PublicFacilityPatternsEndpointTests
         await using var host = await Host(postgres: false);
         await host.MutateAsync(async storage =>
         {
-            // Before either opening below (Saturday 31 October 09:00 local), and twice after them on Tuesday 18:00 local.
+            // Three riders before either opening below (Saturday 24 October 10:00 local), and three rider-hours after
+            // them on Tuesday 18:00 local.
+            for (var i = 0; i < 3; i++)
+                storage.Add(Session(null, Guid.NewGuid(), new(2026, 10, 24, 8, 0, 0, TimeSpan.Zero), new(2026, 10, 24, 8, 30, 0, TimeSpan.Zero)));
             storage.AddRange(
-                Session(Ada, null, new(2026, 10, 31, 8, 0, 0, TimeSpan.Zero), new(2026, 10, 31, 8, 30, 0, TimeSpan.Zero)),
+                Session(Ada, null, new(2026, 11, 10, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 10, 17, 30, 0, TimeSpan.Zero)),
                 Session(Ada, null, new(2026, 11, 17, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 17, 17, 30, 0, TimeSpan.Zero)),
-                Session(Ada, null, new(2026, 11, 24, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 24, 17, 30, 0, TimeSpan.Zero)));
+                Session(Hidden, null, new(2026, 11, 17, 17, 0, 0, TimeSpan.Zero), new(2026, 11, 17, 17, 30, 0, TimeSpan.Zero)));
             await storage.SaveChangesAsync();
         });
         using var anonymous = PublicStatisticsDiscoveryTests.Anonymous(host);
 
-        // Opened Monday 2 November: the period starts at Tuesday 3 November's local midnight, 26 days and 3 whole weeks
-        // before today, too short to show.
+        // Opened Monday 2 November: the period starts at Tuesday 3 November's local midnight, two whole weeks before this
+        // week's Monday, too short to show.
         host.Visibility.OfficialFrom[Facility] = new DateTimeOffset(2026, 11, 2, 10, 0, 0, TimeSpan.Zero);
         var tooSoon = (await anonymous.GetFromJsonAsync<PublicBusyHoursDTO>(Url(Facility, "busy-hours?weeks=8")))!;
-        Assert.Equal((3, new DateTimeOffset(2026, 11, 2, 23, 0, 0, TimeSpan.Zero)), (tooSoon.Weeks, tooSoon.From));
+        Assert.Equal((2, new DateTimeOffset(2026, 11, 2, 23, 0, 0, TimeSpan.Zero)), (tooSoon.Weeks, tooSoon.From));
         Assert.Empty(tooSoon.Hours);
 
-        // Opened Saturday 31 October: four weeks since, the Saturday ride before opening is left out, and the two Tuesdays
-        // average over the four Tuesdays in the period.
-        host.Visibility.OfficialFrom[Facility] = new DateTimeOffset(2026, 10, 31, 10, 0, 0, TimeSpan.Zero);
+        // Opened Saturday 24 October at noon local: from Sunday 25 October, four whole weeks; the Saturday riders before
+        // the opening are left out, and the Tuesdays average over the four Tuesdays in the period.
+        host.Visibility.OfficialFrom[Facility] = new DateTimeOffset(2026, 10, 24, 10, 0, 0, TimeSpan.Zero);
         var opened = (await anonymous.GetFromJsonAsync<PublicBusyHoursDTO>(Url(Facility, "busy-hours?weeks=8")))!;
-        Assert.Equal((4, new DateTimeOffset(2026, 10, 31, 23, 0, 0, TimeSpan.Zero)), (opened.Weeks, opened.From));
-        Assert.Equal([(2, 18, 0.5)], opened.Hours.Select(hour => (hour.DayOfWeek, hour.Hour, hour.AverageRiders)).ToArray());
+        Assert.Equal((4, new DateTimeOffset(2026, 10, 24, 22, 0, 0, TimeSpan.Zero)), (opened.Weeks, opened.From));
+        Assert.Equal([(2, 18, 0.8)], opened.Hours.Select(hour => (hour.DayOfWeek, hour.Hour, hour.AverageRiders)).ToArray());
     }
 
     [PublicStatisticsPostgreSqlFact]
@@ -138,6 +142,11 @@ public sealed class PublicFacilityPatternsEndpointTests
         Assert.Equal("Europe/Oslo", year.TimeZone);
         Assert.Equal((31 + 28) * 24 + 12, year.Hours);
         Assert.Equal([(2026, 10), (2026, 11)], year.ByMonth.Select(m => (m.Year, m.Month)).ToArray());
+
+        // Both ends round down to whole hours.
+        var rounded = (await anonymous.GetFromJsonAsync<PublicConditionsProfileDTO>(
+            Url(Facility, "conditions-profile?from=2026-11-01T00:30:00Z&to=2026-11-29T00:59:59Z&timeZone=UTC")))!;
+        Assert.Equal((november.From, november.To, november.Hours), (rounded.From, rounded.To, rounded.Hours));
 
         // A period without hours has no values and no credit.
         var empty = (await anonymous.GetFromJsonAsync<PublicConditionsProfileDTO>(

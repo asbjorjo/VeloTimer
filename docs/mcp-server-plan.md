@@ -168,9 +168,10 @@ average riders on track per local weekday and hour, but it is for facility admin
 
 The assistant can then answer "Tuesday 19-21 is the busiest, Thursday mornings are almost empty".
 
-**Built (phase 3):** as above, sharing the admin heatmap's cached rows. Like every public read it leaves out time
-before a facility's opening date: a facility that opened inside the period shows no hours until four whole weeks have
-passed. Contract: [api/statistics-public-patterns-contract.md](../api/statistics-public-patterns-contract.md).
+**Built (phase 3):** as above, sharing the admin heatmap's cached rows. The period ends at this week's local Monday and
+weekday-hours with fewer than 3 rider-hours are left out, so no single visit can be read or dated. Like every public
+read it leaves out time before a facility's opening date: a facility that opened inside the period shows no hours until
+four whole weeks have passed. Contract: [api/statistics-public-patterns-contract.md](../api/statistics-public-patterns-contract.md).
 
 ### When is the air fast
 

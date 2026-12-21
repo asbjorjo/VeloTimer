@@ -18,6 +18,8 @@ internal static class PublicFacilityPatternsEndpoints
     /// <summary>Fewer weeks would let a single visit be read from the averages.</summary>
     internal const int MinimumBusyWeeks = 4;
     internal const int DefaultBusyWeeks = 8;
+    /// <summary>Rider-hours a weekday and hour needs over the period to be shown.</summary>
+    internal const int MinimumRiderHours = 3;
     internal static readonly TimeSpan DefaultConditionsPeriod = TimeSpan.FromDays(365);
     internal static readonly TimeSpan MaximumConditionsPeriod = TimeSpan.FromDays(400);
     internal const int FastestDays = 5;
@@ -29,13 +31,13 @@ internal static class PublicFacilityPatternsEndpoints
         var group = endpoints.MapGroup("/public/facilities/{facilityId:guid}").AllowAnonymous().WithTags(["PublicFacilityPatterns"]);
         group.MapGet("/busy-hours", GetBusyHours).WithName("GetPublicFacilityBusyHours")
             .WithSummary("Average riders on track at a published facility per local weekday and hour over the last whole weeks")
-            .WithDescription($"Every session counts, private profiles and unowned transponders included, as counts only. `weeks` is {MinimumBusyWeeks} to {FacilityActivityEndpoints.MaximumHeatmapWeeks} (default {DefaultBusyWeeks}) whole weeks up to today's local midnight; a facility that opened later starts at the first local midnight after its opening, and has no hours until {MinimumBusyWeeks} whole weeks have passed. Averages are rounded to one decimal; hours that round to 0 are left out.")
+            .WithDescription($"Every session counts, private profiles and unowned transponders included, as counts only. `weeks` is {MinimumBusyWeeks} to {FacilityActivityEndpoints.MaximumHeatmapWeeks} (default {DefaultBusyWeeks}) whole weeks up to this week's local Monday; hours with fewer than {MinimumRiderHours} rider-hours in the period are left out; a facility that opened later starts at the first local midnight after its opening, and has no hours until {MinimumBusyWeeks} whole weeks have passed. Averages are rounded to one decimal; hours that round to 0 are left out.")
             .Produces<PublicBusyHoursDTO>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
         group.MapGet("/conditions-profile", GetConditionsProfile).WithName("GetPublicFacilityConditionsProfile")
             .WithSummary("Air density (kg/m³) at a published facility per local weekday and hour and per month over a period, with the fastest days")
-            .WithDescription("The period is `from` to `to` (capped at now; default the last 365 days up to the current hour, at most 400 days). Lower air density means faster times. Show the attribution with the values.")
+            .WithDescription("The period is `from` to `to` (both rounded down to whole UTC hours, `to` capped at now; default the last 365 days up to the current hour, at most 400 days). Lower air density means faster times. Show the attribution with the values.")
             .Produces<PublicConditionsProfileDTO>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
@@ -58,10 +60,13 @@ internal static class PublicFacilityPatternsEndpoints
         var now = Clock(http).GetUtcNow();
         // Whole local days, as the admin heatmap's weeks: every weekday counts the same number of times, and the
         // period is in the past, so its rows are reused with the admin view's.
-        var toLocal = TimeZoneInfo.ConvertTime(now, zone).DateTime.Date;
+        // Whole ISO weeks up to this week's local Monday: the window moves once a week, not daily, so its edges do not
+        // date a visit to the day.
+        var today = TimeZoneInfo.ConvertTime(now, zone).DateTime.Date;
+        var toLocal = LocalBuckets.Floor(today, FacilityActivityBuckets.Week);
         var fromLocal = toLocal.AddDays(-7 * weeks);
         // Like every public read, nothing before the facility's opening: the period then starts at the first local
-        // midnight after it, and each cell divides by how often its weekday and hour falls in what is left.
+        // midnight after it. (Without a facility snapshot the gate above already answered 402 to everyone but admins.)
         var opened = false;
         if (await official.AtAsync(facilityId, cancellationToken) is { } start)
         {
@@ -76,10 +81,13 @@ internal static class PublicFacilityPatternsEndpoints
             return TypedResults.Ok(new PublicBusyHoursDTO(facilityId, timeZone, whole, Utc(fromUtc), Utc(toUtc), []));
         var rows = await FacilityActivityEndpoints.HeatmapRowsAsync(storage, cache, configuration, facilityId, timeZone, zone,
             fromUtc, toUtc, fromLocal, toLocal, closed: true, cancellationToken);
-        var occurrences = opened ? LocalBuckets.HourOccurrences(fromLocal, toLocal, zone) : null;
+        // Each cell divides by how often its weekday and hour falls in the period (daylight saving skips or repeats one).
+        var occurrences = LocalBuckets.HourOccurrences(fromLocal, toLocal, zone);
         var hours = rows
+            // A cell with only a visit or two is left out, so no single visit can be read from the answer.
+            .Where(row => row.RiderHours >= MinimumRiderHours)
             .Select(row => new PublicBusyHourDTO(row.DayOfWeek, row.Hour, Math.Round((double)row.RiderHours /
-                (occurrences is null ? weeks : Math.Max(1, occurrences.GetValueOrDefault((row.DayOfWeek, row.Hour)))), 1, MidpointRounding.AwayFromZero)))
+                Math.Max(1, occurrences.GetValueOrDefault((row.DayOfWeek, row.Hour))), 1, MidpointRounding.AwayFromZero)))
             .Where(hour => hour.AverageRiders > 0)
             .OrderBy(hour => hour.DayOfWeek).ThenBy(hour => hour.Hour)
             .ToList();
@@ -93,9 +101,10 @@ internal static class PublicFacilityPatternsEndpoints
     {
         http.Response.Headers.CacheControl = "no-store";
         var now = Clock(http).GetUtcNow();
-        // Hours are the copy's unit: the default end is the start of the current hour, so repeated reads share a key.
-        var end = to is { } given && given < now ? given : new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
-        var start = from ?? end - DefaultConditionsPeriod;
+        // Hours are the copy's unit: both ends round down to whole UTC hours, so any request shares a key with the others
+        // in its hour, and the default end is the start of the current hour.
+        var end = Hour(to is { } given && given < now ? given : now);
+        var start = from is { } first ? Hour(first) : end - DefaultConditionsPeriod;
         var errors = new Dictionary<string, string[]>();
         if (!FacilityTimeZone.IsValid(timeZone)) errors["timeZone"] = ["Use an IANA time zone id, for example Europe/Oslo."];
         if (start >= end) errors["from"] = ["Use a from before to (and before now)."];
@@ -114,8 +123,7 @@ internal static class PublicFacilityPatternsEndpoints
                 .OrderBy(hour => hour.HourStart)
                 .Select(hour => new ConditionsRow
                 {
-                    HourStart = hour.HourStart, AirDensity = hour.AirDensity!.Value, Estimated = hour.AirDensityEstimated,
-                    TemperatureSource = hour.TemperatureSource, Environment = hour.Environment
+                    HourStart = hour.HourStart, AirDensity = hour.AirDensity!.Value, Estimated = hour.AirDensityEstimated, Environment = hour.Environment
                 })
                 .ToListAsync(token),
             cancellationToken);
@@ -167,8 +175,9 @@ internal static class PublicFacilityPatternsEndpoints
             .OrderBy(day => day.MeanAirDensity).ThenBy(day => day.Date)
             .Take(FastestDays)
             .ToList();
-        // MET supplies the pressure (and outdoors the weather) unless a track sensor covered every hour.
-        var met = inPeriod.Any(hour => hour.Row.TemperatureSource != "FacilitySensor");
+        // The hourly copy does not record which source gave the pressure, and MET gives it whenever no track sensor
+        // does: credit MET whenever there are values.
+        var met = inPeriod.Count > 0;
 
         return new PublicConditionsProfileDTO(facilityId, timeZone, Utc(fromUtc), Utc(toUtc),
             inPeriod.Count > 0 ? inPeriod[^1].Row.Environment : null,
@@ -185,6 +194,12 @@ internal static class PublicFacilityPatternsEndpoints
     /// <summary>Air density to 0.1 g/m³, finer than any source measures.</summary>
     private static double Density(double value) => Math.Round(value, 4);
 
+    private static DateTimeOffset Hour(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return new DateTimeOffset(utc.Year, utc.Month, utc.Day, utc.Hour, 0, 0, TimeSpan.Zero);
+    }
+
     private static TimeProvider Clock(HttpContext http) => http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System;
 
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
@@ -195,7 +210,6 @@ internal static class PublicFacilityPatternsEndpoints
         public DateTime HourStart { get; set; }
         public double AirDensity { get; set; }
         public bool Estimated { get; set; }
-        public string? TemperatureSource { get; set; }
         public string Environment { get; set; } = "Indoor";
     }
 }

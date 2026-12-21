@@ -102,7 +102,7 @@ public sealed class TrackTools(VeloTimeApis apis)
         McpCalls.Json(() => apis.Public.GetActivitySummaryAsync(from, to, facilityId, null, cancellationToken));
 
     [McpServerTool(Name = "get_busy_hours", ReadOnly = true, OpenWorld = false, Idempotent = true)]
-    [Description("When a track is usually busy: average riders on track per local weekday (1 = Monday, 7 = Sunday) and hour in the track's time zone, over the last whole weeks, plus public riders on track now. Hours not listed were empty. Every session counts in the averages, as numbers only.")]
+    [Description("When a track is usually busy: average riders on track per local weekday (1 = Monday, 7 = Sunday) and hour in the track's time zone, over the last whole weeks up to this Monday, plus public riders on track now. Hours not listed were empty or almost empty. Every session counts in the averages, as numbers only.")]
     public async Task<string> GetBusyHours(
         [Description("The facility id from list_facilities.")] Guid facilityId,
         [Description("Whole weeks to average over, 4 to 26 (default 8).")] int? weeks = null,

@@ -26,14 +26,18 @@ never names or ids.
   rows: **every session counts**, private profiles and unowned transponders included (owner decision on the plan's
   question 4: riders asking "is it quiet now?" want the real load). A rider is on track in every local hour their
   session overlaps, once per hour.
-- `weeks` is 4 to 26 (default 8) whole weeks up to today's local midnight; fewer than 4 is `400`, so a single visit
-  cannot be read from the averages.
-- Each cell's average is rider-hours divided by the weeks, **rounded to one decimal** (half away from zero). Cells
-  that round to 0 are left out; a weekday and hour that is not listed was (almost) empty.
+- `weeks` is 4 to 26 (default 8) whole ISO weeks up to **this week's local Monday** 00:00; fewer than 4 is `400`. The
+  window moves once a week, not daily, so its edges cannot date a visit to the day.
+- A weekday and hour with **fewer than 3 rider-hours** in the period is left out, so no single visit (or two) can be
+  read from the answer, even by comparing periods or with the public activity read.
+- Each cell's average is rider-hours divided by how often its weekday and hour falls in the period (the weeks, or one
+  less or more around a daylight saving change), **rounded to one decimal** (half away from zero). Cells that round to
+  0 are left out; a weekday and hour that is not listed was (almost) empty.
 - **Opening date:** like every public read, nothing before the facility's official start counts. When the opening
-  falls inside the period, the period starts at the first local midnight at or after it, `weeks` in the answer is the
-  whole weeks left, and each cell divides by how often its weekday and hour falls in that shorter period. With fewer
-  than 4 whole weeks since the opening, `hours` is empty.
+  falls inside the period, the period starts at the first local midnight at or after it and `weeks` in the answer is
+  the whole weeks left. With fewer than 4 whole weeks since the opening, `hours` is empty. The opening comes from the
+  facility snapshot; while no snapshot was ever read the facility gate already answers `402` to everyone but
+  platform admins.
 - Riders on track now are not part of this read: the MCP tool adds `ridersOnTrackNow` (the `activeNow` of the public
   `GET /api/statistics/activity`, public profiles only).
 
@@ -51,19 +55,22 @@ never names or ids.
 - Read from Statistics' hourly copy of the facility's effective conditions (`statistics.facility_conditions_hour`,
   pulled from Conditions: MET forecast, Frost observations where backfilled, track sensors), hours with an air density
   only.
-- The period is `from` to `to`, with `to` capped at now. Without `to` it ends at the start of the current UTC hour;
-  without `from` it starts 365 days before the end. At most 400 days; `from` at or after the end is `400`.
+- The period is `from` to `to`, both rounded down to whole UTC hours (so requests in the same hour share cached rows),
+  with `to` capped at now. Without `to` it ends at the start of the current UTC hour; without `from` it starts 365
+  days before the end. At most 400 days; `from` at or after the end is `400`.
 - `byWeekdayHour`: per local weekday and hour, the hours with a value and their mean, lowest and highest density.
 - `byMonth`: the same per local calendar month.
 - `fastestDays`: up to 5 local days with at least 12 hours of values, lowest mean density first (ties by date).
 - `meanAirDensity`, `lowestAirDensity`, `highestAirDensity`: over the whole period; null without hours.
 - `shareBelowRecentMean`: the share (0 to 1, three decimals) of the period's hours whose density was below the mean of
-  the 30 days before that hour (the reference Today and the session page use). Hours with fewer than 24 hours of
+  the 30 days before that hour, not including the hour itself (Today and the session page include the end hour in
+  their 30-day reference; the difference is one hour in 720). Hours with fewer than 24 hours of
   values before them are not compared; null when none was.
 - `estimated`: true when any hour rests on typical hall values rather than a measurement.
 - `environment`: `Indoor` or `Outdoor` as the latest hour reported; null without hours.
 - `attribution`: the MET Norway credit (`MET Norway`, CC BY 4.0) to show wherever the values are shown; null without
-  hours, or when a track sensor supplied every hour.
+  hours. The hourly copy does not record which source gave the pressure, and MET gives it unless a track sensor does,
+  so every profile with values carries the credit.
 - Densities are rounded to 0.0001 kg/m³.
 - Times ridden are not involved, so the facility's opening date does not apply.
 
