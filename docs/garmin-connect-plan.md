@@ -2,8 +2,8 @@
 
 ## Status
 
-Plan, 2026-12-20. No code yet. VeloTime is approved for the Garmin Connect Developer Program. The owner's questions
-are under [Open questions](#open-questions-for-the-owner). This builds on
+Plan, 2026-12-20; owner decisions 2026-12-21 under [Decisions](#decisions). No code yet. VeloTime is approved for the
+Garmin Connect Developer Program (Starter tier). This builds on
 [session-export-plan.md](session-export-plan.md) (Strava export, auto-export) and the calibration method in
 [sensor-speed-calibration-plan.md](sensor-speed-calibration-plan.md) (PR #488, still open), and takes the place of
 that plan's option C for Garmin.
@@ -22,7 +22,7 @@ are the authority, and phase 0 checks every point marked *(confirm)*.
 
 - **Tiers (since 21 October 2026).** Starter: free, push only, no historical data, about 1,000 connected users.
   Enterprise: push or ping/pull, at least a month of backfill, unlimited users, a $1,000 entry fee plus a monthly
-  fee per active user. A new approval is most likely Starter *(confirm)*. Starter fits: no backfill matches
+  fee per active user. VeloTime has Starter. Starter fits: no backfill matches
   Export's "no silent backfill" rule, and 1,000 riders is far beyond today's numbers.
 - **Auth.** OAuth 2.0 with PKCE for all program APIs; access and refresh tokens like Strava *(confirm lifetimes)*.
   The rider must grant the activity export permission; Garmin sends a user permissions change when they untick it.
@@ -107,7 +107,7 @@ heart rate, power, cadence and temperature at 1 Hz. The Strava description gets 
   fires when a matched Garmin activity's recording is stored and two minutes have passed after the activity's end
   (settle time for the last passings from the agent). Usually that is within a minute or two of the rider saving the
   ride.
-- **Fallback** when no Garmin activity arrives: at `ClosesAt` + a wait (recommended 6 hours, an open question) the
+- **Fallback** when no Garmin activity arrives: at `ClosesAt` + a wait (6 hours) the
   session is sent as today, timing only. A Garmin activity that arrives later can't replace it (Strava has no
   replace), so it is stored for the session page and the rider can delete on Strava and **Send again**.
 - Passings outside every Garmin activity of a session that got a merged upload (rider started the device late) go
@@ -121,14 +121,13 @@ heart rate, power, cadence and temperature at 1 Hz. The Strava description gets 
 Most Garmin users already have Garmin Connect send every activity to Strava. Then the rider gets Garmin's upload and
 VeloTime's merged one. Strava's duplicate check works on the file's device and start time *(confirm in phase 0)*;
 VeloTime's FIT is its own file, so both are kept. Garmin's Strava sync is all or nothing, and the Strava API can't
-delete or replace an activity. Options (open question 3): tell the rider when connecting Garmin to turn off Garmin's
-Strava sync (they lose automatic upload of road rides), or accept two activities and suggest deleting Garmin's, or
-mark VeloTime's upload as the one that counts (title prefix) and leave it to them.
+delete or replace an activity. Decided: when connecting Garmin, VeloTime recommends turning off Garmin's Strava sync (they lose automatic upload of
+road rides); riders who keep it get two activities, which is accepted.
 
 ### Disconnect and permissions
 
 - Disconnect in VeloTime, a `deregistrations` push or a permission change that removes activity export: tokens are
-  deleted, pending notifications dropped, and Garmin-sourced recordings deleted (open question 4). Activities
+  deleted, pending notifications dropped, and Garmin-sourced recordings deleted. Activities
   already on Strava stay there (they are the rider's).
 - Account deletion cascades as for Strava. The privacy page names Garmin Connect, what is stored, for how long and
   how to revoke.
@@ -160,21 +159,20 @@ and secret in the vault, the webhook route through the gateway like Strava's, th
    and power), Garmin attribution. The #488 manual FIT upload comes almost for free here.
 3. **Merged upload and Garmin trigger.** Merged FIT/TCX for downloads and Strava, the trigger and fallback, duplicate
    guidance, attribution in the description.
-4. **Later.** Coach view (with whatever grant the owner picks), intervals.icu, circumference suggestion.
+4. **Later.** Coach view (existing `rider.view` grant), intervals.icu, circumference suggestion.
 
-## Open questions for the owner
+## Decisions
 
-1. Which tier did Garmin approve (Starter or Enterprise)? The plan assumes Starter (push only, no backfill).
-2. Fallback wait when Garmin is connected but nothing arrives: 6 hours after the session closes (recommended), a
-   shorter wait, or never send without Garmin data?
-3. Strava duplicates when the rider also has Garmin's own Strava sync: ask riders to turn Garmin's sync off
-   (recommended), or accept two activities?
-4. On disconnect, delete Garmin-sourced recordings (recommended, cleanest consent), or keep them on the sessions?
-5. Export unit = the Garmin activity (one upload per recording, recommended), or always one upload per VeloTime
-   session?
-6. Coaches: may they see heart rate and power from Garmin with the existing `rider.view` grant (also #488 question 3)?
-7. Shall we write to Garmin for the Strava upload approval in phase 0 (recommended), or does the approved application
-   already list Strava as a recipient?
+Owner, 2026-12-21:
+
+1. Tier: Starter (push only, no backfill).
+2. Fallback: when Garmin is connected but nothing arrives, send timing only 6 hours after the session closes.
+3. Strava duplicates: when connecting Garmin, recommend (politely) turning off Garmin's own Strava sync; riders who
+   keep it get two activities, and that is accepted.
+4. Disconnect deletes Garmin-sourced recordings.
+5. One upload per Garmin activity.
+6. Coaches with `rider.view` see Garmin heart rate and power (with Garmin attribution).
+7. Ask Garmin in writing for approval of the Strava upload in phase 0.
 
 ## Sources
 
