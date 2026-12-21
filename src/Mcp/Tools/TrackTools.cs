@@ -1,0 +1,103 @@
+using System.ComponentModel;
+using System.Globalization;
+using ModelContextProtocol.Server;
+
+namespace VeloTime.Mcp.Tools;
+
+/// <summary>
+/// Public track reads (docs/mcp-server-plan.md "Tracks (public)"). They call the APIs without a token, so they return
+/// exactly what the website shows anyone: published tracks only, and public rider profiles only.
+/// </summary>
+[McpServerToolType]
+public sealed class TrackTools(VeloTimeApis apis)
+{
+    private static string? Text(Guid? value) => value?.ToString();
+    private static string? Text(int? value) => value?.ToString(CultureInfo.InvariantCulture);
+    private static string? Text(DateTimeOffset? value) => value?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
+
+    [McpServerTool(Name = "list_facilities", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("The tracks (facilities) VeloTime publishes, ordered by name: id, name, IANA time zone for local times, current sport, and location details.")]
+    public Task<string> ListFacilities(CancellationToken cancellationToken) =>
+        McpCalls.Json(() => apis.FacilitiesPublic.FacilityAllAsync("website", cancellationToken));
+
+    [McpServerTool(Name = "get_facility", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("One track and its course layouts as they are now: segments in track order with their length in metres and their start and end timing points (course points). Samples in sessions refer to these course point ids.")]
+    public async Task<string> GetFacility(
+        [Description("The facility id from list_facilities.")] Guid facilityId,
+        CancellationToken cancellationToken = default)
+    {
+        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.Facility2Async(facilityId, cancellationToken));
+        var layouts = await McpCalls.Required(() => apis.FacilitiesPublic.LayoutsAllAsync(facilityId, null, cancellationToken));
+        return McpJson.Write(new { facility, layouts });
+    }
+
+    [McpServerTool(Name = "get_current_conditions", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("A track's atmospheric conditions now: air density (kg/m³) against its 30-day mean, pressure (Pa), temperature (K), relative humidity (0-1), wind, and their sources. Lower air density means faster times. Always show the attribution (MET Norway, CC BY 4.0) when it is set. Null when there is no recent reading.")]
+    public async Task<string> GetCurrentConditions(
+        [Description("The facility id from list_facilities.")] Guid facilityId,
+        CancellationToken cancellationToken = default)
+    {
+        var conditions = await McpCalls.Optional(() => apis.ConditionsPublic.GetFacilityConditionsAsync(facilityId, cancellationToken));
+        return McpJson.Write(new { conditions });
+    }
+
+    [McpServerTool(Name = "list_statistics_items", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("The statistics items (result types such as flying 200 m, 250 m lap or 4000 m) and the configurations that define them per track, with their ids. Use an item id in the leaderboard and rider tools.")]
+    public Task<string> ListStatisticsItems(CancellationToken cancellationToken) =>
+        McpCalls.Json(() => apis.Public.GetPublicStatisticsDiscoveryAsync(cancellationToken));
+
+    [McpServerTool(Name = "get_leaderboard", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("A track's leaderboard for one statistics item over a period: the best result per public rider, best first.")]
+    public Task<string> GetLeaderboard(
+        [Description("The facility id from list_facilities.")] Guid facilityId,
+        [Description("The statistics item id; the track's default item when left out.")] Guid? itemId = null,
+        [Description("Start of the period, UTC ISO 8601.")] DateTimeOffset? from = null,
+        [Description("End of the period, UTC ISO 8601.")] DateTimeOffset? to = null,
+        [Description("Rows, 1 to 50 (default 20).")] int? limit = null,
+        [Description("Leave out derny-paced results.")] bool? excludeDernyPaced = null,
+        CancellationToken cancellationToken = default) =>
+        McpCalls.Json(() => apis.Public.GetPublicFacilityLeaderboardAsync(facilityId.ToString(), Text(itemId), Text(from), Text(to),
+            Text(Math.Clamp(limit ?? 20, 1, 50)), null, null, excludeDernyPaced is true ? "true" : null, null, cancellationToken));
+
+    [McpServerTool(Name = "get_latest_results", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("A track's latest results for one statistics item, newest first, public riders only.")]
+    public Task<string> GetLatestResults(
+        [Description("The facility id from list_facilities.")] Guid facilityId,
+        [Description("The statistics item id; the track's default item when left out.")] Guid? itemId = null,
+        [Description("Rows, 1 to 50 (default 20).")] int? limit = null,
+        CancellationToken cancellationToken = default) =>
+        McpCalls.Json(() => apis.Public.GetPublicFacilityLatestEntriesAsync(facilityId.ToString(), Text(itemId),
+            Text(Math.Clamp(limit ?? 20, 1, 50)), null, null, null, null, null, null, cancellationToken));
+
+    [McpServerTool(Name = "get_hall_of_fame", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("The all-time Hall of Fame: best public riders per category, optionally for one track, gender or age group. Without a category it lists the categories to choose from.")]
+    public async Task<string> GetHallOfFame(
+        [Description("A category key from the list returned without one.")] string? category = null,
+        [Description("Only this track (facility id).")] Guid? facilityId = null,
+        [Description("Gender filter as the categories list names it.")] string? gender = null,
+        [Description("Age group filter as the categories list names it.")] string? ageGroup = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+            return await McpCalls.Json(() => apis.Public.GetHallOfFameCategoriesAsync(null, Text(facilityId), cancellationToken));
+        return await McpCalls.Json(() => apis.Public.GetHallOfFameAsync(category, Text(facilityId), null, gender, ageGroup, cancellationToken));
+    }
+
+    [McpServerTool(Name = "get_best_results", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("The best result per statistics item in a period (for example today at a track), public riders only.")]
+    public Task<string> GetBestResults(
+        [Description("Only this track (facility id).")] Guid? facilityId = null,
+        [Description("Start of the period, UTC ISO 8601.")] DateTimeOffset? from = null,
+        [Description("End of the period, UTC ISO 8601.")] DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default) =>
+        McpCalls.Json(() => apis.Public.GetBestStatisticsResultsAsync(facilityId, from, to, null, cancellationToken));
+
+    [McpServerTool(Name = "get_activity", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("How busy a track (or all tracks) was in a period: public sessions, riders and distance (metres), plus riders on track now.")]
+    public Task<string> GetActivity(
+        [Description("Start of the period, UTC ISO 8601.")] DateTimeOffset from,
+        [Description("End of the period, UTC ISO 8601; now when left out.")] DateTimeOffset? to = null,
+        [Description("Only this track (facility id).")] Guid? facilityId = null,
+        CancellationToken cancellationToken = default) =>
+        McpCalls.Json(() => apis.Public.GetActivitySummaryAsync(from, to, facilityId, null, cancellationToken));
+}

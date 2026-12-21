@@ -1,0 +1,201 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using VeloTime.Mcp;
+using VeloTime.Module.Access.Interface;
+using VeloTime.Module.Access.Interface.Data;
+using VeloTime.Module.Common;
+
+namespace VeloTime.Mcp.Test;
+
+/// <summary>
+/// The MCP server, phase 1 (docs/mcp-server-plan.md): personal access tokens with mcp:read only, read-only tools, the
+/// caller's token forwarded to the rider reads and never to public reads, API refusals as tool errors, and no Export
+/// (Strava) client anywhere.
+/// </summary>
+public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
+{
+    private static readonly Guid Rider = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
+    private static readonly Guid Coached = Guid.Parse("00000000-0000-0000-0000-0000000000a2");
+    private static readonly Guid Stranger = Guid.Parse("00000000-0000-0000-0000-0000000000a3");
+    private readonly Factory factory;
+
+    public McpServerTests(Factory factory) => this.factory = factory;
+
+    private static string Token(Guid id) => PersonalTokenFormat.Format(id, "secret");
+
+    private static readonly string McpToken = Token(Guid.Parse("11111111-1111-1111-1111-111111111111"));
+    private static readonly string LiveToken = Token(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+
+    private async Task<McpClient> ConnectAsync(string token)
+    {
+        var http = factory.CreateClient();
+        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(http.BaseAddress!, "/"),
+            TransportMode = HttpTransportMode.StreamableHttp,
+            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" },
+        }, http, ownsHttpClient: true);
+        return await McpClient.CreateAsync(transport, cancellationToken: CancellationToken.None);
+    }
+
+    private async Task<HttpStatusCode> PostToolsListAsync(string? token)
+    {
+        using var http = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/")
+        {
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/list", @params = new { } })
+        };
+        request.Headers.Accept.ParseAdd("application/json");
+        request.Headers.Accept.ParseAdd("text/event-stream");
+        if (token is not null) request.Headers.Authorization = new("Bearer", token);
+        using var response = await http.SendAsync(request, CancellationToken.None);
+        return response.StatusCode;
+    }
+
+    [Fact]
+    public async Task OnlyTokensWithMcpReadGetIn()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(null));
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(Token(Guid.NewGuid())));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostToolsListAsync(LiveToken));
+    }
+
+    [Fact]
+    public async Task EveryToolIsReadOnly()
+    {
+        await using var client = await ConnectAsync(McpToken);
+        var tools = await client.ListToolsAsync(cancellationToken: CancellationToken.None);
+        Assert.Equal(
+            ["get_activity", "get_best_results", "get_current_conditions", "get_facility", "get_hall_of_fame", "get_latest_results",
+             "get_leaderboard", "get_live_session", "get_personal_bests", "get_progress", "get_results_vs_conditions", "get_session",
+             "get_session_laps", "get_session_results", "get_sprint_drop_off", "list_facilities", "list_sessions",
+             "list_statistics_items", "whoami"],
+            tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.All(tools, tool =>
+        {
+            Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint, tool.Name);
+            Assert.False(tool.ProtocolTool.Annotations?.OpenWorldHint, tool.Name);
+            Assert.False(string.IsNullOrWhiteSpace(tool.Description), tool.Name);
+        });
+    }
+
+    [Fact]
+    public async Task RiderToolsForwardTheCallersTokenAndDefaultToTheCaller()
+    {
+        await using var client = await ConnectAsync(McpToken);
+        var result = await client.CallToolAsync("list_sessions", new Dictionary<string, object?>(),
+            cancellationToken: CancellationToken.None);
+        Assert.NotEqual(true, result.IsError);
+        var call = Assert.Single(factory.Statistics.Calls, c => c.Path == $"/api/statistics/riders/{Rider:D}/riding-sessions");
+        Assert.Equal($"Bearer {McpToken}", call.Authorization);
+        Assert.Contains("\"sessions\"", Text(result));
+    }
+
+    [Fact]
+    public async Task ApiRefusalsBecomeToolErrors()
+    {
+        await using var client = await ConnectAsync(McpToken);
+        var result = await client.CallToolAsync("get_personal_bests", new Dictionary<string, object?> { ["riderId"] = Stranger },
+            cancellationToken: CancellationToken.None);
+        Assert.True(result.IsError);
+        Assert.Contains("No access", Text(result));
+
+        var coached = await client.CallToolAsync("get_personal_bests", new Dictionary<string, object?> { ["riderId"] = Coached },
+            cancellationToken: CancellationToken.None);
+        Assert.NotEqual(true, coached.IsError);
+    }
+
+    [Fact]
+    public async Task PublicToolsSendNoToken()
+    {
+        await using var client = await ConnectAsync(McpToken);
+        var facility = Guid.NewGuid();
+        var result = await client.CallToolAsync("get_leaderboard", new Dictionary<string, object?> { ["facilityId"] = facility },
+            cancellationToken: CancellationToken.None);
+        Assert.True(result.IsError != true, Text(result));
+        var call = Assert.Single(factory.Statistics.Calls, c => c.Path == $"/api/statistics/public/facilities/{facility:D}/leaderboard");
+        Assert.Null(call.Authorization);
+    }
+
+    [Fact]
+    public void NothingReachesTheExportModule()
+    {
+        // Strava's API agreement forbids AI use of Strava data: the server must not be able to call Export.
+        var references = typeof(VeloTimeApis).Assembly.GetReferencedAssemblies().Select(a => a.Name ?? "");
+        Assert.DoesNotContain(references, name => name.Contains("Export", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string Text(CallToolResult result) =>
+        string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+
+    public sealed class Factory : WebApplicationFactory<Program>
+    {
+        public FakeStatistics Statistics { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+            builder.ConfigureServices(services =>
+            {
+                services.AddHttpClient(HttpAccessSnapshotSource.ClientName).ConfigurePrimaryHttpMessageHandler(() => new FakeAccess());
+                services.AddHttpClient(VeloTimeApis.StatisticsRider).ConfigurePrimaryHttpMessageHandler(() => Statistics);
+                services.AddHttpClient(VeloTimeApis.StatisticsPublic).ConfigurePrimaryHttpMessageHandler(() => Statistics);
+            });
+        }
+    }
+
+    /// <summary>Access answering token lookups: one token with mcp:read, one with live:read only.</summary>
+    private sealed class FakeAccess : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var token = request.Headers.Authorization?.Parameter;
+            PersonalTokenIdentityDTO? identity = request.RequestUri?.AbsolutePath == AccessRoutes.MyPersonalToken
+                ? token == McpToken ? Identity(McpToken, PersonalTokenScopes.McpRead)
+                : token == LiveToken ? Identity(LiveToken, PersonalTokenScopes.LiveRead)
+                : null
+                : null;
+            return Task.FromResult(identity is null
+                ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(identity) });
+        }
+
+        private static PersonalTokenIdentityDTO Identity(string token, string scope)
+        {
+            PersonalTokenFormat.TryParse(token, out var id, out _);
+            return new PersonalTokenIdentityDTO(id, Rider, [scope], null);
+        }
+    }
+
+    /// <summary>Statistics: records every call; answers 403 for riders who did not invite the caller.</summary>
+    public sealed class FakeStatistics : HttpMessageHandler
+    {
+        public ConcurrentBag<(string Path, string? Authorization)> Calls { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            Calls.Add((path, request.Headers.Authorization?.ToString()));
+            if (path.Contains(Stranger.ToString("D"), StringComparison.Ordinal))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+            object body = path switch
+            {
+                _ when path.EndsWith("/riding-sessions", StringComparison.Ordinal) => new { sessions = Array.Empty<object>(), nextOffset = (int?)null },
+                _ when path.EndsWith("/personal-bests", StringComparison.Ordinal) => new { bests = Array.Empty<object>(), lapCount = 0, lapDistanceMetres = 250.0 },
+                _ when path.EndsWith("/leaderboard", StringComparison.Ordinal) => new { rows = Array.Empty<object>() },
+                _ => new { },
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json")
+            });
+        }
+    }
+}
