@@ -158,6 +158,18 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 
 Leaderboards show only public profiles, exactly as the website does. Private riders never appear by name in any tool.
 
+### Public endpoint
+
+`/public` on the same host (for example `https://mcp.veloti.me/public`) needs no sign-in and carries the track tools
+only: every tool on `TrackTools`, which read public data without a token. The rider tools are not listed there and are
+unknown if called by name. MCP checks sign-in per endpoint, not per tool, and clients start sign-in only when the
+server refuses the connection, so one endpoint for both would leave an anonymous client unable to sign in later.
+
+The server is stateless, so each request gets its own server options: on `/public` they drop the rider tools and carry
+instructions that point to the signed-in endpoint. Calls are limited per client address (60 a minute, 5 at once,
+inside the 120-a-minute address limit every request has). The signed-in endpoint `/`, its Protected Resource Metadata
+and the OAuth resource are unchanged, so connected assistants keep working.
+
 ## The owner's follow-up: busy tracks and fast conditions
 
 ### When is the track busy
@@ -232,6 +244,8 @@ air days, and when the next one is.
 | 2 | OAuth: Protected Resource Metadata, `velotime-mcp` client scope and audience, pre-registered public client `velotime-mcp` (CIMD later) in the realm reconciler, token exchange client, Keycloak consent text. Verify with claude.ai custom connector, Claude Desktop, Claude Code and GitHub Copilot in VS Code. | VeloTimer, infra |
 | 3 | Public `busy-hours` and `conditions-profile` reads in Statistics, their tools, contracts in `api/`. **Built.** | VeloTimer |
 | 4 | Density forecast (Conditions stores MET's future timesteps), Account → Security "Connected assistants", app developer guide section, What's new item, production rollout. **Built** in VeloTimer; production waits for a stable release that contains the MCP server. | VeloTimer, infra |
+
+| 5 | Public endpoint `/public` without sign-in: track tools only, per-address limit, chart route (owner's go 2026-12-21). | VeloTimer |
 
 ## Acceptance
 

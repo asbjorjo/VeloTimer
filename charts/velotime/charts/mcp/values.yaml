@@ -27,8 +27,8 @@ oauth:
   authorizationServer: ""
 keycloakIdentity:
   enabled: false
-# The MCP endpoint is the host's root (Streamable HTTP, POST /) and its Protected Resource Metadata. Only those paths are
-# routed, so /health and /alive stay inside the cluster. Set hostnames per cluster, for example mcp.development.veloti.me.
+# The MCP endpoint is the host's root (Streamable HTTP, POST /), the endpoint without sign-in is /public, and the root's
+# Protected Resource Metadata. Only those paths are routed, so /health and /alive stay inside the cluster. Set hostnames per cluster, for example mcp.development.veloti.me.
 httpRoute:
   enabled: true
   parentRefs:
@@ -39,6 +39,9 @@ httpRoute:
     - path:
         type: Exact
         value: /
+    - path:
+        type: Exact
+        value: /public
     - path:
         type: PathPrefix
         value: /.well-known/oauth-protected-resource
