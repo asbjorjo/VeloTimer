@@ -12,13 +12,34 @@ degrees clockwise from north (where the wind comes **from**), air density in kg/
 
 ## Reads
 
-Both routes are anonymous. Only facilities with the Website subscription in effect are shown (the same rule as public
+These routes are anonymous. Only facilities with the Website subscription in effect are shown (the same rule as public
 Statistics reads); the facility list is read through the Facilities client and fails closed.
 
 | Route | Answer |
 | --- | --- |
 | `GET /api/conditions/facilities/{facilityId}/current` | `200` `FacilityConditionsDTO`; `402` problem with `code` `facility.subscription_inactive` when the facility is not published; `404` when there is no recent reading (conditions off, or neither a MET reading under 3 hours old nor a sensor reading under 15 minutes old). |
+| `GET /api/conditions/facilities/{facilityId}/forecast` | `200` `FacilityConditionsForecastDTO` ([Forecast](#forecast)); `402` as above; `404` when conditions are off or there is no MET forecast fetched or confirmed in the last 3 hours. |
 | `GET /api/conditions/facilities/current?ids={id}&ids={id}…` | `200` array of `FacilityConditionsDTO` in the order asked, leaving out facilities that are hidden or have no reading; `400` for more than 200 ids. |
+
+## Forecast
+
+`FacilityConditionsForecastDTO` (MCP phase 4, `get_density_forecast`): `facilityId`, `environment`, `updatedAt` (when
+MET's forecast was last fetched or confirmed), `airDensityMean` (the 30-day mean of the conditions now, to compare
+against; null with too little history), `hours` and `attribution` (MET Norway, always set). `hours` lists the stored
+MET timesteps after now, up to 48 hours ahead, oldest first; MET's series is hourly that far. Each
+`FacilityConditionsForecastHourDTO` has `time`, `pressure?`, `temperature?`, `relativeHumidity?`, `temperatureSource?`,
+`outsideTemperature?`, `outsideRelativeHumidity?`, `windSpeed?`, `windFromDirection?`, `airDensity?` and
+`airDensityEstimated`, worked out as for the conditions now from MET and the facility's settings alone:
+
+- Outdoors: MET's temperature and humidity.
+- Indoors: the hall's typical values (`Typical`, estimated). A hall without them holds its indoor sensor's reading now
+  steady over the hours ahead, also reported as `Typical` and estimated; without either the density is unknown.
+- Pressure: MET's sea-level pressure brought up to the facility's elevation. A track sensor has no forecast, so its
+  pressure is not used ahead.
+
+The hours ahead stay stored as they pass. A forecast hour counts as a past hour only when it was fetched or confirmed
+at most 3 hours before the hour began (`EffectiveConditions.ForecastCounts`): the hours Statistics copies, the 30-day
+mean and the admin history all leave out the older guesses a fetch outage leaves behind.
 
 ## History
 
@@ -94,7 +115,7 @@ request, and the fetcher waits for `Retry-After` (an hour for a 429 without one)
 body is a failure like any other, and one facility's failure never stops the round for the others.
 Configuration (section `Conditions:Met`): `Enabled` (default `true`), `Contact` (required by MET's terms; an e-mail or
 URL in the `User-Agent`; the worker stays off while empty), `Interval`, `MinimumRefresh`, `Jitter`, `RetryAfterFailure`.
-Each `200` stores the current hour's timestep and the hourly ones up to 3 hours ahead (`conditions.reading`, unique
+Each `200` stores the current hour's timestep and the hourly ones up to 48 hours ahead (`conditions.reading`, unique
 per source and hour, later forecasts overwrite), so every hour has its own values even when a fetch runs late. When the
 facility's elevation or pin changes, it is fetched in the next round, and that `200` works every stored hour's `pressure` and `air_density` out again
 from its sea-level pressure at the new elevation, so means never mix two elevations. A `304`

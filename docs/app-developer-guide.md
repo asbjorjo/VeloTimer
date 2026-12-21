@@ -150,7 +150,10 @@ Resource Metadata; enter the client id **`velotime-mcp`** (no secret) where they
 - **GitHub Copilot** in VS Code: add the server (`MCP: Add Server`, HTTP) with the endpoint; when VS Code asks for a
   client id, enter `velotime-mcp` and leave the secret empty.
 
-Keycloak asks once whether the assistant may read your lap times and the tracks.
+Keycloak asks once whether the assistant may read your lap times and the tracks. **Account → Security → Connected
+assistants** shows that approval and the server address; **Remove access** withdraws it and signs every assistant out,
+long-lived sign-ins included, so each must ask again (an assistant mid-conversation keeps its current access token for its last few minutes). A personal access token is removed under Personal access tokens
+instead.
 
 **Or use a personal access token.** Make one with **AI assistants** ticked and send it as a bearer header, for
 example in Claude Code:
@@ -158,6 +161,9 @@ example in Claude Code:
 ```text
 claude mcp add --transport http velotime https://mcp.development.veloti.me/ --header "Authorization: Bearer vt_pat_..."
 ```
+
+Besides the rider's own data, the tools read public track data: busy hours, the conditions a track usually has, and
+the density forecast for the next 48 hours (`get_density_forecast`, from MET Norway's forecast, credit "MET Norway").
 
 A token without `mcp:read` gets `403`. Each account can make 60 tool calls a minute, 5 at a time, and one network
 address 120 requests a minute. An `mcp:read` token also works directly on the Statistics reads the server uses

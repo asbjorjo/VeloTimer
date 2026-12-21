@@ -360,6 +360,8 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-linked-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--vt-line); border-radius: var(--vt-radius-card); }
 .vt-linked-account-name { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .vt-export-auto { display: grid; gap: 2px; padding: 0 16px 4px; }
+.vt-assistant-setup { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; padding: 0 16px 4px; }
+.vt-assistant-setup dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Account → Privacy: coaches, open coach invites and riders I coach (access-control phase 3). */
 .vt-coach-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

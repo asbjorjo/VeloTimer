@@ -16,7 +16,9 @@ namespace VeloTime.Module.Conditions.Api.Test;
 
 /// <summary>The Conditions API over the test database, with signed test tokens, test Access grants and fake
 /// Facilities. Nothing is fetched from MET.</summary>
-public sealed class ConditionsApiFactory(PostgresFixture database, ICollection<FacilityDTO> facilities) : WebApplicationFactory<Program>
+/// <param name="websiteFacilities">When set, the facilities with Website in effect; otherwise the real snapshot reader.</param>
+public sealed class ConditionsApiFactory(PostgresFixture database, ICollection<FacilityDTO> facilities,
+    IReadOnlyCollection<Guid>? websiteFacilities = null) : WebApplicationFactory<Program>
 {
     private readonly RSA signingKey = RSA.Create(2048);
     private const string Issuer = "https://issuer.example/realm";
@@ -60,6 +62,11 @@ public sealed class ConditionsApiFactory(PostgresFixture database, ICollection<F
             services.AddHybridCache();
             RemoveAll<IFacilitiesClient>(services);
             services.AddSingleton(MetForecastFetcherPostgresTests.FacilitiesProxy.Create(facilities));
+            if (websiteFacilities is not null)
+            {
+                RemoveAll<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(services);
+                services.AddSingleton<VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility>(new StaticVisibility(websiteFacilities));
+            }
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 options.Authority = null;
@@ -87,5 +94,14 @@ public sealed class ConditionsApiFactory(PostgresFixture database, ICollection<F
     {
         if (disposing) signingKey.Dispose();
         base.Dispose(disposing);
+    }
+
+    private sealed class StaticVisibility(IReadOnlyCollection<Guid> website) : VeloTime.Module.Facilities.Interface.Data.IFacilityVisibility
+    {
+        public Task<VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot> GetAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilitySnapshot
+            {
+                Facilities = website.Select(id => new VeloTime.Module.Facilities.Interface.Data.FacilityVisibilityEntry { FacilityId = id, Website = true }).ToList(),
+            });
     }
 }

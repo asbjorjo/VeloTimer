@@ -46,6 +46,9 @@ httpRoute:
 #     hostnames: [skati.me]
 # Each entry gets its own HTTPRoute that sets X-VeloTime-Sport (docs/multi-sport-plan.md).
 sportHosts: []
+# The MCP server's URL as riders enter it in an AI assistant (the mcp subchart's oauth.resource), shown under Account →
+# Security "Connected assistants". Empty hides the section until a rider has connected one.
+mcpUrl: ""
 migration:
   enabled: false
 service:

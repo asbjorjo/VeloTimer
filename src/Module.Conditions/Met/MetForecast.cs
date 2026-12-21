@@ -38,9 +38,10 @@ public sealed class MetForecastClient(HttpClient http)
     public static readonly Uri BaseAddress = new("https://api.met.no/weatherapi/locationforecast/2.0/");
     /// <summary>
     /// Hours stored after the current one from each forecast, so every hour gets its own timestep even when a fetch runs
-    /// late, and a 304 never has to stand in for a new hour.
+    /// late, a 304 never has to stand in for a new hour, and the forecast read can serve the next two days. Later fetches
+    /// overwrite them until each hour begins.
     /// </summary>
-    public const int HoursAhead = 3;
+    public const int HoursAhead = 48;
 
     /// <summary>The request path for a place; coordinates truncated to 4 decimals and the altitude to whole metres.</summary>
     public static string Query(double latitude, double longitude, double? elevation)

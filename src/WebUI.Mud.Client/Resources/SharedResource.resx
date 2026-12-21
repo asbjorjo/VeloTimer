@@ -2650,4 +2650,21 @@
   <data name="RiderConditionsTop" xml:space="preserve"><value>Your {0} best results and their conditions</value></data>
   <data name="RiderConditionsAdjusted" xml:space="preserve"><value>Adjusted</value></data>
   <data name="RiderConditionsAdjustedNote" xml:space="preserve"><value>Adjusted = the time at the facility's average air density over the period (an estimate).</value></data>
+  <data name="AssistantsTitle" xml:space="preserve"><value>Connected assistants</value></data>
+  <data name="AssistantsHelp" xml:space="preserve"><value>AI assistants such as Claude and GitHub Copilot can read your lap times, sessions and track conditions after you approve them. Removing access signs every assistant out.</value></data>
+  <data name="AssistantsName" xml:space="preserve"><value>AI assistants</value></data>
+  <data name="AssistantsConnected" xml:space="preserve"><value>Connected</value></data>
+  <data name="AssistantsNotConnected" xml:space="preserve"><value>Not connected</value></data>
+  <data name="AssistantsDisconnect" xml:space="preserve"><value>Remove access</value></data>
+  <data name="AssistantsHowTo" xml:space="preserve"><value>To connect, add VeloTime as a custom connector (MCP server) in your assistant, enter the client ID below if it asks for one, and sign in with your VeloTime account.</value></data>
+  <data name="AssistantsServerUrl" xml:space="preserve"><value>Server address</value></data>
+  <data name="AssistantsClientId" xml:space="preserve"><value>Client ID</value></data>
+  <data name="AssistantsSince" xml:space="preserve"><value>Approved {0}</value></data>
+  <data name="AssistantsUpdated" xml:space="preserve"><value>last changed {0}</value></data>
+  <data name="AssistantsOffline" xml:space="preserve"><value>Stays signed in until you remove access</value></data>
+  <data name="AssistantsDisconnectQuestion" xml:space="preserve"><value>Remove assistant access?</value></data>
+  <data name="AssistantsDisconnectConfirm" xml:space="preserve"><value>Every connected AI assistant must ask for your approval again. An assistant that is busy now can keep reading for a few minutes, until its current sign-in runs out.</value></data>
+  <data name="AssistantsDisconnected" xml:space="preserve"><value>Assistant access removed</value></data>
+  <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Could not remove assistant access. Try again.</value></data>
+  <data name="AssistantsLoadFailed" xml:space="preserve"><value>Could not load connected assistants.</value></data>
 </root>

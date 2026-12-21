@@ -23,6 +23,9 @@ public static class ConditionsEndpoints
         var group = app.MapGroup("").WithTags("Conditions").AllowAnonymous();
         group.MapGet(ConditionsRoutes.FacilityCurrent, Current).WithName("GetFacilityConditions")
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        group.MapGet(ConditionsRoutes.FacilityForecast, Forecast).WithName("GetFacilityConditionsForecast")
+            .WithSummary("MET's forecast for a facility's next 48 hours, with air density worked out as for the conditions now (404 without a recent forecast)")
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
         group.MapGet(ConditionsRoutes.FacilitiesCurrent, CurrentMany).WithName("ListFacilityConditions")
             .ProducesProblem(StatusCodes.Status400BadRequest);
         // Internal: the Statistics processor copies these hours for analysis. Not routed outside the cluster, and
@@ -111,7 +114,9 @@ public static class ConditionsEndpoints
         if (string.IsNullOrEmpty(bucket) || bucket.Equals("hour", StringComparison.OrdinalIgnoreCase)) kind = ConditionsBucket.Hour;
         else if (bucket.Equals("day", StringComparison.OrdinalIgnoreCase)) kind = ConditionsBucket.Day;
         else return null;
-        var end = (to ?? clock.GetUtcNow()).ToUniversalTime();
+        // History is what happened: stored forecast hours ahead are left out.
+        var now = clock.GetUtcNow();
+        var end = (to is { } given && given < now ? given : now).ToUniversalTime();
         var start = (from ?? end - (kind == ConditionsBucket.Hour ? TimeSpan.FromDays(30) : TimeSpan.FromDays(365))).ToUniversalTime();
         var longest = kind == ConditionsBucket.Hour ? ConditionsRoutes.MaximumHourRange : ConditionsRoutes.MaximumDayRange;
         return start < end && end - start <= longest ? (kind, start, end) : null;
@@ -138,6 +143,17 @@ public static class ConditionsEndpoints
             return Inactive();
         var conditions = await reader.CurrentAsync([facilityId], cancellationToken);
         return conditions.Count == 1 ? TypedResults.Ok(conditions[0]) : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<FacilityConditionsForecastDTO>, NotFound, ProblemHttpResult>> Forecast(Guid facilityId,
+        FacilityConditionsReader reader, IFacilityVisibility visibility, TimeProvider clock, ILoggerFactory logs,
+        CancellationToken cancellationToken)
+    {
+        if (!(await VisibleAsync(visibility, clock, logs, cancellationToken)).Contains(facilityId))
+            return Inactive();
+        return await reader.ForecastAsync(facilityId, cancellationToken) is { } forecast
+            ? TypedResults.Ok(forecast)
+            : TypedResults.NotFound();
     }
 
     private static async Task<Results<Ok<List<FacilityConditionsDTO>>, ProblemHttpResult>> CurrentMany(

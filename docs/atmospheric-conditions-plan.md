@@ -19,7 +19,8 @@ facility map line. Where it differs from the design below:
 - The BFF reads use the existing 60 s public facilities output cache, not a new 5 minute policy; Conditions readings
   change hourly, so this only costs a cheap read a minute.
 - The elevation is typed with the map pin; Kartverket's height prefill is left for later.
-- Each forecast stores the current hour and up to 3 hours ahead (not only the current hour), so late fetches leave no
+- Each forecast stores the current hour and up to 48 hours ahead (3 until MCP phase 4, which serves them as the
+  density forecast), so late fetches leave no
   gaps and a 304 never stands in for a new hour. The 30-day mean is summed in the database.
 - Saving a facility without the typical indoor values, or the pin without an elevation, clears them (environment and
   the conditions switch keep their value when left out). Fine while every client is the current WebUI.

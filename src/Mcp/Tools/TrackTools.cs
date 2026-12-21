@@ -41,6 +41,16 @@ public sealed class TrackTools(VeloTimeApis apis)
         return McpJson.Write(new { conditions });
     }
 
+    [McpServerTool(Name = "get_density_forecast", ReadOnly = true, OpenWorld = false, Idempotent = true)]
+    [Description("MET Norway's forecast for a track's next 48 hours: air density (kg/m³) per hour against the 30-day mean, pressure (Pa), temperature (K), relative humidity (0-1) and wind. Lower air density means faster times; indoors it moves almost only with pressure, so a passing low means thin air. In a hall with a sensor the hours ahead hold the sensor's current temperature and humidity while the mean may be the sensor's own history, so compare the hours with each other before the mean. Times are UTC hour starts: use the track's time zone from list_facilities. Always show the attribution (MET Norway, CC BY 4.0). Null when there is no recent forecast.")]
+    public async Task<string> GetDensityForecast(
+        [Description("The facility id from list_facilities.")] Guid facilityId,
+        CancellationToken cancellationToken = default)
+    {
+        var forecast = await McpCalls.Optional(() => apis.ConditionsPublic.GetFacilityConditionsForecastAsync(facilityId, cancellationToken));
+        return McpJson.Write(new { forecast });
+    }
+
     [McpServerTool(Name = "list_statistics_items", ReadOnly = true, OpenWorld = false, Idempotent = true)]
     [Description("The statistics items (result types such as flying 200 m, 250 m lap or 4000 m) and the configurations that define them per track, with their ids. Use an item id in the leaderboard and rider tools.")]
     public Task<string> ListStatisticsItems(CancellationToken cancellationToken) =>

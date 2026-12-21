@@ -78,8 +78,12 @@ Keycloak's support leaves experimental. Microsoft Copilot Studio needs a confide
 callback URL, so it gets its own client when someone sets one up; the consumer Copilot app cannot add MCP servers.
 
 Riders see the Keycloak consent screen the first time, naming the client (for example "Claude") and the scope
-"Read your VeloTime lap times and the tracks". A later phase lists connected assistants under **Account → Security**
-with a revoke button (Keycloak's account API for consents and offline sessions).
+"Read your VeloTime lap times and the tracks". **Account → Security → Connected assistants** (phase 4) shows that
+approval from Keycloak's account API (`GET account/applications`, the `velotime-mcp` entry: consent dates, offline
+access) with the server address (WebUI `Mcp:Url`, chart `webui.mcpUrl`). **Remove access** calls `DELETE
+account/applications/velotime-mcp/consent`, which drops the consent and revokes the client's offline tokens. Access tokens already issued (and the API tokens exchanged for them) run out on their own within minutes; Keycloak only stops the refreshes. All
+assistants share the one client, so it signs every one out; the section is hidden where no server address is set and
+nothing is connected.
 
 ### Calling the APIs
 
@@ -150,6 +154,7 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 | `list_statistics_items` | `public/discovery`: the result types (flying 200 m, 250 m lap, ...) and their ids |
 | `get_busy_hours` | Statistics `public/facilities/{id}/busy-hours` (phase 3) in the track's time zone, plus riders on track now from `activity` |
 | `get_conditions_profile` | Statistics `public/facilities/{id}/conditions-profile` (phase 3) in the track's time zone |
+| `get_density_forecast` | Conditions `facilities/{id}/forecast` (phase 4): MET's next 48 hours against the 30-day mean |
 
 Leaderboards show only public profiles, exactly as the website does. Private riders never appear by name in any tool.
 
@@ -193,6 +198,12 @@ Later, **`get_density_forecast`** (phase 4): air density for the next 48 hours f
 Conditions module stores only the current hour, so this needs it to keep the forecast's future timesteps. Indoors the
 forecast pressure is good enough to say "Thursday evening looks fast: a low passes through".
 
+**Built (phase 4):** each MET fetch now stores the hourly timesteps up to 48 hours ahead (it stored 3) in the same
+readings, overwritten until each hour begins; every past-hour read already stops at now. `GET
+/api/conditions/facilities/{id}/forecast` serves the hours after now from a forecast at most 3 hours old, worked out as
+the conditions now are from MET and the facility's settings (a hall without typical values holds its sensor reading
+steady). Contract: [api/conditions-contract.md](../api/conditions-contract.md#forecast).
+
 Combined with the rider's own `get_results_vs_conditions`, the assistant can say how much faster the rider was on thin
 air days, and when the next one is.
 
@@ -220,7 +231,7 @@ air days, and when the next one is.
 | 1 | `VeloTime.Mcp` host, personal token scope `mcp:read` (Access migration + `AllowPersonalToken` on the reads above), rider/coach and track tools over existing APIs, AppHost resource, chart subchart, tests (tool → client mapping, access matrix, Strava exclusion). Dev only. | VeloTimer, infra (route, DNS, values) |
 | 2 | OAuth: Protected Resource Metadata, `velotime-mcp` client scope and audience, pre-registered public client `velotime-mcp` (CIMD later) in the realm reconciler, token exchange client, Keycloak consent text. Verify with claude.ai custom connector, Claude Desktop, Claude Code and GitHub Copilot in VS Code. | VeloTimer, infra |
 | 3 | Public `busy-hours` and `conditions-profile` reads in Statistics, their tools, contracts in `api/`. **Built.** | VeloTimer |
-| 4 | Density forecast (Conditions stores MET's future timesteps), Account → Security "Connected assistants", app developer guide section, What's new item, production rollout. | VeloTimer, infra |
+| 4 | Density forecast (Conditions stores MET's future timesteps), Account → Security "Connected assistants", app developer guide section, What's new item, production rollout. **Built** in VeloTimer; production waits for a stable release that contains the MCP server. | VeloTimer, infra |
 
 ## Acceptance
 

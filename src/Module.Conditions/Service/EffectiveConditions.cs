@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using VeloTime.Module.Conditions.Interface;
 using VeloTime.Module.Conditions.Model;
 
@@ -17,7 +18,23 @@ namespace VeloTime.Module.Conditions.Service;
 public static class EffectiveConditions
 {
     /// <summary>A MET reading older than this is not shown.</summary>
-    public static readonly TimeSpan MaximumAge = TimeSpan.FromHours(3);
+    public static readonly TimeSpan MaximumAge = TimeSpan.FromHours(MaximumAgeHours);
+    private const double MaximumAgeHours = 3;
+
+    /// <summary>
+    /// A MET forecast reading counts for its hour only when it was fetched or confirmed at most
+    /// <see cref="MaximumAge"/> before the hour began. Each fetch stores 48 hours ahead, so after a fetch outage the
+    /// passed hours keep guesses up to two days old: every read of past hours (the hours Statistics copies, the
+    /// 30-day mean, the admin history) leaves those out. Station observations are measured and need no such limit.
+    /// </summary>
+    public static readonly Expression<Func<ConditionsReading, bool>> ForecastCounts =
+        reading => reading.FetchedAt >= reading.Time.AddHours(-MaximumAgeHours);
+
+    private static readonly Func<ConditionsReading, bool> forecastCounts = ForecastCounts.Compile();
+
+    /// <summary><see cref="ForecastCounts"/> for a reading already loaded.</summary>
+    public static bool ForecastCountsFor(ConditionsReading reading) => forecastCounts(reading);
+
     /// <summary>A sensor whose latest reading is older than this is not used: the next source takes over.</summary>
     public static readonly TimeSpan SensorMaximumAge = TimeSpan.FromMinutes(15);
     /// <summary>The window of the mean density.</summary>
@@ -146,6 +163,31 @@ public static class EffectiveConditions
         var air = Air(facility, reading, []);
         return StationPressure(facility, reading) is { } pressure && air.Temperature is { } t && air.Humidity is { } h
             ? AirDensity.Of(pressure, t, h) : null;
+    }
+
+    /// <summary>
+    /// One forecast hour from MET and the facility's settings alone (no sensor: a sensor has no forecast). Indoors the
+    /// hall's typical values stand in for the hours ahead, as they do for the hours past.
+    /// </summary>
+    public static FacilityConditionsForecastHourDTO Forecast(ConditionsFacility facility, ConditionsReading reading)
+    {
+        var air = Air(facility, reading, []);
+        var pressure = StationPressure(facility, reading);
+        double? density = pressure is { } p && air.Temperature is { } t && air.Humidity is { } h ? AirDensity.Of(p, t, h) : null;
+        return new FacilityConditionsForecastHourDTO
+        {
+            Time = reading.Time,
+            Pressure = pressure,
+            Temperature = air.Temperature,
+            RelativeHumidity = air.Humidity,
+            TemperatureSource = air.Source,
+            OutsideTemperature = reading.Temperature,
+            OutsideRelativeHumidity = reading.RelativeHumidity,
+            WindSpeed = reading.WindSpeed,
+            WindFromDirection = reading.WindFromDirection,
+            AirDensity = density,
+            AirDensityEstimated = density is not null && air.Estimated,
+        };
     }
 
     /// <summary>The pressure at the track: the sea-level pressure brought up the outside air column to the elevation.</summary>

@@ -224,5 +224,14 @@ internal static class BffEndpoints
             await service.DeleteLinkedAccountAsync(provider, cancellationToken);
             return TypedResults.NoContent();
         });
+        // Connected AI assistants (docs/mcp-server-plan.md, phase 4): the rider's own Keycloak account, read and removed
+        // with the rider's token.
+        api.MapGet("/profile/assistants", async (IProfileService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await service.GetAssistantConnectionAsync(cancellationToken)));
+        api.MapDelete("/profile/assistants", async (IProfileService service, CancellationToken cancellationToken) =>
+        {
+            await service.DisconnectAssistantsAsync(cancellationToken);
+            return TypedResults.NoContent();
+        });
     }
 }
