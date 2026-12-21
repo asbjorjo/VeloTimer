@@ -1,0 +1,219 @@
+# VeloTime MCP server
+
+Owner request (2026-12-20): "start looking at adding an MCP to our project", and then "and about when facilities are
+busy, usually have 'fast' conditions, etc". This plan reads that as: a remote [Model Context Protocol](https://modelcontextprotocol.io)
+server that lets AI assistants (Claude, Claude Code, ChatGPT and other MCP clients) answer questions about a rider's
+own lap times and about the tracks, such as "how did my flying 200 m develop this month?", "when is Sola Arena
+quiet on a Tuesday?" or "which hours usually have the thinnest air?".
+
+Status: plan only, no code. Decisions marked **Recommended** wait for the owner (see [Open questions](#open-questions)).
+
+## Summary
+
+- A new stateless service, **`VeloTime.Mcp`** (`src/Mcp/`), serves MCP over Streamable HTTP at
+  `https://mcp.veloti.me/` (`https://mcp.development.veloti.me/` on dev). It owns no database: every tool calls the
+  existing APIs (Statistics, Facilities, Conditions, Access) through their NSwag clients, so all access rules stay
+  where they are today.
+- **Read-only.** About 15 tools, all marked `readOnlyHint`. Nothing in v1 changes data.
+- **Two ways in.** OAuth through Keycloak for clients that sign in by themselves (claude.ai connectors, Claude
+  Desktop, ChatGPT), and a personal access token with a new `mcp:read` scope for clients that take a static bearer
+  header (Claude Code, Cursor, scripts).
+- **Rider, coach and track tools.** Riders see their own data, coaches see the riders who invited them (as on
+  `/riders/{id}/...` today), and everyone sees public track data.
+- **Two new public reads** answer the owner's follow-up: a "when is the track busy" weekly profile and a "conditions
+  profile" (typical air density by hour, weekday and month) per facility. A third, later read could forecast air
+  density for the next two days from MET's forecast.
+- **No Strava data**, ever. The Export module is not reachable from the MCP server.
+
+## Why a separate service
+
+| Option | Verdict |
+| --- | --- |
+| New `VeloTime.Mcp` service calling the APIs | **Recommended.** Same pattern as the WebUI BFF: one place for tool shapes, auth and rate limits; domain APIs don't change their hosts; scales on its own; easy to switch off. |
+| Inside the WebUI host | No. WebUI is Blazor Server with sticky sessions and cookie auth; MCP traffic would share its pods and its outages. |
+| An MCP endpoint in each domain API | No. Several MCP servers for one product, each with its own OAuth metadata, and tools that need two modules (a session plus its conditions) have no home. |
+
+The server uses the official C# SDK (`ModelContextProtocol.AspNetCore`, v2.x, which implements MCP spec
+**2026-07-28** and is stateless by default: no `initialize` handshake, no `Mcp-Session-Id`, any replica answers any
+request). It follows the usual host layout: `ServiceDefaults`, OpenTelemetry under `VeloTime.Mcp`, service discovery
+for the clients, a Helm subchart `velotime-mcp` and an `HTTPRoute` on the gateway.
+
+## Signing in
+
+The MCP authorization spec makes the server an OAuth 2.1 **resource server**. Keycloak stays the authorization
+server.
+
+### Discovery
+
+- The server publishes Protected Resource Metadata (RFC 9728) at
+  `/.well-known/oauth-protected-resource` naming `https://mcp.veloti.me/` as the resource and the `velotime` realm
+  as the authorization server, and answers `401` with `WWW-Authenticate: Bearer resource_metadata=...`. The SDK's
+  `AddMcp()` authentication handler does both.
+- Tokens must carry `aud = https://mcp.veloti.me/`. A new Keycloak client scope `velotime-mcp` gets an audience mapper
+  with that URL (Keycloak only honours the RFC 8707 `resource` parameter behind an experimental feature flag, so the
+  scope does the job instead). The server rejects tokens for any other audience, as the spec requires.
+
+### Client registration
+
+MCP clients are not known in advance, so they have to register. The 2026-07-28 spec prefers **Client ID Metadata
+Documents** (CIMD: the client id is an HTTPS URL to a JSON document) and deprecates Dynamic Client Registration
+(DCR).
+
+| Option | Keycloak today | Notes |
+| --- | --- | --- |
+| CIMD with an allow-list of client hosts | Experimental (`--features=cimd`, a client profile with a `client-id-uri` condition) | **Recommended.** No registration endpoint open to the internet, and we choose which clients may connect: start with `claude.ai` (Claude, Claude Desktop and Claude Code share it). ChatGPT's document is rejected by Keycloak without a custom executor. |
+| DCR (anonymous) | Supported | Anyone can create clients in the realm; needs client registration policies (trusted hosts, redirect URI rules, max clients) and a cleanup job. Deprecated by the spec. |
+| Pre-registered client per AI vendor | Supported | Only works for vendors that let a user paste a client id; most don't. |
+
+Riders see the Keycloak consent screen the first time, naming the client (for example "Claude") and the scope
+"Read your VeloTime lap times and the tracks". A later phase lists connected assistants under **Account → Security**
+with a revoke button (Keycloak's account API for consents and offline sessions).
+
+### Calling the APIs
+
+The domain APIs accept tokens for `https://veloti.me` only, and the spec forbids passing a token on to another
+resource. The MCP server therefore swaps the caller's token for one the APIs accept with Keycloak's standard token
+exchange (RFC 8693, supported since Keycloak 26.2) through a confidential client `velotime-mcp-server`, cached per
+caller for the token's lifetime. The exchanged token keeps the rider's `sub`, so Access grants, privacy and
+subscription gates (`402`) apply unchanged.
+
+### Personal access tokens
+
+Personal access tokens (`vt_pat_...`, **Account → Security**) get a second scope, **`mcp:read`**. A rider ticks it when
+creating a token, and pastes the token into a client's header setting, for example
+`claude mcp add --transport http velotime https://mcp.veloti.me/ --header "Authorization: Bearer vt_pat_..."`. The MCP
+server checks the token with Access (`GET /api/access/me/token`) and calls the APIs with it; each read endpoint a tool
+uses is marked `AllowPersonalToken(mcp:read)`. This works with no Keycloak changes, so it ships first.
+
+## Tools
+
+Tool results are compact JSON plus a one-line text summary. Times are UTC with the facility's IANA zone alongside
+and a local time string; durations are seconds with three decimals; speeds are m/s and km/h; distances are metres.
+Every result that holds MET data carries MET Norway's CC BY 4.0 credit. Lists are capped (50 rows by default) and
+say when they were cut.
+
+### Rider and coach
+
+Every rider tool takes an optional `riderId`. Without it, the tool reads the signed-in rider; with it, the coached
+rider (the API answers `403` when there is no coach grant, and the tool says so).
+
+| Tool | Calls |
+| --- | --- |
+| `whoami` | Statistics `owner-profiles/me`, `me/coached-riders`: name, ranking profile, riders I coach |
+| `list_sessions` | `me/sessions` (`from`, `to`, `facilityId`): date, track, laps, distance, best results |
+| `get_session` | `me/sessions/{id}` with `sets`, `entries` and `conditions`: the whole session in one call |
+| `get_session_laps` | `me/sessions/{id}/samples`: every split and lap, for pacing questions |
+| `get_personal_bests` | `me/personal-bests`, `me/items/{id}/personal-bests`: best per item, top 10 with when and where |
+| `get_progress` | `me/items/{id}/session-bests` and `drop-off`: best per session over time, and how a sprint fades |
+| `get_results_vs_conditions` | `me/items/{id}/conditions`: best per session against air density, with adjusted times |
+| `get_live_session` | `me/live/session`: the session running now, if any |
+| `list_statistics_items` | `me/session-items`: the result types (flying 200 m, 250 m lap, ...) and their ids |
+
+### Tracks (public)
+
+| Tool | Calls |
+| --- | --- |
+| `list_facilities` | Facilities `facility?feature=website`: published tracks, time zone, sport, environment |
+| `get_facility` | `facility/{id}`, `layouts`: track lengths, timing points |
+| `get_current_conditions` | Conditions `facilities/{id}/current`: air density now and against the 30-day mean |
+| `get_leaderboard` | Statistics `public/facilities/{id}/leaderboard`, `hall-of-fame` (gender and age groups) |
+| `get_latest_results` | `public/facilities/{id}/latest`, `best-results` |
+| `get_busy_hours` | **New** public read, see below |
+| `get_conditions_profile` | **New** public read, see below |
+
+Leaderboards show only public profiles, exactly as the website does. Private riders never appear by name in any tool.
+
+## The owner's follow-up: busy tracks and fast conditions
+
+### When is the track busy
+
+The facility admin heatmap (`GET /api/statistics/admin/facilities/{id}/activity/heatmap`) already computes the
+average riders on track per local weekday and hour, but it is for facility admins only. A new public read
+**`GET /api/statistics/public/facilities/{id}/busy-hours?weeks=8`** returns the same cells for published facilities:
+
+- Counts only, no names or ids. **Recommended:** count every session (private riders and unowned transponders too),
+  because riders asking "is it quiet now?" want the real load, as the admin view does. Averages are rounded to one
+  decimal and only shown when the period has at least four weeks, so no single visit can be read from them.
+- Plus "on track now" from the public `GET /api/statistics/activity`.
+
+The assistant can then answer "Tuesday 19-21 is the busiest, Thursday mornings are almost empty".
+
+### When is the air fast
+
+Lower air density means faster times; indoors it moves almost only with air pressure. Statistics already keeps an
+hourly copy of each facility's conditions (`statistics.facility_conditions_hour`), and the Conditions module keeps
+MET forecasts, Frost observations and track sensors. A new public read
+**`GET /api/statistics/public/facilities/{id}/conditions-profile?from&to`** returns:
+
+- mean, lowest and highest air density per local hour and weekday, and per month, over the period (default the last
+  12 months, Frost backfill included where it exists);
+- the share of hours below the facility's 30-day mean, and the fastest days in the period;
+- whether the values are estimated (typical hall temperature) and the MET credit.
+
+Later, **`get_density_forecast`** (phase 4): air density for the next 48 hours from MET's forecast. Today the
+Conditions module stores only the current hour, so this needs it to keep the forecast's future timesteps. Indoors the
+forecast pressure is good enough to say "Thursday evening looks fast: a low passes through".
+
+Combined with the rider's own `get_results_vs_conditions`, the assistant can say how much faster the rider was on thin
+air days, and when the next one is.
+
+## Safety and limits
+
+- **Read-only** in v1; every tool has `readOnlyHint: true` and `openWorldHint: false`. Writes (for example changing
+  session items or marking a derny session) can come later, each with a confirmation through MCP elicitation.
+- **Strava:** the Strava API agreement forbids using Strava data with AI tools, including prompts. The MCP server has
+  no Export client, and no tool reads anything that came from Strava. Data a rider uploads themselves (FIT, if the
+  sensor calibration plan ships) is theirs and may be added later.
+- **Prompt injection:** rider-written text (profile names, session notes, facility notices) is returned as data
+  fields, never as instructions, and is length-capped.
+- **Rate limits:** per user, 60 tool calls a minute and 5 concurrent; `429` with `Retry-After`. Results go through the
+  APIs' existing caches.
+- **Audit and telemetry:** a counter per tool and client id (`VeloTime.Mcp` meter), no arguments or results in logs.
+  Access audit gets an entry when a coach reads a rider through an assistant, as it does for the coach pages.
+- **Off switch:** `mcp.enabled` in the chart; the Keycloak client scope can be removed to cut every OAuth client at
+  once, and the `mcp:read` scope can be refused in Access.
+
+## Phases
+
+| Phase | Content | Repos |
+| --- | --- | --- |
+| 0 | This plan (docs PR). | VeloTimer |
+| 1 | `VeloTime.Mcp` host, personal token scope `mcp:read` (Access migration + `AllowPersonalToken` on the reads above), rider/coach and track tools over existing APIs, AppHost resource, chart subchart, tests (tool → client mapping, access matrix, Strava exclusion). Dev only. | VeloTimer, infra (route, DNS, values) |
+| 2 | OAuth: Protected Resource Metadata, `velotime-mcp` client scope and audience, CIMD (feature flag + allow-list profile) in the realm reconciler, token exchange client, Keycloak consent text in both languages. Verify with claude.ai custom connector, Claude Desktop and Claude Code. | VeloTimer, infra |
+| 3 | Public `busy-hours` and `conditions-profile` reads in Statistics, their tools, contracts in `api/`. | VeloTimer |
+| 4 | Density forecast (Conditions stores MET's future timesteps), Account → Security "Connected assistants", app developer guide section, What's new item, production rollout. | VeloTimer, infra |
+
+## Acceptance
+
+- A rider adds VeloTime as a custom connector on claude.ai, signs in with their VeloTime account, and gets correct
+  answers about their sessions, personal bests and progress; a coach gets the same for a rider who invited them and a
+  clear refusal for one who didn't.
+- Claude Code with a personal access token (`mcp:read`) lists the rider's sessions; a token without `mcp:read` gets
+  `403` from every tool.
+- No tool returns a private rider's name, a hidden facility's data, or anything from Strava.
+- "When is the track quiet" and "when is the air fast" questions are answered from the new public reads, with MET
+  credit on conditions.
+- Any replica answers any request; the server holds no per-client state.
+
+## Open questions
+
+1. **What "an MCP" means.** This plan reads it as an MCP server for VeloTime users. If you meant MCP tooling for
+   developing the repo (for example a Keycloak, PostgreSQL or Kubernetes MCP for coding sessions), say so and this
+   becomes a different, much smaller plan. **Recommended:** the user-facing server.
+2. **Client registration.** CIMD with a `claude.ai` allow-list (experimental in Keycloak), open DCR, or personal
+   tokens only for now? **Recommended:** personal tokens in phase 1, CIMD with an allow-list in phase 2.
+3. **Who may use it.** Every signed-in rider, or only riders at facilities with a subscription feature (for example a
+   new `assistant` feature on the facility subscription)? **Recommended:** every rider in alpha; decide gating
+   before production.
+4. **Busy hours counting.** Count every session (real load, counts only) or public profiles only (like the public
+   activity tile)? **Recommended:** every session, rounded, at least four weeks.
+5. **Host name.** `mcp.veloti.me` (own route and certificate) or a path on the API host
+   (`api.veloti.me/mcp`)? **Recommended:** `mcp.veloti.me`, because clients show the host and metadata is simpler.
+6. **Writes.** Keep v1 read-only? **Recommended:** yes.
+
+## References
+
+- MCP specification 2026-07-28, [authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+- Keycloak, [Integrating with MCP](https://www.keycloak.org/securing-apps/mcp-authz-server) (CIMD and RFC 8707 experimental, DCR supported)
+- [MCP C# SDK v2.0](https://devblogs.microsoft.com/dotnet/announcing-v20-of-the-official-mcp-csharp-sdk/) (stateless HTTP, 2026-07-28 spec)
+- [docs/app-developer-guide.md](app-developer-guide.md) (personal access tokens, `velotime-apps`), [api/statistics-facility-activity-contract.md](../api/statistics-facility-activity-contract.md) (heatmap), [api/conditions-contract.md](../api/conditions-contract.md), [docs/atmospheric-conditions-plan.md](atmospheric-conditions-plan.md)
