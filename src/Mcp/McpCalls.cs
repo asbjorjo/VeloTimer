@@ -57,6 +57,9 @@ public static class McpCalls
         StatisticsApiException e => e.StatusCode,
         FacilitiesApiException e => e.StatusCode,
         ConditionsApiException e => e.StatusCode,
+        // Keycloak could not swap the caller's token for an API token: the same as a service being down.
+        ApiTokenUnavailableException { SignInAgain: true } => 440,
+        ApiTokenUnavailableException => 503,
         _ => null,
     };
 
@@ -64,6 +67,8 @@ public static class McpCalls
     {
         400 => "VeloTime rejected the request: check the ids, dates and limits.",
         401 => "The personal access token is not valid any more. Make a new one under Account, Security on VeloTime.",
+        // Not an HTTP answer from the APIs: Keycloak refused the exchange because the sign-in has ended.
+        440 => "The VeloTime sign-in has ended. Sign in to VeloTime again in your assistant's connector settings.",
         402 => "That track's results are not published on VeloTime.",
         403 => "No access: a rider's data is readable only by the rider and coaches the rider has invited, with a token that allows AI assistants.",
         404 => "Not found on VeloTime.",

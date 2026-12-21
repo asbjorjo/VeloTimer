@@ -12,6 +12,11 @@
           "audience": "riders",
           "en": "AI assistants such as Claude can now read your sessions, results, personal bests and the conditions you rode in, and the riders you coach. Make a token under Account, Security with AI assistants ticked and add it to your assistant. The assistant can only read, never change anything.",
           "nb": "KI-assistenter som Claude kan nå lese øktene, resultatene og personlige rekorder dine og forholdene du syklet i, og utøverne du er trener for. Lag en nøkkel under Konto, Sikkerhet med KI-assistenter krysset av, og legg den inn i assistenten. Assistenten kan bare lese, aldri endre noe."
+        },
+        {
+          "audience": "riders",
+          "en": "Claude and GitHub Copilot can now sign in with your VeloTime account: add VeloTime as a connector with client id velotime-mcp, and approve the assistant once.",
+          "nb": "Claude og GitHub Copilot kan nå logge inn med VeloTime-kontoen din: legg til VeloTime som kobling med klient-ID velotime-mcp, og godkjenn assistenten én gang."
         }
       ]
     },

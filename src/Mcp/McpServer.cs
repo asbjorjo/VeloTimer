@@ -7,6 +7,8 @@ public static class McpServer
 {
     public const string Policy = "Mcp.Read";
     public const string RateLimit = "Mcp.Caller";
+    /// <summary>Picks the personal token or the Keycloak scheme by the bearer's shape.</summary>
+    public const string CallerScheme = "Mcp.Bearer";
 
     public static string Version { get; } =
         typeof(McpServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";

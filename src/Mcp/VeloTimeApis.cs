@@ -47,14 +47,17 @@ public static class VeloTimeApisRegistration
     }
 }
 
-/// <summary>Forwards the caller's personal access token, and nothing else, to the rider reads.</summary>
+/// <summary>
+/// Sends the rider reads with the caller's personal access token, or with the API token exchanged for the caller's
+/// Keycloak token (<see cref="CallerApiToken"/>); never with the caller's Keycloak token itself.
+/// </summary>
 public sealed class CallerTokenHandler(IHttpContextAccessor accessor) : DelegatingHandler
 {
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (accessor.HttpContext is { } context && PersonalTokenAuthentication.BearerValue(context.Request) is { } value &&
-            PersonalTokenFormat.LooksLikeToken(value))
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", value);
-        return base.SendAsync(request, cancellationToken);
+        if (accessor.HttpContext?.RequestServices.GetService<CallerApiToken>() is { } caller &&
+            await caller.GetAsync(cancellationToken) is { } token)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await base.SendAsync(request, cancellationToken);
     }
 }

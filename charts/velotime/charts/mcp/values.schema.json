@@ -25,6 +25,31 @@
           }
         }
       }
+    },
+    "oauth": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "authorizationServer": {
+          "type": "string"
+        }
+      }
+    },
+    "keycloakIdentity": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }
