@@ -12,6 +12,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+	<PackageReference Include="Garmin.FIT.Sdk" />
 	<PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="MR.AspNetCore.Pagination" />
 	<PackageReference Include="SlimMessageBus.Host" />
