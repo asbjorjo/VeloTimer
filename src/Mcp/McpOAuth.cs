@@ -90,17 +90,26 @@ public sealed class ApiTokenExchange(IHttpClientFactory clients, IMemoryCache ca
         }
         finally
         {
+            // Also when the exchange finished before GetOrAdd stored it.
             if (flight.IsCompleted) InFlight.TryRemove(new KeyValuePair<string, Task<string>>(key, flight));
         }
     }
 
     private async Task<string> ExchangeAndCacheAsync(string key, string subjectToken)
     {
-        var (token, expiresIn) = await RequestAsync(subjectToken, CancellationToken.None);
-        var lifetime = TimeSpan.FromSeconds(expiresIn) - Margin;
-        if (lifetime > TimeSpan.Zero)
-            cache.Set(key, token, new MemoryCacheEntryOptions { AbsoluteExpiration = time.GetUtcNow() + lifetime, Size = 1 });
-        return token;
+        try
+        {
+            var (token, expiresIn) = await RequestAsync(subjectToken, CancellationToken.None);
+            var lifetime = TimeSpan.FromSeconds(expiresIn) - Margin;
+            if (lifetime > TimeSpan.Zero)
+                cache.Set(key, token, new MemoryCacheEntryOptions { AbsoluteExpiration = time.GetUtcNow() + lifetime, Size = 1 });
+            return token;
+        }
+        finally
+        {
+            // Done either way: the next caller finds the cached token or starts a new exchange, never an old failure.
+            InFlight.TryRemove(key, out _);
+        }
     }
 
     private async Task<(string Token, int ExpiresIn)> RequestAsync(string subjectToken, CancellationToken cancellationToken)
