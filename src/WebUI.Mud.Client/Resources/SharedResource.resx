@@ -2640,16 +2640,49 @@
   <data name="RiderConditionsRaw" xml:space="preserve"><value>Raw {0}</value></data>
   <data name="RiderConditionsChart" xml:space="preserve"><value>Time against air density</value></data>
   <data name="RiderConditionsChartAdjusted" xml:space="preserve"><value>Adjusted time against air density</value></data>
-  <data name="RiderConditionsChartNote" xml:space="preserve"><value>One dot per session: your best time. Faster is higher, thinner air is to the left. The dashed line is the facility's average.</value></data>
+  <data name="RiderConditionsChartNote" xml:space="preserve"><value>One dot per session: your best time. Faster is higher, thinner air is to the left. The dashed line is the reference air density.</value></data>
   <data name="RiderConditionsAxis" xml:space="preserve"><value>Air density (kg/m³)</value></data>
-  <data name="RiderConditionsCaveat" xml:space="preserve"><value>Adjusted times estimate what each result would have been at the facility's average air density. They assume a steady effort where air resistance sets the speed, so treat them as a guide. Records and Hall of Fame always use the real times.</value></data>
+  <data name="RiderConditionsCaveat" xml:space="preserve"><value>Adjusted times estimate what each result would have been at the reference air density. They assume a steady effort where air resistance sets the speed, so treat them as a guide. Records and Hall of Fame always use the real times.</value></data>
   <data name="RiderConditionsBands" xml:space="preserve"><value>Best by air density</value></data>
   <data name="RiderConditionsBandsNote" xml:space="preserve"><value>Your best time in each band of 0.01 kg/m³, densest air first.</value></data>
   <data name="RiderConditionsResults" xml:space="preserve"><value>Sessions</value></data>
   <data name="RiderConditionsBestTime" xml:space="preserve"><value>Best time</value></data>
   <data name="RiderConditionsTop" xml:space="preserve"><value>Your {0} best results and their conditions</value></data>
   <data name="RiderConditionsAdjusted" xml:space="preserve"><value>Adjusted</value></data>
-  <data name="RiderConditionsAdjustedNote" xml:space="preserve"><value>Adjusted = the time at the facility's average air density over the period (an estimate).</value></data>
+  <data name="RiderConditionsAdjustedNote" xml:space="preserve"><value>Adjusted = the time at the reference conditions (an estimate).</value></data>
+  <data name="RiderConditionsReference" xml:space="preserve"><value>Normalise to</value></data>
+  <data name="RiderConditionsReferenceNote" xml:space="preserve"><value>Choose the conditions the adjusted times are converted to.</value></data>
+  <data name="RiderConditionsReferenceTarget" xml:space="preserve"><value>Track</value></data>
+  <data name="RiderConditionsReferenceOwn" xml:space="preserve"><value>Each result's own track</value></data>
+  <data name="RiderConditionsReferenceCustom" xml:space="preserve"><value>My own values</value></data>
+  <data name="RiderConditionsReferenceConditions" xml:space="preserve"><value>Conditions</value></data>
+  <data name="RiderConditionsReferenceAverage" xml:space="preserve"><value>Average over the period</value></data>
+  <data name="RiderConditionsReferenceCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="RiderConditionsReferenceValues" xml:space="preserve"><value>Values</value></data>
+  <data name="RiderConditionsReferenceInputElevation" xml:space="preserve"><value>Altitude (standard atmosphere)</value></data>
+  <data name="RiderConditionsReferenceInputElevationTemperature" xml:space="preserve"><value>Altitude and temperature</value></data>
+  <data name="RiderConditionsReferenceInputPressureTemperature" xml:space="preserve"><value>Pressure and temperature</value></data>
+  <data name="RiderConditionsReferenceInputSeaLevelPressure" xml:space="preserve"><value>Sea-level pressure, altitude and temperature</value></data>
+  <data name="RiderConditionsReferenceInputDensity" xml:space="preserve"><value>Air density</value></data>
+  <data name="RiderConditionsReferenceElevation" xml:space="preserve"><value>Altitude</value></data>
+  <data name="RiderConditionsReferencePressure" xml:space="preserve"><value>Pressure at the track</value></data>
+  <data name="RiderConditionsReferenceSeaLevelPressure" xml:space="preserve"><value>Sea-level pressure</value></data>
+  <data name="RiderConditionsReferenceHumidity" xml:space="preserve"><value>Humidity</value></data>
+  <data name="RiderConditionsReferenceHumidityHelp" xml:space="preserve"><value>Optional, dry air when empty</value></data>
+  <data name="RiderConditionsReferenceIncomplete" xml:space="preserve"><value>Fill in the values</value></data>
+  <data name="RiderConditionsReferenceApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="RiderConditionsReferenceUnavailable" xml:space="preserve"><value>That track has no conditions for this choice yet.</value></data>
+  <data name="RiderConditionsReferenceInvalid" xml:space="preserve"><value>These values can't be used as a reference.</value></data>
+  <data name="RiderConditionsReferenceReset" xml:space="preserve"><value>Use each result's own track</value></data>
+  <data name="RiderConditionsReferenceDensity" xml:space="preserve"><value>({0} kg/m³)</value></data>
+  <data name="RiderConditionsReferenceSummaryOwnAverage" xml:space="preserve"><value>Adjusted to each track's average air density over the period.</value></data>
+  <data name="RiderConditionsReferenceSummaryOwnCurrent" xml:space="preserve"><value>Adjusted to each track's current air density.</value></data>
+  <data name="RiderConditionsReferenceSummaryOwnCurrentFallback" xml:space="preserve"><value>Adjusted to each track's current air density; tracks without recent conditions use their average.</value></data>
+  <data name="RiderConditionsReferenceSummaryFacilityAverage" xml:space="preserve"><value>Adjusted to {0}'s average air density over the period.</value></data>
+  <data name="RiderConditionsReferenceSummaryFacilityCurrent" xml:space="preserve"><value>Adjusted to {0}'s air density at {1}.</value></data>
+  <data name="RiderConditionsReferenceSummaryCustom" xml:space="preserve"><value>Adjusted to your values: {0}.</value></data>
+  <data name="RiderConditionsReferenceGivenDensity" xml:space="preserve"><value>the air density you gave</value></data>
+  <data name="RiderConditionsReferenceDry" xml:space="preserve"><value>dry air</value></data>
   <data name="AssistantsTitle" xml:space="preserve"><value>Connected assistants</value></data>
   <data name="AssistantsHelp" xml:space="preserve"><value>AI assistants such as Claude and GitHub Copilot can read your lap times, sessions and track conditions after you approve them. Removing access signs every assistant out.</value></data>
   <data name="AssistantsName" xml:space="preserve"><value>AI assistants</value></data>

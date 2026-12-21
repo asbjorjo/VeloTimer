@@ -27,6 +27,11 @@
           "audience": "riders",
           "en": "See and remove the AI assistants you have approved under Account, Security, Connected assistants. Your assistant can also tell you how fast the air will be at a track over the next two days.",
           "nb": "Se og fjern KI-assistentene du har godkjent under Konto, Sikkerhet, Tilkoblede assistenter. Assistenten kan også fortelle deg hvor rask lufta blir på en bane de neste to døgnene."
+        },
+        {
+          "audience": "riders",
+          "en": "Results and conditions: choose what adjusted times are converted to. Pick a track and its average or current conditions, or type your own altitude, temperature and pressure, for example to see what a time at sea level would be at a high-altitude track.",
+          "nb": "Resultater og forhold: velg hva justerte tider regnes om til. Velg en bane og snittet eller forholdene nå, eller skriv inn egen høyde, temperatur og lufttrykk, for eksempel for å se hva en tid ved havnivå ville vært på en bane i høyden."
         }
       ]
     },

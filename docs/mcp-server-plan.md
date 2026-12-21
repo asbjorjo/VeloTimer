@@ -134,7 +134,7 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 | `get_session_laps` | `me/sessions/{id}/samples`: every split and lap, for pacing questions |
 | `get_personal_bests` | `me/personal-bests`, `me/items/{id}/personal-bests`: best per item, top 10 with when and where |
 | `get_progress` | `me/items/{id}/session-bests` and `drop-off`: best per session over time, and how a sprint fades |
-| `get_results_vs_conditions` | `me/items/{id}/conditions`: best per session against air density, with adjusted times |
+| `get_results_vs_conditions` | `me/items/{id}/conditions`: best per session against air density, with adjusted times normalised to the own track, another track (average or current) or custom altitude/temperature/pressure |
 | `get_live_session` | `me/live/session`: the session running now, if any |
 | `get_session_results` | `riding-sessions/{id}/entries`: every result in a session, optionally one item |
 | `get_sprint_drop_off` | `items/{id}/drop-off`: how sprint efforts fade per session |

@@ -66,8 +66,22 @@
             <MudSwitch T="bool" Value="_adjusted" ValueChanged="@(value => _adjusted = value)" Color="Color.Primary"
                        UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-adjusted" })">@L["RiderConditionsShowAdjusted"]</MudSwitch>
         </div>
+        @if (_adjusted)
+        {
+            <PageSection Title="@L["RiderConditionsReference"]" Subtitle="@L["RiderConditionsReferenceNote"]" TestId="conditions-reference-section">
+                <ConditionsReferencePicker Facilities="_facilities" Value="_reference" ValueChanged="ReferenceChanged" Culture="Display.NumberCulture" />
+            </PageSection>
+        }
 
-        @if (_analysisError)
+        @if (_referenceError)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4" data-testid="conditions-reference-error">
+                @L[_reference?.FacilityId is not null ? "RiderConditionsReferenceUnavailable" : "RiderConditionsReferenceInvalid"]
+                <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => ReferenceChanged(null))" Class="ml-2"
+                           data-testid="conditions-reference-reset">@L["RiderConditionsReferenceReset"]</MudButton>
+            </MudAlert>
+        }
+        else if (_analysisError)
         {
             <ErrorState Message="@L["RiderConditionsLoadFailed"]" OnRetry="LoadAnalysisAsync" />
         }
@@ -103,6 +117,7 @@
                                    Caption="@L["RiderConditionsChart"]" Culture="culture" />
                 @if (_adjusted)
                 {
+                    <MudText Typo="Typo.body2" Class="mt-3" data-testid="conditions-reference-summary">@ReferenceSummary(analysis)</MudText>
                     <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" data-testid="conditions-caveat">@L["RiderConditionsCaveat"]</MudAlert>
                 }
             </PageSection>
@@ -177,6 +192,8 @@
     private Guid _item;
     private string _range = "12m";
     private bool _adjusted;
+    private RiderConditionsReference? _reference;
+    private bool _referenceError;
     private Guid? _rider;
     private bool _loaded, _forbidden, _analysisError;
     private string? _error;
@@ -238,7 +255,8 @@
     {
         _analysis = null;
         _analysisError = false;
-        var (item, range) = (_item, _range);
+        _referenceError = false;
+        var (item, range, reference) = (_item, _range, _reference);
         try
         {
             var from = range switch
@@ -247,10 +265,15 @@
                 "12m" => DateTimeOffset.UtcNow.AddMonths(-12),
                 _ => (DateTimeOffset?)null,
             };
-            var analysis = await Conditions.GetAnalysisAsync(_rider, item, from, null, _lifetime.Token);
-            if ((item, range) == (_item, _range)) _analysis = analysis;
+            var analysis = await Conditions.GetAnalysisAsync(_rider, item, from, null, reference, _lifetime.Token);
+            if ((item, range, reference) == (_item, _range, _reference)) _analysis = analysis;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) when (reference is not null && exception.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            // A track without conditions for that choice: say so and offer the default.
+            if ((item, range, reference) == (_item, _range, _reference)) _referenceError = true;
+        }
         catch (HttpRequestException)
         {
             _analysisError = true;
@@ -261,6 +284,50 @@
     {
         _item = item;
         return LoadAnalysisAsync();
+    }
+
+    private Task ReferenceChanged(RiderConditionsReference? reference)
+    {
+        _reference = reference;
+        return LoadAnalysisAsync();
+    }
+
+    /// <summary>What the adjusted times are normalised to, in words.</summary>
+    private string ReferenceSummary(RiderConditionsAnalysisDTO analysis)
+    {
+        var culture = Display.NumberCulture;
+        var reference = analysis.Reference;
+        var density = reference?.AirDensity is { } d ? L["RiderConditionsReferenceDensity", ConditionsFormat.Density(d, culture)].Value : null;
+        string text = reference switch
+        {
+            { Kind: "Custom" } custom => L["RiderConditionsReferenceSummaryCustom", CustomValues(custom, culture)],
+            { Kind: "Facility", Conditions: "Current", FacilityId: { } facility, Time: { } time } =>
+                L["RiderConditionsReferenceSummaryFacilityCurrent", FacilityName(facility), When(facility, time)],
+            { Kind: "Facility", FacilityId: { } facility } => L["RiderConditionsReferenceSummaryFacilityAverage", FacilityName(facility)],
+            { Conditions: "Current", AverageFallback: true } => L["RiderConditionsReferenceSummaryOwnCurrentFallback"],
+            { Conditions: "Current" } => L["RiderConditionsReferenceSummaryOwnCurrent"],
+            _ => L["RiderConditionsReferenceSummaryOwnAverage"],
+        };
+        return density is null ? text : $"{text} {density}";
+    }
+
+    private string CustomValues(RiderConditionsReferenceDTO reference, System.Globalization.CultureInfo culture)
+    {
+        if (reference.Elevation is null && reference.Pressure is null) return L["RiderConditionsReferenceGivenDensity"];
+        var parts = new List<string>();
+        if (reference.Elevation is { } elevation) parts.Add($"{elevation.ToString("N0", culture)} m");
+        if (reference.Temperature is { } temperature) parts.Add($"{ConditionsFormat.Temperature(temperature, culture)} °C");
+        if (reference.Pressure is { } pressure) parts.Add($"{ConditionsFormat.Pressure(pressure, culture)} hPa");
+        parts.Add(reference.RelativeHumidity is { } humidity and > 0
+            ? $"{ConditionsFormat.Humidity(humidity, culture)} % RH" : L["RiderConditionsReferenceDry"].Value);
+        return string.Join(", ", parts);
+    }
+
+    private string When(Guid facility, DateTimeOffset time)
+    {
+        var zone = IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == facility)?.TimeZone) ?? Display.Zone ?? TimeZoneInfo.Utc;
+        var local = TimeZoneInfo.ConvertTime(time, zone);
+        return $"{local.ToString("d", Display.DateTimeCulture)} {local.ToString("t", Display.DateTimeCulture)}";
     }
 
     private Task RangeChanged(string range)
@@ -280,9 +347,10 @@
         (_adjusted ? analysis.Points.OrderBy(p => p.AdjustedDuration) : analysis.Points.OrderBy(p => p.Duration))
             .ThenBy(p => p.TimeEnd).Take(TopCount);
 
-    /// <summary>The reference line only makes sense when every point shares one facility's reference.</summary>
+    /// <summary>The reference line only makes sense when every point shares one reference.</summary>
     private static double? SingleReference(RiderConditionsAnalysisDTO analysis) =>
-        analysis.Points.Select(p => p.FacilityId).Distinct().Count() == 1 ? analysis.Points[0].ReferenceAirDensity : null;
+        analysis.Reference?.AirDensity
+        ?? (analysis.Points.Select(p => p.ReferenceAirDensity).Distinct().Count() == 1 ? analysis.Points[0].ReferenceAirDensity : null);
 
     private string PointLabel(RiderConditionsPointDTO point) =>
         $"{When(point)} · {ConditionsFormat.Density(point.AirDensity, Display.NumberCulture)} kg/m³ · {FacilityName(point.FacilityId)}";

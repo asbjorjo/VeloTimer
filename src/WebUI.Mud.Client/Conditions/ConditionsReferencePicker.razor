@@ -1,0 +1,173 @@
+@using VeloTime.Module.Conditions.Interface
+@using VeloTime.WebUI.Mud.Client.ViewModel
+
+@* The conditions the rider analysis normalises adjusted times to (api/rider-sessions-contract.md, "Conditions"): each
+   result's own track or a chosen one, with its average or current conditions, or custom values in the combinations the
+   API accepts. Track and conditions apply at once; custom values apply with the button. Values are typed in display
+   units (m, °C, hPa, %) and sent in SI. *@
+<div class="d-flex flex-wrap gap-3 align-center" data-testid="conditions-reference">
+    <MudSelect T="string" Value="_target" ValueChanged="TargetChanged" Label="@L["RiderConditionsReferenceTarget"]" Variant="Variant.Outlined"
+               Dense="true" ToStringFunc="TargetName" Style="min-width: 14rem; max-width: 22rem"
+               UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-reference-target" })">
+        <MudSelectItem T="string" Value="@Own">@L["RiderConditionsReferenceOwn"]</MudSelectItem>
+        @foreach (var facility in Facilities)
+        {
+            <MudSelectItem T="string" Value="@facility.Id.ToString("D")">@facility.Name</MudSelectItem>
+        }
+        <MudSelectItem T="string" Value="@Custom">@L["RiderConditionsReferenceCustom"]</MudSelectItem>
+    </MudSelect>
+    @if (_target != Custom)
+    {
+        <MudSelect T="bool" Value="_current" ValueChanged="CurrentChanged" Label="@L["RiderConditionsReferenceConditions"]" Variant="Variant.Outlined"
+                   Dense="true" ToStringFunc="@(current => L[current ? "RiderConditionsReferenceCurrent" : "RiderConditionsReferenceAverage"])"
+                   Style="min-width: 12rem; max-width: 16rem"
+                   UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-reference-conditions" })">
+            <MudSelectItem T="bool" Value="false">@L["RiderConditionsReferenceAverage"]</MudSelectItem>
+            <MudSelectItem T="bool" Value="true">@L["RiderConditionsReferenceCurrent"]</MudSelectItem>
+        </MudSelect>
+    }
+    else
+    {
+        <MudSelect T="CustomInput" @bind-Value="_input" Label="@L["RiderConditionsReferenceValues"]" Variant="Variant.Outlined" Dense="true"
+                   ToStringFunc="@(input => L[InputLabel(input)])" Style="min-width: 16rem; max-width: 24rem"
+                   UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-reference-input" })">
+            @foreach (var input in Enum.GetValues<CustomInput>())
+            {
+                <MudSelectItem T="CustomInput" Value="input">@L[InputLabel(input)]</MudSelectItem>
+            }
+        </MudSelect>
+    }
+</div>
+@if (_target == Custom)
+{
+    <div class="d-flex flex-wrap gap-3 align-center mt-3" data-testid="conditions-reference-values">
+        @if (_input is CustomInput.Elevation or CustomInput.ElevationTemperature or CustomInput.SeaLevelPressure)
+        {
+            <MudNumericField T="double?" @bind-Value="_elevation" Label="@L["RiderConditionsReferenceElevation"]" Min="-500" Max="5000" Step="10"
+                             Format="0" Adornment="Adornment.End" AdornmentText="m" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             Style="max-width: 10rem" data-testid="conditions-reference-elevation" />
+        }
+        @if (_input is CustomInput.ElevationTemperature or CustomInput.PressureTemperature or CustomInput.SeaLevelPressure)
+        {
+            <MudNumericField T="double?" @bind-Value="_celsius" Label="@L["ConditionsTemperature"]" Min="-50" Max="60" Step="0.5"
+                             Format="0.#" Adornment="Adornment.End" AdornmentText="°C" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             Style="max-width: 10rem" data-testid="conditions-reference-temperature" />
+        }
+        @if (_input is CustomInput.PressureTemperature)
+        {
+            <MudNumericField T="double?" @bind-Value="_hectopascal" Label="@L["RiderConditionsReferencePressure"]" Min="400" Max="1100" Step="1"
+                             Format="0.#" Adornment="Adornment.End" AdornmentText="hPa" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             Style="max-width: 12rem" data-testid="conditions-reference-pressure" />
+        }
+        @if (_input is CustomInput.SeaLevelPressure)
+        {
+            <MudNumericField T="double?" @bind-Value="_seaLevelHectopascal" Label="@L["RiderConditionsReferenceSeaLevelPressure"]" Min="870" Max="1100"
+                             Step="1" Format="0.#" Adornment="Adornment.End" AdornmentText="hPa" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             Style="max-width: 14rem" data-testid="conditions-reference-sea-level-pressure" />
+        }
+        @if (_input is CustomInput.AirDensity)
+        {
+            <MudNumericField T="double?" @bind-Value="_density" Label="@L["ConditionsAirDensity"]" Min="0.5" Max="1.6" Step="0.001"
+                             Format="0.000" Adornment="Adornment.End" AdornmentText="kg/m³" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             Style="max-width: 12rem" data-testid="conditions-reference-density" />
+        }
+        else
+        {
+            <MudNumericField T="double?" @bind-Value="_humidityPercent" Label="@L["RiderConditionsReferenceHumidity"]" Min="0" Max="100" Step="5"
+                             Format="0" Adornment="Adornment.End" AdornmentText="%" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                             HelperText="@L["RiderConditionsReferenceHumidityHelp"]" Style="max-width: 12rem" data-testid="conditions-reference-humidity" />
+        }
+        <MudText Typo="Typo.body2" data-testid="conditions-reference-preview">
+            @(Preview() is { } preview ? $"= {ConditionsFormat.Density(preview, Culture)} kg/m³" : L["RiderConditionsReferenceIncomplete"])
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(Build() is null || Build() == Value)" OnClick="Apply"
+                   data-testid="conditions-reference-apply">@L["RiderConditionsReferenceApply"]</MudButton>
+    </div>
+}
+
+@code {
+    private const string Own = "own";
+    private const string Custom = "custom";
+
+    /// <summary>Tracks the user can normalise to.</summary>
+    [Parameter] public IReadOnlyList<FacilityView> Facilities { get; set; } = [];
+    /// <summary>The applied reference; null is each result's own track's average.</summary>
+    [Parameter] public RiderConditionsReference? Value { get; set; }
+    [Parameter] public EventCallback<RiderConditionsReference?> ValueChanged { get; set; }
+    [Parameter] public System.Globalization.CultureInfo Culture { get; set; } = System.Globalization.CultureInfo.InvariantCulture;
+
+    private string _target = Own;
+    private bool _current;
+    private CustomInput _input = CustomInput.ElevationTemperature;
+    private double? _elevation = 0, _celsius = 20, _hectopascal = 1013, _seaLevelHectopascal = 1013.25, _density = 1.2, _humidityPercent;
+
+    private string TargetName(string target) => target switch
+    {
+        Own => L["RiderConditionsReferenceOwn"],
+        Custom => L["RiderConditionsReferenceCustom"],
+        _ => Facilities.FirstOrDefault(f => f.Id.ToString("D") == target)?.Name ?? "",
+    };
+
+    private static string InputLabel(CustomInput input) => input switch
+    {
+        CustomInput.Elevation => "RiderConditionsReferenceInputElevation",
+        CustomInput.ElevationTemperature => "RiderConditionsReferenceInputElevationTemperature",
+        CustomInput.PressureTemperature => "RiderConditionsReferenceInputPressureTemperature",
+        CustomInput.SeaLevelPressure => "RiderConditionsReferenceInputSeaLevelPressure",
+        _ => "RiderConditionsReferenceInputDensity",
+    };
+
+    private Task TargetChanged(string target)
+    {
+        _target = target;
+        // Custom values wait for the button; a track applies at once.
+        return target == Custom ? Task.CompletedTask : ApplyTrack();
+    }
+
+    private Task CurrentChanged(bool current)
+    {
+        _current = current;
+        return ApplyTrack();
+    }
+
+    private Task ApplyTrack()
+    {
+        Guid? facility = Guid.TryParse(_target, out var id) ? id : null;
+        var reference = facility is null && !_current ? null : new RiderConditionsReference(facility, _current);
+        return reference == Value ? Task.CompletedTask : ValueChanged.InvokeAsync(reference);
+    }
+
+    private Task Apply() => Build() is { } reference ? ValueChanged.InvokeAsync(reference) : Task.CompletedTask;
+
+    /// <summary>The custom reference in SI units, or null while a needed value is missing or out of range.</summary>
+    private RiderConditionsReference? Build()
+    {
+        double? kelvin = _celsius is { } c ? c + AirDensity.ZeroCelsius : null;
+        double? humidity = _humidityPercent is { } h ? h / 100 : null;
+        if (humidity is < 0 or > 1) return null;
+        return _input switch
+        {
+            CustomInput.Elevation when _elevation is >= -500 and <= 5000 =>
+                new RiderConditionsReference(Elevation: _elevation, RelativeHumidity: humidity),
+            CustomInput.ElevationTemperature when _elevation is >= -500 and <= 5000 && _celsius is >= -50 and <= 60 =>
+                new RiderConditionsReference(Elevation: _elevation, Temperature: kelvin, RelativeHumidity: humidity),
+            CustomInput.PressureTemperature when _hectopascal is >= 400 and <= 1100 && _celsius is >= -50 and <= 60 =>
+                new RiderConditionsReference(Pressure: _hectopascal * 100, Temperature: kelvin, RelativeHumidity: humidity),
+            CustomInput.SeaLevelPressure when _seaLevelHectopascal is >= 870 and <= 1100 && _elevation is >= -500 and <= 5000
+                && _celsius is >= -50 and <= 60 =>
+                new RiderConditionsReference(Elevation: _elevation, SeaLevelPressure: _seaLevelHectopascal * 100, Temperature: kelvin,
+                    RelativeHumidity: humidity),
+            CustomInput.AirDensity when _density is >= 0.5 and <= 1.6 => new RiderConditionsReference(AirDensity: _density),
+            _ => null,
+        };
+    }
+
+    /// <summary>The density the custom values give, as the analysis computes it.</summary>
+    private double? Preview() => Build() is { } r ? ConditionsReferenceDensity.Of(r) : null;
+
+    protected override void OnParametersSet()
+    {
+        // Follow a reference set from outside (a reset after an error).
+        if (Value is null && _target != Custom) (_target, _current) = (Own, false);
+    }
+}

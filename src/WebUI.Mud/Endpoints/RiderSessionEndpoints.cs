@@ -177,11 +177,27 @@ internal static class RiderSessionEndpoints
         });
         group.MapGet("/items/{statisticsItemId:guid}/conditions", async (Guid statisticsItemId, HttpContext http,
             [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService conditions, CancellationToken cancellationToken,
-            DateTimeOffset? from = null, DateTimeOffset? to = null) =>
+            DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? referenceFacilityId = null, string? referenceConditions = null,
+            double? referenceAirDensity = null, double? referenceElevation = null, double? referencePressure = null,
+            double? referenceSeaLevelPressure = null, double? referenceTemperature = null, double? referenceHumidity = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (from >= to) return Results.Problem(statusCode: 400, detail: "Use from before to.");
-            return Results.Ok(await conditions.GetAnalysisAsync(Rider(http), statisticsItemId, from, to, cancellationToken));
+            if (referenceConditions is not null && !string.Equals(referenceConditions, "Current", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(referenceConditions, "Average", StringComparison.OrdinalIgnoreCase))
+                return Results.Problem(statusCode: 400, detail: "Use referenceConditions Average or Current.");
+            var reference = new VeloTime.WebUI.Mud.Client.Conditions.RiderConditionsReference(referenceFacilityId,
+                string.Equals(referenceConditions, "Current", StringComparison.OrdinalIgnoreCase), referenceAirDensity, referenceElevation,
+                referencePressure, referenceSeaLevelPressure, referenceTemperature, referenceHumidity);
+            try
+            {
+                return Results.Ok(await conditions.GetAnalysisAsync(Rider(http), statisticsItemId, from, to, reference, cancellationToken));
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.BadRequest)
+            {
+                // A reference the analysis can't use (a facility without conditions, a meaningless combination).
+                return Results.Problem(statusCode: 400, detail: exception.Message);
+            }
         });
         group.MapGet("/items/{statisticsItemId:guid}/drop-off", async (Guid statisticsItemId, HttpContext http,
             [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken, int limit = RiderSessionRoutes.TrendSessions,

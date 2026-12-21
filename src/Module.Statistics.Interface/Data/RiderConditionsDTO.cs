@@ -29,14 +29,37 @@ public sealed record RiderSessionConditionsDTO(Guid SessionId, Guid FacilityId, 
 /// <param name="Points">Results with a density, oldest first.</param>
 /// <param name="Bands">The best result per density band of <see cref="BandWidth"/>, densest first.</param>
 /// <param name="BandWidth">Width of a band in kg/m³.</param>
+/// <param name="Reference">The conditions the adjusted times are normalised to.</param>
 public sealed record RiderConditionsAnalysisDTO(Guid StatisticsItemId, int Sessions, int SessionsWithoutConditions,
-    IReadOnlyList<RiderConditionsPointDTO> Points, IReadOnlyList<RiderConditionsBandDTO> Bands, double BandWidth);
+    IReadOnlyList<RiderConditionsPointDTO> Points, IReadOnlyList<RiderConditionsBandDTO> Bands, double BandWidth,
+    RiderConditionsReferenceDTO? Reference = null);
+
+/// <summary>
+/// The conditions a rider analysis normalises adjusted times to (api/rider-sessions-contract.md, "Conditions").
+/// </summary>
+/// <param name="Kind"><c>Own</c> (each result's own facility), <c>Facility</c> (one chosen facility) or <c>Custom</c>
+/// (values the user gave).</param>
+/// <param name="Conditions"><c>Average</c> (the facility's mean over the analysed period) or <c>Current</c> (its latest
+/// hour); null for <c>Custom</c>.</param>
+/// <param name="FacilityId">The chosen facility; null for <c>Own</c> and <c>Custom</c>.</param>
+/// <param name="AirDensity">The reference density, kg/m³, when every point shares one; null when each facility has its own.</param>
+/// <param name="Time">Start of the hour the <c>Current</c> conditions are from, when one facility's hour is used.</param>
+/// <param name="AverageFallback"><c>Own</c> with <c>Current</c>: some facility had no hour in the last day, so its
+/// points use its average.</param>
+/// <param name="Elevation">Custom: the elevation given, metres.</param>
+/// <param name="Pressure">Custom: the pressure at the track used, Pa (given, or derived from elevation).</param>
+/// <param name="Temperature">Custom: the temperature used, K (given, or the standard atmosphere's at the elevation).</param>
+/// <param name="RelativeHumidity">Custom: the relative humidity used, a fraction (0 when not given).</param>
+public sealed record RiderConditionsReferenceDTO(string Kind, string? Conditions, Guid? FacilityId, double? AirDensity,
+    DateTimeOffset? Time, bool AverageFallback, double? Elevation = null, double? Pressure = null, double? Temperature = null,
+    double? RelativeHumidity = null);
 
 /// <summary>
 /// One session's best result for the item with the conditions in the hour it ended.
 /// </summary>
-/// <param name="ReferenceAirDensity">The facility's mean density over the range (the hours of the analysed period at that
-/// facility).</param>
+/// <param name="ReferenceAirDensity">The density the adjusted time is normalised to (see
+/// <see cref="RiderConditionsAnalysisDTO.Reference"/>); by default the mean density of the result's own facility over the
+/// analysed period.</param>
 /// <param name="AdjustedDuration">The time at the reference density, <c>t · (ρ_ref / ρ)^(1/3)</c>: assumes steady effort
 /// and speed set by air drag, so it is an estimate.</param>
 public sealed record RiderConditionsPointDTO(Guid SessionId, Guid EntryId, Guid FacilityId, DateTimeOffset TimeEnd,

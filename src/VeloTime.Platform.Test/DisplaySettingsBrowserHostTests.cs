@@ -1069,14 +1069,35 @@ public sealed class DisplaySettingsBrowserHostTests
                 99790, 295.15, 0.45, "Typical", 275.25, 0.765));
 
         public Task<Stats.RiderConditionsAnalysisDTO> GetAnalysisAsync(Guid? riderId, Guid statisticsItemId, DateTimeOffset? from,
-            DateTimeOffset? to, CancellationToken cancellationToken = default)
+            DateTimeOffset? to, VeloTime.WebUI.Mud.Client.Conditions.RiderConditionsReference? chosen = null,
+            CancellationToken cancellationToken = default)
         {
-            const double metres = 200, reference = 1.180;
+            const double metres = 200, own = 1.180;
             var now = DateTimeOffset.UtcNow;
+            // The harness's own hall averages 1.180 and reads 1.172 now; any other track averages 1.105 and reads 1.098 now.
+            var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+            var (reference, described) = chosen switch
+            {
+                { IsCustom: true } custom => (VeloTime.WebUI.Mud.Client.Conditions.ConditionsReferenceDensity.Of(custom)!.Value,
+                    new Stats.RiderConditionsReferenceDTO("Custom", null, null, VeloTime.WebUI.Mud.Client.Conditions.ConditionsReferenceDensity.Of(custom),
+                        null, false, custom.Elevation, custom.Pressure ?? (custom.Elevation is { } e && custom.SeaLevelPressure is null
+                            ? VeloTime.Module.Conditions.Interface.AirDensity.StandardPressure(e) : custom.SeaLevelPressure is { } sl
+                            ? VeloTime.Module.Conditions.Interface.AirDensity.StationPressure(sl, custom.Elevation ?? 0, custom.Temperature ?? 288.15) : null),
+                        custom.Temperature ?? (custom.Elevation is { } t && custom.AirDensity is null
+                            ? VeloTime.Module.Conditions.Interface.AirDensity.StandardTemperature(t) : null),
+                        custom.AirDensity is null ? custom.RelativeHumidity ?? 0 : null)),
+                { FacilityId: { } other } when other != FacilityId => chosen.Current
+                    ? (1.098, new Stats.RiderConditionsReferenceDTO("Facility", "Current", other, 1.098, hour.AddHours(-1), false))
+                    : (1.105, new Stats.RiderConditionsReferenceDTO("Facility", "Average", other, 1.105, null, false)),
+                { Current: true } => (1.172, new Stats.RiderConditionsReferenceDTO(chosen.FacilityId is null ? "Own" : "Facility", "Current",
+                    chosen.FacilityId, 1.172, hour.AddHours(-1), false)),
+                _ => (own, new Stats.RiderConditionsReferenceDTO(chosen?.FacilityId is null ? "Own" : "Facility", "Average", chosen?.FacilityId, own,
+                    null, false)),
+            };
             var points = Enumerable.Range(0, 48).Select(i =>
             {
                 var density = 1.150 + (i * 37 % 48) / 48.0 * 0.055;
-                var seconds = 11.45 * Math.Pow(density / reference, 1.0 / 3) * (1 + (i * 13 % 9) * 0.0035);
+                var seconds = 11.45 * Math.Pow(density / own, 1.0 / 3) * (1 + (i * 13 % 9) * 0.0035);
                 var adjusted = seconds * Math.Pow(reference / density, 1.0 / 3);
                 return new Stats.RiderConditionsPointDTO(Guid.NewGuid(), Guid.NewGuid(), FacilityId, now.AddDays(-i * 6.5),
                     TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, density, true, 99000 + density * 700, 295.15,
@@ -1085,7 +1106,7 @@ public sealed class DisplaySettingsBrowserHostTests
             var bands = points.GroupBy(p => Math.Floor(p.AirDensity / 0.01 + 1e-9) * 0.01).OrderByDescending(g => g.Key)
                 .Select(g => new Stats.RiderConditionsBandDTO(g.Key, g.Key + 0.01, g.Count(), g.Min(p => p.Duration),
                     g.MinBy(p => p.Duration)!.SessionId)).ToList();
-            return Task.FromResult(new Stats.RiderConditionsAnalysisDTO(statisticsItemId, points.Count + 3, 3, points, bands, 0.01));
+            return Task.FromResult(new Stats.RiderConditionsAnalysisDTO(statisticsItemId, points.Count + 3, 3, points, bands, 0.01, described));
         }
     }
 
