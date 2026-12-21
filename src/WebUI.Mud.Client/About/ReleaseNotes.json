@@ -32,6 +32,11 @@
           "audience": "riders",
           "en": "Results and conditions: choose what adjusted times are converted to. Pick a track and its average or current conditions, or type your own altitude, temperature and pressure, for example to see what a time at sea level would be at a high-altitude track.",
           "nb": "Resultater og forhold: velg hva justerte tider regnes om til. Velg en bane og snittet eller forholdene nå, eller skriv inn egen høyde, temperatur og lufttrykk, for eksempel for å se hva en tid ved havnivå ville vært på en bane i høyden."
+        },
+        {
+          "audience": "everyone",
+          "en": "AI assistants can now read public track data, such as leaderboards, busy hours and the air density forecast, without signing in: add VeloTime's public address as a connector.",
+          "nb": "KI-assistenter kan nå lese offentlige banedata, som resultatlister, travle timer og prognosen for lufttetthet, uten å logge inn: legg til VeloTimes offentlige adresse som kobling."
         }
       ]
     },

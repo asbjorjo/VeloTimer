@@ -33,22 +33,22 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
     private static readonly string McpToken = Token(Guid.Parse("11111111-1111-1111-1111-111111111111"));
     private static readonly string LiveToken = Token(Guid.Parse("22222222-2222-2222-2222-222222222222"));
 
-    private async Task<McpClient> ConnectAsync(string token)
+    private async Task<McpClient> ConnectAsync(string? token, string path = "/")
     {
         var http = factory.CreateClient();
         var transport = new HttpClientTransport(new HttpClientTransportOptions
         {
-            Endpoint = new Uri(http.BaseAddress!, "/"),
+            Endpoint = new Uri(http.BaseAddress!, path),
             TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" },
+            AdditionalHeaders = token is null ? null : new Dictionary<string, string> { ["Authorization"] = $"Bearer {token}" },
         }, http, ownsHttpClient: true);
         return await McpClient.CreateAsync(transport, cancellationToken: CancellationToken.None);
     }
 
-    private async Task<HttpStatusCode> PostToolsListAsync(string? token, string? forwardedFor = null)
+    private async Task<HttpStatusCode> PostToolsListAsync(string? token, string? forwardedFor = null, string path = "/")
     {
         using var http = factory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/")
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/list", @params = new { } })
         };
@@ -157,6 +157,49 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         Assert.True(conditions.IsError != true, Text(conditions));
         Assert.Contains("timeZone=Europe%2FStockholm", Assert.Single(factory.Statistics.Calls,
             c => c.Path == $"/api/statistics/public/facilities/{facility:D}/conditions-profile").Query);
+    }
+
+    [Fact]
+    public async Task ThePublicEndpointNeedsNoSignInAndHasOnlyTheTrackTools()
+    {
+        await using var client = await ConnectAsync(null, McpServer.PublicPath);
+        var tools = await client.ListToolsAsync(cancellationToken: CancellationToken.None);
+        Assert.Equal(
+            ["get_activity", "get_best_results", "get_busy_hours", "get_conditions_profile", "get_current_conditions", "get_density_forecast",
+             "get_facility", "get_hall_of_fame", "get_latest_results", "get_leaderboard", "list_facilities", "list_statistics_items"],
+            tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.Contains("needs no sign-in", client.ServerInstructions);
+
+        var facility = Guid.NewGuid();
+        var leaderboard = await client.CallToolAsync("get_leaderboard", new Dictionary<string, object?> { ["facilityId"] = facility },
+            cancellationToken: CancellationToken.None);
+        Assert.True(leaderboard.IsError != true, Text(leaderboard));
+        Assert.Null(Assert.Single(factory.Statistics.Calls,
+            c => c.Path == $"/api/statistics/public/facilities/{facility:D}/leaderboard").Authorization);
+
+        // A rider tool is unknown here, even by name, and nothing reaches the rider reads.
+        var before = factory.Statistics.Calls.Count(c => c.Path.Contains("/riders/"));
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        {
+            var result = await client.CallToolAsync("list_sessions", new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
+            if (result.IsError == true) throw new InvalidOperationException(Text(result));
+        });
+        Assert.Equal(before, factory.Statistics.Calls.Count(c => c.Path.Contains("/riders/")));
+
+        // The signed-in endpoint is unchanged by the public one's per-request options.
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(null));
+        await using var signedIn = await ConnectAsync(McpToken);
+        Assert.Contains(await signedIn.ListToolsAsync(cancellationToken: CancellationToken.None), tool => tool.Name == "list_sessions");
+    }
+
+    [Fact]
+    public async Task ThePublicEndpointLimitsEachAddress()
+    {
+        // 60 a minute per address (the address limit before it allows 120).
+        for (var i = 0; i < 60; i++)
+            Assert.Equal(HttpStatusCode.OK, await PostToolsListAsync(null, "198.51.100.9, 203.0.113.20", McpServer.PublicPath));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await PostToolsListAsync(null, "203.0.113.20", McpServer.PublicPath));
+        Assert.Equal(HttpStatusCode.OK, await PostToolsListAsync(null, "203.0.113.21", McpServer.PublicPath));
     }
 
     [Fact]

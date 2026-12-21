@@ -141,6 +141,12 @@ Background: [mcp-server-plan.md](mcp-server-plan.md).
 | | Development |
 | --- | --- |
 | MCP endpoint (Streamable HTTP) | `https://mcp.development.veloti.me/` |
+| Public MCP endpoint, no sign-in | `https://mcp.development.veloti.me/public` |
+
+**Public tracks without signing in.** The `/public` endpoint has the track tools only: tracks, leaderboards, latest
+results, Hall of Fame, activity, busy hours, conditions and the density forecast. Add it as a connector with no
+authentication. It allows 60 tool calls a minute, 5 at a time, per network address. A rider's own sessions and
+personal bests need the signed-in endpoint below.
 
 **Sign in with your VeloTime account.** Clients that sign in by themselves find Keycloak from the server's Protected
 Resource Metadata; enter the client id **`velotime-mcp`** (no secret) where they ask for one:

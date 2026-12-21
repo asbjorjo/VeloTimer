@@ -80,6 +80,9 @@ builder.Services.AddRateLimiter(options =>
         var caller = AdministrationAuthorization.UserId(context.User)?.ToString() ?? "anonymous";
         return RateLimitPartition.Get(caller, _ => new McpCallerLimiter());
     });
+    // The public endpoint has no caller: the same 60 a minute and 5 at once, per client address.
+    options.AddPolicy(McpServer.PublicRateLimit, context =>
+        RateLimitPartition.Get(McpClientAddressLimit.ClientAddress(context), _ => new McpCallerLimiter()));
 });
 
 builder.Services.AddVeloTimeApis();
@@ -88,7 +91,16 @@ builder.Services.AddMcpServer(options =>
         options.ServerInfo = new Implementation { Name = "velotime", Title = "VeloTime", Version = McpServer.Version };
         options.ServerInstructions = McpServer.Instructions;
     })
-    .WithHttpTransport(options => options.Stateless = true)
+    .WithHttpTransport(options =>
+    {
+        options.Stateless = true;
+        // Stateless: each request gets its own server options, so the public endpoint can drop the rider tools there.
+        options.ConfigureSessionOptions = (context, server, _) =>
+        {
+            if (context.Request.Path.StartsWithSegments(McpServer.PublicPath)) McpServer.RestrictToPublic(server);
+            return Task.CompletedTask;
+        };
+    })
     .WithTools<RiderTools>()
     .WithTools<TrackTools>();
 
@@ -100,6 +112,8 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapDefaultEndpoints();
 app.MapMcp("/").RequireAuthorization(McpServer.Policy).RequireRateLimiting(McpServer.RateLimit);
+// No sign-in: the track tools only (docs/mcp-server-plan.md "Public endpoint").
+app.MapMcp(McpServer.PublicPath).AllowAnonymous().RequireRateLimiting(McpServer.PublicRateLimit);
 
 app.Run();
 

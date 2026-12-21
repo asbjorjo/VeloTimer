@@ -30,8 +30,10 @@ class McpPlatformTests(unittest.TestCase):
         route = self.named(documents, "HTTPRoute", "mcp")[0]
         self.assertEqual(["mcp.example.net"], route["spec"]["hostnames"])
         self.assertEqual("mcp", route["spec"]["rules"][0]["backendRefs"][0]["name"])
-        # Only the MCP endpoint and its Protected Resource Metadata are public; /health and /alive stay inside.
+        # Only the MCP endpoints and the Protected Resource Metadata are routed; /health and /alive stay inside.
+        # /public is the endpoint without sign-in (the track tools only).
         self.assertEqual([{"path": {"type": "Exact", "value": "/"}},
+                          {"path": {"type": "Exact", "value": "/public"}},
                           {"path": {"type": "PathPrefix", "value": "/.well-known/oauth-protected-resource"}}],
                          route["spec"]["rules"][0]["matches"])
         self.assertEqual(1, len(self.named(documents, "Service", "mcp")))
