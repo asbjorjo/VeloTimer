@@ -17,25 +17,23 @@ auto-export, not the "session closed plus ten minutes" schedule.
 
 ## What Garmin gives us
 
-Facts below come from public sources and integrators' notes; the developer portal docs (which the owner can now read)
-are the authority, and phase 0 checks every point marked *(confirm)*.
+Public facts only. Garmin's partner documentation (Activity API, OAuth 2.0 PKCE) is confidential, so endpoint details,
+limits and lifetimes are kept in the project's private notes, not in this repository.
 
-- **Tiers (since 21 October 2026).** Starter: free, push only, no historical data, about 1,000 connected users.
-  Enterprise: push or ping/pull, at least a month of backfill, unlimited users, a $1,000 entry fee plus a monthly
-  fee per active user. VeloTime has Starter. Starter fits: no backfill matches
-  Export's "no silent backfill" rule, and 1,000 riders is far beyond today's numbers.
-- **Auth.** OAuth 2.0 with PKCE for all program APIs; access and refresh tokens like Strava *(confirm lifetimes)*.
-  The rider must grant the activity export permission; Garmin sends a user permissions change when they untick it.
-- **Push notifications** to one webhook URL per type, each a batch for one or more users:
-  - `activities`: activity summary (type, start, duration, distance, averages, device name).
-  - `activityDetails`: summary plus samples (`speedMetersPerSecond`, `totalDistanceInMeters`, `heartRate`,
-    `powerInWatts`, `bikeCadenceInRPM`, `airTemperatureCelcius`, ...), per second for most devices *(confirm)*.
-  - `activityFiles`: a `callbackURL` to the original FIT file, fetched with the user's access token and valid for
-    about a day *(confirm)*. The FIT file is the full recording, including the device and sensor names.
-  - `manuallyUpdatedActivities`, `deregistrations` (user disconnected in Garmin Connect) and
-    `userPermissionsChange`.
-  - Garmin holds undelivered pushes up to seven days and retries; the endpoint must answer quickly *(confirm the
-    timeout and whether pushes are signed)*.
+- **Tier.** VeloTime has Starter: free, push only, no historical data, a limited number of connected users (about
+  1,000 reported). Enterprise (paid) adds ping/pull and backfill. No backfill matches Export's "no silent backfill" rule.
+- **Auth.** OAuth 2.0 with PKCE and a client secret (server side only). Access tokens are short-lived and refresh tokens
+  expire if unused for a few months, so Export refreshes Garmin connections in the background, not only on use as for
+  Strava. The rider grants the activity export permission; a disconnect in VeloTime must also remove the registration
+  at Garmin.
+- **Push notifications** per summary type, each a batch for one or more users:
+  - `activities`: summary (type such as `TRACK_CYCLING`, start, duration, distance, averages, device name).
+  - `activityDetails`: summary plus samples at up to 1 Hz (speed, distance, heart rate, power, cadence, temperature).
+  - `activityFiles`: a short-lived, single-use link to the original FIT file. Export stores the file right after the
+    one download and falls back to the pushed `activityDetails` samples if it fails.
+  - `manuallyUpdatedActivities`, `deregistrations` and `userPermissionsChange`.
+  - Pushes are retried for days if not acknowledged; the endpoint stores the raw body and answers 200 before any
+    processing. Pushes are not signed: the webhook accepts only Garmin's published address ranges and a secret path.
 - **When.** Garmin pushes when the device syncs: right away from an Edge or watch on the phone's Bluetooth, hours
   later if the rider syncs at home. VeloTime can't ask for an activity on Starter (no pull), so a missed push is lost.
 
@@ -119,7 +117,7 @@ heart rate, power, cadence and temperature at 1 Hz. The Strava description gets 
 ### Duplicates on Strava
 
 Most Garmin users already have Garmin Connect send every activity to Strava. Then the rider gets Garmin's upload and
-VeloTime's merged one. Strava's duplicate check works on the file's device and start time *(confirm in phase 0)*;
+VeloTime's merged one. Strava's duplicate check is expected to key on the file's device and start time (to test with a merged file);
 VeloTime's FIT is its own file, so both are kept. Garmin's Strava sync is all or nothing, and the Strava API can't
 delete or replace an activity. Decided: when connecting Garmin, VeloTime recommends turning off Garmin's Strava sync (they lose automatic upload of
 road rides); riders who keep it get two activities, which is accepted.
@@ -153,8 +151,7 @@ export work the same for a FIT file the rider uploads by hand (#488 option 1), a
 by Garmin's agreement. So the generic parts come first, and Garmin Connect plugs in as a second source once Garmin
 approves the Strava upload.
 
-0. **Check and prototype.** Read the portal docs and fill in every *(confirm)*: token lifetimes, push format, file
-   callback, signing, sample rate. Ask Garmin for written approval of the Strava upload. Run the calibration offline on
+0. **Check and prototype.** Read the portal docs (done 2026-12-21; details in private notes). Ask Garmin for written approval of the Strava upload. Run the calibration offline on
    FIT files from Sola sessions (#488 phase 0) and test Strava's duplicate check with a merged file.
 1. **Device file upload and recording (generic).** FIT upload on the session page (and My sessions, matching several),
    Statistics `device_recording`/`device_sample` and calibration, session chart (speed with passing marks, heart rate
