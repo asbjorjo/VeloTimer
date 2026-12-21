@@ -17,6 +17,11 @@
           "audience": "riders",
           "en": "Claude and GitHub Copilot can now sign in with your VeloTime account: add VeloTime as a connector with client id velotime-mcp, and approve the assistant once.",
           "nb": "Claude og GitHub Copilot kan nå logge inn med VeloTime-kontoen din: legg til VeloTime som kobling med klient-ID velotime-mcp, og godkjenn assistenten én gang."
+        },
+        {
+          "audience": "riders",
+          "en": "Ask your AI assistant when a track is usually quiet or busy, and when the air is usually thin enough for fast times.",
+          "nb": "Spør KI-assistenten når banen pleier å være rolig eller full, og når lufta pleier å være tynn nok til raske tider."
         }
       ]
     },
