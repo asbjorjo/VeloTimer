@@ -95,6 +95,8 @@
             }
         </PageSection>
 
+        <SessionDeviceData RiderId="_rider" SessionId="session.Id" Sets="_sets" SessionLength="session.TimeOnTrack" OnLoaded="DeviceDataLoaded" />
+
         @if (_sets.Count > 0)
         {
             <PageSection Title="@L["SessionSets"]" Subtitle="@L["SessionSetsNote"]" TestId="sets">
@@ -124,6 +126,10 @@
                                             @SetStat(L["Distance"], RiderSessionFormat.Distance(Display, set.DistanceMetres))
                                             @SetStat(L["SessionAverageSpeed"], RiderSessionFormat.Speed(Display, set.AverageSpeed()))
                                             @SetStat(L["SessionTopSpeed"], RiderSessionFormat.Speed(Display, set.MaxSpeed))
+                                            @if (DeviceDataChartView.ExtraDistanceFor(set, _deviceSets) is { } extra)
+                                            {
+                                                @SetStat(L["DeviceExtraDistance"], DeviceDataChartView.ExtraDistance(extra, Display.NumberCulture))
+                                            }
                                         </span>
                                         <span class="vt-set-bests"><span class="vt-set-label">@L["SessionSetBests"]</span> @SetBests(set)</span>
                                     </span>
@@ -526,6 +532,8 @@
     /// <summary>Open sets whose chart shows speed instead of time per attempt.</summary>
     private readonly HashSet<int> _setSpeedCharts = [];
     private (IReadOnlyList<RiderSessionSetDTO> Sets, EffectiveDisplaySettings Display, List<ChartSeries<double>> Series)? _speedCache;
+    /// <summary>The device sets with their distance over the measuring line, from the device data section.</summary>
+    private IReadOnlyList<DeviceSetDTO> _deviceSets = [];
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _setsError, _setsTruncated;
 
@@ -611,6 +619,8 @@
             };
         }
     }
+
+    private void DeviceDataLoaded(SessionDeviceDataDTO data) => _deviceSets = data.Sets;
 
     private async Task ShownChanged(IReadOnlyCollection<Guid>? values)
     {

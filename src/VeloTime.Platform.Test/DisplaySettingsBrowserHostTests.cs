@@ -169,6 +169,7 @@ public sealed class DisplaySettingsBrowserHostTests
             FakeFacilityConditionsAdminService.Hall(FacilityId, DateTimeOffset.UtcNow));
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, HarnessRiderConditionsService>();
+        builder.Services.AddSingleton<IDeviceRecordingService, HarnessDeviceRecordingService>();
         builder.Services.AddSingleton<IExportService, FakeExportService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
@@ -1058,6 +1059,61 @@ public sealed class DisplaySettingsBrowserHostTests
             throw new NotSupportedException();
         public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>>([]);
+    }
+
+    /// <summary>A Garmin recording of the sample session (api/device-recording-contract.md): 1 Hz samples a little after whole
+    /// seconds, speed pinned to the session's laps, heart rate and power that rise with the speed and fall in the pause,
+    /// and the distance over the measuring line per set. Deleting it shows the empty state; uploading any file brings it back.</summary>
+    public sealed class HarnessDeviceRecordingService(IRiderSessionService sessions) : IDeviceRecordingService
+    {
+        private static readonly Guid RecordingId = Guid.Parse("de71ce00-0000-4000-8000-0000000000f1");
+        private volatile bool _present = Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_DEVICE") != "0";
+
+        public async Task<Stats.SessionDeviceDataDTO> GetAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default)
+        {
+            if (!_present || sessionId != FakeRiderSessionService.SampleSessionId) return new([], [], []);
+            var laps = (await sessions.GetSamplesAsync(riderId, sessionId, cancellationToken)).Samples.Where(s => s.Speed < 30).ToList();
+            var sets = (await sessions.GetSetsAsync(riderId, sessionId, cancellationToken)).Sets;
+            var (start, end) = (laps[0].TimeStart, laps[^1].TimeEnd);
+            var samples = new List<Stats.DeviceSampleDTO>();
+            var heartRate = 105.0;
+            var distance = 0.0;
+            for (var time = start.AddSeconds(0.37); time <= end; time = time.AddSeconds(1))
+            {
+                var lap = laps.FirstOrDefault(l => l.TimeStart <= time && l.TimeEnd > time);
+                var second = (time - start).TotalSeconds;
+                double? speed = lap is null ? null : lap.Speed * (1 + 0.03 * Math.Sin(second / 4.0));
+                if (speed is { } v) distance += v;
+                heartRate += ((speed is { } s ? 128 + (s - 10) * 11 : 102) - heartRate) / 25;
+                samples.Add(new(time, speed is null ? null : distance, speed, (int)Math.Round(heartRate + Math.Sin(second / 9.0) * 2),
+                    speed is { } w ? (int)Math.Round(180 + (w - 10) * 75 + Math.Sin(second / 3.0) * 25) : 0,
+                    speed is null ? null : (int)Math.Round(96 + (speed.Value - 11) * 6)));
+            }
+            return new(
+                [new(RecordingId, Stats.DeviceRecordingSources.Upload, "Garmin Edge 1050", start.AddMinutes(-4), end.AddMinutes(3), DateTimeOffset.UtcNow.AddHours(-1), true)],
+                samples,
+                sets.Select((set, index) => new Stats.DeviceSetDTO(set.Start, set.End, index == 0 ? 0.013 : 0.009)).ToList());
+        }
+
+        public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
+            CancellationToken cancellationToken = default)
+        {
+            await content.CopyToAsync(Stream.Null, cancellationToken);
+            if (fileName.Contains("other", StringComparison.OrdinalIgnoreCase))
+                throw new DeviceRecordingFailure(System.Net.HttpStatusCode.UnprocessableEntity, Stats.DeviceRecordingProblems.NoOverlap, "No overlap.");
+            var already = _present;
+            _present = true;
+            var data = await GetAsync(null, sessionId, cancellationToken);
+            return new(data.Recordings.Count > 0 ? data.Recordings[0]
+                : new(RecordingId, Stats.DeviceRecordingSources.Upload, "Garmin Edge 1050", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, true), already);
+        }
+
+        public Task<bool> DeleteAsync(Guid recordingId, CancellationToken cancellationToken = default)
+        {
+            var was = _present && recordingId == RecordingId;
+            if (was) _present = false;
+            return Task.FromResult(was);
+        }
     }
 
     /// <summary>Invented hall conditions for every session, and results spread over a season of air densities, so the

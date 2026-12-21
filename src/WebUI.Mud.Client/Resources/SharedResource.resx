@@ -2701,4 +2701,36 @@
   <data name="AssistantsDisconnected" xml:space="preserve"><value>Assistant access removed</value></data>
   <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Could not remove assistant access. Try again.</value></data>
   <data name="AssistantsLoadFailed" xml:space="preserve"><value>Could not load connected assistants.</value></data>
+  <data name="DeviceDataTitle" xml:space="preserve"><value>Device data</value></data>
+  <data name="DeviceDataSubtitle" xml:space="preserve"><value>Heart rate, power and cadence from your head unit or watch, lined up with the passings.</value></data>
+  <data name="DeviceDataSubtitleCoach" xml:space="preserve"><value>Heart rate, power and cadence from the rider's head unit or watch, lined up with the passings.</value></data>
+  <data name="DeviceUpload" xml:space="preserve"><value>Upload FIT file</value></data>
+  <data name="DeviceUploading" xml:space="preserve"><value>Uploading and lining up the file…</value></data>
+  <data name="DeviceUploaded" xml:space="preserve"><value>Device file uploaded.</value></data>
+  <data name="DeviceUploadAlready" xml:space="preserve"><value>This file was already uploaded. Nothing changed.</value></data>
+  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>This file could not be read. Upload the original FIT file from your device (in Garmin Connect: Export original).</value></data>
+  <data name="DeviceUploadNoOverlap" xml:space="preserve"><value>This file has no recording during this session. Check that you picked the activity you rode here.</value></data>
+  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>The file is larger than 10 MB.</value></data>
+  <data name="DeviceUploadFailed" xml:space="preserve"><value>The file could not be uploaded. Try again.</value></data>
+  <data name="DeviceDataLoadFailed" xml:space="preserve"><value>The device data could not be loaded.</value></data>
+  <data name="DeviceDataEmpty" xml:space="preserve"><value>No device data yet</value></data>
+  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Upload the FIT file from your head unit or watch to see heart rate, power and cadence next to your passings. In Garmin Connect, open the activity and choose Export original.</value></data>
+  <data name="DeviceRecordedWith" xml:space="preserve"><value>Recorded with {0}</value></data>
+  <data name="DeviceRecordedUnnamed" xml:space="preserve"><value>Device recording</value></data>
+  <data name="DeviceRecordingUnnamed" xml:space="preserve"><value>your device</value></data>
+  <data name="DeviceDelete" xml:space="preserve"><value>Delete device recording</value></data>
+  <data name="DeviceDeleteTitle" xml:space="preserve"><value>Delete device recording?</value></data>
+  <data name="DeviceDeleteConfirm" xml:space="preserve"><value>Delete the recording from {0}? Its heart rate, power and cadence are removed from every session it covers.</value></data>
+  <data name="DeviceDeleteFailed" xml:space="preserve"><value>The recording could not be deleted. Try again.</value></data>
+  <data name="DeviceSpeedNote" xml:space="preserve"><value>From the device's speed sensor, pinned to every passing, in {0}.</value></data>
+  <data name="DeviceSpeedTimingNote" xml:space="preserve"><value>Between timing points, in {0}.</value></data>
+  <data name="DeviceHeartRate" xml:space="preserve"><value>Heart rate</value></data>
+  <data name="DeviceHeartRateNote" xml:space="preserve"><value>Beats per minute.</value></data>
+  <data name="DevicePower" xml:space="preserve"><value>Power</value></data>
+  <data name="DevicePowerNote" xml:space="preserve"><value>Watts.</value></data>
+  <data name="DeviceCadence" xml:space="preserve"><value>Cadence</value></data>
+  <data name="DeviceCadenceNote" xml:space="preserve"><value>Revolutions per minute.</value></data>
+  <data name="DeviceShowCadence" xml:space="preserve"><value>Show cadence</value></data>
+  <data name="DeviceNoSensors" xml:space="preserve"><value>The file has no heart rate, power or cadence.</value></data>
+  <data name="DeviceExtraDistance" xml:space="preserve"><value>Distance over the measuring line</value></data>
 </root>

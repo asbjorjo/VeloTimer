@@ -1,0 +1,238 @@
+@* Device data on a session page (api/device-recording-contract.md, docs/garmin-connect-plan.md phase 1): the rider uploads
+   the FIT file from their head unit or watch, Statistics lines it up with the passings and returns heart rate, power,
+   cadence and the device speed pinned to every passing. The rider uploads and deletes; a coach sees the same data
+   read-only, and nothing when the rider uploaded none. No scale, residual or acceptance figure is shown (owner,
+   2026-12-21): a recording whose speed could not be lined up silently shows the timing speed instead. *@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@using MudBlazor.Charts
+@inject IDeviceRecordingService Recordings
+@inject IDialogService Dialogs
+@inject ILogger<SessionDeviceData> Logger
+@implements IDisposable
+
+@if (Display.IsReady && (Own || _failed || _data is { Recordings.Count: > 0 }))
+{
+    <PageSection Title="@L["DeviceDataTitle"]" Subtitle="@L[Own ? "DeviceDataSubtitle" : "DeviceDataSubtitleCoach"]" TestId="device-data">
+        <Actions>
+            @if (Own)
+            {
+                <MudFileUpload T="IBrowserFile" FilesChanged="UploadAsync" Accept=".fit,application/vnd.ant.fit,application/octet-stream" Disabled="_uploading">
+                    <CustomContent Context="upload">
+                        <MudButton StartIcon="@Icons.Material.Filled.Upload" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_uploading"
+                                   OnClick="upload.OpenFilePickerAsync" data-testid="device-upload">@L["DeviceUpload"]</MudButton>
+                    </CustomContent>
+                    <SelectedTemplate Context="selected"></SelectedTemplate>
+                </MudFileUpload>
+            }
+        </Actions>
+        <ChildContent>
+            @if (_uploading)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" aria-label="@L["DeviceUploading"]" data-testid="device-uploading" />
+                <MudText Typo="Typo.caption" Class="vt-muted" role="status">@L["DeviceUploading"]</MudText>
+            }
+            @if (_uploadError is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert" data-testid="device-upload-error">@L[_uploadError]</MudAlert>
+            }
+            @if (_notice is not null)
+            {
+                <MudAlert Severity="@(_notice == "DeviceUploadAlready" ? Severity.Info : Severity.Success)" Dense="true" Class="mb-3" role="status"
+                          data-testid="device-upload-notice">@L[_notice]</MudAlert>
+            }
+            @if (_failed)
+            {
+                <ErrorState Message="@L["DeviceDataLoadFailed"]" OnRetry="LoadAsync" />
+            }
+            else if (_data is null)
+            {
+                <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="1" />
+            }
+            else if (_data.Recordings.Count == 0)
+            {
+                <EmptyState Title="@L["DeviceDataEmpty"]" Message="@L["DeviceDataEmptyHelp"]" Icon="@Icons.Material.Outlined.Watch" />
+            }
+            else
+            {
+                <ul class="vt-device-recordings" data-list="device-recordings">
+                    @foreach (var recording in _data.Recordings)
+                    {
+                        <li data-recording="@recording.Id">
+                            <MudIcon Icon="@Icons.Material.Outlined.Watch" Size="Size.Small" aria-hidden="true" />
+                            <span class="vt-device-name">@(recording.DeviceName is { Length: > 0 } device ? L["DeviceRecordedWith", device] : L["DeviceRecordedUnnamed"])</span>
+                            <span class="vt-muted">@RiderSessionFormat.Clock(Display, recording.TimeStart) – @RiderSessionFormat.Clock(Display, recording.TimeEnd)</span>
+                            @if (Own)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Disabled="@(_deleting.Contains(recording.Id))"
+                                               aria-label="@L["DeviceDelete"]" title="@L["DeviceDelete"]" OnClick="() => DeleteAsync(recording)"
+                                               data-testid="device-delete" />
+                            }
+                        </li>
+                    }
+                </ul>
+                @if (_deleteFailed)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert" data-testid="device-delete-error">@L["DeviceDeleteFailed"]</MudAlert>
+                }
+                var charts = Charts();
+                <div class="vt-device-charts">
+                    <TrendChart Key="device-speed" Title="@L["SessionSpeed"]" Height="200px" Series="charts.Speed" EmptyText="@L["SessionChartEmpty"]"
+                                Note="@L[charts.DeviceSpeed ? "DeviceSpeedNote" : "DeviceSpeedTimingNote", Display.SpeedUnit]" Options="@ChartOptions()" />
+                    @if (charts.HeartRate.Data.Count > 0)
+                    {
+                        <TrendChart Key="device-heart-rate" Title="@L["DeviceHeartRate"]" Note="@L["DeviceHeartRateNote"]" Height="180px"
+                                    Series="@([charts.HeartRate])" Palette="HeartRatePalette" Options="@ChartOptions()" />
+                    }
+                    @if (charts.Power.Data.Count > 0)
+                    {
+                        <TrendChart Key="device-power" Title="@L["DevicePower"]" Note="@L["DevicePowerNote"]" Height="180px"
+                                    Series="@([charts.Power])" Palette="PowerPalette" Options="@ChartOptions()" />
+                    }
+                    @if (charts.Cadence.Data.Count > 0)
+                    {
+                        <MudSwitch T="bool" @bind-Value="_showCadence" Color="Color.Primary" Label="@L["DeviceShowCadence"]" data-testid="device-cadence-toggle" />
+                        @if (_showCadence)
+                        {
+                            <TrendChart Key="device-cadence" Title="@L["DeviceCadence"]" Note="@L["DeviceCadenceNote"]" Height="180px"
+                                        Series="@([charts.Cadence])" Palette="CadencePalette" Options="@ChartOptions()" />
+                        }
+                    }
+                    @if (charts.HeartRate.Data.Count == 0 && charts.Power.Data.Count == 0 && charts.Cadence.Data.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="vt-muted" data-testid="device-no-sensors">@L["DeviceNoSensors"]</MudText>
+                    }
+                </div>
+            }
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    /// <summary>The coached rider, or null for the signed-in rider's own session (who may upload and delete).</summary>
+    [Parameter] public Guid? RiderId { get; set; }
+    [Parameter, EditorRequired] public Guid SessionId { get; set; }
+    /// <summary>The session's sets, whose timing speed is drawn when no recording's speed lined up.</summary>
+    [Parameter] public IReadOnlyList<RiderSessionSetDTO> Sets { get; set; } = [];
+    /// <summary>The session's time on track, for the chart's time labels.</summary>
+    [Parameter] public TimeSpan SessionLength { get; set; }
+    /// <summary>Raised with the data after every read (empty after a failed one), so the page can show per-set figures.</summary>
+    [Parameter] public EventCallback<SessionDeviceDataDTO> OnLoaded { get; set; }
+
+    private static readonly string[] HeartRatePalette = [ChartColors.Palette[1]];
+    private static readonly string[] PowerPalette = [ChartColors.Palette[4]];
+    private static readonly string[] CadencePalette = [ChartColors.Palette[5]];
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private (Guid?, Guid)? _loaded;
+    private SessionDeviceDataDTO? _data;
+    private bool _failed, _uploading, _deleteFailed, _showCadence;
+    private readonly HashSet<Guid> _deleting = [];
+    /// <summary>Resource keys of the last upload's outcome.</summary>
+    private string? _uploadError, _notice;
+    private (SessionDeviceDataDTO Data, IReadOnlyList<RiderSessionSetDTO> Sets, EffectiveDisplaySettings Display, ChartSet Charts)? _chartCache;
+
+    private bool Own => RiderId is null;
+
+    // One options object per chart: TrendChart sets the chart's palette on the options it is given.
+    private MudBlazor.TimeSeriesChartOptions ChartOptions() => RiderSessionChartView.Options(SessionLength, false, Display.DateTimeCulture);
+
+    private sealed record ChartSet(List<ChartSeries<double>> Speed, bool DeviceSpeed, ChartSeries<double> HeartRate, ChartSeries<double> Power,
+        ChartSeries<double> Cadence);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == (RiderId, SessionId)) return;
+        _loaded = (RiderId, SessionId);
+        _uploadError = _notice = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _failed = false;
+        _data = null;
+        try
+        {
+            _data = await Recordings.GetAsync(RiderId, SessionId, _lifetime.Token);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Device data is extra: the rest of the session page works without it.
+            Logger.LogWarning(exception, "Device data for session {SessionId} could not be loaded.", SessionId);
+            _failed = true;
+        }
+        await OnLoaded.InvokeAsync(_data ?? new SessionDeviceDataDTO([], [], []));
+    }
+
+    private ChartSet Charts()
+    {
+        if (_chartCache is { } cache && ReferenceEquals(cache.Data, _data) && ReferenceEquals(cache.Sets, Sets) && ReferenceEquals(cache.Display, Display))
+            return cache.Charts;
+        var data = _data!;
+        var deviceSpeed = DeviceDataChartView.HasDeviceSpeed(data.Samples);
+        var speed = deviceSpeed
+            ? DeviceDataChartView.Speed(data.Samples, data.Sets, Display, L["SessionSpeed"], number => L["SessionSetName", number])
+            : RiderSessionChartView.SpeedBySet(Sets, Display, L["SessionSpeed"], number => L["SessionSetName", number]);
+        var charts = new ChartSet(speed, deviceSpeed,
+            DeviceDataChartView.HeartRate(data.Samples, Display, L["DeviceHeartRate"]),
+            DeviceDataChartView.Power(data.Samples, Display, L["DevicePower"]),
+            DeviceDataChartView.Cadence(data.Samples, Display, L["DeviceCadence"]));
+        _chartCache = (data, Sets, Display, charts);
+        return charts;
+    }
+
+    private async Task UploadAsync(IBrowserFile? file)
+    {
+        if (file is null || _uploading || !Own) return;
+        _uploadError = _notice = null;
+        if (file.Size > DeviceRecordingRoutes.MaxFileBytes) { _uploadError = "DeviceUploadTooLarge"; return; }
+        if (file.Size == 0) { _uploadError = "DeviceUploadUnreadable"; return; }
+        _uploading = true;
+        try
+        {
+            var known = _data?.Recordings.Select(r => r.Id).ToHashSet() ?? [];
+            await using var stream = file.OpenReadStream(DeviceRecordingRoutes.MaxFileBytes, _lifetime.Token);
+            var upload = await Recordings.UploadAsync(SessionId, stream, file.Name, string.IsNullOrEmpty(file.ContentType) ? null : file.ContentType,
+                _lifetime.Token);
+            _notice = upload.AlreadyUploaded || known.Contains(upload.Recording.Id) ? "DeviceUploadAlready" : "DeviceUploaded";
+            _uploading = false;
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException exception) { _uploadError = DeviceRecordingRoutes.ErrorKey(exception); }
+        catch (IOException) { _uploadError = "DeviceUploadFailed"; } // the file could not be read from the browser
+        catch (OperationCanceledException) { _uploadError = "DeviceUploadFailed"; } // a timeout
+        finally { _uploading = false; }
+    }
+
+    private async Task DeleteAsync(DeviceRecordingDTO recording)
+    {
+        if (!Own || _deleting.Contains(recording.Id)) return;
+        var name = recording.DeviceName is { Length: > 0 } device ? device : L["DeviceRecordingUnnamed"].Value;
+        if (await Dialogs.ShowMessageBoxAsync(L["DeviceDeleteTitle"], L["DeviceDeleteConfirm", name], yesText: L["Delete"], cancelText: L["Cancel"]) != true)
+            return;
+        _deleteFailed = false;
+        _uploadError = _notice = null;
+        _deleting.Add(recording.Id);
+        try
+        {
+            await Recordings.DeleteAsync(recording.Id, _lifetime.Token); // false: already gone, which is what the rider wanted
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            _deleteFailed = true;
+        }
+        finally { _deleting.Remove(recording.Id); }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

@@ -2701,4 +2701,36 @@
   <data name="AssistantsDisconnected" xml:space="preserve"><value>Tilgangen for assistenter er fjernet</value></data>
   <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Kunne ikke fjerne tilgangen for assistenter. Prøv igjen.</value></data>
   <data name="AssistantsLoadFailed" xml:space="preserve"><value>Kunne ikke laste tilkoblede assistenter.</value></data>
+  <data name="DeviceDataTitle" xml:space="preserve"><value>Data fra enheten</value></data>
+  <data name="DeviceDataSubtitle" xml:space="preserve"><value>Puls, effekt og tråkkfrekvens fra sykkelcomputeren eller klokka di, stilt opp mot passeringene.</value></data>
+  <data name="DeviceDataSubtitleCoach" xml:space="preserve"><value>Puls, effekt og tråkkfrekvens fra utøverens sykkelcomputer eller klokke, stilt opp mot passeringene.</value></data>
+  <data name="DeviceUpload" xml:space="preserve"><value>Last opp FIT-fil</value></data>
+  <data name="DeviceUploading" xml:space="preserve"><value>Laster opp og stiller opp fila …</value></data>
+  <data name="DeviceUploaded" xml:space="preserve"><value>Fila fra enheten er lastet opp.</value></data>
+  <data name="DeviceUploadAlready" xml:space="preserve"><value>Denne fila er allerede lastet opp. Ingenting er endret.</value></data>
+  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>Fila kunne ikke leses. Last opp den originale FIT-fila fra enheten (i Garmin Connect: Eksporter original).</value></data>
+  <data name="DeviceUploadNoOverlap" xml:space="preserve"><value>Fila har ingen registrering under denne økta. Sjekk at du valgte aktiviteten du syklet her.</value></data>
+  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>Fila er større enn 10 MB.</value></data>
+  <data name="DeviceUploadFailed" xml:space="preserve"><value>Fila kunne ikke lastes opp. Prøv igjen.</value></data>
+  <data name="DeviceDataLoadFailed" xml:space="preserve"><value>Dataene fra enheten kunne ikke lastes.</value></data>
+  <data name="DeviceDataEmpty" xml:space="preserve"><value>Ingen data fra enheten ennå</value></data>
+  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Last opp FIT-fila fra sykkelcomputeren eller klokka for å se puls, effekt og tråkkfrekvens ved siden av passeringene. I Garmin Connect åpner du aktiviteten og velger Eksporter original.</value></data>
+  <data name="DeviceRecordedWith" xml:space="preserve"><value>Registrert med {0}</value></data>
+  <data name="DeviceRecordedUnnamed" xml:space="preserve"><value>Registrering fra enhet</value></data>
+  <data name="DeviceRecordingUnnamed" xml:space="preserve"><value>enheten din</value></data>
+  <data name="DeviceDelete" xml:space="preserve"><value>Slett registreringen fra enheten</value></data>
+  <data name="DeviceDeleteTitle" xml:space="preserve"><value>Slette registreringen?</value></data>
+  <data name="DeviceDeleteConfirm" xml:space="preserve"><value>Slette registreringen fra {0}? Puls, effekt og tråkkfrekvens fra den fjernes fra alle øktene den dekker.</value></data>
+  <data name="DeviceDeleteFailed" xml:space="preserve"><value>Registreringen kunne ikke slettes. Prøv igjen.</value></data>
+  <data name="DeviceSpeedNote" xml:space="preserve"><value>Fra enhetens fartssensor, låst til hver passering, i {0}.</value></data>
+  <data name="DeviceSpeedTimingNote" xml:space="preserve"><value>Mellom tidspunktene, i {0}.</value></data>
+  <data name="DeviceHeartRate" xml:space="preserve"><value>Puls</value></data>
+  <data name="DeviceHeartRateNote" xml:space="preserve"><value>Slag per minutt.</value></data>
+  <data name="DevicePower" xml:space="preserve"><value>Effekt</value></data>
+  <data name="DevicePowerNote" xml:space="preserve"><value>Watt.</value></data>
+  <data name="DeviceCadence" xml:space="preserve"><value>Tråkkfrekvens</value></data>
+  <data name="DeviceCadenceNote" xml:space="preserve"><value>Omdreininger per minutt.</value></data>
+  <data name="DeviceShowCadence" xml:space="preserve"><value>Vis tråkkfrekvens</value></data>
+  <data name="DeviceNoSensors" xml:space="preserve"><value>Fila har ikke puls, effekt eller tråkkfrekvens.</value></data>
+  <data name="DeviceExtraDistance" xml:space="preserve"><value>Distanse over målelinja</value></data>
 </root>
