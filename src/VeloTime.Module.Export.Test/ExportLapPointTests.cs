@@ -92,6 +92,66 @@ public class ExportLapPointTests
         Assert.Equal([250, 250], Laps((ride.Item1, new RiderSessionSamplesDTO(samples, false)), Course()));
     }
 
+    /// <summary>The ride with the finish readings of <paramref name="missed"/> laps left out from the
+    /// <paramref name="from"/>th finish (0 is the first), so Red runs straight to the 200 m line there.</summary>
+    private static (RiderSessionSummaryDTO, RiderSessionSamplesDTO) WithoutFinish((RiderSessionSummaryDTO Session, RiderSessionSamplesDTO Samples) ride, int from, int missed)
+    {
+        var list = new List<RiderSessionSampleDTO>();
+        var finish = 0;
+        foreach (var sample in ride.Samples.Samples)
+        {
+            if (list.Count > 0 && list[^1].CoursePointEndId == Finish && finish++ is var number && number >= from && number < from + missed)
+            {
+                var before = list[^1];
+                list[^1] = before with { TimeEnd = sample.TimeEnd, Duration = before.Duration + sample.Duration,
+                    DistanceMetres = before.DistanceMetres + sample.DistanceMetres, CoursePointEndId = sample.CoursePointEndId };
+            }
+            else list.Add(sample);
+        }
+        return (ride.Session, new RiderSessionSamplesDTO(list, false));
+    }
+
+    [Fact]
+    public void Laps_are_counted_while_the_lap_line_loop_is_down()
+    {
+        // The finish stops after three laps of twelve: the rest is counted, never one long lap.
+        var stopped = Laps(WithoutFinish(Ride(first: 0, legs: 36), from: 2, missed: 99), Course());
+        Assert.Equal([250, 250], stopped[..2]);
+        Assert.Equal(3000, stopped.Sum(), 6);
+        Assert.All(stopped, metres => Assert.InRange(metres, 100, 500));
+
+        // It comes back after four laps: laps end at the finish again.
+        var back = Laps(WithoutFinish(Ride(first: 0, legs: 36), from: 2, missed: 4), Course());
+        Assert.Equal(3000, back.Sum(), 6);
+        Assert.All(back, metres => Assert.InRange(metres, 100, 500));
+        Assert.Equal([250, 250, 250, 250], back[^4..]);
+    }
+
+    [Fact]
+    public void Laps_are_counted_on_a_layout_whose_lap_line_is_not_timed()
+    {
+        var (session, samples) = Ride(first: 0, legs: 36);
+        var other = Guid.NewGuid();
+        var course = new ExportCourse([new ExportCourseLayout(LayoutId, null, [new ExportCourseRevision(null, null, Segments)]),
+            new ExportCourseLayout(other, null, [new ExportCourseRevision(null, null,
+                [new CourseSegmentHistoryDTO { Order = 0, StartPointId = Guid.NewGuid(), EndPointId = Red, Length = 250 }])])]);
+        var moved = samples.Samples.Select((sample, i) => i < 6 ? sample : sample with { CourseLayoutId = other }).ToList();
+
+        Assert.Equal(Enumerable.Repeat(250d, 12), Laps((session, new RiderSessionSamplesDTO(moved, false)), course));
+    }
+
+    [Fact]
+    public void A_lap_point_at_the_start_of_a_sample_ends_the_lap_before_it()
+    {
+        var (session, samples) = Ride(first: 0, legs: 6);
+        var gap = (session, new RiderSessionSamplesDTO(samples.Samples.Where((_, i) => i != 2).ToList(), false)); // no Red to Finish
+
+        Assert.Equal([125, 250], Laps(gap, Course()));
+        Assert.Equal([125, 250], Laps(gap, null, Finish));
+        var laps = ExportActivityBuilder.Build(gap.session, gap.Item2, Course()).Laps;
+        Assert.Equal((Start.AddSeconds(10), Start.AddSeconds(20)), (laps[0].End, laps[1].Start));
+    }
+
     [Fact]
     public void The_lap_line_follows_the_revision_in_effect()
     {

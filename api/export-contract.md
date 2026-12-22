@@ -82,10 +82,14 @@ A lap in an activity file starts and ends where the rider passes a **lap point**
   gives red to red.
 - The stretch before the first lap point of a set and the one after the last are laps of their own, so the laps add up to
   the riding. A track exit of 2 minutes or more always ends the lap.
-- Only recorded passings count: a lap point the timing missed is not made up, so that lap runs on to the next passing of
-  a lap point.
-- **Default without a lap line**: when the session never passed the lap line (it has no loop) or the course can't be read,
-  laps are full closed-loop lengths from the first passing; without a loop length each sample is a lap.
+- Only recorded passings count: a lap point the timing missed is not made up. With chosen points that lap runs on to the
+  next passing of one.
+- **Default while the lap line is not read**: one missed read gives a double lap. When a lap starts and the lap line is
+  not passed within two lap lengths before the next track exit (its loop is down or missing, or the course can't be
+  read), laps are full closed-loop lengths instead, until a lap ends at the lap line again. Without a loop length each
+  sample is a lap.
+- A lap point recorded only as the start of a sample (Statistics left out the one before) ends the lap at the end of the
+  sample before it.
 - Lap points change only the laps, not records, totals or the content hash, so another choice never flags an export out of
   date. The choice is not stored.
 
