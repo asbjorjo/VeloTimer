@@ -2756,6 +2756,7 @@
   <data name="DeviceHeartRateNote" xml:space="preserve"><value>Beats per minute.</value></data>
   <data name="DevicePower" xml:space="preserve"><value>Power</value></data>
   <data name="DevicePowerNote" xml:space="preserve"><value>Watts.</value></data>
+  <data name="SessionAveragePower" xml:space="preserve"><value>Avg. power (W)</value></data>
   <data name="DeviceCadence" xml:space="preserve"><value>Cadence</value></data>
   <data name="DeviceCadenceNote" xml:space="preserve"><value>Revolutions per minute.</value></data>
   <data name="DeviceShowCadence" xml:space="preserve"><value>Show cadence</value></data>

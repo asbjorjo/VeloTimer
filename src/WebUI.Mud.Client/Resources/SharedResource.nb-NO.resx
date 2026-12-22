@@ -2756,6 +2756,7 @@
   <data name="DeviceHeartRateNote" xml:space="preserve"><value>Slag per minutt.</value></data>
   <data name="DevicePower" xml:space="preserve"><value>Effekt</value></data>
   <data name="DevicePowerNote" xml:space="preserve"><value>Watt.</value></data>
+  <data name="SessionAveragePower" xml:space="preserve"><value>Snitteffekt (W)</value></data>
   <data name="DeviceCadence" xml:space="preserve"><value>Tråkkfrekvens</value></data>
   <data name="DeviceCadenceNote" xml:space="preserve"><value>Omdreininger per minutt.</value></data>
   <data name="DeviceShowCadence" xml:space="preserve"><value>Vis tråkkfrekvens</value></data>

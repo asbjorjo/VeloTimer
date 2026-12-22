@@ -235,6 +235,24 @@ public sealed class RiderSessionRenderingTests
     }
 
     [Fact]
+    public async Task Detail_ShowsAveragePowerInTheResultsOnlyWhenTheDeviceRecordedIt()
+    {
+        var devices = new FakeDeviceRecordingService();
+        var recording = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        devices.Sessions[SessionId] = recording with { Samples = recording.Samples.Select(s => s with { Power = 321 }).ToList() };
+        var with = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+        devices.Sessions[SessionId] = recording with { Samples = recording.Samples.Select(s => s with { Power = null }).ToList() };
+        var heartRateOnly = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+        var none = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));
+
+        Assert.Contains("data-column=\"power\">Avg. power (W)</th>", with);
+        Assert.Equal(2, with.Split(">321 W</td>").Length - 1); // both laps of the chosen item
+        Assert.Contains("data-chart=\"device-heart-rate\"", heartRateOnly);
+        Assert.DoesNotContain("data-column=\"power\"", heartRateOnly);
+        Assert.DoesNotContain("data-column=\"power\"", none);
+    }
+
+    [Fact]
     public async Task Detail_ExplainsTheUploadWhenTheRiderHasNoDeviceData()
     {
         var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));

@@ -118,7 +118,9 @@ to Statistics, and the picker offers `.fit` and `.zip`. Refusals keep the proble
 201 alike, so the BFF answers 200 ("already uploaded") when the returned recording was stored more than 30 s before the
 upload started, else 201. The session page shows the recordings, device speed (or the timing speed when none lined
 up), heart rate, power and cadence as stacked charts on the session's time axis, and the distance over the measuring
-line per set; coaches see it read-only and nothing when there is no recording.
+line per set. The result, part and passings tables of a set show the average power of each row (the samples' power
+interpolated over the row's exact times, 0 W included; no value when more than a fifth of it, or one second of a short
+row, has no power) and leave the column out when no row has any; coaches see it read-only and nothing when there is no recording.
 
 ## Export (Garmin plan phase 2)
 
