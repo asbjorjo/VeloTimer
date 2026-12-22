@@ -7,7 +7,10 @@ namespace VeloTime.Module.Export;
 /// Writes an <see cref="ExportActivity"/> as a FIT activity file (Garmin FIT SDK): file id, timer events around each
 /// pause, one record per passing (and per position point when the activity has positions), laps, one session (sport and
 /// sub-sport from <see cref="ExportSport"/>) and the activity. Positions are in semicircles on records, with start
-/// positions on laps and the session. No heart rate, power or cadence.
+/// positions on laps and the session. With device data (api/export-contract.md "Device data") records carry heart rate,
+/// power and cadence, and laps and the session their average and maximum heart rate and power and average cadence. FIT
+/// record timestamps are whole seconds: with device data, one record per second, a passing winning over a device second
+/// or a position point on the same second (without, every record is written as before). Lap times keep milliseconds.
 /// </summary>
 public static class FitActivityWriter
 {
@@ -31,13 +34,21 @@ public static class FitActivityWriter
 
         encoder.Write(TimerEvent(activity.Start, EventType.Start));
         var pauses = new Queue<ExportPause>(activity.Pauses.OrderBy(p => p.Start));
-        foreach (var record in activity.Records)
+        var stopped = false;
+        foreach (var record in activity.HasDeviceData ? OnePerSecond(activity.Records) : activity.Records)
         {
-            while (pauses.TryPeek(out var pause) && pause.End <= record.Time)
+            // The timer stops at a pause's start (device seconds in a pause come between) and starts again at its end.
+            while (pauses.TryPeek(out var pause) && pause.Start < record.Time)
             {
+                if (!stopped)
+                {
+                    encoder.Write(TimerEvent(pause.Start, EventType.StopAll));
+                    stopped = true;
+                }
+                if (pause.End > record.Time) break;
                 pauses.Dequeue();
-                encoder.Write(TimerEvent(pause.Start, EventType.StopAll));
                 encoder.Write(TimerEvent(pause.End, EventType.Start));
+                stopped = false;
             }
 
             var mesg = new RecordMesg();
@@ -53,6 +64,9 @@ public static class FitActivityWriter
                 mesg.SetSpeed((float)speed);
                 mesg.SetEnhancedSpeed((float)speed);
             }
+            if (Byte(record.HeartRate) is { } heartRate) mesg.SetHeartRate(heartRate);
+            if (UShort(record.Power) is { } power) mesg.SetPower(power);
+            if (Byte(record.Cadence) is { } cadence) mesg.SetCadence(cadence);
             encoder.Write(mesg);
         }
         encoder.Write(TimerEvent(activity.End, EventType.StopAll));
@@ -81,6 +95,14 @@ public static class FitActivityWriter
             {
                 mesg.SetStartPositionLat(Semicircles(lapStart.Latitude));
                 mesg.SetStartPositionLong(Semicircles(lapStart.Longitude));
+            }
+            if (lap.Device is { } device)
+            {
+                if (Byte(device.AverageHeartRate) is { } avgHeartRate) mesg.SetAvgHeartRate(avgHeartRate);
+                if (Byte(device.MaxHeartRate) is { } maxHeartRate) mesg.SetMaxHeartRate(maxHeartRate);
+                if (UShort(device.AveragePower) is { } avgPower) mesg.SetAvgPower(avgPower);
+                if (UShort(device.MaxPower) is { } maxPower) mesg.SetMaxPower(maxPower);
+                if (Byte(device.AverageCadence) is { } avgCadence) mesg.SetAvgCadence(avgCadence);
             }
             encoder.Write(mesg);
         }
@@ -112,6 +134,14 @@ public static class FitActivityWriter
             session.SetStartPositionLat(Semicircles(sessionStart.Latitude));
             session.SetStartPositionLong(Semicircles(sessionStart.Longitude));
         }
+        if (activity.Device is { } totals)
+        {
+            if (Byte(totals.AverageHeartRate) is { } avgHeartRate) session.SetAvgHeartRate(avgHeartRate);
+            if (Byte(totals.MaxHeartRate) is { } maxHeartRate) session.SetMaxHeartRate(maxHeartRate);
+            if (UShort(totals.AveragePower) is { } avgPower) session.SetAvgPower(avgPower);
+            if (UShort(totals.MaxPower) is { } maxPower) session.SetMaxPower(maxPower);
+            if (Byte(totals.AverageCadence) is { } avgCadence) session.SetAvgCadence(avgCadence);
+        }
         session.SetFirstLapIndex(0);
         session.SetNumLaps(index);
         encoder.Write(session);
@@ -132,6 +162,24 @@ public static class FitActivityWriter
     }
 
     private static FitDateTime Time(DateTimeOffset time) => new(time.UtcDateTime);
+
+    /// <summary>
+    /// One record per whole second (the FIT timestamp): every passing is kept; a second without one keeps its device
+    /// second, else its first position point.
+    /// </summary>
+    private static IEnumerable<ExportRecord> OnePerSecond(IReadOnlyList<ExportRecord> records) =>
+        records.GroupBy(record => Time(record.Time).GetTimeStamp())
+            .SelectMany(second => second.Any(r => r.Source == ExportRecordSource.Passing)
+                ? second.Where(r => r.Source == ExportRecordSource.Passing)
+                : [second.FirstOrDefault(r => r.Source == ExportRecordSource.Device) ?? second.First()]);
+
+    /// <summary>A FIT uint8 value (255 is invalid), rounded, or null outside its range.</summary>
+    private static byte? Byte(double? value) =>
+        value is { } v && double.IsFinite(v) && Math.Round(v) is >= 0 and < byte.MaxValue ? (byte)Math.Round(v) : null;
+
+    /// <summary>A FIT uint16 value (65535 is invalid), rounded, or null outside its range.</summary>
+    private static ushort? UShort(double? value) =>
+        value is { } v && double.IsFinite(v) && Math.Round(v) is >= 0 and < ushort.MaxValue ? (ushort)Math.Round(v) : null;
 
     /// <summary>FIT positions are semicircles: 2^31 per 180 degrees.</summary>
     internal static int Semicircles(double degrees) => (int)Math.Round(degrees * (2147483648.0 / 180.0));

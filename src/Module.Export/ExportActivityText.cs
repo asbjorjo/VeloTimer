@@ -19,8 +19,10 @@ public static class ExportActivityText
     public static readonly IReadOnlyList<double> FlyingDistances = [500, 1000];
     private static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
 
+    /// <param name="device">The session's device data: with recordings, a line names the device and the channels it
+    /// recorded (api/export-contract.md "Device data").</param>
     public static ExportActivityTexts Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, string? facilityName,
-        ExportTextSettings text)
+        ExportTextSettings text, SessionDeviceDataDTO? device = null)
     {
         var strings = text.Language.StartsWith("nb", StringComparison.OrdinalIgnoreCase) ? Norwegian : English;
         var culture = Culture(text.NumberLocale);
@@ -41,6 +43,7 @@ public static class ExportActivityText
         foreach (var metres in FlyingDistances)
             if (FastestFlying(samples.Samples, metres) is { } flying)
                 lines.Add($"{string.Format(culture, strings.FastestFlying, Distance(metres, feet, culture))}: {Result(flying.Time)} ({Speed(flying.Speed, text.SpeedUnit, culture)})");
+        if (DeviceLine(device, strings) is { } deviceLine) lines.Add(deviceLine);
         lines.Add("");
         lines.Add(strings.TimedBy);
         return new(Clip(name, ExportLimits.MaximumNameLength), Clip(string.Join("\n", lines), ExportLimits.MaximumDescriptionLength));
@@ -108,6 +111,26 @@ public static class ExportActivityText
         return best;
     }
 
+    /// <summary>
+    /// "Heart rate and power: Garmin Fenix 8": the channels the device samples have (heart rate, power, cadence) and the
+    /// recordings' device names; null without recordings or without any of those channels. No calibration figures.
+    /// </summary>
+    private static string? DeviceLine(SessionDeviceDataDTO? device, Strings strings)
+    {
+        if (device is not { Recordings.Count: > 0 }) return null;
+        var channels = new List<string>();
+        if (device.Samples.Any(s => s.HeartRate is not null)) channels.Add(strings.HeartRate);
+        if (device.Samples.Any(s => s.Power is not null)) channels.Add(strings.Power);
+        if (device.Samples.Any(s => s.Cadence is not null)) channels.Add(strings.Cadence);
+        if (channels.Count == 0) return null;
+        // "Heart rate, power and cadence": the first as written, the rest in lower case.
+        var named = channels.Select((channel, index) => index == 0 ? channel : channel.ToLowerInvariant()).ToList();
+        var list = named.Count == 1 ? named[0] : $"{string.Join(", ", named[..^1])} {strings.And} {named[^1]}";
+        var names = device.Recordings.Select(r => r.DeviceName?.Trim()).Where(n => !string.IsNullOrEmpty(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return $"{list}: {(names.Count > 0 ? string.Join(", ", names) : strings.UnnamedDevice)}";
+    }
+
     private static CultureInfo Culture(string locale)
     {
         try { return CultureInfo.GetCultureInfo(locale); }
@@ -117,11 +140,15 @@ public static class ExportActivityText
     private static string Clip(string value, int length) => value.Length <= length ? value : value[..length];
 
     private sealed record Strings(string Name, string NameNoFacility, string NameSkating, string NameNoFacilitySkating, string Distance,
-        string MovingTime, string AverageSpeed, string TopSpeed, string FastestFlying, string TimedBy);
+        string MovingTime, string AverageSpeed, string TopSpeed, string FastestFlying, string TimedBy,
+        string HeartRate, string Power, string Cadence, string And, string UnnamedDevice);
 
-    // The WebUI's SharedResource strings for the same keys (ExportActivityName*, Distance, Session*, ExportTimedBy).
+    // The WebUI's SharedResource strings for the same keys (ExportActivityName*, Distance, Session*, ExportTimedBy, and
+    // ExportDeviceHeartRate, ExportDevicePower, ExportDeviceCadence, ExportDeviceAnd, ExportDeviceUnnamed).
     private static readonly Strings English = new("Track session at {0}", "Track session", "Skating session at {0}", "Skating session",
-        "Distance", "Moving time", "Average speed", "Top speed", "Fastest flying {0}", "Timed by VeloTime");
+        "Distance", "Moving time", "Average speed", "Top speed", "Fastest flying {0}", "Timed by VeloTime",
+        "Heart rate", "Power", "Cadence", "and", "unnamed device");
     private static readonly Strings Norwegian = new("Baneøkt på {0}", "Baneøkt", "Skøyteøkt på {0}", "Skøyteøkt",
-        "Distanse", "Tid i bevegelse", "Snittfart", "Toppfart", "Raskeste flygende {0}", "Tidtatt av VeloTime");
+        "Distanse", "Tid i bevegelse", "Snittfart", "Toppfart", "Raskeste flygende {0}", "Tidtatt av VeloTime",
+        "Puls", "Effekt", "Tråkkfrekvens", "og", "ukjent enhet");
 }
