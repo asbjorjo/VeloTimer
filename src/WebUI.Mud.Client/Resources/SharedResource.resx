@@ -1843,7 +1843,7 @@
     <value>Could not send the session. Try again.</value>
   </data>
   <data name="PrivacyStoredExport" xml:space="preserve">
-    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
+    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. A session sent to Strava includes the heart rate, power and cadence from device files you uploaded for it. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
   </data>
   <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Timing and statistics for velodrome riders, coaches and facilities.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
