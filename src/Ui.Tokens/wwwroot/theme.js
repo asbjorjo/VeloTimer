@@ -1,7 +1,7 @@
 // Theme mode: "system" (default), "light" or "dark". The chosen mode and the resolved
 // dark flag live in cookies so the server can render the right palette on first paint.
-// The mode is written only when the visitor picks one and lasts a year; the dark flag is
-// written on every visit, so it is a session cookie (see CookieRegister).
+// The mode is written only when the visitor picks one, the dark flag on every visit. Both are
+// session cookies, so they need no consent (see CookieRegister).
 // The resolved scheme is also mirrored to data-vt-theme on <html> for the design tokens
 // (velotime-tokens.css) whenever the app reads or changes it, so tokens and component
 // library palette switch together. The server renders the first value from the dark cookie.
@@ -10,10 +10,9 @@ window.velotimeTheme = (() => {
     const darkCookie = "velotime-dark";
     const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
     const read = name => document.cookie.split("; ").find(c => c.startsWith(name + "="))?.split("=")[1];
-    const write = (name, value, persistent) => {
+    const write = (name, value) => {
         const secure = location.protocol === "https:" ? "; Secure" : "";
-        const lifetime = persistent ? "; Max-Age=31536000" : "";
-        document.cookie = `${name}=${value}; Path=/${lifetime}; SameSite=Lax${secure}`;
+        document.cookie = `${name}=${value}; Path=/; SameSite=Lax${secure}`;
     };
     const mode = () => {
         const value = read(modeCookie);
@@ -22,7 +21,9 @@ window.velotimeTheme = (() => {
     const resolve = value => value === "dark" || (value === "system" && !!media && media.matches);
     let listener = null;
     const apply = dark => document.documentElement.setAttribute("data-vt-theme", dark ? "dark" : "light");
-    const sync = () => write(darkCookie, resolve(mode()) ? "1" : "0", false);
+    const sync = () => write(darkCookie, resolve(mode()) ? "1" : "0");
+    // Cookies from before December 2026 lasted a year: writing the choice again makes it end with the browser session.
+    if (read(modeCookie)) write(modeCookie, mode());
     sync();
     if (media) media.addEventListener("change", () => {
         sync();
@@ -38,7 +39,7 @@ window.velotimeTheme = (() => {
             return { mode: mode(), dark };
         },
         set: value => {
-            write(modeCookie, value === "light" || value === "dark" ? value : "system", true);
+            write(modeCookie, value === "light" || value === "dark" ? value : "system");
             sync();
             const dark = resolve(mode());
             apply(dark);

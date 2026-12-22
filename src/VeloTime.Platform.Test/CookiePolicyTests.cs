@@ -28,8 +28,7 @@ public sealed partial class CookiePolicyTests
             ".AspNetCore.OpenIdConnect.Nonce.abc",
             ".AspNetCore.Antiforgery.abc",
             CultureResolver.AnonymousPreferenceCookie,
-            HiddenNoticeCookies.PersistentName,
-            HiddenNoticeCookies.SessionName,
+            HiddenNoticeCookies.Name,
             CookieRegister.ConsentCookie,
             .. ThemeScriptCookies()
         ];
@@ -42,16 +41,31 @@ public sealed partial class CookiePolicyTests
     public void Register_ClassifiesTodaysCookies_AsNeedingNoConsent()
     {
         Assert.Empty(CookieRegister.Optional);
-        Assert.Null(CookieRegister.Find("velotime-dark")!.Lifetime);
+        // A preference is exempt only while it ends with the browser session.
+        Assert.All(CookieRegister.All.Where(cookie => cookie.Category == CookieCategory.Preference), cookie => Assert.Null(cookie.Lifetime));
         Assert.Equal(CookieCategory.Necessary, CookieRegister.Find(CookieRegister.ConsentCookie)!.Category);
     }
 
     [Fact]
-    public void ThemeScript_KeepsTheUnchosenDarkFlagForTheSessionOnly()
+    public void ThemeScript_WritesSessionCookiesOnly()
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "theme.js"));
-        Assert.Contains("write(darkCookie, resolve(mode()) ? \"1\" : \"0\", false)", script);
-        Assert.Contains("\"system\", true)", script);
+        Assert.DoesNotContain("max-age", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("expires", script, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("nb-NO", "velotime.language=nb-NO; path=/; samesite=lax; httponly")]
+    [InlineData("nonsense", null)]
+    [InlineData(null, null)]
+    public void LanguageCookie_IsRenewedAsASessionCookie(string? stored, string? expected)
+    {
+        var http = new DefaultHttpContext();
+        if (stored is not null) http.Request.Headers.Cookie = $"{CultureResolver.AnonymousPreferenceCookie}={stored}";
+
+        CultureResolver.RenewAnonymousPreference(http);
+
+        Assert.Equal(expected, http.Response.Headers.SetCookie.SingleOrDefault());
     }
 
     [Fact]
@@ -86,7 +100,7 @@ public sealed partial class CookiePolicyTests
 
         var cookies = SetCookies(response);
         Assert.Contains(cookies, value => value.StartsWith("essential=1", StringComparison.Ordinal));
-        Assert.Contains(cookies, value => value.StartsWith(HiddenNoticeCookies.PersistentName + "=", StringComparison.Ordinal));
+        Assert.Contains(cookies, value => value.StartsWith(HiddenNoticeCookies.Name + "=", StringComparison.Ordinal));
         Assert.Equal(expectOptional, cookies.Any(value => value.StartsWith("optional=1", StringComparison.Ordinal)));
     }
 

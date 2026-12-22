@@ -5,7 +5,10 @@ public enum CookieCategory
 {
     /// <summary>Strictly necessary for a service the visitor asked for (sign-in, CSRF protection, the consent choice itself).</summary>
     Necessary,
-    /// <summary>Remembers a choice the visitor made (language, theme, hidden notices). Exempt from consent.</summary>
+    /// <summary>
+    /// Remembers a display setting (language, theme, sport, hidden notices). Exempt from consent only while it ends with
+    /// the browser session, so it never has a lifetime; see docs/cookie-consent-plan.md.
+    /// </summary>
     Preference,
     /// <summary>Anything else, such as analytics. Written only after consent; see docs/cookie-consent-plan.md.</summary>
     Optional
@@ -56,12 +59,11 @@ public static class CookieRegister
         new("KEYCLOAK_IDENTITY", CookieCategory.Necessary, CookieWriter.IdentityProvider, null, "CookiePurposeIdentityProvider"),
         new("KEYCLOAK_SESSION", CookieCategory.Necessary, CookieWriter.IdentityProvider, null, "CookiePurposeIdentityProvider"),
         new(ConsentCookie, CookieCategory.Necessary, CookieWriter.Server, ConsentLifetime, "CookiePurposeConsent"),
-        new("velotime.language", CookieCategory.Preference, CookieWriter.Server, TimeSpan.FromDays(365), "CookiePurposeLanguage"),
-        new("velotime-theme", CookieCategory.Preference, CookieWriter.Browser, TimeSpan.FromDays(365), "CookiePurposeTheme"),
+        new("velotime.language", CookieCategory.Preference, CookieWriter.Server, null, "CookiePurposeLanguage"),
+        new("velotime-theme", CookieCategory.Preference, CookieWriter.Browser, null, "CookiePurposeTheme"),
         new("velotime-dark", CookieCategory.Preference, CookieWriter.Browser, null, "CookiePurposeDark"),
-        new("velotime-sport", CookieCategory.Preference, CookieWriter.Browser, TimeSpan.FromDays(365), "CookiePurposeSport"),
-        new("vt_hidden", CookieCategory.Preference, CookieWriter.Server, TimeSpan.FromDays(30), "CookiePurposeHiddenNotices"),
-        new("vt_hidden_session", CookieCategory.Preference, CookieWriter.Server, null, "CookiePurposeHiddenNoticesSession"),
+        new("velotime-sport", CookieCategory.Preference, CookieWriter.Browser, null, "CookiePurposeSport"),
+        new("vt_hidden_session", CookieCategory.Preference, CookieWriter.Server, null, "CookiePurposeHiddenNotices"),
     ];
 
     public static CookieDefinition? Find(string cookieName) => All.FirstOrDefault(definition => definition.Matches(cookieName));

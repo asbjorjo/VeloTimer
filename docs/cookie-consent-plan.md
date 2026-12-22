@@ -6,9 +6,16 @@ The full discussion is in the project's Claude Doc "GDPR cookie consent plan".
 ## Summary
 
 VeloTime does not need a consent banner today. Every cookie it sets is either strictly necessary or a
-preference the visitor sets with an explicit choice. Both are exempt from consent under the Norwegian
-cookie rule (ekomloven § 3-15, implementing ePrivacy article 5(3)), following the Article 29 Working
-Party's Opinion 04/2012 on cookie consent exemption (user-interface customisation cookies).
+display setting that ends with the browser session. We treat both as exempt from consent under the Norwegian
+cookie rule (ekomloven § 3-15, implementing ePrivacy article 5(3)), following section 3.6 of the Article 29
+Working Party's Opinion 04/2012: user-interface customisation cookies are exempt for the session or a few hours.
+A longer lifetime needs a clear notice beside the setting, or consent. The owner chose session cookies without a
+notice on 2026-12-22: signed-in riders keep language and theme on their account, and few visitors are signed out.
+
+Open points in this reading: the sign-in cookie lasts 30 days (#506), while section 3.2 of the opinion wants consent,
+such as a "remember me" checkbox, for sign-in that outlives the browser session; `velotime-dark` is written on every visit rather than after a choice, and two
+settings live in local storage without an end date (`velotime-live`, `velotime-sprint-max:*`). The Privacy page
+names the local storage settings.
 
 The consent mechanism is ASP.NET Core's built-in cookie policy (`UseCookiePolicy`,
 `ITrackingConsentFeature`). It is part of the shared framework, so there is no NuGet dependency.
@@ -24,15 +31,15 @@ that is not listed. Add a cookie to the register in the same change that starts 
 
 | Cookie | Category | Lifetime |
 | --- | --- | --- |
-| `.AspNetCore.Cookies` | Necessary | Session |
+| `.AspNetCore.Cookies` | Necessary | 30 days, renewed by visits |
 | `.AspNetCore.Correlation.*`, `.AspNetCore.OpenIdConnect.Nonce.*` | Necessary | 15 / 60 minutes |
 | `.AspNetCore.Antiforgery.*` | Necessary | Session |
 | Keycloak `AUTH_SESSION_ID`, `KEYCLOAK_IDENTITY`, `KEYCLOAK_SESSION` | Necessary | Session |
 | `velotime.consent` | Necessary | 365 days, only after a choice |
-| `velotime.language` | Preference | 365 days |
-| `velotime-theme` | Preference | 365 days |
-| `velotime-dark` | Preference | Session (written on every visit, so it must not persist) |
-| `vt_hidden` | Preference | 30 days |
+| `velotime.language` | Preference | Session |
+| `velotime-theme` | Preference | Session |
+| `velotime-dark` | Preference | Session |
+| `velotime-sport` | Preference | Session |
 | `vt_hidden_session` | Preference | Session |
 
 ## Phase 1: guardrail (shipped)
@@ -42,8 +49,8 @@ that is not listed. Add a cookie to the register in the same change that starts 
   explicitly. `MinimumSameSitePolicy` stays unspecified because the OIDC correlation cookies need
   `SameSite=None` for Keycloak's `form_post` callback.
 - `app.UseCookiePolicy()` runs before authentication, localization and antiforgery.
-- `theme.js` writes `velotime-dark` as a session cookie; `velotime-theme` keeps its one-year lifetime because
-  it is only written when the visitor picks a theme.
+- Preference cookies are session cookies; a test fails if one gets a lifetime. Language, theme and sport cookies
+  from before December 2026 lasted a year, so the next page load writes them again without an end date.
 - The policy only sees cookies the server writes. `theme.js` cookies are covered by the register test instead.
 
 ## Phase 2: Privacy page (shipped)

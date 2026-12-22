@@ -77,7 +77,7 @@
   <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>The skaters you coach on one screen. Skaters on the ice come first; open a card for their times and callouts.</value></data>
   <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Your best time for every distance, and how many laps you have skated. Open a distance to see your top 10 with when and where.</value></data>
   <data name="SportSwitcher" xml:space="preserve"><value>Sport</value></data>
-  <data name="CookiePurposeSport" xml:space="preserve"><value>Remembers the sport you picked, cycling or skating, on this device.</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Remembers the sport you picked, cycling or skating.</value></data>
   <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rider</value></data>
   <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Riders</value></data>
   <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rider</value></data>
@@ -1226,12 +1226,11 @@
   <data name="CookiePurposeSignInRoundTrip" xml:space="preserve"><value>Protects the sign-in round trip to the login page. Removed when sign-in finishes.</value></data>
   <data name="CookiePurposeAntiforgery" xml:space="preserve"><value>Protects forms and settings against cross-site request forgery.</value></data>
   <data name="CookiePurposeIdentityProvider" xml:space="preserve"><value>Set by the login service on its own address to keep your login session.</value></data>
-  <data name="CookiePurposeConsent" xml:space="preserve"><value>Remembers whether you allowed optional cookies. Set only when you choose.</value></data>
+  <data name="CookiePurposeConsent" xml:space="preserve"><value>Remembers your answer if VeloTime ever asks about optional cookies. Not in use today.</value></data>
   <data name="CookiePurposeLanguage" xml:space="preserve"><value>Remembers the language you picked when you are not signed in.</value></data>
   <data name="CookiePurposeTheme" xml:space="preserve"><value>Remembers the light or dark theme you picked.</value></data>
   <data name="CookiePurposeDark" xml:space="preserve"><value>Copies your browser's light or dark setting so pages open in the right colours.</value></data>
-  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Remembers notices you hid when you are not signed in.</value></data>
-  <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Remembers notices you hid for this browser session.</value></data>
+  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Remembers notices you hid. When you are signed in, most are saved to your account instead.</value></data>
   <data name="PrivacySubtitle" xml:space="preserve"><value>What VeloTime stores about you, the cookies it uses, and how to reach us.</value></data>
   <data name="PrivacyStoredTitle" xml:space="preserve"><value>What we store</value></data>
   <data name="PrivacyStoredIntro" xml:space="preserve"><value>When you create an account and ride with a registered transponder, VeloTime stores:</value></data>
@@ -1242,7 +1241,8 @@
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
-  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime only uses cookies it needs to work or to remember choices you make. None of them track you, and none come from other companies.</value></data>
+  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime only uses cookies it needs to work or to remember display settings until you close the browser. None of them track you, and none come from other companies.</value></data>
+  <data name="PrivacyDeviceSettings" xml:space="preserve"><value>Two settings are kept in this browser until you clear its data: the spoken lap time settings on the live page and the effort limit you set for sprint trends.</value></data>
   <data name="CookieName" xml:space="preserve"><value>Name</value></data>
   <data name="CookiePurpose" xml:space="preserve"><value>Purpose</value></data>
   <data name="CookieLifetime" xml:space="preserve"><value>Lasts</value></data>
@@ -1252,7 +1252,7 @@
   <data name="CookieLifetimeHours" xml:space="preserve"><value>{0} hours</value></data>
   <data name="CookieLifetimeMinutes" xml:space="preserve"><value>{0} minutes</value></data>
   <data name="CookieCategoryNecessary" xml:space="preserve"><value>Necessary</value></data>
-  <data name="CookieCategoryPreference" xml:space="preserve"><value>Your choice</value></data>
+  <data name="CookieCategoryPreference" xml:space="preserve"><value>Display setting</value></data>
   <data name="CookieCategoryOptional" xml:space="preserve"><value>Optional</value></data>
   <data name="PrivacyRightsTitle" xml:space="preserve"><value>Your rights and contact</value></data>
   <data name="PrivacyRightsBody" xml:space="preserve"><value>You can ask to see the data we hold about you, have it corrected or deleted, or get a copy to take elsewhere.</value></data>
