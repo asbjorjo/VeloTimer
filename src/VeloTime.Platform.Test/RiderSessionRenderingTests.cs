@@ -263,6 +263,30 @@ public sealed class RiderSessionRenderingTests
     }
 
     [Fact]
+    public async Task Detail_SaysExportsIncludeTheDeviceDataAndOffersToSendAgainWhenItCameLater()
+    {
+        var devices = new FakeDeviceRecordingService();
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        // A device file uploaded after the send flags the export out of date (api/export-contract.md "Device data").
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected, job: ExportJobStatus.Done,
+            devices: devices, outOfDate: true));
+
+        Assert.Contains("data-testid=\"export-device-note\"", html);
+        Assert.Contains("Files and Strava uploads include heart rate, power and cadence from your device.", html);
+        Assert.Contains("Out of date on Strava", html);
+        Assert.Contains("data-testid=\"export-send-again\"", html);
+    }
+
+    [Fact]
+    public async Task Detail_LeavesTheDeviceNoteOutWithoutDeviceDataAndForCoaches()
+    {
+        Assert.DoesNotContain("export-device-note", await Render(samplesFail: false, strava: ExportConnectionStatus.Connected));
+        var devices = new FakeDeviceRecordingService();
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        Assert.DoesNotContain("export-device-note", await Render(samplesFail: false, devices: devices, rider: Guid.NewGuid()));
+    }
+
+    [Fact]
     public async Task Detail_KeepsThePageWhenDeviceDataFails()
     {
         var devices = new FakeDeviceRecordingService { ReadFailure = new HttpRequestException("down") };
@@ -280,7 +304,7 @@ public sealed class RiderSessionRenderingTests
     }
 
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
-        bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null)
+        bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null, bool? outOfDate = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -348,7 +372,7 @@ public sealed class RiderSessionRenderingTests
                 ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, status, Start, "42")]
                 : (IReadOnlyList<ExportConnectionDTO>)[],
             nameof(IExportService.GetSessionExportsAsync) => job is { } done
-                ? (IReadOnlyList<ExportJobDTO>)[new(Guid.NewGuid(), SessionId, ExportProviders.Strava, done, "https://www.strava.com/activities/77", null, Start, Start, automatic, automatic)]
+                ? (IReadOnlyList<ExportJobDTO>)[new(Guid.NewGuid(), SessionId, ExportProviders.Strava, done, "https://www.strava.com/activities/77", null, Start, Start, automatic, outOfDate ?? automatic)]
                 : (IReadOnlyList<ExportJobDTO>)[],
             _ => throw new NotSupportedException(method.Name)
         }));

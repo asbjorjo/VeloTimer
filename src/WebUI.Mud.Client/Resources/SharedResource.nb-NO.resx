@@ -1779,6 +1779,24 @@
   <data name="ExportTimedBy" xml:space="preserve">
     <value>Tidtatt av VeloTime</value>
   </data>
+  <data name="ExportDeviceHeartRate" xml:space="preserve">
+    <value>Puls</value>
+  </data>
+  <data name="ExportDevicePower" xml:space="preserve">
+    <value>Effekt</value>
+  </data>
+  <data name="ExportDeviceCadence" xml:space="preserve">
+    <value>Tråkkfrekvens</value>
+  </data>
+  <data name="ExportDeviceAnd" xml:space="preserve">
+    <value>og</value>
+  </data>
+  <data name="ExportDeviceUnnamed" xml:space="preserve">
+    <value>ukjent enhet</value>
+  </data>
+  <data name="ExportDeviceNote" xml:space="preserve">
+    <value>Filer og Strava-opplastinger tar med puls, effekt og tråkkfrekvens fra enheten din.</value>
+  </data>
   <data name="ExportJobQueued" xml:space="preserve">
     <value>Venter på sending</value>
   </data>
