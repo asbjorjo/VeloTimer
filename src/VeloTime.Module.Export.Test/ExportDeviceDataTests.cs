@@ -291,8 +291,17 @@ public class ExportDeviceDataTests
         Assert.NotEqual(merged, ExportContentHash.Of(session, samples, device with { Recordings = [recording with { UploadedAt = recording.UploadedAt.AddSeconds(1) }] }));
         Assert.NotEqual(merged, ExportContentHash.Of(session, samples, device with { Recordings = [recording with { SpeedAvailable = false }] }));
         Assert.NotEqual(merged, ExportContentHash.Of(session, samples, device with { Recordings = [recording with { Id = Guid.NewGuid() }] }));
-        // The samples themselves are re-read on every build: only the recordings are fingerprinted.
-        Assert.Equal(merged, ExportContentHash.Of(session, samples, device with { Samples = [] }));
+        // A re-upload adding samples keeps the recording's id and upload time: the session's sample count and span move.
+        var last = device.Samples[^1];
+        Assert.NotEqual(merged, ExportContentHash.Of(session, samples, device with { Samples = [.. device.Samples, last with { Time = last.Time.AddSeconds(1) }] }));
+        Assert.NotEqual(merged, ExportContentHash.Of(session, samples, device with { Samples = [device.Samples[0] with { Time = device.Samples[0].Time.AddSeconds(-1) }, .. device.Samples] }));
+        Assert.NotEqual(merged, ExportContentHash.Of(session, samples, device with { Samples = [.. device.Samples.Where((_, index) => index != 1)] }));
+        Assert.NotEqual(merged, ExportContentHash.Of(session, samples, device with { Samples = [] }));
+        // The sample values themselves are re-read on every build and not fingerprinted.
+        Assert.Equal(merged, ExportContentHash.Of(session, samples, device with { Samples = [.. device.Samples.Select(s => s with { HeartRate = 99 })] }));
+        // Without recordings the fingerprint is the one from before device data.
+        Assert.Equal(plain, ExportContentHash.Of(session, samples, new SessionDeviceDataDTO([], device.Samples, [])));
+        Assert.Equal(plain, ExportContentHash.Of(session, samples, null));
         // A samples-only fingerprint is from before device recordings.
         Assert.False(ExportContentHash.Matches(ExportContentHash.SamplesOnly(samples), session, samples, device));
         Assert.True(ExportContentHash.Matches(ExportContentHash.SamplesOnly(samples), session, samples, new SessionDeviceDataDTO([], [], [])));
