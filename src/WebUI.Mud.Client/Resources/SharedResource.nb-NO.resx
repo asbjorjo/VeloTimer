@@ -1798,6 +1798,7 @@
   <data name="ExportLapPointLine" xml:space="preserve"><value>{0} (rundelinje)</value></data>
   <data name="ExportLapPointsHelp" xml:space="preserve"><value>Hver gang du passerer et valgt punkt, starter en ny runde. Velg for eksempel 200 m og mål for å få hver sprint som en egen runde.</value></data>
   <data name="ExportLapPointsNone" xml:space="preserve"><value>Ingen punkter er valgt, så rundene starter ved rundelinjen.</value></data>
+  <data name="ExportLapPointsNoLine" xml:space="preserve"><value>Ingen punkter er valgt. Rundelinjen har ikke tidtaking her, så rundene er hele runder fra der du begynte å sykle.</value></data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Filer og Strava-opplastinger tar med puls, effekt og tråkkfrekvens fra enheten din.</value>
   </data>

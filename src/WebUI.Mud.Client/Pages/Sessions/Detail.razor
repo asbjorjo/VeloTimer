@@ -69,7 +69,7 @@
                         <MudChip T="Guid" Value="point.Id" SelectedColor="Color.Primary" Text="@(point.IsLapLine ? L["ExportLapPointLine", point.Name].Value : point.Name)" />
                     }
                 </MudChipSet>
-                <MudText Typo="Typo.caption" Class="vt-muted d-block" id="export-lap-points-help">@L[_lapPointsChosen.Count == 0 ? "ExportLapPointsNone" : "ExportLapPointsHelp"]</MudText>
+                <MudText Typo="Typo.caption" Class="vt-muted d-block" id="export-lap-points-help">@L[_lapPointsChosen.Count > 0 ? "ExportLapPointsHelp" : _lapPoints.Any(point => point.IsLapLine) ? "ExportLapPointsNone" : "ExportLapPointsNoLine"]</MudText>
             </div>
         }
         @if (_rider is null && _deviceData is { Recordings.Count: > 0 })
@@ -612,6 +612,9 @@
         _error = null;
         _notFound = false;
         _forbidden = false;
+        // Another session's points must not end up in this one's export links while it loads.
+        _lapPoints = [];
+        _lapPointsChosen = [];
         try
         {
             _detail = await Sessions.GetAsync(_rider, Id, _lifetime.Token);
@@ -649,8 +652,6 @@
     /// <summary>Without the course the exports keep their default laps, so the choice is only left out.</summary>
     private async Task LoadLapPointsAsync(RiderSessionSummaryDTO session)
     {
-        _lapPoints = [];
-        _lapPointsChosen = [];
         try
         {
             _lapPoints = await Facilities.GetLapPointsAsync(session.FacilityId, session.TimeStart, _lifetime.Token);

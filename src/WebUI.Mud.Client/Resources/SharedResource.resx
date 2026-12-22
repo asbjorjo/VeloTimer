@@ -1798,6 +1798,7 @@
   <data name="ExportLapPointLine" xml:space="preserve"><value>{0} (lap line)</value></data>
   <data name="ExportLapPointsHelp" xml:space="preserve"><value>Every time you pass a chosen point, a new lap starts. For example, choose 200 m and Finish to get each sprint as a lap of its own.</value></data>
   <data name="ExportLapPointsNone" xml:space="preserve"><value>No point chosen, so laps start at the lap line.</value></data>
+  <data name="ExportLapPointsNoLine" xml:space="preserve"><value>No point chosen. The lap line is not timed here, so laps are full laps from where you started riding.</value></data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Files and Strava uploads include heart rate, power and cadence from your device.</value>
   </data>

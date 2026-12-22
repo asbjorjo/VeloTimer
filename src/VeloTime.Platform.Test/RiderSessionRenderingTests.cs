@@ -118,6 +118,10 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.fit\"", html);
 
         Assert.DoesNotContain("export-lap-points", await Render(samplesFail: false, lapPoints: () => points[..1]));
+        // Without a timed lap line the page doesn't say laps start there.
+        var noLine = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => [points[0] with { IsLapLine = false }, points[1]]));
+        Assert.Contains("The lap line is not timed here", noLine);
+        Assert.DoesNotContain("so laps start at the lap line", noLine);
         var failed = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => throw new TimeoutException()));
         Assert.DoesNotContain("export-lap-points", failed);
         Assert.Contains("0:17.500", failed);
