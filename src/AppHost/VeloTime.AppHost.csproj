@@ -17,6 +17,8 @@
     <PackageReference Include="Aspire.Hosting.Valkey" />
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.Keycloak.Extensions" />
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.PostgreSQL.Extensions" />
+    <!-- Pins the transitive YamlDotNet (via Aspire.Hosting 13.6.5) to a patched version (GHSA-r5w3-c3gf-w53h). -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>
