@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Duende.AccessTokenManagement;
 using Duende.AccessTokenManagement.DPoP;
 using Duende.AccessTokenManagement.OpenIdConnect;
@@ -61,9 +62,29 @@ public sealed class SignedInUserAccessTokenHandler : DelegatingHandler
         {
             var user = await users.GetCurrentUserAsync(ct).ConfigureAwait(false);
             var parameters = new UserTokenRequestParameters { ForceTokenRenewal = request.GetForceRenewal() };
-            var result = await tokens.GetAccessTokenAsync(user, parameters, ct).ConfigureAwait(false);
+            var result = await GetAccessTokenAsync(user, parameters, ct).ConfigureAwait(false);
             if (result.WasSuccessful(out var token, out var failure)) return token;
             return failure;
+        }
+
+        /// <summary>
+        /// Duende reports a sign-in configuration it could not load as <see cref="InvalidOperationException"/>, also
+        /// when the load was only cancelled because the visitor left the page. Pages expect cancellation or
+        /// <see cref="HttpRequestException"/> from a backend call; anything else ends the visitor's circuit.
+        /// Concurrent calls share one refresh, so a call can also fail because another one was cancelled: that is an
+        /// <see cref="HttpRequestException"/> here, which the resilience handler retries.
+        /// </summary>
+        private async Task<TokenResult<UserToken>> GetAccessTokenAsync(ClaimsPrincipal user, UserTokenRequestParameters parameters, CancellationToken ct)
+        {
+            try
+            {
+                return await tokens.GetAccessTokenAsync(user, parameters, ct).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+            {
+                if (ct.IsCancellationRequested) throw new OperationCanceledException(exception.Message, exception, ct);
+                throw new HttpRequestException("The access token could not be refreshed.", exception);
+            }
         }
     }
 

@@ -201,6 +201,81 @@ public sealed class StatisticsTableRenderingTests
     }
 
     [Fact]
+    public async Task Home_StopsLoadingWhenTheVisitorLeavesBeforeTheFacilitiesArrive()
+    {
+        var statisticsCalls = 0;
+        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, _) =>
+        {
+            statisticsCalls++;
+            return (IReadOnlyList<BestStatisticsResultView>)[];
+        });
+        var asked = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var services = Services(service).AddSingleton<IFacilityService>(new WaitingFacilityService(asked));
+        await using var provider = services.BuildServiceProvider();
+        var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var display = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US");
+        var user = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", "rider")], "Test"));
+        Task? loading = null;
+        RenderFragment page = b =>
+        {
+            b.OpenComponent<CascadingValue<Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>>>(0);
+            b.AddComponentParameter(1, "Value", Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(user)));
+            b.AddComponentParameter(2, "ChildContent", (RenderFragment)(c =>
+            {
+                c.OpenComponent<ObservedHome>(0);
+                c.AddComponentParameter(1, nameof(ObservedHome.Loading), (Action<Task>)(task => loading = task));
+                c.CloseComponent();
+            }));
+            b.CloseComponent();
+        };
+        await renderer.Dispatcher.InvokeAsync(() =>
+        {
+            renderer.BeginRenderingComponent<CascadingValue<EffectiveDisplaySettings>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = display,
+                [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = page
+            }));
+        });
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await renderer.DisposeAsync();
+
+        Assert.NotNull(loading);
+        await loading.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(0, statisticsCalls);
+    }
+
+    /// <summary>The Today page, handing out the load it started so that a test can see how it ended.</summary>
+    private sealed class ObservedHome : Home
+    {
+        [Parameter] public Action<Task>? Loading { get; set; }
+
+        protected override Task OnParametersSetAsync()
+        {
+            var loading = base.OnParametersSetAsync();
+            Loading?.Invoke(loading);
+            return loading;
+        }
+    }
+
+    /// <summary>Answers the facility list only by being cancelled.</summary>
+    private sealed class WaitingFacilityService(TaskCompletionSource<CancellationToken> asked) : IFacilityService
+    {
+        public async Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default)
+        {
+            asked.TrySetResult(cancellationToken);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return [];
+        }
+
+        public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IEnumerable<CourseLayoutView>> GetFacilityLayoutsAsync(Guid facilityId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<SessionLapPointView>> GetLapPointsAsync(Guid facilityId, DateTimeOffset at, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    [Fact]
     public async Task Home_CountsTodayFromTheSelectedFacilitysLocalMidnight()
     {
         var rink = Guid.NewGuid();
