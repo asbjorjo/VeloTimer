@@ -44,7 +44,7 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
             throw new ExportFailure(HttpStatusCode.UnprocessableEntity, "too_long", "The session is too long to send.");
         var course = courses is null ? null : await courses.GetAsync(session.Session.FacilityId, cancellationToken);
         var device = await ExportDeviceData.ReadForSendAsync(devices, sessionId, logger ?? (ILogger)NullLogger.Instance, cancellationToken);
-        var activity = ExportActivityBuilder.Build(session.Session, samples, course, device);
+        var activity = ExportActivityBuilder.Build(session.Session, samples, course, device, request.LapPoints);
         var file = FitActivityWriter.Write(activity);
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);
         var description = request.Description is null ? null : Clip(request.Description, ExportLimits.MaximumDescriptionLength);

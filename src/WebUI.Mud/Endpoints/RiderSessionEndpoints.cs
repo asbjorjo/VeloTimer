@@ -179,11 +179,14 @@ internal static class RiderSessionEndpoints
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.csv";
             return Results.File(System.Text.Encoding.UTF8.GetBytes(Services.RiderSessionCsv.Write(session, entries)), "text/csv; charset=utf-8", name);
         });
+        // lap: the course points that start a new lap (api/export-contract.md "Laps"); none for the layout's lap line.
         group.MapGet("/sessions/{id:guid}/activity.{format}", async (Guid id, string format, HttpContext http,
-            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
+            [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken,
+            [Microsoft.AspNetCore.Mvc.FromQuery(Name = SessionLapPoints.QueryName)] Guid[]? lap = null) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (format is not ("fit" or "tcx")) return Results.NotFound();
+            if (!SessionLapPoints.IsValid(lap)) return Results.Problem(statusCode: 400, detail: SessionLapPoints.Invalid);
             var rider = Rider(http);
             if (await sessions.GetAsync(rider, id, cancellationToken) is not { } session) return Results.NotFound();
             var samples = await sessions.GetSamplesAsync(rider, id, cancellationToken);
@@ -193,7 +196,7 @@ internal static class RiderSessionEndpoints
             // The merged activity when the session has device recordings (api/export-contract.md "Device data").
             var device = await Services.ExportDeviceData.ReadAsync(http.RequestServices.GetService<IDeviceRecordingService>(), rider, id,
                 http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("VeloTime.WebUI.Mud.Export"), cancellationToken);
-            var activity = ExportActivityBuilder.Build(session.Session, samples, course, device);
+            var activity = ExportActivityBuilder.Build(session.Session, samples, course, device, lap);
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.{format}";
             return format == "fit"
                 ? Results.File(FitActivityWriter.Write(activity), FitActivityWriter.ContentType, name)

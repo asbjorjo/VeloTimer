@@ -1590,6 +1590,10 @@ public sealed class DisplaySettingsBrowserHostTests
 
     public sealed class FakeFacilityService : IFacilityService
     {
+        public Task<IReadOnlyList<SessionLapPointView>> GetLapPointsAsync(Guid facilityId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SessionLapPointView>>(
+                [new(Guid.Parse("0000000a-0000-0000-0000-000000000001"), "Finish", true), new(Guid.Parse("0000000a-0000-0000-0000-000000000004"), "Red", false),
+                 new(Guid.Parse("0000000a-0000-0000-0000-000000000005"), "200 m", false), new(Guid.Parse("0000000a-0000-0000-0000-000000000006"), "Green", false)]);
         public Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default) =>
             GetFacilitiesAsync(cancellationToken);
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>

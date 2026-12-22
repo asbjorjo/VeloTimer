@@ -123,6 +123,10 @@ internal static class BffEndpoints
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetCourseLayoutDetailAsync(layoutId, cancellationToken))).AllowAnonymous()
             .CacheOutput(PublicOutputCache.Facilities);
+        // Where laps of an exported session can start (api/export-contract.md "Laps").
+        api.MapGet("/facilities/{facilityId:guid}/lap-points", async (Guid facilityId, DateTimeOffset at,
+            IFacilityService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await service.GetLapPointsAsync(facilityId, at, cancellationToken))).RequireAuthorization();
         api.MapGet("/facilities/{facilityId:guid}/installations", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetInstallationsAsync(facilityId, cancellationToken)).ToArray()));

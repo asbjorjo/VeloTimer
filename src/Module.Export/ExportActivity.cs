@@ -13,7 +13,7 @@ namespace VeloTime.Module.Export;
 /// <param name="MaxSpeed">Fastest moving sample, or null when the session has none.</param>
 /// <param name="Records">One point per passing, in time order; the first is the session start at distance 0. With device
 /// data, also one per device second (<see cref="ExportRecordSource.Device"/>).</param>
-/// <param name="Laps">Full laps of the track (or one per sample when the lap length is unknown), split at pauses.</param>
+/// <param name="Laps">Laps from lap point to lap point (see <see cref="ExportActivityBuilder"/>), split at pauses.</param>
 /// <param name="Pauses">Track exits, during which the activity timer is stopped.</param>
 /// <param name="Truncated">The session had more samples than Statistics returns; the activity ends early.</param>
 /// <param name="Sport">The session's sport (a Facilities <c>SportType</c> name); see <see cref="ExportSport"/>.</param>

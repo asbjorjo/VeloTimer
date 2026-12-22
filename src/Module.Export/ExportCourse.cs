@@ -4,20 +4,41 @@ using VeloTime.Module.Facilities.Interface.Data;
 namespace VeloTime.Module.Export;
 
 /// <summary>
-/// Where a facility's layouts lie on the map, for placing an exported session on them (docs/track-map-plan.md "Export
-/// with positions"). Each layout has one undated outline and dated geometry revisions; a sample is placed with the
+/// A facility's layouts: where they lie on the map, for placing an exported session on them (docs/track-map-plan.md
+/// "Export with positions"), and where their lap line is, for splitting it into laps. Each layout has one undated outline and dated geometry revisions; a sample is placed with the
 /// revision in effect when it started.
 /// </summary>
 public sealed class ExportCourse
 {
+    /// <summary>The layouts with an outline.</summary>
     private readonly Dictionary<Guid, PlacedLayout> _layouts;
+    /// <summary>Every layout's lap line per revision, with or without an outline.</summary>
+    private readonly Dictionary<Guid, (DateTimeOffset? From, DateTimeOffset? To, Guid LapLine)[]> _lapLines;
 
-    public ExportCourse(IEnumerable<ExportCourseLayout> layouts) =>
-        _layouts = layouts.Where(layout => layout.Outline is { Count: >= 2 }).GroupBy(layout => layout.LayoutId)
-            .ToDictionary(group => group.Key, group => new PlacedLayout(group.First()));
+    public ExportCourse(IEnumerable<ExportCourseLayout> layouts)
+    {
+        var known = layouts.DistinctBy(layout => layout.LayoutId).ToList();
+        _layouts = known.Where(layout => layout.Outline is { Count: >= 2 })
+            .ToDictionary(layout => layout.LayoutId, layout => new PlacedLayout(layout, layout.Outline!));
+        _lapLines = known.ToDictionary(layout => layout.LayoutId, layout => layout.Revisions.Where(revision => revision.Segments.Count > 0)
+            .Select(revision => (revision.ValidFromUtc, revision.ValidToUtc, revision.Segments.MinBy(segment => segment.Order)!.StartPointId))
+            .ToArray());
+    }
 
-    /// <summary>No layout has an outline.</summary>
+    /// <summary>No layout is known.</summary>
     public static ExportCourse Empty { get; } = new([]);
+
+    /// <summary>
+    /// The course point at the lap line of layout <paramref name="layoutId"/> as it was at <paramref name="at"/> (where its
+    /// first segment starts), or null when the layout or its revision then is not known.
+    /// </summary>
+    public Guid? LapLine(Guid layoutId, DateTimeOffset at)
+    {
+        if (!_lapLines.TryGetValue(layoutId, out var revisions)) return null;
+        foreach (var (from, to, lapLine) in revisions)
+            if ((from is not { } start || start <= at) && (to is not { } end || at < end)) return lapLine;
+        return null;
+    }
 
     /// <summary>
     /// The layout to place a sample from <paramref name="startPointId"/> to <paramref name="endPointId"/> on: its own
@@ -75,9 +96,9 @@ public sealed class ExportCourse
         private readonly (DateTimeOffset? From, DateTimeOffset? To, PlacedRevision Revision)[] _revisions;
         private readonly IReadOnlyList<ExportCourseAssignment>? _assignments;
 
-        public PlacedLayout(ExportCourseLayout layout)
+        public PlacedLayout(ExportCourseLayout layout, IReadOnlyList<double[]> outline)
         {
-            _outline = layout.Outline;
+            _outline = outline;
             _assignments = layout.Assignments;
             _cumulative = new double[_outline.Count + 1];
             for (var i = 1; i <= _outline.Count; i++)
@@ -127,8 +148,9 @@ public sealed class ExportCourse
     private sealed record PlacedRevision(IReadOnlyDictionary<Guid, double> Offsets, double Lap, bool Closed);
 }
 
-/// <summary>A layout's outline (<c>[longitude, latitude]</c> pairs from the lap line) and its geometry revisions.</summary>
-public sealed record ExportCourseLayout(Guid LayoutId, IReadOnlyList<double[]> Outline, IReadOnlyList<ExportCourseRevision> Revisions,
+/// <summary>A layout's outline (<c>[longitude, latitude]</c> pairs from the lap line; null when none is drawn) and its
+/// geometry revisions.</summary>
+public sealed record ExportCourseLayout(Guid LayoutId, IReadOnlyList<double[]>? Outline, IReadOnlyList<ExportCourseRevision> Revisions,
     IReadOnlyList<ExportCourseAssignment>? Assignments = null);
 
 /// <summary>When the facility ran the layout, over [<see cref="ValidFromUtc"/>, <see cref="ValidToUtc"/>); null bounds are open.</summary>

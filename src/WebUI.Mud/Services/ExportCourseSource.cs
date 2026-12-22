@@ -4,11 +4,11 @@ using CourseSegmentHistoryDTO = VeloTime.Module.Facilities.Interface.Data.Course
 
 namespace VeloTime.WebUI.Mud.Services;
 
-/// <summary>Where a facility's layouts lie on the map, for exported activities with positions (docs/track-map-plan.md).</summary>
+/// <summary>A facility's layouts for exported activities: map positions (docs/track-map-plan.md) and lap lines.</summary>
 public interface IExportCourseSource
 {
     /// <summary>The facility's layout outlines and revisions; <see cref="ExportCourse.Empty"/> when they can't be read,
-    /// so the export goes out without positions rather than failing.</summary>
+    /// so the export goes out without positions, and with laps counted from the first passing, rather than failing.</summary>
     Task<ExportCourse> GetAsync(Guid facilityId, CancellationToken cancellationToken = default);
 }
 
@@ -20,8 +20,8 @@ public sealed class FacilitiesExportCourseSource(IFacilitiesClient facilities, I
         try
         {
             var history = await facilities.GetFacilityCourseHistoryAsync(facilityId, cancellationToken);
-            return new ExportCourse(history.Layouts.Where(layout => layout.Outline is { Count: >= 2 }).Select(layout =>
-                new ExportCourseLayout(layout.LayoutId, layout.Outline.Select(point => point.ToArray()).ToList(),
+            return new ExportCourse(history.Layouts.Select(layout =>
+                new ExportCourseLayout(layout.LayoutId, layout.Outline?.Select(point => point.ToArray()).ToList(),
                     layout.Revisions.Select(revision => new ExportCourseRevision(revision.ValidFromUtc, revision.ValidToUtc,
                         revision.Segments.Select(segment => new CourseSegmentHistoryDTO
                         {
@@ -33,7 +33,7 @@ public sealed class FacilitiesExportCourseSource(IFacilitiesClient facilities, I
         // positions; only the caller's own cancellation propagates.
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "Could not read the course of facility {FacilityId}; exporting without positions", facilityId);
+            logger.LogWarning(exception, "Could not read the course of facility {FacilityId}; exporting without positions, with laps from the first passing", facilityId);
             return ExportCourse.Empty;
         }
     }

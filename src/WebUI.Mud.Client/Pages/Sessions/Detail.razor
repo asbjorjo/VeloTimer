@@ -45,18 +45,33 @@
         <PageHeader Title="@day" Breadcrumbs="@Crumbs(day)"
                     Subtitle="@($"{_facilityName} · {RiderSessionFormat.Clock(Display, session.TimeStart)} – {RiderSessionFormat.Clock(Display, session.TimeEnd)}".TrimStart(' ', '·'))">
             <Actions>
-                <MudButton Href="@RiderSessionRoutes.ActivityUrl(session.Id, "fit", _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
+                <MudButton Href="@RiderSessionRoutes.ActivityUrl(session.Id, "fit", _rider, LapPoints)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "", ["title"] = L["SessionExportFitHint"].Value })">@L["SessionExportFit"]</MudButton>
-                <MudButton Href="@RiderSessionRoutes.ActivityUrl(session.Id, "tcx", _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
+                <MudButton Href="@RiderSessionRoutes.ActivityUrl(session.Id, "tcx", _rider, LapPoints)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "", ["title"] = L["SessionExportTcxHint"].Value })">@L["SessionExportTcx"]</MudButton>
                 <MudButton Href="@RiderSessionRoutes.CsvUrl(session.Id, _rider)" StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Text"
                            UserAttributes="@(new Dictionary<string, object> { ["download"] = "" })">@L["SessionExportCsv"]</MudButton>
                 @if (_rider is null)
                 {
-                    <SessionExport @key="session.Id" SessionId="session.Id" Name="@ExportName(session)" Description="@ExportDescription(session)" Text="@ExportText.From(Display)" />
+                    <SessionExport @key="session.Id" SessionId="session.Id" Name="@ExportName(session)" Description="@ExportDescription(session)" Text="@ExportText.From(Display)" LapPoints="LapPoints" />
                 }
             </Actions>
         </PageHeader>
+        @* Nothing to choose with a single timed point. *@
+        @if (_lapPoints.Count > 1)
+        {
+            <div class="vt-export-laps mb-4" data-testid="export-lap-points">
+                <MudText Typo="Typo.body2" Class="vt-export-laps-label" id="export-lap-points-label">@L["ExportLapPoints"]</MudText>
+                <MudChipSet T="Guid" SelectedValues="_lapPointsChosen" SelectedValuesChanged="LapPointsChanged" SelectionMode="SelectionMode.MultiSelection"
+                            CheckMark="true" Size="Size.Small" aria-labelledby="export-lap-points-label" aria-describedby="export-lap-points-help">
+                    @foreach (var point in _lapPoints)
+                    {
+                        <MudChip T="Guid" Value="point.Id" SelectedColor="Color.Primary" Text="@(point.IsLapLine ? L["ExportLapPointLine", point.Name].Value : point.Name)" />
+                    }
+                </MudChipSet>
+                <MudText Typo="Typo.caption" Class="vt-muted d-block" id="export-lap-points-help">@L[_lapPointsChosen.Count > 0 ? "ExportLapPointsHelp" : _lapPoints.Any(point => point.IsLapLine) ? "ExportLapPointsNone" : "ExportLapPointsNoLine"]</MudText>
+            </div>
+        }
         @if (_rider is null && _deviceData is { Recordings.Count: > 0 })
         {
             <MudText Typo="Typo.caption" Class="vt-muted d-block mb-4" data-testid="export-device-note">@L["ExportDeviceNote"]</MudText>
@@ -540,6 +555,10 @@
     private IReadOnlyList<DeviceSetDTO> _deviceSets = [];
     /// <summary>The session's device data as last read: exported files and Strava sends include it.</summary>
     private SessionDeviceDataDTO? _deviceData;
+    /// <summary>The timed points laps in the exported files can start at, and those chosen (the lap line at first).</summary>
+    private IReadOnlyList<SessionLapPointView> _lapPoints = [];
+    private IReadOnlyCollection<Guid> _lapPointsChosen = [];
+    private IReadOnlyList<Guid> LapPoints => SessionLapPoints.Request(_lapPoints, _lapPointsChosen);
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _setsError, _setsTruncated;
 
@@ -593,6 +612,9 @@
         _error = null;
         _notFound = false;
         _forbidden = false;
+        // Another session's points must not end up in this one's export links while it loads.
+        _lapPoints = [];
+        _lapPointsChosen = [];
         try
         {
             _detail = await Sessions.GetAsync(_rider, Id, _lifetime.Token);
@@ -609,7 +631,7 @@
             catch (HttpRequestException) { _facilityName = ""; }
             _entriesItem = _shown.FirstOrDefault();
             _bestOfEntriesItem = BestEntry(_entriesItem);
-            await Task.WhenAll(LoadEntriesAsync(), LoadSetsAsync());
+            await Task.WhenAll(LoadEntriesAsync(), LoadSetsAsync(), LoadLapPointsAsync(_detail.Session));
         }
         catch (HttpRequestException exception) when (_rider is not null && exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
         {
@@ -626,6 +648,21 @@
             };
         }
     }
+
+    /// <summary>Without the course the exports keep their default laps, so the choice is only left out.</summary>
+    private async Task LoadLapPointsAsync(RiderSessionSummaryDTO session)
+    {
+        try
+        {
+            _lapPoints = await Facilities.GetLapPointsAsync(session.FacilityId, session.TimeStart, _lifetime.Token);
+            _lapPointsChosen = _lapPoints.Where(point => point.IsLapLine).Select(point => point.Id).ToList();
+        }
+        // Whatever failed, the rest of the page works without the choice.
+        catch (Exception) when (!_lifetime.IsCancellationRequested) { }
+        catch (OperationCanceledException) { }
+    }
+
+    private void LapPointsChanged(IReadOnlyCollection<Guid>? values) => _lapPointsChosen = values?.ToList() ?? [];
 
     private void DeviceDataLoaded(SessionDeviceDataDTO data)
     {

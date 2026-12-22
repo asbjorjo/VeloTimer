@@ -4,14 +4,19 @@
     {
       "date": "2026-12-22",
       "title": {
-        "en": "Your device data in FIT, TCX and Strava",
-        "nb": "Enhetsdataene dine i FIT, TCX og Strava"
+        "en": "Device data and your own laps in FIT, TCX and Strava",
+        "nb": "Enhetsdata og egne runder i FIT, TCX og Strava"
       },
       "items": [
         {
           "audience": "riders",
           "en": "When you have uploaded the FIT file from your head unit or watch to a session, the FIT and TCX downloads and the activities sent to Strava now include your heart rate, power and cadence, with the laps and distance still from the timing. If you add the file after the session was sent, the session page shows that Strava is out of date and offers Send again.",
           "nb": "Når du har lastet opp FIT-fila fra sykkelcomputeren eller klokka til en økt, tar FIT- og TCX-nedlastingene og aktivitetene som sendes til Strava nå med puls, effekt og tråkkfrekvens, mens rundene og distansen fortsatt kommer fra tidtakingen. Legger du til fila etter at økta ble sendt, viser øktsiden at den er utdatert på Strava og tilbyr Send på nytt."
+        },
+        {
+          "audience": "riders",
+          "en": "Choose where new laps start when you download a session as FIT or TCX or send it to Strava. Pick the points at the top of the session page: 200 m and Finish gives each sprint as a lap of its own, and Red alone gives laps from red to red for pursuit work. If you change nothing, laps now start at the track's lap line, also when you started riding somewhere else on the track.",
+          "nb": "Velg hvor nye runder starter når du laster ned en økt som FIT eller TCX eller sender den til Strava. Velg punktene øverst på øktsiden: 200 m og mål gir hver sprint som en egen runde, og bare rød gir runder fra rød til rød for forfølgelsestrening. Endrer du ingenting, starter rundene nå ved banens rundelinje, også når du begynte å sykle et annet sted på banen."
         }
       ]
     },

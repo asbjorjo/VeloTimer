@@ -94,6 +94,35 @@ namespace VeloTime.WebUI.Mud.Services
             };
         }
 
+        public async Task<IReadOnlyList<SessionLapPointView>> GetLapPointsAsync(Guid facilityId, DateTimeOffset at, CancellationToken cancellationToken = default)
+        {
+            ICollection<CourseLayoutDTO> layouts;
+            try
+            {
+                layouts = await facilities.LayoutsAllAsync(facilityId, at, cancellationToken);
+            }
+            catch (VeloTime.Module.Facilities.Client.ApiException exception)
+            {
+                throw new HttpRequestException("The course could not be loaded.", exception,
+                    exception.StatusCode == 404 ? System.Net.HttpStatusCode.NotFound : System.Net.HttpStatusCode.BadGateway);
+            }
+            var points = new List<SessionLapPointView>();
+            foreach (var layout in layouts.Where(layout => layout.InUse))
+            {
+                var segments = layout.Segments.OrderBy(segment => segment.Order).ToList();
+                // Laps are a closed loop's; on an open course every stretch is its own lap.
+                if (segments.Count == 0 || segments[^1].End.Id != segments[0].Start.Id) continue;
+                var line = segments[0].Start.Id;
+                foreach (var point in segments.Select(segment => segment.Start).Where(point => point.TimingPointId is not null))
+                {
+                    var known = points.FindIndex(other => other.Id == point.Id);
+                    if (known < 0) points.Add(new(point.Id, point.Name, point.Id == line));
+                    else if (point.Id == line) points[known] = points[known] with { IsLapLine = true };
+                }
+            }
+            return points;
+        }
+
         public async Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken token)
         {
             try

@@ -115,9 +115,11 @@ public static class RiderSessionRoutes
     public static string CsvUrl(Guid sessionId, Guid? riderId = null) => $"{SessionsUrl(riderId)}/{sessionId:D}/entries.csv";
 
     /// <summary>The session as an activity file (<c>fit</c> or <c>tcx</c>) for Strava, Garmin and other training logs
-    /// (docs/session-export-plan.md), served by the BFF as a file download.</summary>
-    public static string ActivityUrl(Guid sessionId, string format, Guid? riderId = null) =>
-        $"{SessionsUrl(riderId)}/{sessionId:D}/activity.{format}";
+    /// (docs/session-export-plan.md), served by the BFF as a file download.
+    /// <paramref name="lapPoints"/> are the course points that start a new lap; none for the layout's lap line.</summary>
+    public static string ActivityUrl(Guid sessionId, string format, Guid? riderId = null, IReadOnlyList<Guid>? lapPoints = null) =>
+        $"{SessionsUrl(riderId)}/{sessionId:D}/activity.{format}"
+        + (lapPoints is { Count: > 0 } ? "?" + string.Join('&', lapPoints.Select(point => $"{SessionLapPoints.QueryName}={point:D}")) : "");
 
     public static string ActivitySeriesUrl(Guid? riderId, DateTimeOffset from, DateTimeOffset? to, string bucket, string timeZone)
     {

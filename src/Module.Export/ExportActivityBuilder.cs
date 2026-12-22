@@ -5,8 +5,14 @@ namespace VeloTime.Module.Export;
 /// <summary>
 /// Builds an <see cref="ExportActivity"/> from a riding session and its samples (docs/session-export-plan.md
 /// "Activity mapping"). Samples of <see cref="MovingPause"/> or more are track exits: they stop the timer and end the
-/// current lap, the same rule as the session's moving time. Other samples are grouped into laps of the layout's full
-/// closed-loop length; when that length is unknown, each sample is a lap.
+/// current lap, the same rule as the session's moving time.
+/// <para>
+/// Laps start and end where the rider passes a lap point (api/export-contract.md "Laps"): the course points asked for, or
+/// by default the layout's lap line. The stretches before the first and after the last lap point of a set are laps of their
+/// own, so the laps always add up to the riding. By default, one missed read of the lap line gives a double lap; where the
+/// lap line is not read for longer (its loop is down or missing, or the course is unknown), laps are full closed-loop
+/// lengths until it is read again; when that length is unknown too, each sample is a lap.
+/// </para>
 /// <para>
 /// With an <see cref="ExportCourse"/> that places every moving sample on a layout outline, the records carry map
 /// positions (docs/track-map-plan.md "Export with positions"): one every <see cref="PositionInterval"/> inside each
@@ -28,8 +34,12 @@ public static class ExportActivityBuilder
     /// <summary>The moving-time rule of the session pages and Statistics' SessionBuilder.</summary>
     public static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
 
-    /// <summary>A lap closes once its distance reaches this share of the lap length (timing points are not exact).</summary>
+    /// <summary>Without a lap point, a lap closes once its distance reaches this share of the lap length (timing points are
+    /// not exact).</summary>
     internal const double LapCompletion = 0.98;
+
+    /// <summary>Laps run on over this many missed reads of the lap line in a row; over more, full lengths are counted.</summary>
+    internal const int MissedLapLines = 1;
 
     /// <summary>Time between position points inside a sample (1 Hz, like a GPS head unit).</summary>
     public static readonly TimeSpan PositionInterval = TimeSpan.FromSeconds(1);
@@ -39,10 +49,11 @@ public static class ExportActivityBuilder
 
     /// <param name="session">The session.</param>
     /// <param name="samples">Its samples (passing to passing).</param>
-    /// <param name="course">The facility's layouts, for map positions.</param>
+    /// <param name="course">The facility's layouts, for map positions and the lap line.</param>
     /// <param name="device">The session's device data; null or without recordings, the activity is as without it.</param>
+    /// <param name="lapPoints">The course points that start a new lap; null or empty for the layout's lap line.</param>
     public static ExportActivity Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, ExportCourse? course = null,
-        SessionDeviceDataDTO? device = null)
+        SessionDeviceDataDTO? device = null, IReadOnlyCollection<Guid>? lapPoints = null)
     {
         var ordered = samples.Samples.OrderBy(s => s.TimeStart).ThenBy(s => s.TimeEnd).ToList();
         var placed = course is not null && Placeable(ordered, course);
@@ -72,14 +83,32 @@ public static class ExportActivityBuilder
             lapMax = 0;
         }
 
-        foreach (var sample in ordered)
+        var chosen = lapPoints is { Count: > 0 } ? lapPoints.ToHashSet() : null;
+        bool IsLapPoint(RiderSessionSampleDTO sample, Guid? pointId) => pointId is { } point && (chosen?.Contains(point)
+            ?? (sample.CourseLayoutId is { } layout && course?.LapLine(layout, sample.TimeStart) == point));
+        // Metres from each sample's start to the next lap point passed before the next pause; infinite when there is none.
+        var ahead = new double[ordered.Count];
+        for (var i = ordered.Count - 1; i >= 0; i--)
         {
+            var next = i + 1 < ordered.Count ? ordered[i + 1] : null;
+            ahead[i] = ordered[i].Duration >= MovingPause ? double.PositiveInfinity
+                : ordered[i].DistanceMetres + (IsLapPoint(ordered[i], ordered[i].CoursePointEndId) ? 0
+                    : next is null || next.Duration >= MovingPause ? double.PositiveInfinity
+                    : IsLapPoint(next, next.CoursePointStartId) ? 0 : ahead[i + 1]);
+        }
+        // By default, laps are counted in full lengths while the lap line is not read (see the class remarks).
+        var counting = false;
+
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            var sample = ordered[index];
             var sampleStart = sample.TimeStart.ToUniversalTime();
             var sampleEnd = sample.TimeEnd.ToUniversalTime();
             distance += sample.DistanceMetres;
             if (sample.Duration >= MovingPause)
             {
                 CloseLap(sampleStart);
+                counting = false;
                 pauses.Add(new ExportPause(sampleStart, sampleEnd, sample.DistanceMetres));
                 records.Add(new ExportRecord(sampleEnd, distance, null, Place(sample, sample.CoursePointEndId, 0)));
                 continue;
@@ -110,11 +139,26 @@ public static class ExportActivityBuilder
             }
             records.Add(new ExportRecord(sampleEnd, distance, sample.Speed, Place(sample, sample.CoursePointEndId, 0)));
 
+            // A passing between samples Statistics could not join shows only as this sample's start: the lap ended with the
+            // riding before it.
+            if (index > 0 && IsLapPoint(sample, sample.CoursePointStartId))
+            {
+                CloseLap(ordered[index - 1].TimeEnd.ToUniversalTime());
+                counting = false;
+            }
+            var loop = sample.ClosedLoopDistanceMetres is > 0 and var length ? length : (double?)null;
+            if (lapStart is null && chosen is null && loop is { } full)
+                counting = ahead[index] > full * (counting ? 2 - LapCompletion : MissedLapLines + 2 - LapCompletion);
             lapStart ??= sampleStart;
             lapDistance += sample.DistanceMetres;
             lapMax = Math.Max(lapMax, sample.Speed);
-            if (sample.ClosedLoopDistanceMetres is not { } loop || loop <= 0 || lapDistance >= loop * LapCompletion)
+            if (chosen is null && loop is null) CloseLap(sampleEnd);
+            else if (IsLapPoint(sample, sample.CoursePointEndId))
+            {
                 CloseLap(sampleEnd);
+                counting = false;
+            }
+            else if (counting && lapDistance >= loop * LapCompletion) CloseLap(sampleEnd);
         }
 
         var end = ordered.Count > 0 ? ordered[^1].TimeEnd.ToUniversalTime() : session.TimeEnd.ToUniversalTime();
