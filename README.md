@@ -379,6 +379,8 @@ back-merge keeps `develop`'s `<Version>`, chart `appVersion` and image tags, whi
 the latest tag reachable from `develop`; only the charts' `version` takes the released value,
 every chart's `velotime-library` dependency is pinned to the library version that comes across,
 and `master`'s CHANGELOG section is inserted above `develop`'s first older entry.
+Other hotfix changes to project files, `Chart.yaml` and `values.yaml` are merged by
+`.github/scripts/merge-hotfix-files.py`; if one conflicts with `develop`, the job fails with a summary.
 
 Manual Publish runs remain available: leave `prerelease` empty for the existing
 stable publishing behavior or supply an identifier such as `alpha` or `beta`.
