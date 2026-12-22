@@ -2,7 +2,8 @@
 
 ## Status
 
-Plan, 2026-12-22, awaiting the owner's answers to the [questions](#owner-questions). No code. Builds on the device
+Plan, 2026-12-22. Owner decisions the same day under [Decisions](#decisions); some
+[questions](#owner-questions) are open. No code. Builds on the device
 recordings of [garmin-connect-plan.md](garmin-connect-plan.md) (phases 1 and 2, contract
 [api/device-recording-contract.md](../api/device-recording-contract.md)) and the air density of
 [atmospheric-conditions-plan.md](atmospheric-conditions-plan.md).
@@ -21,7 +22,8 @@ moved between the front and a wheel, or changed position.
   steady and gets a CdA that is far too low. In simulation the stability rules accepted such blocks every time, at 0.140
   instead of 0.230. They also accepted the sheltered laps of a paceline.
 - **VeloTime can check that from timing.** It knows when every other transponder passed the same loops, so it can
-  tell whether someone was just ahead. A lap counts only when the air ahead was clear. A head unit alone cannot do this.
+  tell whether someone was just ahead. Laps in clear air and laps behind someone are never mixed, and the latter are
+  marked **drafting**. A head unit alone cannot do this.
 - **Comparisons are the product, not the absolute number.** The absolute value can be 5 % or more off because of the
   power meter and the assumptions.
 - **A first check on two real rides works** (see [Phase 0 findings](#phase-0-findings-2026-12-22)): steady blocks of a
@@ -87,7 +89,7 @@ consecutive laps that passes all of these. The numbers are starting values, to b
 | Power | Lap means vary under 5 %; power present in 95 % of seconds, no gap over 5 s | Surges, rotating at the front, dropouts |
 | Lap CdA | Varies under 5 % | Speed and power that are steady but don't belong together |
 | Halves | First and second half agree within 4 % | A position change or tiring halfway |
-| Clear air | See below | Drafting |
+| Same air | All clear or all sheltered, see below | Moving between the front and a wheel |
 | Line | At most 1 % over the reference line | Riding high on the banking |
 | Not derny-paced | Existing derny periods | Paced riding |
 
@@ -103,7 +105,14 @@ the facility. The rider's own other transponders are left out.
   50 m [behind a motorcycle][moto]; a cyclist's wake should be weaker, so 4 s is on the careful side.
 - **Sheltered**: somebody closer than that. In a [team pursuit in a wind tunnel][barry], riders 2 to 4 had 45 to 57 %
   less drag than alone.
-- A block may have at most 10 % of its passings not clear, so overtaking a slow rider does not end it.
+- A block is clear when at most 10 % of its passings are sheltered, so overtaking a slow rider does not end it, and
+  drafting when at least 90 % are. Anything in between is mixed and gets no CdA.
+- **Clear blocks are found first**, before anything else. Drafting blocks are then looked for in the laps left over, by
+  the same rules, so they can never take a lap from a clear block or split one. The extra work is a second pass over
+  numbers already computed: no further queries.
+- **Drafting blocks are shown, marked "Drafting"**, below the clear ones. Their CdA is what the rider felt behind
+  someone, not the rider's own, so it stays out of the trend, averages, comparisons and everything built on CdA. If
+  they turn out to cost more than this or to clutter the page, they are dropped.
 - Somebody close behind (within 0.5 s) also helps the leader a little, about 5 % in the same study. The block is kept
   and marked.
 
@@ -194,7 +203,7 @@ In the order suggested; each is small once the first two phases exist.
   is copied to each recording at upload and can be changed there.
 - **Read, not stored, on the session page** (phase 1), as the calibration is today:
   `GET /api/statistics/me/sessions/{id}/power-blocks` and the coach route. Returns the blocks (start, end, laps, speed,
-  power, density and whether estimated, CdA with its range, other riders on track) and, per set, why laps were left out.
+  power, density and whether estimated, CdA with its range, clear or drafting, other riders on track) and, per set, why laps were left out.
 - **Stored for the trend** (phase 2): one row per block with the four integrals `E`, `A`, `B`, `K`, not only the CdA. A
   corrected weight or `Crr` then only redoes the division. Rows are rebuilt when the session, the recording or its
   hours of density change, and carry the method version.
@@ -226,21 +235,27 @@ Phase 3 does not depend on CdA and can go first if phase 0 disappoints.
 ### Tests (phase 1)
 
 - The estimator recovers a known CdA within 1 % on synthetic rides at 35, 45 and 55 km/h.
-- Every simulated ride in the table above, with the clear-air rule on: the last two give no CdA.
+- Every simulated ride in the table above, with the clear-air rule on: a rider on a wheel all the way gives one block
+  marked drafting. The paceline gives drafting blocks only, and none that mixes front and wheel laps.
+- The clear blocks are the same with and without the drafting pass.
 - Power dropouts, a clock offset, missing density, missing weight, an outdoor facility, a derny and a layout without an
   outline each give a reason, not a number or an error.
 - The response never carries another rider's or transponder's identity.
 
+## Decisions
+
+Owner, 2026-12-22:
+
+1. **Weight** is hidden from coaches. They see CdA like power, with `rider.view` (our reading of the answer).
+2. **Laps behind someone** are shown and marked as drafting, as long as they are cheap to compute and do not get in the
+   way of the more valuable results.
+
 ## Owner questions
 
-1. **Sheltered laps**: give CdA only for laps with clear air ahead, and none otherwise? *Recommended: yes.*
-2. **Weight**: one total weight (rider, bike and kit) set by the rider, private also from coaches? *Recommended: yes.
-   An error of 5 kg only moves CdA by about 1 %.*
-3. **Coaches** see CdA with the same access as power (`rider.view`)? *Recommended: yes.*
-4. **Assumed constants** (`Crr`, drivetrain): fixed defaults, not a rider setting, until the guided test? *Recommended:
+1. **Assumed constants** (`Crr`, drivetrain): fixed defaults, not a rider setting, until the guided test? *Recommended:
    yes. Fewer knobs, and they cancel in comparisons.*
-5. **After CdA**: power bests, sprint detail and gear next? *Recommended: yes.*
-6. **Phase 0 data**: two sessions received 2026-12-22. Still wanted: the two-position test above.
+2. **After CdA**: power bests, sprint detail and gear next? *Recommended: yes.*
+3. **Phase 0 data**: two sessions received 2026-12-22. Still wanted: the two-position test above.
 
 ## Sources
 
