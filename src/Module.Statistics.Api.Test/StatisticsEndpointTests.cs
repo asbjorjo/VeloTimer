@@ -333,6 +333,43 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
         Assert.Empty(verification.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<StatsProfile>());
     }
 
+    [Fact]
+    public async Task DeleteStatsProfile_DeletesTheRidersDeviceRecordings()
+    {
+        var (rider, other) = (Guid.NewGuid(), Guid.NewGuid());
+        var time = new DateTime(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc);
+        DeviceRecording Recording(Guid owner)
+        {
+            var recording = new DeviceRecording
+            {
+                Id = Guid.NewGuid(), UserId = owner, TimeStart = time, TimeEnd = time.AddSeconds(2), UploadedAt = time,
+                ContentHash = new string('a', 64)
+            };
+            recording.Samples.AddRange(Enumerable.Range(0, 3).Select(i => new DeviceSample
+                { RecordingId = recording.Id, Time = time.AddSeconds(i), HeartRate = 150 }));
+            return recording;
+        }
+        var kept = Recording(other);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(new StatsProfile { UserId = rider, ProfileName = "Rider" });
+            storage.AddRange(Recording(rider), kept);
+            await storage.SaveChangesAsync();
+        }
+
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", "statistics-admin");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/statistics/profiles/{rider}")).StatusCode);
+
+        await using var verification = factory.Services.CreateAsyncScope();
+        var stored = verification.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        Assert.Empty(stored.Set<StatsProfile>().Where(p => p.UserId == rider));
+        Assert.Equal(kept.Id, Assert.Single(stored.Set<DeviceRecording>()).Id);
+        Assert.Equal(3, stored.Set<DeviceSample>().Count());
+        Assert.All(stored.Set<DeviceSample>(), s => Assert.Equal(kept.Id, s.RecordingId));
+    }
+
     [Theory]
     [InlineData(null, false, false, HttpStatusCode.Forbidden)]
     [InlineData("user", false, false, HttpStatusCode.Forbidden)]

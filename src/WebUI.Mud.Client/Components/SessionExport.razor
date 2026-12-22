@@ -58,6 +58,8 @@
     [Parameter] public string? Description { get; set; }
     /// <summary>The rider's language and units, kept so Export writes later title updates the same way.</summary>
     [Parameter] public ExportTextSettings? Text { get; set; }
+    /// <summary>The course points that start a new lap in the file; empty for the lap line.</summary>
+    [Parameter] public IReadOnlyList<Guid> LapPoints { get; set; } = [];
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
     private const int MaximumPolls = 40;
@@ -129,7 +131,7 @@
         _busy = true; _failed = null;
         try
         {
-            _job = await Export.SendSessionAsync(SessionId, new SendSessionRequest(ExportProviders.Strava, Name, Description, again, Text), _lifetime.Token);
+            _job = await Export.SendSessionAsync(SessionId, new SendSessionRequest(ExportProviders.Strava, Name, Description, again, Text, LapPoints), _lifetime.Token);
             _ = PollAsync();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -140,6 +142,7 @@
                 "already_exported" => "ExportAlreadyExported",
                 "not_connected" => "ExportNotConnected",
                 "too_long" => "ExportTooLong",
+                "device_data_unavailable" => "ExportDeviceDataUnavailable",
                 _ => "ExportSendFailed",
             };
         }

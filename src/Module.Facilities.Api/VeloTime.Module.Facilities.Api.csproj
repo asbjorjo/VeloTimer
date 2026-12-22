@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>4af2b16d-15ed-4b66-9f82-4709f4b32600</UserSecretsId>
@@ -9,7 +10,7 @@
     <DockerfileContext>..\..</DockerfileContext>
     <EnableSdkContainerDebugging>True</EnableSdkContainerDebugging>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
-	<Version>2.12.0</Version>
+	<Version>2.13.0-alpha.4</Version>
 	<ContainerRepository>asbjorjo/velotime-module-facilities-api</ContainerRepository>
 	<ContainerImageTag>$(Version)</ContainerImageTag>
 	<OpenApiDocumentsDirectory>..\..\api</OpenApiDocumentsDirectory>

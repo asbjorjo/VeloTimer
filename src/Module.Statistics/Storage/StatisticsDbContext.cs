@@ -91,6 +91,21 @@ public class StatisticsDbContext : BaseDbContext
             e.HasKey(p => new { p.UserId, p.StatisticsItemId });
             e.HasOne<StatisticsItem>().WithMany().HasForeignKey(p => p.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<DeviceRecording>(e =>
+        {
+            e.Property(r => r.Source).HasMaxLength(16);
+            e.Property(r => r.DeviceName).HasMaxLength(100);
+            e.Property(r => r.ContentHash).HasMaxLength(64);
+            // The same file twice for the same rider returns the existing recording.
+            e.HasIndex(r => new { r.UserId, r.ContentHash }).IsUnique().HasDatabaseName("ux_device_recording_user_hash");
+            // Session reads find a rider's recordings by time overlap.
+            e.HasIndex(r => new { r.UserId, r.TimeStart, r.TimeEnd }).HasDatabaseName("ix_device_recording_user_time");
+            e.HasMany(r => r.Samples).WithOne().HasForeignKey(s => s.RecordingId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<DeviceSample>(e =>
+        {
+            e.HasKey(s => new { s.RecordingId, s.Time });
+        });
         modelBuilder.Entity<TransponderBatteryWarning>(e =>
         {
             e.Property(w => w.LastError).HasMaxLength(2000);

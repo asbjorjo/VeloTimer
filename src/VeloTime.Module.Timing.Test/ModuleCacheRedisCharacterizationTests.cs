@@ -39,6 +39,8 @@ public sealed class ModuleCacheRedisCharacterizationTests(ITestOutputHelper outp
         output.WriteLine("Production wiring: AddModuleCache with FusionCache, System.Text.Json serializer, Redis distributed cache, and packaged Redis backplane.");
         output.WriteLine($"Measurement: durable PostgreSQL commit to first correct normal HybridCache lookup on warm host B; {RunCount} samples per case; {PollInterval.TotalMilliseconds:0}ms polling; fixed regression deadline={RegressionDeadline.TotalMilliseconds:0}ms; {SafetyTimeout.TotalSeconds:0}s finite experiment safety timeout (not an SLA).");
 
+        await WarmUpBackplaneAsync(database, hostA, hostB, cacheNamespace);
+
         foreach (var invalidation in Enum.GetValues<InvalidationKind>())
         foreach (var load in Enum.GetValues<ReadLoad>())
         {
@@ -187,6 +189,7 @@ public sealed class ModuleCacheRedisCharacterizationTests(ITestOutputHelper outp
         await using var database = await CacheDatabase.CreateAsync(postgres);
         await using var hostA = await CacheHost.CreateAsync(redis, postgres);
         await using var hostB = await CacheHost.CreateAsync(redis, postgres);
+        await WarmUpBackplaneAsync(database, hostA, hostB, $"velotimer:phase-one:timing-late:{namespaceId:N}:");
         await database.InsertAsync(id, 0);
 
         var factoryRead = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -349,6 +352,36 @@ public sealed class ModuleCacheRedisCharacterizationTests(ITestOutputHelper outp
         {
             output.WriteLine($"FAILED SAMPLE: {failure}");
         }
+    }
+
+    /// <summary>
+    /// The Redis backplane subscribes in the background after a host starts, so a notification sent before host B
+    /// has subscribed is missed and the first sample waits out the memory expiry. One unmeasured round trip that
+    /// waits (generously) for an eviction to reach host B proves both hosts are connected before sampling starts.
+    /// </summary>
+    private static async Task WarmUpBackplaneAsync(CacheDatabase database, CacheHost hostA, CacheHost hostB, string cacheNamespace)
+    {
+        var deadline = TimeSpan.FromSeconds(30);
+        var started = Stopwatch.GetTimestamp();
+        for (var round = 0; Stopwatch.GetElapsedTime(started) < deadline; round++)
+        {
+            var id = $"warm-up-{round}";
+            var key = $"{cacheNamespace}lookup:{id}";
+            var tag = $"{cacheNamespace}tag:{id}";
+            await database.InsertAsync(id, 0);
+            Assert.Equal(0, await hostA.ReadVersionAsync(database.TableName, id, key, tag));
+            Assert.Equal(0, await hostB.ReadVersionAsync(database.TableName, id, key, tag));
+            await database.UpdateAndCommitAsync(id, 1);
+            await hostA.InvalidateAsync(InvalidationKind.ExactKey, key, tag);
+            // A round whose notification was sent before host B subscribed never converges: start a new one.
+            var roundStarted = Stopwatch.GetTimestamp();
+            while (Stopwatch.GetElapsedTime(roundStarted) < SafetyTimeout)
+            {
+                if (await hostB.ReadVersionAsync(database.TableName, id, key, tag) == 1) return;
+                await Task.Delay(PollInterval);
+            }
+        }
+        Assert.Fail($"Host B never observed a backplane eviction within {deadline.TotalSeconds:0}s.");
     }
 
     private static string RequiredEnvironmentVariable(string name) =>

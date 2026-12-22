@@ -71,6 +71,7 @@ public sealed class DisplaySettingsBrowserHostTests
     public static readonly Guid UserId = Guid.Parse("0000000a-0000-0000-0000-00000000000a");
     public static readonly Guid OtherOwnerId = Guid.Parse("0000000b-0000-0000-0000-00000000000b");
     public static readonly Guid PendingInstallationId = Guid.Parse("0000000c-0000-0000-0000-00000000000c");
+    public static readonly Guid MovedInstallationId = Guid.Parse("0000000d-0000-0000-0000-00000000000d");
     public const string HarnessIssuer = "https://harness.invalid/realms/velotime";
 
     private static readonly IReadOnlyList<VeloTime.Module.Displays.Interface.Data.DisplayNoticeDTO> HarnessDisplayNotices =
@@ -169,6 +170,7 @@ public sealed class DisplaySettingsBrowserHostTests
             FakeFacilityConditionsAdminService.Hall(FacilityId, DateTimeOffset.UtcNow));
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, HarnessRiderConditionsService>();
+        builder.Services.AddSingleton<IDeviceRecordingService, HarnessDeviceRecordingService>();
         builder.Services.AddSingleton<IExportService, FakeExportService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
         builder.Services.AddSingleton<IRiderLiveService, FakeRiderLiveService>();
@@ -274,7 +276,7 @@ public sealed class DisplaySettingsBrowserHostTests
                 },
             nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
-                new InstallationDTO { AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
+                new InstallationDTO { Id = MovedInstallationId, AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
                 new InstallationDTO { AgentId = "x2-old-venue", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
                 new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } },
@@ -285,6 +287,17 @@ public sealed class DisplaySettingsBrowserHostTests
             ],
             nameof(IInfrastructureAdministrationService.IssueAgentEnrollmentCodeAsync) or nameof(IInfrastructureAdministrationService.ReactivateAgentAsync) =>
                 new EnrollmentCodeDTO { AgentId = "p3-new-venue", Code = "VT-K7Q2M-XB4TD-9RZ3W-HN6PA", ExpiresAtUtc = DateTime.UtcNow.AddHours(48) },
+            // Dated facility changes (#151): one installation that moved here from another facility; saving echoes the request.
+            nameof(IInfrastructureAdministrationService.GetInstallationFacilityAssignmentsAsync) => (IReadOnlyList<InstallationFacilityAssignmentDTO>)((Guid)args![0]! == MovedInstallationId
+                ? [
+                    new(Guid.Parse("0000000d-0000-0000-0000-000000000001"), MovedInstallationId, SecondFacilityId, null, new DateTime(2026, 9, 14, 8, 0, 0, DateTimeKind.Utc)),
+                    new(Guid.Parse("0000000d-0000-0000-0000-000000000002"), MovedInstallationId, FacilityId, new DateTime(2026, 10, 1, 6, 0, 0, DateTimeKind.Utc), null)
+                ] : []),
+            nameof(IInfrastructureAdministrationService.SaveInstallationAsync) => new InstallationDTO
+            {
+                Id = (Guid?)args![0] ?? PendingInstallationId, AgentId = ((SaveInstallationRequest)args[1]!).AgentId,
+                FacilityId = ((SaveInstallationRequest)args[1]!).FacilityId ?? Guid.Empty, TimingSystem = new() { Name = ((SaveInstallationRequest)args[1]!).TimingSystem }
+            },
             nameof(IInfrastructureAdministrationService.RevokeAgentAsync) => new InstallationDTO { Id = PendingInstallationId, AgentId = "p3-new-venue", AgentStatus = "Revoked", TimingSystem = new() { Name = "MyLaps_P3" } },
             nameof(IInfrastructureAdministrationService.GetPassingReplaysAsync) => (IReadOnlyList<PassingReplayRequestDTO>)[],
             nameof(IInfrastructureAdministrationService.GetLayoutsAsync) => (Guid)args![0]! == FacilityId
@@ -1060,6 +1073,61 @@ public sealed class DisplaySettingsBrowserHostTests
             Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportJobDTO>>([]);
     }
 
+    /// <summary>A Garmin recording of the sample session (api/device-recording-contract.md): 1 Hz samples a little after whole
+    /// seconds, speed pinned to the session's laps, heart rate and power that rise with the speed and fall in the pause,
+    /// and the distance over the measuring line per set. Deleting it shows the empty state; uploading any file brings it back.</summary>
+    public sealed class HarnessDeviceRecordingService(IRiderSessionService sessions) : IDeviceRecordingService
+    {
+        private static readonly Guid RecordingId = Guid.Parse("de71ce00-0000-4000-8000-0000000000f1");
+        private volatile bool _present = Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_DEVICE") != "0";
+
+        public async Task<Stats.SessionDeviceDataDTO> GetAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default)
+        {
+            if (!_present || sessionId != FakeRiderSessionService.SampleSessionId) return new([], [], []);
+            var laps = (await sessions.GetSamplesAsync(riderId, sessionId, cancellationToken)).Samples.Where(s => s.Speed < 30).ToList();
+            var sets = (await sessions.GetSetsAsync(riderId, sessionId, cancellationToken)).Sets;
+            var (start, end) = (laps[0].TimeStart, laps[^1].TimeEnd);
+            var samples = new List<Stats.DeviceSampleDTO>();
+            var heartRate = 105.0;
+            var distance = 0.0;
+            for (var time = start.AddSeconds(0.37); time <= end; time = time.AddSeconds(1))
+            {
+                var lap = laps.FirstOrDefault(l => l.TimeStart <= time && l.TimeEnd > time);
+                var second = (time - start).TotalSeconds;
+                double? speed = lap is null ? null : lap.Speed * (1 + 0.03 * Math.Sin(second / 4.0));
+                if (speed is { } v) distance += v;
+                heartRate += ((speed is { } s ? 128 + (s - 10) * 11 : 102) - heartRate) / 25;
+                samples.Add(new(time, speed is null ? null : distance, speed, (int)Math.Round(heartRate + Math.Sin(second / 9.0) * 2),
+                    speed is { } w ? (int)Math.Round(180 + (w - 10) * 75 + Math.Sin(second / 3.0) * 25) : 0,
+                    speed is null ? null : (int)Math.Round(96 + (speed.Value - 11) * 6)));
+            }
+            return new(
+                [new(RecordingId, Stats.DeviceRecordingSources.Upload, "Garmin Edge 1050", start.AddMinutes(-4), end.AddMinutes(3), DateTimeOffset.UtcNow.AddHours(-1), true)],
+                samples,
+                sets.Select((set, index) => new Stats.DeviceSetDTO(set.Start, set.End, index == 0 ? 0.013 : 0.009)).ToList());
+        }
+
+        public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
+            CancellationToken cancellationToken = default)
+        {
+            await content.CopyToAsync(Stream.Null, cancellationToken);
+            if (fileName.Contains("other", StringComparison.OrdinalIgnoreCase))
+                throw new DeviceRecordingFailure(System.Net.HttpStatusCode.UnprocessableEntity, Stats.DeviceRecordingProblems.NoOverlap, "No overlap.");
+            var already = _present;
+            _present = true;
+            var data = await GetAsync(null, sessionId, cancellationToken);
+            return new(data.Recordings.Count > 0 ? data.Recordings[0]
+                : new(RecordingId, Stats.DeviceRecordingSources.Upload, "Garmin Edge 1050", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, true), already);
+        }
+
+        public Task<bool> DeleteAsync(Guid recordingId, CancellationToken cancellationToken = default)
+        {
+            var was = _present && recordingId == RecordingId;
+            if (was) _present = false;
+            return Task.FromResult(was);
+        }
+    }
+
     /// <summary>Invented hall conditions for every session, and results spread over a season of air densities, so the
     /// session section and the rider's Results and conditions page have something to show.</summary>
     public sealed class HarnessRiderConditionsService : VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService
@@ -1522,6 +1590,10 @@ public sealed class DisplaySettingsBrowserHostTests
 
     public sealed class FakeFacilityService : IFacilityService
     {
+        public Task<IReadOnlyList<SessionLapPointView>> GetLapPointsAsync(Guid facilityId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SessionLapPointView>>(
+                [new(Guid.Parse("0000000a-0000-0000-0000-000000000001"), "Finish", true), new(Guid.Parse("0000000a-0000-0000-0000-000000000004"), "Red", false),
+                 new(Guid.Parse("0000000a-0000-0000-0000-000000000005"), "200 m", false), new(Guid.Parse("0000000a-0000-0000-0000-000000000006"), "Green", false)]);
         public Task<IEnumerable<FacilityView>> GetVisibleFacilitiesAsync(CancellationToken cancellationToken = default) =>
             GetFacilitiesAsync(cancellationToken);
         public Task<IEnumerable<FacilityView>> GetFacilitiesAsync(CancellationToken cancellationToken = default) =>

@@ -42,6 +42,16 @@ public static class RidingSessionChanges
         return events;
     }
 
+    /// <summary>
+    /// The events for a device recording uploaded to, added to or deleted from <paramref name="sessions"/>
+    /// (api/device-recording-contract.md "Change events"): <see cref="RidingSessionChange.Updated"/> for each owned session
+    /// that has closed. An open session is read again when it closes anyway.
+    /// </summary>
+    public static IReadOnlyList<RidingSessionChangedV1> DeviceDataChanged(IEnumerable<RidingSession> sessions, DateTime now) =>
+        sessions.Where(session => session.StatsProfileUserId is not null && ClosesAt(session) <= now)
+            .Select(session => Event(session, session.StatsProfileUserId!.Value, RidingSessionChange.Updated, now))
+            .ToList();
+
     /// <summary>When the session closes if no passing follows.</summary>
     public static DateTime ClosesAt(RidingSession session) => session.TimeEnd + session.SessionGap;
 

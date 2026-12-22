@@ -67,16 +67,19 @@ public sealed class FacilitiesOutputCacheReplicaTests
             hostB.OutputCache.AdvanceBy(OutputExpiration + TimeSpan.FromSeconds(1));
             var propagationTimer = Stopwatch.StartNew();
             FacilityDTO? expiredOutputResult = null;
+            var expiredReads = 0;
             while (propagationTimer.Elapsed < PropagationSafetyTimeout)
             {
                 expiredOutputResult = await GetFacilityAsync(clientB, route);
+                expiredReads++;
                 if (expiredOutputResult.Name == "After") break;
                 hostB.OutputCache.AdvanceBy(OutputExpiration + TimeSpan.FromSeconds(1));
                 await Task.Delay(PollInterval);
             }
             Assert.NotNull(expiredOutputResult);
             Assert.Equal("After", expiredOutputResult.Name);
-            Assert.Equal(2, hostB.OutputCache.SetCalls);
+            // Each expired read stores a fresh response; on a busy runner the tag can take more than one poll to arrive.
+            Assert.Equal(1 + expiredReads, hostB.OutputCache.SetCalls);
 
             // Restart B while a nested cache entry is warm, mutate from A, then
             // start a fresh replica after the notification. It must not serve

@@ -457,7 +457,7 @@ public sealed partial class WebUiBffTests
 
     /// <summary>The BFF with the real session and Access adapters over fake Statistics and Access clients; the user is <see cref="CoachSelf"/>.</summary>
     private static async Task<WebApplication> CreateCoachAppAsync(Wire.IStatisticsClient? statistics = null, IAccessClient? access = null,
-        IEnumerable<Claim>? extraClaims = null)
+        IEnumerable<Claim>? extraClaims = null, Action<IServiceCollection>? configure = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -471,6 +471,7 @@ public sealed partial class WebUiBffTests
         builder.Services.AddSingleton(PlatformServiceTests.TestProxy.Create<Directory.IKeycloakAdminClient>((method, _) => throw new NotSupportedException(method.Name)));
         builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
         builder.Services.AddScoped<IAccessAdministrationService, ServerAccessAdministrationService>();
+        configure?.Invoke(builder.Services);
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();

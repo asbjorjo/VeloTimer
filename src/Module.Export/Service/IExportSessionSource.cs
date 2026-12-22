@@ -3,7 +3,9 @@ using VeloTime.Module.Statistics.Interface.Data;
 namespace VeloTime.Module.Export.Service;
 
 /// <summary>A rider's session as Export needs it to build and describe an activity.</summary>
-public sealed record ExportSessionData(RiderSessionDetailDTO Detail, RiderSessionSamplesDTO Samples, string? FacilityName, ExportCourse Course);
+/// <param name="Device">The session's device data (api/export-contract.md "Device data"); null when none was read.</param>
+public sealed record ExportSessionData(RiderSessionDetailDTO Detail, RiderSessionSamplesDTO Samples, string? FacilityName, ExportCourse Course,
+    SessionDeviceDataDTO? Device = null);
 
 /// <summary>
 /// Reads a rider's own session without the rider present (docs/session-export-plan.md, phase 3): the Export API reads

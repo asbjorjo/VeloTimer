@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UserSecretsId>103fca41-9f30-4779-8f62-678337e4f92c</UserSecretsId>
-	<Version>2.12.0</Version>
+	<Version>2.13.0-alpha.4</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +17,8 @@
     <PackageReference Include="Aspire.Hosting.Valkey" />
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.Keycloak.Extensions" />
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.PostgreSQL.Extensions" />
+    <!-- Pins the transitive YamlDotNet (via Aspire.Hosting 13.6.5) to a patched version (GHSA-r5w3-c3gf-w53h). -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>

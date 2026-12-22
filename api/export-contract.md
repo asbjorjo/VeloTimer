@@ -30,7 +30,7 @@ Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the c
 | --- | --- | --- |
 | `GET /api/me/export/connections`, `POST …/{provider}/authorize`, `DELETE …/{provider}` | cookie, antiforgery on writes | Account › Security (`/me/account?tab=security`) connections |
 | `PUT /api/me/export/connections/{provider}/auto-export` | cookie, antiforgery | Account › Security auto-export switch; passes `UpdateAutoExportRequest` through |
-| `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false, text?)`; the BFF builds the FIT file from the rider's own session |
+| `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false, text?, lapPoints?)`; the BFF builds the FIT file from the rider's own session |
 | `GET /api/me/sessions/{id}/exports` | cookie | Job status for the session page |
 | `GET /export/strava/callback` | cookie | Strava's redirect URI: completes the connection and redirects to the local return path with `?export=connected` or the problem code |
 | `GET`/`POST /webhooks/strava/{key}` | anonymous | Strava's push subscription callback, forwarded unchanged to the Export API (bodies over 16 KB are refused) |
@@ -70,6 +70,71 @@ worker reads the current state, so a late `Removed` for a session that came back
 
 A refused grant on a connection with auto-export on stores a reconnect notice id; the worker sends it as a warning
 notice to the rider (`PUT /api/system/notifications/{id}`, 14 days), retrying 8 times.
+
+## Laps
+
+A lap in an activity file starts and ends where the rider passes a **lap point**, one of the layout's course points.
+
+- **Default**: the layout's lap line, where its first segment starts in the revision in effect when the sample started.
+  Automatic Strava uploads always use it.
+- **Chosen points**: the rider (or coach, for downloads) picks up to 20 on the session page. Every passing of any of
+  them starts a new lap: 200 m and Finish give each sprint as a lap and the way round to the next as another; Red alone
+  gives red to red.
+- The stretch before the first lap point of a set and the one after the last are laps of their own, so the laps add up to
+  the riding. A track exit of 2 minutes or more always ends the lap.
+- Only recorded passings count: a lap point the timing missed is not made up. With chosen points that lap runs on to the
+  next passing of one.
+- **Default while the lap line is not read**: one missed read gives a double lap. When a lap starts and the lap line is
+  not passed within two lap lengths before the next track exit (its loop is down or missing, or the course can't be
+  read), laps are full closed-loop lengths instead, until a lap ends at the lap line again. Without a loop length each
+  sample is a lap.
+- A lap point recorded only as the start of a sample (Statistics left out the one before) ends the lap at the end of the
+  sample before it.
+- Lap points change only the laps, not records, totals or the content hash, so another choice never flags an export out of
+  date. The choice is not stored.
+
+`GET /api/facilities/{facilityId}/lap-points?at={instant}` (BFF, signed in) lists the points to choose from: the timed
+points of the closed layouts the facility ran then, as `SessionLapPointView(id, name, isLapLine)` in riding order.
+`GET /api/me/sessions/{id}/activity.{fit|tcx}` and `/api/riders/{riderId}/sessions/{id}/activity.{fit|tcx}` take them as
+repeated `lap={coursePointId}`; more than 20 or an empty id is 400.
+
+## Device data (Garmin plan phase 2)
+
+When the session has device recordings ([device-recording-contract.md](device-recording-contract.md)), every file
+VeloTime writes (FIT and TCX downloads, manual Strava send, automatic Strava upload) is the merged activity:
+
+- **Timing stays the source of truth** for laps, distance, moving time and pauses.
+- **Records**: every passing as today (exact time), plus one record per device second inside the session
+  (`DeviceSampleDTO.Time`, shifted by the clock offset), in time order. The 1 Hz interpolated position points are
+  not added for seconds a device sample already covers. Distance at a device second is the pinned
+  `DistanceMetres` when the recording's speed was accepted, else interpolated between passings as today; speed
+  likewise. Positions follow the distance along the layout as today.
+- **Heart rate, power, cadence** on each device record; a passing record takes the nearest device second within 2 s.
+  Pause seconds keep heart rate (timer stopped) but no speed.
+- **FIT**: record `heart_rate`, `power`, `cadence`; lap and session average and maximum heart rate and power, average
+  cadence (over records with a value). Record timestamps are whole seconds by format; a passing's record goes on its
+  whole second (as today) and lap times keep milliseconds. Two records on one second: the passing wins.
+- **TCX**: trackpoint `HeartRateBpm`, `Cadence`, and power as the `ns3:TPX/ns3:Watts` extension
+  (`http://www.garmin.com/xmlschemas/ActivityExtension/v2`); lap `AverageHeartRateBpm` and `MaximumHeartRateBpm`.
+  Times keep milliseconds.
+- **Description**: one line naming the device, e.g. "Heart rate and power: Garmin Fenix 8" (localized; "Heart rate" /
+  "Power" / "Cadence" only for channels present). No calibration figures. The line describes the file that was sent:
+  when Export later updates a sent activity's title and description after a recompute, only the timing text follows
+  the session; the device line (or its absence) is kept from the description the activity was sent with (written in
+  the rider's current language), since a recording uploaded or deleted after the send is not in the activity until
+  **Send again**.
+- **Fingerprint**: when recordings exist, the content hash adds each recording's id, `UploadedAt` and
+  `SpeedAvailable`, and the number of the session's device samples with the first and last sample `Time` (a re-upload
+  that adds samples keeps the recording's id and upload time); with no recordings it is unchanged, so existing exports
+  are not flagged. A recording uploaded, extended by a re-upload or deleted after a send therefore flags the export out
+  of date and the session page offers **Send again**.
+- **Reading the device data** (BFF, with the signed-in user's token): a successful read with no recordings is the
+  timing-only file. Any other read failure differs by use: a **download** falls back to the timing-only file (a
+  download can be repeated); a **manual Strava send** fails before anything is queued with a retryable
+  `device_data_unavailable` problem (502 from the BFF; the session page says so and the rider tries again), since
+  Strava cannot replace an uploaded activity's data and no later event would flag a timing-only send.
+- **Auto-export** keeps its schedule (`closesAt` + settle delay) and reads device data when it sends. A device-data read
+  failure retries like a session read failure; 404 means no device data is read (the session read decides).
 
 ## Configuration
 

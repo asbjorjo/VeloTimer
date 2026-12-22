@@ -1238,6 +1238,7 @@
   <data name="PrivacyStoredAccount" xml:space="preserve"><value>Your account in the login service: name, username and email address.</value></data>
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Your settings, such as language, display preferences and home facility.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
+  <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
@@ -1778,6 +1779,29 @@
   <data name="ExportTimedBy" xml:space="preserve">
     <value>Timed by VeloTime</value>
   </data>
+  <data name="ExportDeviceHeartRate" xml:space="preserve">
+    <value>Heart rate</value>
+  </data>
+  <data name="ExportDevicePower" xml:space="preserve">
+    <value>Power</value>
+  </data>
+  <data name="ExportDeviceCadence" xml:space="preserve">
+    <value>Cadence</value>
+  </data>
+  <data name="ExportDeviceAnd" xml:space="preserve">
+    <value>and</value>
+  </data>
+  <data name="ExportDeviceUnnamed" xml:space="preserve">
+    <value>unnamed device</value>
+  </data>
+  <data name="ExportLapPoints" xml:space="preserve"><value>New laps in FIT, TCX and Strava start at</value></data>
+  <data name="ExportLapPointLine" xml:space="preserve"><value>{0} (lap line)</value></data>
+  <data name="ExportLapPointsHelp" xml:space="preserve"><value>Every time you pass a chosen point, a new lap starts. For example, choose 200 m and Finish to get each sprint as a lap of its own.</value></data>
+  <data name="ExportLapPointsNone" xml:space="preserve"><value>No point chosen, so laps start at the lap line.</value></data>
+  <data name="ExportLapPointsNoLine" xml:space="preserve"><value>No point chosen. The lap line is not timed here, so laps are full laps from where you started riding.</value></data>
+  <data name="ExportDeviceNote" xml:space="preserve">
+    <value>Files and Strava uploads include heart rate, power and cadence from your device.</value>
+  </data>
   <data name="ExportJobQueued" xml:space="preserve">
     <value>Waiting to send</value>
   </data>
@@ -1817,11 +1841,14 @@
   <data name="ExportTooLong" xml:space="preserve">
     <value>This session is too long to send to Strava.</value>
   </data>
+  <data name="ExportDeviceDataUnavailable" xml:space="preserve">
+    <value>Could not read the device data for this session, so nothing was sent. Try again.</value>
+  </data>
   <data name="ExportSendFailed" xml:space="preserve">
     <value>Could not send the session. Try again.</value>
   </data>
   <data name="PrivacyStoredExport" xml:space="preserve">
-    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
+    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. A session sent to Strava includes the heart rate, power and cadence from device files you uploaded for it. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
   </data>
   <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Timing and statistics for velodrome riders, coaches and facilities.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
@@ -2701,4 +2728,49 @@
   <data name="AssistantsDisconnected" xml:space="preserve"><value>Assistant access removed</value></data>
   <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Could not remove assistant access. Try again.</value></data>
   <data name="AssistantsLoadFailed" xml:space="preserve"><value>Could not load connected assistants.</value></data>
+  <data name="DeviceDataTitle" xml:space="preserve"><value>Device data</value></data>
+  <data name="DeviceDataSubtitle" xml:space="preserve"><value>Heart rate, power and cadence from your head unit or watch, lined up with the passings.</value></data>
+  <data name="DeviceDataSubtitleCoach" xml:space="preserve"><value>Heart rate, power and cadence from the rider's head unit or watch, lined up with the passings.</value></data>
+  <data name="DeviceUpload" xml:space="preserve"><value>Upload FIT file</value></data>
+  <data name="DeviceUploading" xml:space="preserve"><value>Uploading and lining up the file…</value></data>
+  <data name="DeviceUploaded" xml:space="preserve"><value>Device file uploaded.</value></data>
+  <data name="DeviceUploadAlready" xml:space="preserve"><value>This file was already uploaded; any new data was added.</value></data>
+  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>This file could not be read. Upload the original FIT file from your device, or the ZIP file holding it (in Garmin Connect: Export original). A ZIP file must hold exactly one FIT file.</value></data>
+  <data name="DeviceUploadNoOverlap" xml:space="preserve"><value>This file has no recording during this session. Check that you picked the activity you rode here.</value></data>
+  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>The file, or the FIT file inside the ZIP file, is larger than 10 MB.</value></data>
+  <data name="DeviceUploadTooMany" xml:space="preserve"><value>A session can have at most 10 device files. Delete one first.</value></data>
+  <data name="DeviceUploadFailed" xml:space="preserve"><value>The file could not be uploaded. Try again.</value></data>
+  <data name="DeviceDataLoadFailed" xml:space="preserve"><value>The device data could not be loaded.</value></data>
+  <data name="DeviceDataEmpty" xml:space="preserve"><value>No device data yet</value></data>
+  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Upload the FIT file from your head unit or watch to see heart rate, power and cadence next to your passings. In Garmin Connect, open the activity and choose Export original; you can upload the downloaded ZIP file or the FIT file inside it.</value></data>
+  <data name="DeviceRecordedWith" xml:space="preserve"><value>Recorded with {0}</value></data>
+  <data name="DeviceRecordedUnnamed" xml:space="preserve"><value>Device recording</value></data>
+  <data name="DeviceRecordingUnnamed" xml:space="preserve"><value>your device</value></data>
+  <data name="DeviceDelete" xml:space="preserve"><value>Delete device recording</value></data>
+  <data name="DeviceDeleteTitle" xml:space="preserve"><value>Delete device recording?</value></data>
+  <data name="DeviceDeleteConfirm" xml:space="preserve"><value>Delete the recording from {0}? Its heart rate, power and cadence are removed from every session it covers.</value></data>
+  <data name="DeviceDeleteFailed" xml:space="preserve"><value>The recording could not be deleted. Try again.</value></data>
+  <data name="DeviceSpeedNote" xml:space="preserve"><value>From the device's speed sensor, pinned to every passing, in {0}.</value></data>
+  <data name="DeviceSpeedTimingNote" xml:space="preserve"><value>Between timing points, in {0}.</value></data>
+  <data name="DeviceHeartRate" xml:space="preserve"><value>Heart rate</value></data>
+  <data name="DeviceHeartRateNote" xml:space="preserve"><value>Beats per minute.</value></data>
+  <data name="DevicePower" xml:space="preserve"><value>Power</value></data>
+  <data name="DevicePowerNote" xml:space="preserve"><value>Watts.</value></data>
+  <data name="DeviceCadence" xml:space="preserve"><value>Cadence</value></data>
+  <data name="DeviceCadenceNote" xml:space="preserve"><value>Revolutions per minute.</value></data>
+  <data name="DeviceShowCadence" xml:space="preserve"><value>Show cadence</value></data>
+  <data name="DeviceNoSensors" xml:space="preserve"><value>The file has no heart rate, power or cadence.</value></data>
+  <data name="DeviceExtraDistance" xml:space="preserve"><value>Distance over the measuring line</value></data>
+  <data name="To" xml:space="preserve"><value>To</value></data>
+  <data name="InstallationFacilityApplies" xml:space="preserve"><value>When the facility applies</value></data>
+  <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>A changed facility applies from now. Earlier passings keep the facility they were recorded at.</value></data>
+  <data name="InstallationFacilityDateHelp" xml:space="preserve"><value>The selected facility applies from this time on and replaces any later facility change. Results from this time are recomputed in the background.</value></data>
+  <data name="InstallationFacilityAllHistoryHelp" xml:space="preserve"><value>The selected facility applies to every recorded passing and replaces all earlier facilities. The installation's results are recomputed in the background.</value></data>
+  <data name="InstallationFacilityConflict" xml:space="preserve"><value>This change replaces recorded facility history with {0}:</value></data>
+  <data name="InstallationFacilityConflictRecompute" xml:space="preserve"><value>Results from passings in this time are recomputed.</value></data>
+  <data name="InstallationFacilityAlreadyApplies" xml:space="preserve"><value>{0} already applies from {1}, so nothing would change. To move the start later, first save the earlier facility from {1}, then save {0} from the later time.</value></data>
+  <data name="InstallationFacilityHistory" xml:space="preserve"><value>Facility history</value></data>
+  <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>This installation has never belonged to a facility.</value></data>
+  <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>The facility history could not be loaded. Please try again.</value></data>
+  <data name="InstallationFacilityOngoing" xml:space="preserve"><value>Ongoing</value></data>
 </root>

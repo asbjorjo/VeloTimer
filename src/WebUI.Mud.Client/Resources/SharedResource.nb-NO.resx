@@ -1238,6 +1238,7 @@
   <data name="PrivacyStoredAccount" xml:space="preserve"><value>Kontoen din i innloggingstjenesten: navn, brukernavn og e-postadresse.</value></data>
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Innstillingene dine, som språk, visningsvalg og hjemmeanlegg.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Transponderne dine, passeringene de registrerer på banen, og rundetidene, øktene og statistikken som beregnes fra dem.</value></data>
+  <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle. Resultater fra private profiler vises bare for deg.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Informasjonskapsler</value></data>
@@ -1778,6 +1779,29 @@
   <data name="ExportTimedBy" xml:space="preserve">
     <value>Tidtatt av VeloTime</value>
   </data>
+  <data name="ExportDeviceHeartRate" xml:space="preserve">
+    <value>Puls</value>
+  </data>
+  <data name="ExportDevicePower" xml:space="preserve">
+    <value>Effekt</value>
+  </data>
+  <data name="ExportDeviceCadence" xml:space="preserve">
+    <value>Tråkkfrekvens</value>
+  </data>
+  <data name="ExportDeviceAnd" xml:space="preserve">
+    <value>og</value>
+  </data>
+  <data name="ExportDeviceUnnamed" xml:space="preserve">
+    <value>ukjent enhet</value>
+  </data>
+  <data name="ExportLapPoints" xml:space="preserve"><value>Nye runder i FIT, TCX og Strava starter ved</value></data>
+  <data name="ExportLapPointLine" xml:space="preserve"><value>{0} (rundelinje)</value></data>
+  <data name="ExportLapPointsHelp" xml:space="preserve"><value>Hver gang du passerer et valgt punkt, starter en ny runde. Velg for eksempel 200 m og mål for å få hver sprint som en egen runde.</value></data>
+  <data name="ExportLapPointsNone" xml:space="preserve"><value>Ingen punkter er valgt, så rundene starter ved rundelinjen.</value></data>
+  <data name="ExportLapPointsNoLine" xml:space="preserve"><value>Ingen punkter er valgt. Rundelinjen har ikke tidtaking her, så rundene er hele runder fra der du begynte å sykle.</value></data>
+  <data name="ExportDeviceNote" xml:space="preserve">
+    <value>Filer og Strava-opplastinger tar med puls, effekt og tråkkfrekvens fra enheten din.</value>
+  </data>
   <data name="ExportJobQueued" xml:space="preserve">
     <value>Venter på sending</value>
   </data>
@@ -1817,11 +1841,14 @@
   <data name="ExportTooLong" xml:space="preserve">
     <value>Denne økten er for lang til å sendes til Strava.</value>
   </data>
+  <data name="ExportDeviceDataUnavailable" xml:space="preserve">
+    <value>Kunne ikke lese enhetsdataene for økten, så ingenting ble sendt. Prøv igjen.</value>
+  </data>
   <data name="ExportSendFailed" xml:space="preserve">
     <value>Kunne ikke sende økten. Prøv igjen.</value>
   </data>
   <data name="PrivacyStoredExport" xml:space="preserve">
-    <value>Hvis du kobler til Strava for å sende økter dit: Strava-utøver-ID-en din og krypterte tilgangsnøkler, og øktene du sender til de er lastet opp. Når du kobler fra, eller fjerner VeloTime i Strava, slettes nøklene. VeloTime skriver bare til Strava og leser aldri de andre aktivitetene dine.</value>
+    <value>Hvis du kobler til Strava for å sende økter dit: Strava-utøver-ID-en din og krypterte tilgangsnøkler, og øktene du sender til de er lastet opp. En økt som sendes til Strava, tar med puls, effekt og tråkkfrekvens fra enhetsfilene du har lastet opp for den. Når du kobler fra, eller fjerner VeloTime i Strava, slettes nøklene. VeloTime skriver bare til Strava og leser aldri de andre aktivitetene dine.</value>
   </data>
   <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Tidtaking og statistikk for ryttere, trenere og anlegg på velodromen.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>Hva er nytt</value></data>
@@ -2701,4 +2728,49 @@
   <data name="AssistantsDisconnected" xml:space="preserve"><value>Tilgangen for assistenter er fjernet</value></data>
   <data name="AssistantsDisconnectFailed" xml:space="preserve"><value>Kunne ikke fjerne tilgangen for assistenter. Prøv igjen.</value></data>
   <data name="AssistantsLoadFailed" xml:space="preserve"><value>Kunne ikke laste tilkoblede assistenter.</value></data>
+  <data name="DeviceDataTitle" xml:space="preserve"><value>Data fra enheten</value></data>
+  <data name="DeviceDataSubtitle" xml:space="preserve"><value>Puls, effekt og tråkkfrekvens fra sykkelcomputeren eller klokka di, stilt opp mot passeringene.</value></data>
+  <data name="DeviceDataSubtitleCoach" xml:space="preserve"><value>Puls, effekt og tråkkfrekvens fra utøverens sykkelcomputer eller klokke, stilt opp mot passeringene.</value></data>
+  <data name="DeviceUpload" xml:space="preserve"><value>Last opp FIT-fil</value></data>
+  <data name="DeviceUploading" xml:space="preserve"><value>Laster opp og stiller opp fila …</value></data>
+  <data name="DeviceUploaded" xml:space="preserve"><value>Fila fra enheten er lastet opp.</value></data>
+  <data name="DeviceUploadAlready" xml:space="preserve"><value>Denne fila er allerede lastet opp; eventuelle nye data er lagt til.</value></data>
+  <data name="DeviceUploadUnreadable" xml:space="preserve"><value>Fila kunne ikke leses. Last opp den originale FIT-fila fra enheten, eller ZIP-fila den ligger i (i Garmin Connect: Eksporter original). En ZIP-fil må inneholde nøyaktig én FIT-fil.</value></data>
+  <data name="DeviceUploadNoOverlap" xml:space="preserve"><value>Fila har ingen registrering under denne økta. Sjekk at du valgte aktiviteten du syklet her.</value></data>
+  <data name="DeviceUploadTooLarge" xml:space="preserve"><value>Fila, eller FIT-fila inne i ZIP-fila, er større enn 10 MB.</value></data>
+  <data name="DeviceUploadTooMany" xml:space="preserve"><value>En økt kan ha høyst 10 filer fra enheter. Slett en først.</value></data>
+  <data name="DeviceUploadFailed" xml:space="preserve"><value>Fila kunne ikke lastes opp. Prøv igjen.</value></data>
+  <data name="DeviceDataLoadFailed" xml:space="preserve"><value>Dataene fra enheten kunne ikke lastes.</value></data>
+  <data name="DeviceDataEmpty" xml:space="preserve"><value>Ingen data fra enheten ennå</value></data>
+  <data name="DeviceDataEmptyHelp" xml:space="preserve"><value>Last opp FIT-fila fra sykkelcomputeren eller klokka for å se puls, effekt og tråkkfrekvens ved siden av passeringene. I Garmin Connect åpner du aktiviteten og velger Eksporter original; du kan laste opp ZIP-fila du får, eller FIT-fila inne i den.</value></data>
+  <data name="DeviceRecordedWith" xml:space="preserve"><value>Registrert med {0}</value></data>
+  <data name="DeviceRecordedUnnamed" xml:space="preserve"><value>Registrering fra enhet</value></data>
+  <data name="DeviceRecordingUnnamed" xml:space="preserve"><value>enheten din</value></data>
+  <data name="DeviceDelete" xml:space="preserve"><value>Slett registreringen fra enheten</value></data>
+  <data name="DeviceDeleteTitle" xml:space="preserve"><value>Slette registreringen?</value></data>
+  <data name="DeviceDeleteConfirm" xml:space="preserve"><value>Slette registreringen fra {0}? Puls, effekt og tråkkfrekvens fra den fjernes fra alle øktene den dekker.</value></data>
+  <data name="DeviceDeleteFailed" xml:space="preserve"><value>Registreringen kunne ikke slettes. Prøv igjen.</value></data>
+  <data name="DeviceSpeedNote" xml:space="preserve"><value>Fra enhetens fartssensor, låst til hver passering, i {0}.</value></data>
+  <data name="DeviceSpeedTimingNote" xml:space="preserve"><value>Mellom tidspunktene, i {0}.</value></data>
+  <data name="DeviceHeartRate" xml:space="preserve"><value>Puls</value></data>
+  <data name="DeviceHeartRateNote" xml:space="preserve"><value>Slag per minutt.</value></data>
+  <data name="DevicePower" xml:space="preserve"><value>Effekt</value></data>
+  <data name="DevicePowerNote" xml:space="preserve"><value>Watt.</value></data>
+  <data name="DeviceCadence" xml:space="preserve"><value>Tråkkfrekvens</value></data>
+  <data name="DeviceCadenceNote" xml:space="preserve"><value>Omdreininger per minutt.</value></data>
+  <data name="DeviceShowCadence" xml:space="preserve"><value>Vis tråkkfrekvens</value></data>
+  <data name="DeviceNoSensors" xml:space="preserve"><value>Fila har ikke puls, effekt eller tråkkfrekvens.</value></data>
+  <data name="DeviceExtraDistance" xml:space="preserve"><value>Distanse over målelinja</value></data>
+  <data name="To" xml:space="preserve"><value>Til</value></data>
+  <data name="InstallationFacilityApplies" xml:space="preserve"><value>Når anlegget gjelder</value></data>
+  <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>Et endret anlegg gjelder fra nå. Tidligere passeringer beholder anlegget de ble registrert på.</value></data>
+  <data name="InstallationFacilityDateHelp" xml:space="preserve"><value>Det valgte anlegget gjelder fra dette tidspunktet og erstatter eventuelle senere anleggsendringer. Resultatene fra dette tidspunktet beregnes på nytt i bakgrunnen.</value></data>
+  <data name="InstallationFacilityAllHistoryHelp" xml:space="preserve"><value>Det valgte anlegget gjelder for alle registrerte passeringer og erstatter alle tidligere anlegg. Resultatene fra installasjonen beregnes på nytt i bakgrunnen.</value></data>
+  <data name="InstallationFacilityConflict" xml:space="preserve"><value>Denne endringen erstatter registrert anleggshistorikk med {0}:</value></data>
+  <data name="InstallationFacilityConflictRecompute" xml:space="preserve"><value>Resultater fra passeringer i dette tidsrommet beregnes på nytt.</value></data>
+  <data name="InstallationFacilityAlreadyApplies" xml:space="preserve"><value>{0} gjelder allerede fra {1}, så ingenting ville blitt endret. Vil du flytte starten til senere, lagrer du først det tidligere anlegget fra {1} og deretter {0} fra det senere tidspunktet.</value></data>
+  <data name="InstallationFacilityHistory" xml:space="preserve"><value>Anleggshistorikk</value></data>
+  <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>Denne installasjonen har aldri hørt til et anlegg.</value></data>
+  <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>Kunne ikke laste anleggshistorikken. Prøv igjen.</value></data>
+  <data name="InstallationFacilityOngoing" xml:space="preserve"><value>Pågår</value></data>
 </root>

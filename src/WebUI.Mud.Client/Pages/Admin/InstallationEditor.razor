@@ -51,7 +51,7 @@
                 <MudItem xs="12" md="6"><MudSelect T="string" @bind-Value="_system" @bind-Value:after="MarkDirty" Label="@L["TimingSystem"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation?.LastSeen is not null)">
                     <MudSelectItem Value="@("Unknown")">@L["UnknownSystem"]</MudSelectItem><MudSelectItem Value="@("MyLaps_X2")">MyLaps X2</MudSelectItem><MudSelectItem Value="@("MyLaps_P3")">MyLaps P3</MudSelectItem>
                 </MudSelect></MudItem>
-                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="MarkDirty" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="@_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)" Disabled="@(_busy || _pointEditing)">
+                <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="FacilityInputChanged" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="@_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)" Disabled="@(_busy || _pointEditing || _facilityConflicts is not null)">
                     @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
                 </MudSelect></MudItem>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_description" @bind-Value:after="MarkDirty" Label="@L["Description"]" Disabled="@(_busy || _pointEditing)" /></MudItem>
@@ -59,12 +59,68 @@
                 <MudItem xs="12" md="6"><MudAutocomplete T="string" @bind-Value="_agentType" @bind-Value:after="MarkDirty" SearchFunc="SearchAgentTypes" CoerceValue="true"
                     Clearable="true" MaxLength="64" Label="@L["AgentTypeExpected"]" HelperText="@(_installation?.Capabilities is not null ? L["AgentTypeReported"] : L["AgentTypeExpectedHelp"])"
                     Disabled="@(_busy || _pointEditing || _installation?.Capabilities is not null)" data-testid="installation-agent-type" /></MudItem>
+                @if (HasFacilityHistory || _facilityId.HasValue)
+                {
+                    <MudItem xs="12">
+                        <div data-testid="installation-facility-effective">
+                        <MudText Typo="Typo.subtitle2">@L["InstallationFacilityApplies"]</MudText>
+                        <MudRadioGroup T="FacilityEffectiveMode" @bind-Value="_facilityMode" @bind-Value:after="FacilityModeChanged" Disabled="FacilityInputDisabled">
+                            @if (HasFacilityHistory)
+                            {
+                                <MudRadio T="FacilityEffectiveMode" Value="FacilityEffectiveMode.Now" Color="Color.Primary">@L["DefinitionAppliesFromNow"]</MudRadio>
+                            }
+                            <MudRadio T="FacilityEffectiveMode" Value="FacilityEffectiveMode.AllHistory" Color="Color.Primary">@L["DefinitionAppliesAllHistory"]</MudRadio>
+                            <MudRadio T="FacilityEffectiveMode" Value="FacilityEffectiveMode.Date" Color="Color.Primary">@L["DefinitionAppliesFromDate"]</MudRadio>
+                        </MudRadioGroup>
+                        @if (_facilityMode == FacilityEffectiveMode.Date)
+                        {
+                            <ZonedInstantEditor Draft="_facilityFromDraft" EditorSettings="Display" Label="@L["DefinitionAppliesFromDateLabel"]" Disabled="FacilityInputDisabled" Changed="FacilityInputChanged" />
+                        }
+                        <MudText Typo="Typo.caption" Class="d-block mt-1">@FacilityModeHelp</MudText>
+                        @if (_facilityError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="my-2">@_facilityError</MudAlert> }
+                        </div>
+                    </MudItem>
+                }
             </MudGrid>
             <div class="@(_dirty ? "vt-save-bar vt-save-bar-dirty" : "vt-save-bar")">
-                <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveInstallation" Disabled="@(_busy || _pointEditing || !_dirty)">@L["SaveInstallation"]</MudButton>
+                @if (_facilityConflicts is { } conflicts)
+                {
+                    <MudAlert Severity="Severity.Warning" role="alert" Class="vt-full-row">
+                        <MudText Typo="Typo.subtitle2">@L["InstallationFacilityConflict", FacilityName(_facilityId)]</MudText>
+                        @foreach (var conflict in conflicts)
+                        {
+                            <MudText>@FacilityName(conflict.FacilityId): @FacilityStart(Later(conflict.ValidFromUtc, _facilityConflictFrom)) – @FacilityEnd(conflict.ValidToUtc)</MudText>
+                        }
+                        <MudText>@L["InstallationFacilityConflictRecompute"]</MudText>
+                    </MudAlert>
+                    <MudButton OnClick="ClearFacilityConflicts" Disabled="_busy">@L["Cancel"]</MudButton>
+                    <MudButton Color="Color.Warning" Variant="Variant.Filled" OnClick="SaveInstallation" Disabled="_busy">@L["ConfirmExactReplacement"]</MudButton>
+                }
+                else
+                {
+                    <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveInstallation" Disabled="@(_busy || _pointEditing || !_dirty || (_facilityMode == FacilityEffectiveMode.Date && !Display.IsReady))">@L["SaveInstallation"]</MudButton>
+                }
             </div>
         </MudForm>
         </PageSection>
+        @if (_installation is not null)
+        {
+            <PageSection Title="@L["InstallationFacilityHistory"]" TestId="installation-facility-history">
+                @if (_facilityAssignments is null) { <MudAlert Severity="Severity.Error" role="alert">@L["InstallationFacilityHistoryFailed"]</MudAlert> }
+                else if (_facilityAssignments.Count == 0) { <MudText>@L["InstallationFacilityHistoryEmpty"]</MudText> }
+                else
+                {
+                    <MudTable T="FacilityRow" Items="FacilityRows(_facilityAssignments)" Dense="true" Hover="true" Elevation="0">
+                        <HeaderContent><MudTh>@L["Facility"]</MudTh><MudTh>@L["From"]</MudTh><MudTh>@L["To"]</MudTh></HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="@L["Facility"]">@FacilityName(context.FacilityId)</MudTd>
+                            <MudTd DataLabel="@L["From"]">@FacilityStart(context.From)</MudTd>
+                            <MudTd DataLabel="@L["To"]">@FacilityEnd(context.To)</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </PageSection>
+        }
         </MudTabPanel>
         @if (_installation is not null)
         {
@@ -199,6 +255,24 @@
     private bool CanManageInstallation => _installation is { } installation && (installation.FacilityId == Guid.Empty
         ? _access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)
         : _access.OnFacility(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage, installation.FacilityId));
+    // Effective date of the facility (#151): from now (all history when never assigned) unless another one is chosen.
+    private enum FacilityEffectiveMode { Now, AllHistory, Date }
+    private FacilityEffectiveMode _facilityMode;
+    private ZonedInstantDraft _facilityFromDraft = new();
+    /// <summary>The installation's dated facilities, oldest first; null when they could not be loaded.</summary>
+    private IReadOnlyList<InstallationFacilityAssignmentDTO>? _facilityAssignments = [];
+    /// <summary>The recorded assignments a backdated change replaces, shown until the user confirms or cancels.</summary>
+    private IReadOnlyList<InstallationFacilityAssignmentDTO>? _facilityConflicts;
+    private DateTime? _facilityConflictFrom;
+    private string? _facilityError;
+    private bool HasFacilityHistory => _installation is not null && _facilityAssignments is not { Count: 0 };
+    private bool FacilityInputDisabled => _busy || _pointEditing || _facilityConflicts is not null;
+    private string FacilityModeHelp => _facilityMode switch
+    {
+        FacilityEffectiveMode.Now => L["InstallationFacilityNowHelp"],
+        FacilityEffectiveMode.Date => L["InstallationFacilityDateHelp"],
+        _ => L["InstallationFacilityAllHistoryHelp"]
+    };
     private readonly CancellationTokenSource _lifetime = new();
     private IDisposable? _unsavedRegistration;
     private IReadOnlyList<Facility> _facilities = [];
@@ -261,6 +335,9 @@
             _agentType = _installation?.AgentType;
             try { _agentTypes = await Service.GetAgentTypesAsync(_lifetime.Token); }
             catch (Exception exception) when (exception is not OperationCanceledException) { _agentTypes = []; } // suggestions only
+            _facilityAssignments = _installation is null ? [] : await LoadFacilityAssignments(_installation.Id);
+            _facilityMode = HasFacilityHistory ? FacilityEffectiveMode.Now : FacilityEffectiveMode.AllHistory;
+            _facilityFromDraft = new(); ClearFacilityConflicts();
             _facilityId = _installation is { FacilityId: var facilityId } && facilityId != Guid.Empty ? facilityId : null;
             _coursePoints = _facilityId.HasValue ? (await Service.GetLayoutsAsync(_facilityId.Value, _lifetime.Token)).SelectMany(layout => layout.Segments)
                 .SelectMany(segment => new[] { segment.Start, segment.End }).DistinctBy(point => point.Id).ToList() : [];
@@ -276,6 +353,79 @@
         finally { _loading = false; }
     }
     private void MarkDirty() => _dirty = true;
+    private void FacilityInputChanged() { MarkDirty(); ClearFacilityConflicts(); }
+    private void FacilityModeChanged()
+    {
+        FacilityInputChanged();
+        if (_facilityMode != FacilityEffectiveMode.Date || _facilityFromDraft.Wall.HasValue) return;
+        try { _facilityFromDraft = ZonedInstantDraft.FromInstant(DateTimeOffset.UtcNow, Display); }
+        catch (PresentationValidationException) { }
+    }
+    private void ClearFacilityConflicts() { _facilityConflicts = null; _facilityConflictFrom = null; _facilityError = null; }
+    /// <summary>Null when the history could not be loaded: the rest of the page still works.</summary>
+    private async Task<IReadOnlyList<InstallationFacilityAssignmentDTO>?> LoadFacilityAssignments(Guid installationId)
+    {
+        try { return await Service.GetInstallationFacilityAssignmentsAsync(installationId, _lifetime.Token); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { return null; }
+    }
+    /// <summary>
+    /// Whether a change from <paramref name="from"/> (null: all history) may be saved. When it replaces recorded time at
+    /// another facility, the user first confirms exactly the assignments shown; if they changed since, the new ones are
+    /// shown and need their own confirmation.
+    /// </summary>
+    private async Task<bool> ConfirmedFacilityReplacement(Guid installationId, DateTime? from)
+    {
+        if (await LoadFacilityAssignments(installationId) is not { } current)
+        {
+            ClearFacilityConflicts();
+            _facilityError = L["InstallationFacilityHistoryFailed"];
+            return false;
+        }
+        _facilityAssignments = current;
+        var replaced = current.Where(assignment => assignment.FacilityId != _facilityId &&
+            (from is null || assignment.ValidToUtc is null || assignment.ValidToUtc > from)).ToList();
+        // Moving a start later would leave the time before it without an answer, so the server keeps the earlier start.
+        if (from is { } later && AppliesSince(current, later) is { } since)
+        {
+            ClearFacilityConflicts();
+            _facilityError = L["InstallationFacilityAlreadyApplies", FacilityName(_facilityId), FacilityStart(since.From)];
+            return false;
+        }
+        // Nothing left to replace also drops an earlier warning, so the save does not send assignments that are gone.
+        if (replaced.Count == 0) { ClearFacilityConflicts(); return true; }
+        if (_facilityConflicts is { } confirmed && confirmed.SequenceEqual(replaced)) return true;
+        _facilityConflicts = replaced;
+        _facilityConflictFrom = from;
+        return false;
+    }
+    /// <summary>When the chosen facility (or none) already applies without a break from before <paramref name="from"/>, since when.</summary>
+    private FacilityRow? AppliesSince(IReadOnlyList<InstallationFacilityAssignmentDTO> history, DateTime from)
+    {
+        var latest = FacilityRows(history).FirstOrDefault();
+        return latest is { To: null } && latest.FacilityId == _facilityId && (latest.From is null || latest.From < from) ? latest : null;
+    }
+    private string FacilityName(Guid? id) => id is { } facilityId && facilityId != Guid.Empty
+        ? _facilities.FirstOrDefault(facility => facility.Id == facilityId)?.Name ?? L["MissingFacility"].Value : L["Unassigned"].Value;
+    private static DateTime? Later(DateTime? first, DateTime? second) => first is { } a && second is { } b ? (a > b ? a : b) : first ?? second;
+    private string FacilityStart(DateTime? from) => from is { } start ? Timestamp(start) : L["ConfigurationVersionStartOfHistory"].Value;
+    private string FacilityEnd(DateTime? to) => to is { } end ? Timestamp(end) : L["InstallationFacilityOngoing"].Value;
+    private string Timestamp(DateTime utc) => Display.Timestamp(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)));
+    /// <summary>The facility history newest first, with the times without a facility as rows of their own.</summary>
+    private static IReadOnlyList<FacilityRow> FacilityRows(IReadOnlyList<InstallationFacilityAssignmentDTO> history)
+    {
+        List<FacilityRow> rows = [];
+        DateTime? cursor = null;
+        foreach (var assignment in history)
+        {
+            if (assignment.ValidFromUtc is { } start && (cursor is null || cursor < start)) rows.Add(new(null, cursor, start));
+            rows.Add(new(assignment.FacilityId, assignment.ValidFromUtc, assignment.ValidToUtc));
+            cursor = assignment.ValidToUtc;
+        }
+        if (cursor is not null) rows.Add(new(null, cursor, null));
+        rows.Reverse();
+        return rows;
+    }
+    private sealed record FacilityRow(Guid? FacilityId, DateTime? From, DateTime? To);
     /// <summary>Agent reachability from its last message: online within two minutes, idle within an hour.</summary>
     private (StatusTone, string) Status(DateTime? lastSeen)
     {
@@ -289,15 +439,34 @@
     {
         await _installationForm!.ValidateAsync();
         if (!_installationForm.IsValid || _busy) return;
+        _facilityError = null;
+        // The mode is only offered with a facility or a facility history; without either there is nothing to date.
+        var mode = HasFacilityHistory || _facilityId.HasValue ? _facilityMode : FacilityEffectiveMode.Now;
+        DateTime? facilityFrom = null;
+        if (mode == FacilityEffectiveMode.Date)
+        {
+            try { facilityFrom = _facilityFromDraft.Resolve(Display).UtcDateTime; }
+            catch (PresentationValidationException exception) { _facilityError = L[exception.ResourceKey]; return; }
+            if (facilityFrom > DateTime.UtcNow) { _facilityError = L["DefinitionAppliesFromFuture"]; return; }
+        }
         _busy = true; _error = null;
         try
         {
-            var saved = await Service.SaveInstallationAsync(_installation?.Id, new(_facilityId, _agentId, _system, _description, AgentType: _installation?.Capabilities is null ? _agentType ?? "" : null), _lifetime.Token);
+            if (mode != FacilityEffectiveMode.Now && _installation is { } existing && !await ConfirmedFacilityReplacement(existing.Id, facilityFrom)) return;
+            var saved = await Service.SaveInstallationAsync(_installation?.Id, new(_facilityId, _agentId, _system, _description, facilityFrom,
+                _installation?.Capabilities is null ? _agentType ?? "" : null, mode == FacilityEffectiveMode.AllHistory ? true : null,
+                mode != FacilityEffectiveMode.Now && _installation is not null ? _facilityConflicts?.Select(assignment => assignment.Id).ToList() ?? [] : null), _lifetime.Token);
             _dirty = false; Snackbar.Add(L["InstallationSaved"], Severity.Success);
             if (!InstallationId.HasValue) Navigation.NavigateTo($"/admin/timing/installations/{saved.Id}");
             else await Load();
         }
-        catch (HttpRequestException exception) { _error = ErrorFor(exception); }
+        catch (HttpRequestException exception)
+        {
+            // The history changed after it was confirmed: show what the change replaces now and ask again.
+            if (exception.StatusCode == System.Net.HttpStatusCode.Conflict && mode != FacilityEffectiveMode.Now && _installation is { } changed &&
+                !await ConfirmedFacilityReplacement(changed.Id, facilityFrom)) return;
+            _error = ErrorFor(exception);
+        }
         catch (Exception) { _error = L["InstallationSaveFailed"]; }
         finally { _busy = false; }
     }

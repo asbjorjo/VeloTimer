@@ -50,6 +50,13 @@ internal static class BffEndpoints
                 return Results.Problem(detail: failure.Message, statusCode: status,
                     extensions: failure.Code is null ? null : new Dictionary<string, object?> { ["code"] = failure.Code });
             }
+            catch (DeviceRecordingFailure failure)
+            {
+                // Refused device files keep their code so the session page can explain them (api/device-recording-contract.md).
+                var status = (int?)failure.StatusCode is 400 or 401 or 403 or 404 or 413 or 422 ? (int)failure.StatusCode! : StatusCodes.Status502BadGateway;
+                return Results.Problem(detail: failure.Message, statusCode: status,
+                    extensions: failure.Code is null ? null : new Dictionary<string, object?> { ["code"] = failure.Code });
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 var status = exception switch
@@ -116,6 +123,10 @@ internal static class BffEndpoints
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok(await service.GetCourseLayoutDetailAsync(layoutId, cancellationToken))).AllowAnonymous()
             .CacheOutput(PublicOutputCache.Facilities);
+        // Where laps of an exported session can start (api/export-contract.md "Laps").
+        api.MapGet("/facilities/{facilityId:guid}/lap-points", async (Guid facilityId, DateTimeOffset at,
+            IFacilityService service, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await service.GetLapPointsAsync(facilityId, at, cancellationToken))).RequireAuthorization();
         api.MapGet("/facilities/{facilityId:guid}/installations", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetInstallationsAsync(facilityId, cancellationToken)).ToArray()));

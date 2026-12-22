@@ -4647,6 +4647,22 @@
               "null",
               "string"
             ]
+          },
+          "facilityAppliesToAllHistory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "facilityReplacedAssignmentIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

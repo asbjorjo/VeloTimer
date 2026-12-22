@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -66,6 +67,28 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(null));
         Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(Token(Guid.NewGuid())));
         Assert.Equal(HttpStatusCode.Forbidden, await PostToolsListAsync(LiveToken));
+    }
+
+    [Fact]
+    public async Task ATokenThatCannotBeCheckedIsUnavailableNotInvalid()
+    {
+        await using var down = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IPersonalTokenResolver, UnavailableTokenResolver>()));
+        using var http = down.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", McpToken);
+        using var response = await http.PostAsJsonAsync("/", new { }, CancellationToken.None);
+        AssertUnavailable(response);
+
+        // Without a token nothing was left unchecked: still 401.
+        http.DefaultRequestHeaders.Authorization = null;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("/", new { }, CancellationToken.None)).StatusCode);
+    }
+
+    internal static void AssertUnavailable(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(PersonalTokenAuthentication.UnavailableRetryAfter, response.Headers.RetryAfter?.Delta);
+        Assert.Empty(response.Headers.WwwAuthenticate);
     }
 
     [Fact]
@@ -251,6 +274,13 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
             PersonalTokenFormat.TryParse(token, out var id, out _);
             return new PersonalTokenIdentityDTO(id, Rider, [scope], null);
         }
+    }
+
+    /// <summary>Access cannot be asked about any token.</summary>
+    internal sealed class UnavailableTokenResolver : IPersonalTokenResolver
+    {
+        public Task<PersonalTokenIdentityDTO?> ResolveAsync(string token, CancellationToken cancellationToken) =>
+            throw new PersonalTokenUnavailableException("Access unreachable.");
     }
 
     /// <summary>Facilities: every facility is in Stockholm's time zone.</summary>

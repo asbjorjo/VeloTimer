@@ -1,16 +1,42 @@
-@* A titled card. Replaces papers with mixed elevation and outline. *@
-<section class="vt-section @Class" aria-label="@(Title is null ? null : Title)" data-testid="@TestId">
+@* A titled card. Replaces papers with mixed elevation and outline. With @bind-Expanded the title becomes a button that
+   collapses the card to its header; the actions stay in place. *@
+<section class="vt-section @(Open ? null : "collapsed") @Class" aria-label="@(Title is null ? null : Title)" data-testid="@TestId">
     @if (Title is not null || Actions is not null)
     {
         <div class="vt-section-header">
             <div>
-                @if (Title is not null) { <MudText Typo="Typo.h6" HtmlTag="h2">@Title</MudText> }
-                @if (Subtitle is not null) { <MudText Typo="Typo.body2" Class="vt-muted">@Subtitle</MudText> }
+                @if (Title is not null)
+                {
+                    <MudText Typo="Typo.h6" HtmlTag="h2">
+                        @if (Collapsible)
+                        {
+                            <button type="button" class="vt-section-toggle" aria-expanded="@(Open ? "true" : "false")" aria-controls="@_contentId"
+                                    @onclick="() => ExpandedChanged.InvokeAsync(!Expanded)">
+                                <MudIcon Icon="@(Open ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Class="vt-section-chevron" aria-hidden="true" />
+                                <span>@Title</span>
+                            </button>
+                        }
+                        else
+                        {
+                            @Title
+                        }
+                    </MudText>
+                }
+                @if (Subtitle is not null && Open) { <MudText Typo="Typo.body2" Class="vt-muted">@Subtitle</MudText> }
             </div>
             @if (Actions is not null) { <div class="vt-page-actions">@Actions</div> }
         </div>
     }
-    @ChildContent
+    @if (Collapsible)
+    {
+        <div id="@_contentId" hidden="@(!Open)">
+            @if (Open) { @ChildContent }
+        </div>
+    }
+    else
+    {
+        @ChildContent
+    }
 </section>
 
 @code {
@@ -20,4 +46,14 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? TestId { get; set; }
+    /// <summary>Whether a collapsible card shows its content. Ignored unless <see cref="ExpandedChanged"/> is bound.</summary>
+    [Parameter] public bool Expanded { get; set; } = true;
+    /// <summary>Bind this (<c>@bind-Expanded</c>) to make a titled card collapsible.</summary>
+    [Parameter] public EventCallback<bool> ExpandedChanged { get; set; }
+
+    private readonly string _contentId = $"section-{Guid.NewGuid():N}";
+
+    // Without a title there is no button to open the card again.
+    private bool Collapsible => Title is not null && ExpandedChanged.HasDelegate;
+    private bool Open => !Collapsible || Expanded;
 }

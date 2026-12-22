@@ -43,6 +43,7 @@ internal static class ExportEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.Provider) || string.IsNullOrWhiteSpace(request.Name))
                 return Results.Problem(statusCode: 400, detail: "Name the service and the activity.");
+            if (!SessionLapPoints.IsValid(request.LapPoints)) return Results.Problem(statusCode: 400, detail: SessionLapPoints.Invalid);
             return Results.Accepted($"/{ExportRoutes.SessionExports(id)}", await export.SendSessionAsync(id, request, cancellationToken));
         });
         me.MapGet("/sessions/{id:guid}/exports", async (Guid id, HttpContext http, [FromServices] IExportService export, CancellationToken cancellationToken) =>

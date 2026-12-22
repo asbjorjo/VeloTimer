@@ -28,8 +28,10 @@ public interface IExportService
 /// <summary>What the session page sends: the service and the activity's title and description in the rider's
 /// language and units. The BFF builds the file from the session itself. <see cref="Again"/> sends a session that was
 /// already sent, after the rider deleted the activity on the service. <see cref="Text"/> is the same language and units,
-/// kept so Export can rewrite the title and description after a recompute.</summary>
-public sealed record SendSessionRequest(string Provider, string Name, string? Description, bool Again = false, ExportTextSettings? Text = null);
+/// kept so Export can rewrite the title and description after a recompute. <see cref="LapPoints"/> are the course points that
+/// start a new lap; null or empty for the layout's lap line.</summary>
+public sealed record SendSessionRequest(string Provider, string Name, string? Description, bool Again = false, ExportTextSettings? Text = null,
+    IReadOnlyList<Guid>? LapPoints = null);
 
 /// <summary>The rider's language and units as Export needs them to write activity titles (docs/session-export-plan.md, phase 3).</summary>
 public static class ExportText

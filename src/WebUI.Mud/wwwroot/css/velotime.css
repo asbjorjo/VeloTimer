@@ -84,6 +84,12 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 /* Section card. */
 .vt-section { background: var(--vt-surface); border: 1px solid var(--vt-line); border-radius: var(--vt-radius-card); padding: 20px; margin-bottom: 24px; }
 .vt-section-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+/* Collapsible section card: the title is a button and only the header stays when collapsed. */
+.vt-section.collapsed > .vt-section-header { align-items: center; margin-bottom: 0; }
+.vt-section-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; padding: 0 4px 0 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.vt-section-toggle:hover { background: var(--vt-hover); }
+.vt-section-toggle:focus-visible { outline: 2px solid var(--vt-primary); outline-offset: 2px; }
+.vt-section-chevron { flex: none; color: var(--vt-text-muted); }
 /* Plain reference tables (Privacy cookie list): ruled rows, top-aligned cells, scrolls inside .vt-plain-scroll on narrow screens. */
 .vt-plain-scroll { overflow-x: auto; }
 .vt-plain-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 0.875rem; }
@@ -262,6 +268,11 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-set-summary { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .vt-set-title { font-weight: 700; }
 .vt-set-stats { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; font-variant-numeric: tabular-nums; }
+/* Device data (api/device-recording-contract.md): the recordings, then speed, heart rate, power and cadence stacked on one timeline. */
+.vt-device-recordings { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.vt-device-recordings > li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; min-width: 0; }
+.vt-device-name { font-weight: 600; overflow-wrap: anywhere; }
+.vt-device-charts { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .vt-set-stat { white-space: nowrap; }
 .vt-set-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vt-text-muted); }
 .vt-set-bests { overflow-wrap: anywhere; }
@@ -359,6 +370,9 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-linked-accounts { display: grid; gap: 8px; }
 .vt-linked-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--vt-line); border-radius: var(--vt-radius-card); }
 .vt-linked-account-name { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* The session page's lap points for exported files: label and chips on one line, wrapping on phones. */
+.vt-export-laps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.vt-export-laps > .mud-typography-caption { flex-basis: 100%; }
 .vt-export-auto { display: grid; gap: 2px; padding: 0 16px 4px; }
 .vt-assistant-setup { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; padding: 0 16px 4px; }
 .vt-assistant-setup dd { margin: 0; overflow-wrap: anywhere; }
@@ -411,7 +425,7 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-transponder-card-actions { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--vt-line); }
 
 /* Admin editors: the save action sticks to the bottom of the viewport while there are unsaved changes. */
-.vt-save-bar { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+.vt-save-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 20px; }
 .vt-save-bar-dirty { position: sticky; bottom: 0; z-index: 2; margin: 20px -20px -20px; padding: 12px 20px; background: var(--vt-surface); border-top: 1px solid var(--vt-line); box-shadow: 0 -4px 12px rgba(10, 16, 32, 0.08); }
 
 /* Loop health overview: one card per installation, a strip with one segment per loop coloured by state. */

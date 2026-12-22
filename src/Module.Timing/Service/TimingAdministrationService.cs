@@ -11,6 +11,9 @@ using VeloTime.Module.Timing.Storage;
 
 namespace VeloTime.Module.Timing.Service;
 
+/// <summary>The caller may not save this installation with its current facility history.</summary>
+public sealed class InstallationSaveForbiddenException() : Exception("The caller may not change this installation's facility history.");
+
 public sealed class TimingAdministrationService(TimingDbContext storage, IAdministrationReferences references, HybridCache cache,
     ILogger<TimingAdministrationService>? logger = null, ICacheInvalidationOperations? evictionOperations = null,
     IMessageBus? messageBus = null)
@@ -26,6 +29,12 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         if (request.AgentType is { Length: > 64 }) throw new ArgumentException("The agent type can have at most 64 characters.");
         if (request.FacilityId is { } facilityId && (facilityId == Guid.Empty || await references.GetAsync("facilities", "facilities", facilityId, cancellationToken) is null))
             throw new ArgumentException("Select an existing facility, or leave the installation unassigned.");
+        if (request.FacilityAppliesToAllHistory == true && request.FacilityValidFromUtc is not null)
+            throw new ArgumentException("Use either FacilityAppliesToAllHistory or FacilityValidFromUtc, not both.");
+        // The current facility (and who may manage the installation) changes with the save, so a move cannot be planned
+        // ahead. The minute allows for clock differences between services.
+        if (request.FacilityValidFromUtc is { } validFrom && InstallationFacilityService.Utc(validFrom) > DateTime.UtcNow.AddMinutes(1))
+            throw new ArgumentException("The facility change must not start in the future.");
         return system;
     }
 
@@ -36,10 +45,15 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         return new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
     }
 
-    public async Task<Installation> SaveInstallationAsync(Guid? id, SaveInstallationRequest request, CancellationToken cancellationToken)
+    /// <param name="authorize">Checked under the installation's facility lock, so it sees the history the save replaces.
+    /// Throws <see cref="InstallationSaveForbiddenException"/> when it answers false.</param>
+    public async Task<Installation> SaveInstallationAsync(Guid? id, SaveInstallationRequest request, CancellationToken cancellationToken,
+        Func<CancellationToken, Task<bool>>? authorize = null)
     {
         // The facility edit and its InstallationFacilityChangedV1 outbox row commit together.
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        if (id is { } lockId) await InstallationFacilityService.LockAsync(storage, lockId, cancellationToken);
+        if (authorize is not null && !await authorize(cancellationToken)) throw new InstallationSaveForbiddenException();
         var installation = id.HasValue ? await storage.Set<Installation>().Include(installation => installation.TimingPoints)
             .SingleOrDefaultAsync(installation => installation.Id == id.Value, cancellationToken) ?? throw new KeyNotFoundException() : null;
         var oldIdentity = installation is null ? null : TimingInstallationCacheIdentity.Capture(installation);
@@ -58,12 +72,16 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         installation.AgentId = request.AgentId.Trim();
         installation.TimingSystem = system;
         installation.Description = request.Description?.Trim() ?? "";
-        if (installation.Facility != facilityId || request.FacilityValidFromUtc is not null)
+        var allHistory = request.FacilityAppliesToAllHistory == true;
+        if (installation.Facility != facilityId || allHistory || request.FacilityValidFromUtc is not null)
         {
             // A facility change is dated, so recorded passings keep the facility they were made at.
             var assigned = await storage.Set<InstallationFacilityAssignment>()
                 .AnyAsync(assignment => assignment.InstallationId == installation.Id, cancellationToken);
-            var from = request.FacilityValidFromUtc ?? (assigned ? StartOfCurrentMinute() : null);
+            var from = request.FacilityValidFromUtc ?? (assigned && !allHistory ? StartOfCurrentMinute() : null);
+            if (request.FacilityReplacedAssignmentIds is { } confirmed && (allHistory || request.FacilityValidFromUtc is not null) &&
+                !confirmed.ToHashSet().SetEquals(await InstallationFacilityService.ReplacedAsync(storage, installation.Id, facilityId, from, cancellationToken)))
+                throw new AdministrationConflictException("The installation's facility history changed. Review what the change replaces and confirm it again.");
             await InstallationFacilityService.AssignAsync(storage, messageBus, installation, facilityId, from, cancellationToken);
         }
         var newIdentity = TimingInstallationCacheIdentity.Capture(installation);

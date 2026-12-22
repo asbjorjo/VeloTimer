@@ -2,12 +2,41 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-22",
+      "title": {
+        "en": "Device data and your own laps in FIT, TCX and Strava",
+        "nb": "Enhetsdata og egne runder i FIT, TCX og Strava"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "When you have uploaded the FIT file from your head unit or watch to a session, the FIT and TCX downloads and the activities sent to Strava now include your heart rate, power and cadence, with the laps and distance still from the timing. If you add the file after the session was sent, the session page shows that Strava is out of date and offers Send again.",
+          "nb": "Når du har lastet opp FIT-fila fra sykkelcomputeren eller klokka til en økt, tar FIT- og TCX-nedlastingene og aktivitetene som sendes til Strava nå med puls, effekt og tråkkfrekvens, mens rundene og distansen fortsatt kommer fra tidtakingen. Legger du til fila etter at økta ble sendt, viser øktsiden at den er utdatert på Strava og tilbyr Send på nytt."
+        },
+        {
+          "audience": "riders",
+          "en": "Choose where new laps start when you download a session as FIT or TCX or send it to Strava. Pick the points at the top of the session page: 200 m and Finish gives each sprint as a lap of its own, and Red alone gives laps from red to red for pursuit work. If you change nothing, laps now start at the track's lap line, also when you started riding somewhere else on the track.",
+          "nb": "Velg hvor nye runder starter når du laster ned en økt som FIT eller TCX eller sender den til Strava. Velg punktene øverst på øktsiden: 200 m og mål gir hver sprint som en egen runde, og bare rød gir runder fra rød til rød for forfølgelsestrening. Endrer du ingenting, starter rundene nå ved banens rundelinje, også når du begynte å sykle et annet sted på banen."
+        },
+        {
+          "audience": "riders",
+          "en": "On a session page you can now collapse the cards for conditions, speed over the session and device data. Select the card's title to close or open it.",
+          "nb": "På en øktside kan du nå slå sammen kortene for forhold, fart gjennom økten og data fra enheten. Velg tittelen på kortet for å lukke eller åpne det."
+        }
+      ]
+    },
+    {
       "date": "2026-12-21",
       "title": {
         "en": "Ask an AI assistant about your lap times",
         "nb": "Spør en KI-assistent om rundetidene dine"
       },
       "items": [
+        {
+          "audience": "riders",
+          "en": "Upload the FIT file from your head unit or watch on a session page to see your heart rate, power and cadence next to your passings, with your device's speed lined up with every passing. Each set also shows how much further than the measuring line you rode. In Garmin Connect, open the activity and choose Export original; you can upload the downloaded ZIP file or the FIT file inside it. Riders you coach can show you theirs too.",
+          "nb": "Last opp FIT-fila fra sykkelcomputeren eller klokka på en øktside for å se puls, effekt og tråkkfrekvens ved siden av passeringene, med farten fra enheten stilt opp mot hver passering. Hvert drag viser også hvor mye lenger enn målelinja du syklet. I Garmin Connect åpner du aktiviteten og velger Eksporter original; du kan laste opp ZIP-fila du får, eller FIT-fila inne i den. Utøvere du er trener for, kan også vise deg sine."
+        },
         {
           "audience": "riders",
           "en": "AI assistants such as Claude can now read your sessions, results, personal bests and the conditions you rode in, and the riders you coach. Make a token under Account, Security with AI assistants ticked and add it to your assistant. The assistant can only read, never change anything.",
@@ -37,6 +66,11 @@
           "audience": "everyone",
           "en": "AI assistants can now read public track data, such as leaderboards, busy hours and the air density forecast, without signing in: add VeloTime's public address as a connector.",
           "nb": "KI-assistenter kan nå lese offentlige banedata, som resultatlister, travle timer og prognosen for lufttetthet, uten å logge inn: legg til VeloTimes offentlige adresse som kobling."
+        },
+        {
+          "audience": "admins",
+          "en": "When a timing installation moves to another facility, you can now say when it moved: from now, from a date, or for its whole history. The installation page also shows which facilities it has belonged to.",
+          "nb": "Når en tidtakerinstallasjon flyttes til et annet anlegg, kan du nå angi når den ble flyttet: fra nå, fra en dato eller for hele historikken. Installasjonssiden viser også hvilke anlegg den har hørt til."
         }
       ]
     },

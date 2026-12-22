@@ -50,6 +50,13 @@ public sealed class WebUiRedisFactAttribute : FactAttribute
 /// <summary>Production WebUI hosts, typed clients and Duende delegated-token handlers, real L1/L2/backplane.</summary>
 public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
 {
+    /// <summary>
+    /// How long a healthy backplane eviction may take to reach another host. Well under the 30-second entry lifetime,
+    /// so passing still proves propagation rather than expiry, but long enough for a host that has just started to
+    /// finish subscribing on a busy CI runner.
+    /// </summary>
+    private static readonly TimeSpan BackplaneDeadline = TimeSpan.FromSeconds(10);
+
     [WebUiRedisFact]
     public async Task Preferences_AcrossRequestScopesHostsSessionsAndIssuers_SaveOnlyEvictsAffectedUser()
     {
@@ -82,7 +89,7 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         Assert.Equal("Before", await ReadAdmin(second, alice, adminId));
         var timer = Stopwatch.StartNew();
         await WithScope(first, alice, service => service.SaveAsync(new("ft", "mph", "utc", null)));
-        await Poll(async () => (await ReadDisplay(second, aliceOtherSession)).DistanceUnit == "ft", TimeSpan.FromSeconds(3));
+        await Poll(async () => (await ReadDisplay(second, aliceOtherSession)).DistanceUnit == "ft", BackplaneDeadline);
         output.WriteLine($"Healthy preference tag propagation: {timer.Elapsed.TotalMilliseconds:F1}ms.");
         Assert.Equal("ft", (await ReadDisplay(second, alice)).DistanceUnit);
         Assert.Equal("m", (await ReadDisplay(second, bob)).DistanceUnit);
@@ -160,7 +167,7 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         var timer = Stopwatch.StartNew();
         await first.Services.GetRequiredService<ICacheInvalidationOperations>().RemoveByTagAsync(FacilitiesCacheTags.Relationships, default);
         await Poll(async () => await ReadPublicName(second, user, facilityId) == "After" &&
-                               await ReadLayout(second, user, upstream.LayoutId) == 200, TimeSpan.FromSeconds(3));
+                               await ReadLayout(second, user, upstream.LayoutId) == 200, BackplaneDeadline);
         output.WriteLine($"Healthy Facilities owner tag propagation across string/layout snapshot types: {timer.Elapsed.TotalMilliseconds:F1}ms.");
         using var restarted = new UiHost(upstream);
         Assert.Equal("After", await ReadPublicName(restarted, user, facilityId));
@@ -225,6 +232,11 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         var upstream = new Upstream { PauseDisplay = true, CaptureBeforePause = true };
         using var reader = new UiHost(upstream);
         using var writer = new UiHost(upstream);
+        // Start both hosts before the paused read. A host starts on first use, and starting the writer inside the
+        // pause can take longer than the HTTP attempt timeout on a busy runner: the reader's paused request is then
+        // retried after the save and reads "ft", which is not the late factory this test is about.
+        _ = reader.Services;
+        _ = writer.Services;
         var user = WebUiCacheTestHost.Principal($"https://late/{Guid.NewGuid():N}");
         var oldRead = ReadDisplay(reader, user);
         await upstream.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -345,7 +357,7 @@ public sealed class WebUiRedisCacheTests(ITestOutputHelper output)
         {
             await ReadCoursePointName(uiB, user, start);
             return upstreamB.Count($"/api/facilities/coursepoint/{start}", "GET") >= 1;
-        }, TimeSpan.FromSeconds(3));
+        }, BackplaneDeadline);
         output.WriteLine($"Owner tag triggered remote UI factory in {committed.Elapsed.TotalMilliseconds:F1}ms.");
         await Poll(async () => await ReadCoursePointName(uiB, user, start) == "After", TimeSpan.FromSeconds(35));
         Assert.Equal("After", await ReadCoursePointName(uiB, user, start));

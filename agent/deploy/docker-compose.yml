@@ -81,7 +81,7 @@ services:
   # containrrr/watchtower) pulls the agent's image tag on an interval and recreates the agent when
   # the tag points to a new image. It only helps with a moving tag (latest or alpha).
   watchtower:
-    image: nickfedor/watchtower:1.25.0
+    image: nickfedor/watchtower:1.25.1
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE}}

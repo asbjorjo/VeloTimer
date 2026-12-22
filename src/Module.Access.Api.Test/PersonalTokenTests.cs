@@ -2,8 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
+using VeloTime.Module.Common;
 using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Access.Api.Test;
@@ -72,6 +75,29 @@ public sealed class PersonalTokenTests(PostgresFixture database) : IAsyncLifetim
 
         listed = Assert.Single((await owner.GetFromJsonAsync<List<PersonalTokenDTO>>(AccessRoutes.MyPersonalTokens))!);
         Assert.Equal(factory.Clock.Now, listed.LastUsedAt);
+    }
+
+    [PostgresFact]
+    public async Task Token_that_cannot_be_checked_is_unavailable_not_invalid()
+    {
+        await using var down = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IPersonalTokenResolver, UnavailableTokenResolver>()));
+        using var client = down.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", PersonalTokenFormat.Format(Guid.NewGuid(), "secret"));
+        foreach (var path in new[] { AccessRoutes.MySnapshot, AccessRoutes.MyPersonalToken })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal(PersonalTokenAuthentication.UnavailableRetryAfter, response.Headers.RetryAfter?.Delta);
+            Assert.Empty(response.Headers.WwwAuthenticate);
+        }
+    }
+
+    /// <summary>Access cannot be asked about any token.</summary>
+    private sealed class UnavailableTokenResolver : IPersonalTokenResolver
+    {
+        public Task<PersonalTokenIdentityDTO?> ResolveAsync(string token, CancellationToken cancellationToken) =>
+            throw new PersonalTokenUnavailableException("Access unreachable.");
     }
 
     [PostgresFact]

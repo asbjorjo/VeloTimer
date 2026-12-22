@@ -40,7 +40,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("±0.354 s (0:17.750)", html); // two valid laps: 17.5 s and 18 s
         Assert.Contains("Fastest flying 500 m", html);
         Assert.Contains("data-list=\"sets\"", html);
-        Assert.Contains("aria-expanded=\"true\"", html); // a single set opens by itself
+        Assert.Contains("class=\"vt-set-toggle\" aria-expanded=\"true\"", html); // a single set opens by itself
         Assert.Contains("data-entries=\"set-1\"", html);
         Assert.Contains("data-chart-switch=\"set-1\"", html);
         Assert.DoesNotContain("data-chart=\"speed-set-1\"", html); // time per attempt is the default
@@ -73,7 +73,7 @@ public sealed class RiderSessionRenderingTests
 
         Assert.Contains("data-set=\"2\"", html);
         Assert.Contains("aria-expanded=\"false\"", html);
-        Assert.DoesNotContain("aria-expanded=\"true\"", html);
+        Assert.DoesNotContain("class=\"vt-set-toggle\" aria-expanded=\"true\"", html);
         Assert.DoesNotContain("data-table=\"entries\"", html);
         Assert.DoesNotContain("data-chart=\"speed-set-", html);
         Assert.Contains("0:17.500", html); // set bests still show on the closed row
@@ -103,6 +103,28 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("data-chart=\"drop-off\"", html);
         Assert.Contains("Drop-off trend", html);
         Assert.Contains("in percent per session", html);
+    }
+
+    [Fact]
+    public async Task Detail_OffersTheLapPointsWithTheLapLineChosen()
+    {
+        var points = new SessionLapPointView[] { new(Guid.NewGuid(), "Finish", true), new(Guid.NewGuid(), "Red", false) };
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => points));
+
+        Assert.Contains("data-testid=\"export-lap-points\"", html);
+        Assert.Contains("Finish (lap line)", html);
+        Assert.Contains("Red", html);
+        // The default asks for nothing.
+        Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.fit\"", html);
+
+        Assert.DoesNotContain("export-lap-points", await Render(samplesFail: false, lapPoints: () => points[..1]));
+        // Without a timed lap line the page doesn't say laps start there.
+        var noLine = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => [points[0] with { IsLapLine = false }, points[1]]));
+        Assert.Contains("The lap line is not timed here", noLine);
+        Assert.DoesNotContain("so laps start at the lap line", noLine);
+        var failed = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => throw new TimeoutException()));
+        Assert.DoesNotContain("export-lap-points", failed);
+        Assert.Contains("0:17.500", failed);
     }
 
     [Fact]
@@ -186,6 +208,120 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain("vt-clickable-row", html);
     }
 
+    [Fact]
+    public async Task Detail_ShowsDeviceDataWithChartsAndDistanceOverTheMeasuringLine()
+    {
+        var devices = new FakeDeviceRecordingService();
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+
+        Assert.Contains("data-testid=\"device-data\"", html);
+        Assert.Contains("Recorded with Garmin Fenix 8", html);
+        Assert.Contains("data-chart=\"device-speed\"", html);
+        Assert.Contains("From the device's speed sensor, pinned to every passing", html);
+        Assert.Contains("data-chart=\"device-heart-rate\"", html);
+        Assert.Contains("data-chart=\"device-power\"", html);
+        Assert.Contains("Show cadence", html);
+        Assert.DoesNotContain("data-chart=\"device-cadence\"", html); // behind the switch
+        Assert.Contains("data-testid=\"device-upload\"", html);
+        Assert.Contains("data-testid=\"device-delete\"", html);
+        Assert.Contains("Distance over the measuring line", html);
+        Assert.Contains("+1.3 %", html);
+        // The speed and device cards collapse from their titles and start open.
+        Assert.Matches("aria-expanded=\"true\"[^>]*>(?:(?!</button>).)*<span>Speed over the session</span>", html.ReplaceLineEndings(""));
+        Assert.Matches("aria-expanded=\"true\"[^>]*>(?:(?!</button>).)*<span>Device data</span>", html.ReplaceLineEndings(""));
+        Assert.DoesNotContain("No device data yet", html);
+        Assert.Equal([(null, SessionId)], devices.Calls);
+    }
+
+    [Fact]
+    public async Task Detail_ExplainsTheUploadWhenTheRiderHasNoDeviceData()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));
+
+        Assert.Contains("data-testid=\"device-data\"", html);
+        Assert.Contains("No device data yet", html);
+        Assert.Contains("Export original; you can upload the downloaded ZIP file", html);
+        Assert.Contains("data-testid=\"device-upload\"", html);
+        Assert.Contains("accept=\".fit,.zip,", html);
+        Assert.Contains("application/zip", html);
+        Assert.DoesNotContain("Distance over the measuring line", html);
+    }
+
+    [Fact]
+    public async Task Detail_FallsBackToTimingSpeedAndHidesAMissingDistanceFigure()
+    {
+        var devices = new FakeDeviceRecordingService();
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20), speed: false, extra: null, device: null);
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+
+        Assert.Contains("Device recording", html); // no device name in the file
+        Assert.Contains("data-chart=\"device-speed\"", html);
+        Assert.Contains("Between timing points", html);
+        Assert.Contains("data-chart=\"device-heart-rate\"", html);
+        Assert.DoesNotContain("Distance over the measuring line", html);
+    }
+
+    [Fact]
+    public async Task Detail_CoachSeesDeviceDataReadOnly()
+    {
+        var rider = Guid.Parse("5e55e55e-0000-4000-8000-0000000000c0");
+        var devices = new FakeDeviceRecordingService();
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices, rider: rider));
+
+        Assert.Contains("data-chart=\"device-heart-rate\"", html);
+        Assert.Contains("from the rider's head unit or watch", html);
+        Assert.Contains("+1.3 %", html);
+        Assert.DoesNotContain("data-testid=\"device-upload\"", html);
+        Assert.DoesNotContain("data-testid=\"device-delete\"", html);
+        Assert.Equal([(rider, SessionId)], devices.Calls);
+    }
+
+    [Fact]
+    public async Task Detail_HidesDeviceDataFromACoachWhenThereIsNone()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, rider: Guid.NewGuid()));
+
+        Assert.DoesNotContain("data-testid=\"device-data\"", html);
+        Assert.Contains("data-chart=\"speed\"", html);
+    }
+
+    [Fact]
+    public async Task Detail_SaysExportsIncludeTheDeviceDataAndOffersToSendAgainWhenItCameLater()
+    {
+        var devices = new FakeDeviceRecordingService();
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        // A device file uploaded after the send flags the export out of date (api/export-contract.md "Device data").
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected, job: ExportJobStatus.Done,
+            devices: devices, outOfDate: true));
+
+        Assert.Contains("data-testid=\"export-device-note\"", html);
+        Assert.Contains("Files and Strava uploads include heart rate, power and cadence from your device.", html);
+        Assert.Contains("Out of date on Strava", html);
+        Assert.Contains("data-testid=\"export-send-again\"", html);
+    }
+
+    [Fact]
+    public async Task Detail_LeavesTheDeviceNoteOutWithoutDeviceDataAndForCoaches()
+    {
+        Assert.DoesNotContain("export-device-note", await Render(samplesFail: false, strava: ExportConnectionStatus.Connected));
+        var devices = new FakeDeviceRecordingService();
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        Assert.DoesNotContain("export-device-note", await Render(samplesFail: false, devices: devices, rider: Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task Detail_KeepsThePageWhenDeviceDataFails()
+    {
+        var devices = new FakeDeviceRecordingService { ReadFailure = new HttpRequestException("down") };
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+
+        Assert.Contains("The device data could not be loaded.", html);
+        Assert.Contains("data-chart=\"speed\"", html);
+        Assert.Contains("0:17.500", html);
+    }
+
     private static string Record(List<string>? calls, string method)
     {
         calls?.Add(method);
@@ -193,7 +329,8 @@ public sealed class RiderSessionRenderingTests
     }
 
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
-        bool dropOff = false, List<string>? calls = null, bool breakdown = false)
+        bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null, bool? outOfDate = null,
+        Func<IReadOnlyList<SessionLapPointView>>? lapPoints = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -228,10 +365,12 @@ public sealed class RiderSessionRenderingTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService>(new FakeRiderConditionsService());
+        services.AddSingleton<IDeviceRecordingService>(devices ?? new FakeDeviceRecordingService());
         var sets = TestSessionSets.From(samples.Samples, [new(500, TimeSpan.FromSeconds(40), 12.5), new(1000, TimeSpan.FromSeconds(80), 12.5)]) with { Truncated = true };
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, arguments) => Record(calls, method.Name) switch
         {
             nameof(IRiderSessionService.GetAsync) => detail,
+            nameof(IRiderSessionService.GetRiderProfileAsync) => new RiderProfileDTO(rider ?? Guid.Empty, "Coached Rider", false),
             nameof(IRiderSessionService.GetSelectedItemsAsync) => list ? (IReadOnlyList<Guid>)[Kilometre] : (IReadOnlyList<Guid>)[],
             nameof(IRiderSessionService.ListAsync) => new RiderSessionsPageDTO([detail.Session], null),
             nameof(IRiderSessionService.GetTrendAsync) => new RiderItemTrendDTO(Kilometre,
@@ -259,13 +398,14 @@ public sealed class RiderSessionRenderingTests
                 ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, status, Start, "42")]
                 : (IReadOnlyList<ExportConnectionDTO>)[],
             nameof(IExportService.GetSessionExportsAsync) => job is { } done
-                ? (IReadOnlyList<ExportJobDTO>)[new(Guid.NewGuid(), SessionId, ExportProviders.Strava, done, "https://www.strava.com/activities/77", null, Start, Start, automatic, automatic)]
+                ? (IReadOnlyList<ExportJobDTO>)[new(Guid.NewGuid(), SessionId, ExportProviders.Strava, done, "https://www.strava.com/activities/77", null, Start, Start, automatic, outOfDate ?? automatic)]
                 : (IReadOnlyList<ExportJobDTO>)[],
             _ => throw new NotSupportedException(method.Name)
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
             nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],
+            nameof(IFacilityService.GetLapPointsAsync) => lapPoints?.Invoke() ?? [],
             _ => throw new NotSupportedException(method.Name)
         }));
         await using var provider = services.BuildServiceProvider();
@@ -274,7 +414,7 @@ public sealed class RiderSessionRenderingTests
             (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(list
                 ? DisplayTestRendering.Parameters<ListPage>()
                 : DisplayTestRendering.Parameters<DetailPage>(
-                    ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DetailPage.Id)] = SessionId })))).ToHtmlString());
+                    ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DetailPage.Id)] = SessionId, [nameof(DetailPage.RiderId)] = rider })))).ToHtmlString());
     }
 
     private sealed class TestNavigation : NavigationManager

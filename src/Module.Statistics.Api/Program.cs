@@ -48,6 +48,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 builder.AddModuleStatistics();
+// Device recording uploads and deletes announce closed sessions to Export (api/device-recording-contract.md). Schema
+// generation must not start outbox dispatch or connect to a message broker.
+if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
+    builder.AddStatisticsEventMessaging();
 if (!builder.Services.Any(service => service.ServiceType == typeof(TimeProvider)))
     builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RiderLiveBroker>();
@@ -58,6 +62,8 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UsePersonalTokenScopes();
 app.UseAuthorization();
+// The device upload route answers its coded 413 even when the body is over the framework's limits.
+app.UseDeviceUploadLimit();
 app.MapDefaultEndpoints();
 app.MapStatisticsEndpoints();
 
