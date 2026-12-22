@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.14.1"></a>
+## [2.14.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.1) (2026-12-22)
+
+### Bug Fixes
+
+* **webui:** keep the page alive when a visitor leaves during sign-in renewal ([b390e4d](https://www.github.com/asbjorjo/VeloTimer/commit/b390e4db9d7a372b0c050ba8bd2b333e30c52eba))
+* **webui:** keep the page alive when a visitor leaves during sign-in renewal ([#542](https://www.github.com/asbjorjo/VeloTimer/issues/542)) ([0d145a0](https://www.github.com/asbjorjo/VeloTimer/commit/0d145a033ca0c6faa839ea4fe3b45227bf7d02f6))
+
 <a name="2.14.0"></a>
 ## [2.14.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.0) (2026-12-22)
 
