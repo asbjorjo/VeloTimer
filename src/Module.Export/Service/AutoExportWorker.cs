@@ -12,8 +12,9 @@ namespace VeloTime.Module.Export.Service;
 /// <summary>
 /// Looks at riders' sessions once they have closed (docs/session-export-plan.md, phase 3). A session not sent yet goes
 /// to the rider's service when they have auto-export on and it started after they turned it on. A session sent before
-/// whose samples changed since (a recompute) gets its export flagged out of date, and a done activity gets its title and
-/// description updated, since Strava can't replace an activity's data. One session at a time, claimed with
+/// whose samples or device recordings changed since (a recompute, a recording uploaded or deleted) gets its export
+/// flagged out of date, and a done activity gets its title and description updated, since Strava can't replace an
+/// activity's data. Files are the merged activity with the session's device data (api/export-contract.md "Device data"). One session at a time, claimed with
 /// <c>FOR UPDATE SKIP LOCKED</c>, so replicas never look at one twice.
 /// </summary>
 public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoExportOptions> options, TimeProvider time,
@@ -121,13 +122,13 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
             .ToListAsync(cancellationToken);
         if (earlier.Any(j => j.Status is ExportJobStatus.Queued or ExportJobStatus.Processing)) return now + BusyDelay;
 
-        var hash = ExportContentHash.Of(session, data.Samples);
+        var hash = ExportContentHash.Of(session, data.Samples, data.Device);
         var sent = earlier.Where(j => j.Status is ExportJobStatus.Done or ExportJobStatus.Duplicate).ToList();
         if (sent.Count > 0)
         {
             foreach (var job in sent)
             {
-                if (ExportContentHash.Matches(job.ContentHash, session, data.Samples))
+                if (ExportContentHash.Matches(job.ContentHash, session, data.Samples, data.Device))
                 {
                     // Unchanged: leave the rider's own title alone.
                     if (job.OutOfDateAt is null) continue;
@@ -139,13 +140,13 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
                 {
                     job.OutOfDateAt = now;
                     job.UpdatedAt = now;
-                    logger.LogInformation("Export {JobId} of session {SessionId} is out of date after a recompute", job.Id, watch.SessionId);
+                    logger.LogInformation("Export {JobId} of session {SessionId} is out of date after a recompute or a device recording change", job.Id, watch.SessionId);
                 }
                 // Strava keeps the uploaded data; only the title and description can follow the recompute (or come back
                 // with the session).
                 if (job.Status != ExportJobStatus.Done || string.IsNullOrEmpty(job.RemoteActivityId)
                     || connection is not { Status: ExportConnectionStatus.Connected, Text: { } text }) continue;
-                var texts = ExportActivityText.Build(session, data.Samples, data.FacilityName, text);
+                var texts = ExportActivityText.Build(session, data.Samples, data.FacilityName, text, data.Device);
                 if (texts.Name == job.Name && texts.Description == job.Description) continue;
                 (job.Name, job.Description) = (texts.Name, texts.Description);
                 job.UpdateDueAt = now;
@@ -160,9 +161,9 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
             || connection.AutoExportFrom is not { } from || session.TimeStart.UtcDateTime < from || session.ValidEntryCount == 0)
             return null;
 
-        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course);
+        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course, data.Device);
         var file = FitActivityWriter.Write(activity);
-        var description = ExportActivityText.Build(session, data.Samples, data.FacilityName, settings);
+        var description = ExportActivityText.Build(session, data.Samples, data.FacilityName, settings, data.Device);
         if (await jobService.QueueAutomaticAsync(watch.UserId, watch.SessionId, provider, file, description, hash, activity.HasPositions,
                 cancellationToken))
             logger.LogInformation("Queued automatic export of session {SessionId}", watch.SessionId);

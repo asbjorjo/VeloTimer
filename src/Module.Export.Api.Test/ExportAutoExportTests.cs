@@ -216,6 +216,58 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         Assert.Null((await db.Jobs.SingleAsync()).UpdateDueAt);
     }
 
+    /// <summary>A device recording covering the session: heart rate 150 and power 300 every second, half a second past the passings.</summary>
+    private static SessionDeviceDataDTO Device(ExportSessionData data, DateTimeOffset uploadedAt)
+    {
+        var session = data.Detail.Session;
+        var seconds = (int)(session.TimeEnd - session.TimeStart).TotalSeconds;
+        return new([new DeviceRecordingDTO(Guid.Parse("de000000-0000-4000-8000-000000000002"), DeviceRecordingSources.Upload, "Garmin Fenix 8",
+                session.TimeStart, session.TimeEnd, uploadedAt, false)],
+            Enumerable.Range(0, seconds).Select(k => new DeviceSampleDTO(session.TimeStart.AddSeconds(k + 0.5), null, null, 150, 300, null)).ToList(),
+            []);
+    }
+
+    [PostgresFact]
+    public async Task A_session_with_device_data_is_sent_merged_and_flagged_when_its_recording_goes()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var plain = Session(TimeSpan.FromMinutes(5), 18, 18, 17, 16);
+        var data = plain with { Device = Device(plain, factory.Time.Now) };
+        factory.Sessions.Sessions[SessionId] = data;
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+
+        await using (var db = factory.Db())
+        {
+            var stored = await db.Jobs.SingleAsync();
+            Assert.Equal(ExportContentHash.Of(data.Detail.Session, data.Samples, data.Device), stored.ContentHash);
+            Assert.NotEqual(ExportContentHash.Of(data.Detail.Session, data.Samples), stored.ContentHash);
+            Assert.EndsWith("\nHeart rate and power: Garmin Fenix 8\n\nTimed by VeloTime", stored.Description);
+            // The file is the merged activity.
+            var merged = ExportActivityBuilder.Build(data.Detail.Session, data.Samples, data.Course, data.Device);
+            Assert.Equal(FitActivityWriter.Write(merged), stored.File);
+            Assert.NotEqual(FitActivityWriter.Write(ExportActivityBuilder.Build(data.Detail.Session, data.Samples, data.Course)), stored.File);
+        }
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+
+        // The rider deletes the recording: Statistics announces the session again.
+        factory.Sessions.Sessions[SessionId] = data with { Device = new SessionDeviceDataDTO([], [], []) };
+        factory.Time.Advance(TimeSpan.FromHours(1));
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        Assert.True(await factory.RunAutoExportAsync());
+
+        var job = Assert.Single(await ExportsAsync(client));
+        Assert.True(job.OutOfDate);
+        await using var check = factory.Db();
+        var updated = await check.Jobs.SingleAsync();
+        Assert.DoesNotContain("Garmin", updated.Description);
+        Assert.NotNull(updated.UpdateDueAt);
+    }
+
     [PostgresFact]
     public async Task Statistics_failures_are_retried_with_backoff()
     {

@@ -25,4 +25,7 @@
     <ProjectReference Include="..\ServiceDefaults\VeloTime.ServiceDefaults.csproj" />
   </ItemGroup>
   <ItemGroup><ContainerPort Include="8081" /></ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VeloTime.Module.Export.Api.Test" />
+  </ItemGroup>
 </Project>
