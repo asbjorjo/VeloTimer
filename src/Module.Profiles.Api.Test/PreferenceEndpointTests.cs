@@ -165,7 +165,9 @@ public sealed class PreferenceEndpointTests
         factory.Preferences.OnCall = _ => Task.FromException<LanguagePreferenceDTO>(
             new InvalidOperationException("sensitive-contract-canary connection-string credentials"));
         // Unlike TestServer, real Kestrel produces the externally observable 500 body.
-        factory.UseKestrel(0);
+        // UseKestrel(0) sets the port after the application may have started itself, which throws.
+        // The factory gives Kestrel its address instead.
+        factory.UseKestrel();
         using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
         var addresses = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
         client.BaseAddress = new Uri(Assert.Single(addresses.Addresses));
