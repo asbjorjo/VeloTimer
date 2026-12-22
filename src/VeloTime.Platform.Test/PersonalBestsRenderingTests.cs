@@ -50,7 +50,41 @@ public sealed class PersonalBestsRenderingTests
         Assert.DoesNotContain("data-list=\"personal-bests\"", html);
     }
 
-    private static async Task<string> Render(RiderPersonalBestsDTO bests)
+    [Fact]
+    public async Task PowerBests_ShowTheBestPerDurationWithWhenAndWhere()
+    {
+        var session = Guid.NewGuid();
+        var devices = new FakeDeviceRecordingService
+        {
+            PowerBests = new([new(TimeSpan.FromSeconds(1), 1104, End, session, FacilityId), new(TimeSpan.FromMinutes(20), 254.4, End, session, FacilityId)],
+                [new(session, FacilityId, End, [new(TimeSpan.FromSeconds(1), 1104, End), new(TimeSpan.FromMinutes(20), 254.4, End)])], Truncated: true)
+        };
+
+        var html = System.Net.WebUtility.HtmlDecode(await Render(new([], 0, 0), devices));
+
+        Assert.Contains("data-list=\"power-bests\"", html); // also for a rider without timed results
+        Assert.Contains("Peak (1 s)", html);
+        Assert.Contains("1,104 W", html);
+        Assert.Contains("20 min", html);
+        Assert.Contains("254 W", html);
+        Assert.Contains("Velodrome NYC", html);
+        Assert.Matches(@"11/28/2026\s12:05\sPM", html);
+        Assert.Contains("From the latest 1 sessions with power.", html);
+    }
+
+    [Fact]
+    public async Task PowerBests_AreLeftOutWithoutPowerAndSayWhenTheyFail()
+    {
+        Assert.DoesNotContain("data-testid=\"power-bests\"", await Render(new([], 0, 0)));
+        // A Statistics API without the route yet, during a rollout.
+        Assert.DoesNotContain("data-testid=\"power-bests\"", await Render(new([], 0, 0), new FakeDeviceRecordingService
+            { ReadFailure = new HttpRequestException("not found", null, System.Net.HttpStatusCode.NotFound) }));
+        var failed = await Render(new([], 0, 0), new FakeDeviceRecordingService { ReadFailure = new HttpRequestException("down") });
+        Assert.Contains("The best power could not be loaded.", failed);
+        Assert.Contains("data-testid=\"personal-totals\"", failed);
+    }
+
+    private static async Task<string> Render(RiderPersonalBestsDTO bests, FakeDeviceRecordingService? devices = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -59,6 +93,7 @@ public sealed class PersonalBestsRenderingTests
         services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
+        services.AddSingleton<IDeviceRecordingService>(devices ?? new FakeDeviceRecordingService());
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, _) => method.Name switch
         {
             nameof(IRiderSessionService.GetPersonalBestsAsync) => bests,

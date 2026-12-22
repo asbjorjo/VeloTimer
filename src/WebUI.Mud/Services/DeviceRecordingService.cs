@@ -30,7 +30,44 @@ public sealed class DeviceRecordingService(IStatisticsClient statistics, TimePro
                 data.Recordings.Select(Map).ToList(),
                 data.Samples.Select(sample => new Contracts.DeviceSampleDTO(sample.Time, sample.DistanceMetres, sample.Speed,
                     sample.HeartRate, sample.Power, sample.Cadence)).ToList(),
-                data.Sets.Select(set => new Contracts.DeviceSetDTO(set.Start, set.End, set.ExtraDistanceRatio)).ToList());
+                data.Sets.Select(set => new Contracts.DeviceSetDTO(set.Start, set.End, set.ExtraDistanceRatio,
+                    set.DevelopmentMetres)).ToList(),
+                data.PowerBests is null ? [] : Map(data.PowerBests));
+        });
+
+    public Task<Contracts.RiderPowerBestsDTO> GetPowerBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var data = riderId is { } rider
+                ? await statistics.GetRiderPowerBestsAsync(rider, null, null, cancellationToken)
+                : await statistics.GetOwnPowerBestsAsync(null, null, cancellationToken);
+            return new Contracts.RiderPowerBestsDTO(
+                data.Bests.Select(best => new Contracts.RiderPowerBestDTO(RiderSessionService.Duration(best.Duration), best.Power, best.Start,
+                    best.SessionId, best.FacilityId)).ToList(),
+                data.Sessions.Select(session => new Contracts.RiderSessionPowerDTO(session.SessionId, session.FacilityId, session.TimeStart,
+                    Map(session.Bests))).ToList(),
+                data.Truncated);
+        });
+
+    public Task<Contracts.SessionSteadyEffortsDTO> GetSteadyEffortsAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var data = riderId is { } rider
+                ? await statistics.GetRiderSessionSteadyEffortsAsync(rider, sessionId, cancellationToken)
+                : await statistics.GetOwnSessionSteadyEffortsAsync(sessionId, cancellationToken);
+            return new Contracts.SessionSteadyEffortsDTO(
+                data.Efforts.Select(effort => new Contracts.SteadyEffortDTO(effort.Start, effort.End, effort.Laps, effort.DistanceMetres, effort.Speed,
+                    effort.Power, effort.Drafting, effort.OtherRiders, effort.AirDensity, effort.AirDensityEstimated, effort.DragArea,
+                    effort.DragAreaLapMin, effort.DragAreaLapMax)).ToList(),
+                data.NoneReason, data.DragAreaMissing, data.TotalMass, data.RollingResistance, data.DrivetrainEfficiency);
+        });
+
+    public Task SaveTotalMassAsync(Guid sessionId, double? kilograms, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            await AdministrationClientCall.ExecuteNoContent(() =>
+                statistics.SaveOwnSessionTotalMassAsync(sessionId, new SaveTotalMassRequest { TotalMass = kilograms }, cancellationToken));
+            return true;
         });
 
     public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
@@ -87,6 +124,9 @@ public sealed class DeviceRecordingService(IStatisticsClient statistics, TimePro
             buffer.Write(chunk, 0, read);
         }
     }
+
+    private static IReadOnlyList<Contracts.DevicePowerBestDTO> Map(IEnumerable<DevicePowerBestDTO> bests) =>
+        bests.Select(best => new Contracts.DevicePowerBestDTO(RiderSessionService.Duration(best.Duration), best.Power, best.Start)).ToList();
 
     private static Contracts.DeviceRecordingDTO Map(DeviceRecordingDTO recording) =>
         new(recording.Id, recording.Source, recording.DeviceName, recording.TimeStart, recording.TimeEnd, recording.UploadedAt,

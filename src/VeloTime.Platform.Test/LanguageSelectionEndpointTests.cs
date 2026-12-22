@@ -70,8 +70,10 @@ public sealed class LanguageSelectionEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("/profile?tab=preferences",
             (await response.Content.ReadFromJsonAsync<RedirectResponse>())!.RedirectUrl);
-        Assert.Contains(response.Headers.GetValues("Set-Cookie"),
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"),
             value => value.StartsWith("velotime.language=nb-NO", StringComparison.Ordinal));
+        Assert.DoesNotContain("max-age", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("expires", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(profiles.Reads);
         Assert.Empty(profiles.Writes);
         Assert.Empty(KeycloakProfileCalls(app));

@@ -106,6 +106,10 @@ public class StatisticsDbContext : BaseDbContext
         {
             e.HasKey(s => new { s.RecordingId, s.Time });
         });
+        modelBuilder.Entity<RiderTotalMass>(e =>
+        {
+            e.HasKey(m => new { m.UserId, m.ValidFrom });
+        });
         modelBuilder.Entity<TransponderBatteryWarning>(e =>
         {
             e.Property(w => w.LastError).HasMaxLength(2000);

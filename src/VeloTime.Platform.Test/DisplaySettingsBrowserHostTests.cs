@@ -1104,7 +1104,42 @@ public sealed class DisplaySettingsBrowserHostTests
             return new(
                 [new(RecordingId, Stats.DeviceRecordingSources.Upload, "Garmin Edge 1050", start.AddMinutes(-4), end.AddMinutes(3), DateTimeOffset.UtcNow.AddHours(-1), true)],
                 samples,
-                sets.Select((set, index) => new Stats.DeviceSetDTO(set.Start, set.End, index == 0 ? 0.013 : 0.009)).ToList());
+                sets.Select((set, index) => new Stats.DeviceSetDTO(set.Start, set.End, index == 0 ? 0.013 : 0.009, index == 0 ? 7.39 : 8.31)).ToList(),
+                PowerBests(start.AddMinutes(8), 0));
+        }
+
+        /// <summary>A falling power curve; earlier sessions a little lower.</summary>
+        private static List<Stats.DevicePowerBestDTO> PowerBests(DateTimeOffset start, int sessionsAgo) =>
+            new (int Seconds, double Watts)[] { (1, 1104), (5, 993), (15, 705), (30, 558), (60, 431), (300, 312), (1200, 254) }
+                .Select(b => new Stats.DevicePowerBestDTO(TimeSpan.FromSeconds(b.Seconds), b.Watts * (1 - 0.012 * sessionsAgo - 0.03 * (sessionsAgo % 3)), start)).ToList();
+
+        public async Task<Stats.RiderPowerBestsDTO> GetPowerBestsAsync(Guid? riderId, CancellationToken cancellationToken = default)
+        {
+            if (!_present) return new([], [], false);
+            var start = (await sessions.GetSamplesAsync(riderId, FakeRiderSessionService.SampleSessionId, cancellationToken)).Samples[0].TimeStart;
+            var rides = Enumerable.Range(0, 12).Select(i => new Stats.RiderSessionPowerDTO(FakeRiderSessionService.SampleSessionId, FacilityId,
+                start.AddDays(-5 * i), PowerBests(start.AddDays(-5 * i).AddMinutes(8), i))).ToList();
+            return new(rides[0].Bests.Select(b => new Stats.RiderPowerBestDTO(b.Duration, b.Power, b.Start, rides[0].SessionId, FacilityId)).ToList(), rides, false);
+        }
+
+        private double? _kilograms;
+
+        /// <summary>Two steady stretches alone and one behind somebody; the drag area shows once a weight is saved.</summary>
+        public async Task<Stats.SessionSteadyEffortsDTO> GetSteadyEffortsAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default)
+        {
+            if (!_present || sessionId != FakeRiderSessionService.SampleSessionId) return new([], null, null, null, 0.0025, 0.98);
+            var start = (await sessions.GetSamplesAsync(riderId, sessionId, cancellationToken)).Samples[0].TimeStart;
+            Stats.SteadyEffortDTO Effort(int minute, int laps, double speed, double power, bool drafting, double area, double spread, int others) =>
+                new(start.AddMinutes(minute), start.AddMinutes(minute).AddSeconds(laps * 250 / speed), laps, laps * 250, speed, power, drafting, others, 1.193,
+                    true, _kilograms is null ? null : area, _kilograms is null ? null : area - spread, _kilograms is null ? null : area + spread);
+            return new([Effort(2, 8, 12.4, 268, false, 0.221, 0.007, 3), Effort(7, 11, 12.6, 171, true, 0.128, 0.006, 5), Effort(14, 7, 12.9, 291, false, 0.216, 0.009, 2)],
+                null, _kilograms is null ? Stats.DragAreaMissingReasons.TotalMass : null, riderId is null ? _kilograms : null, 0.0025, 0.98);
+        }
+
+        public Task SaveTotalMassAsync(Guid sessionId, double? kilograms, CancellationToken cancellationToken = default)
+        {
+            _kilograms = kilograms;
+            return Task.CompletedTask;
         }
 
         public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,

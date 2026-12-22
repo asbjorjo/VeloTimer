@@ -60,6 +60,11 @@ public static class DeviceDataChartView
         deviceSets.FirstOrDefault(d => d.Start == set.Start)?.ExtraDistanceRatio
         ?? deviceSets.FirstOrDefault(d => d.Start < set.End && d.End > set.Start)?.ExtraDistanceRatio;
 
+    /// <summary>The gear ridden from <paramref name="start"/> to <paramref name="end"/> (a set or a result in one): its
+    /// device set's metres per crank revolution, or null.</summary>
+    public static double? DevelopmentFor(DateTimeOffset start, DateTimeOffset end, IReadOnlyList<DeviceSetDTO> deviceSets) =>
+        deviceSets.FirstOrDefault(d => d.Start < end && d.End > start)?.DevelopmentMetres;
+
     /// <summary>Samples averaged per chart point, so a chart draws at most <see cref="MaxPoints"/> points.</summary>
     public static int Stride(int count) => Math.Max(1, (int)Math.Ceiling(count / (double)MaxPoints));
 

@@ -49,10 +49,13 @@ public sealed record DeviceRecordingDTO(
 /// <param name="Recordings">Recordings overlapping the session.</param>
 /// <param name="Samples">Samples inside the session window in time order; where recordings overlap, the latest upload wins.</param>
 /// <param name="Sets">The session's sets (as <c>/sets</c>).</param>
+/// <param name="PowerBests">The best average power per duration in the session, shortest first; empty (null from a release
+/// before it) without power.</param>
 public sealed record SessionDeviceDataDTO(
     IReadOnlyList<DeviceRecordingDTO> Recordings,
     IReadOnlyList<DeviceSampleDTO> Samples,
-    IReadOnlyList<DeviceSetDTO> Sets);
+    IReadOnlyList<DeviceSetDTO> Sets,
+    IReadOnlyList<DevicePowerBestDTO>? PowerBests = null);
 
 /// <summary>
 /// One device sample on the session's timeline: the device's whole second shifted by the clock offset found against the
@@ -80,4 +83,6 @@ public sealed record DeviceSampleDTO(
 /// <param name="End">The set's last passing.</param>
 /// <param name="ExtraDistanceRatio">How much further than the measuring line the set was ridden, against the session's
 /// rolling laps (0.013 = 1.3 % further; negative = shorter). Null when speed was not accepted or the set has fewer than 2 laps.</param>
-public sealed record DeviceSetDTO(DateTimeOffset Start, DateTimeOffset End, double? ExtraDistanceRatio);
+/// <param name="DevelopmentMetres">The gear ridden: metres forward per turn of the cranks on a fixed gear. Null when speed
+/// was not accepted, without cadence, or when it is not one steady gear.</param>
+public sealed record DeviceSetDTO(DateTimeOffset Start, DateTimeOffset End, double? ExtraDistanceRatio, double? DevelopmentMetres = null);

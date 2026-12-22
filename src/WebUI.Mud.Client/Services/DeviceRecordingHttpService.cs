@@ -12,6 +12,20 @@ public sealed class DeviceRecordingHttpService(HttpClient httpClient) : IDeviceR
         await httpClient.GetFromJsonAsync<SessionDeviceDataDTO>(DeviceRecordingRoutes.DataUrl(sessionId, riderId), cancellationToken)
         ?? new SessionDeviceDataDTO([], [], []);
 
+    public async Task<RiderPowerBestsDTO> GetPowerBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderPowerBestsDTO>(DeviceRecordingRoutes.PowerBestsUrl(riderId), cancellationToken)
+        ?? new RiderPowerBestsDTO([], [], false);
+
+    public async Task<SessionSteadyEffortsDTO> GetSteadyEffortsAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<SessionSteadyEffortsDTO>(DeviceRecordingRoutes.SteadyEffortsUrl(sessionId, riderId), cancellationToken)
+        ?? throw new HttpRequestException("The steady efforts response was empty.");
+
+    public async Task SaveTotalMassAsync(Guid sessionId, double? kilograms, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync(DeviceRecordingRoutes.TotalMassUrl(sessionId), new SaveTotalMassRequest(kilograms), cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
         CancellationToken cancellationToken = default)
     {

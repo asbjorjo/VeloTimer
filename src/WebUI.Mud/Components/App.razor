@@ -58,6 +58,8 @@
         HttpContext.Request.Headers[VeloTime.WebUI.Mud.Client.Services.SiteSport.Header].ToString(),
         Configuration[VeloTime.WebUI.Mud.Client.Services.SiteSport.DefaultSportSetting]);
 
+    protected override void OnInitialized() => VeloTime.WebUI.Mud.Localization.CultureResolver.RenewAnonymousPreference(HttpContext);
+
     private string documentLanguage =>
         HttpContext.Features.Get<Microsoft.AspNetCore.Localization.IRequestCultureFeature>()?
             .RequestCulture.UICulture.Name == "nb-NO" ? "nb-NO" : "en";

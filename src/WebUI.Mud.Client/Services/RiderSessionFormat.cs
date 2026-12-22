@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Localization;
 using VeloTime.Module.Statistics.Interface.Data;
 
 namespace VeloTime.WebUI.Mud.Client.Services;
@@ -16,6 +17,22 @@ public static class RiderSessionFormat
 
     public static string Speed(EffectiveDisplaySettings display, double? metresPerSecond) =>
         metresPerSecond is { } speed && double.IsFinite(speed) ? display.StatisticsSpeed(speed * 3.6) : "-";
+
+    /// <summary>Average power in whole watts: "253 W", or "-" without power data.</summary>
+    public static string Power(EffectiveDisplaySettings display, double? watts) =>
+        watts is { } value && double.IsFinite(value) ? $"{value.ToString("N0", display.NumberCulture)} W" : "-";
+
+    /// <summary>What a power best was held for: "Peak (1 s)", "15 s", "5 min".</summary>
+    public static string PowerDuration(TimeSpan duration, IStringLocalizer localizer) => duration.TotalSeconds switch
+    {
+        <= 1 => localizer["PowerPeakSecond"],
+        < 60 => $"{(int)duration.TotalSeconds} s",
+        _ => $"{(int)duration.TotalMinutes} min"
+    };
+
+    /// <summary>A fixed gear as metres per crank revolution and gear inches (that distance over pi): "7.39 m · 92.6″".</summary>
+    public static string Gear(EffectiveDisplaySettings display, double developmentMetres) =>
+        $"{developmentMetres.ToString("N2", display.NumberCulture)} m · {(developmentMetres / Math.PI / 0.0254).ToString("N1", display.NumberCulture)}″";
 
     public static string Distance(EffectiveDisplaySettings display, double metres) => display.Distance(metres, "N0");
 

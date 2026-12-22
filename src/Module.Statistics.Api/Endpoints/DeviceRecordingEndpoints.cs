@@ -374,8 +374,8 @@ internal static class DeviceRecordingEndpoints
         if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
 
         var recordings = await OverlappingAsync(storage, rider, session, cancellationToken);
-        if (recordings.Count == 0) return TypedResults.Ok(new SessionDeviceDataDTO([], [], []));
-        var (sets, calibrated) = await CalibrateAsync(storage, session, recordings, cancellationToken);
+        if (recordings.Count == 0) return TypedResults.Ok(new SessionDeviceDataDTO([], [], [], []));
+        var (sets, calibrated, power, _, _) = await CalibrateAsync(storage, session, recordings, cancellationToken);
 
         // Where recordings overlap each other, the latest upload wins for its seconds (on the session's clock).
         var bySecond = new SortedDictionary<long, PinnedSample>();
@@ -386,15 +386,16 @@ internal static class DeviceRecordingEndpoints
             .Select(s => new DeviceSampleDTO(RiderSessionEndpoints.Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence))
             .ToList();
         var setDtos = sets.Select((set, index) => new DeviceSetDTO(RiderSessionEndpoints.Utc(set.Start), RiderSessionEndpoints.Utc(set.End),
-                calibrated.Select(c => c.Result.ExtraDistanceRatios[index]).LastOrDefault(r => r is not null)))
+                calibrated.Select(c => c.Result.ExtraDistanceRatios[index]).LastOrDefault(r => r is not null),
+                calibrated.Select(c => c.Result.DevelopmentMetres[index]).LastOrDefault(d => d is not null)))
             .ToList();
         return TypedResults.Ok(new SessionDeviceDataDTO(
-            calibrated.Select(c => Dto(c.Recording, c.Result.SpeedAvailable)).ToList(), samples, setDtos));
+            calibrated.Select(c => Dto(c.Recording, c.Result.SpeedAvailable)).ToList(), samples, setDtos, RiderPowerBestEndpoints.Dtos(power)));
     }
 
     /// <summary>The rider's latest <see cref="MaxRecordingsPerSession"/> recordings with stored records inside the session (the upload keeps
     /// to the cap; concurrent uploads could pass it), oldest upload first.</summary>
-    private static async Task<List<DeviceRecording>> OverlappingAsync(StatisticsDbContext storage, Guid rider, RidingSession session,
+    internal static async Task<List<DeviceRecording>> OverlappingAsync(StatisticsDbContext storage, Guid rider, RidingSession session,
         CancellationToken cancellationToken)
     {
         var latest = await storage.Set<DeviceRecording>().AsNoTracking()
@@ -411,9 +412,10 @@ internal static class DeviceRecordingEndpoints
 
     /// <summary>
     /// Calibrates each recording against the session's current samples: the sets as <c>/sets</c> splits them, and the lap as
-    /// the session's most common closed-loop length.
+    /// the session's most common closed-loop length. The power inside the session is gathered from the same records, on the
+    /// devices' own clock as <see cref="RiderPowerBestEndpoints"/> reads it, so both show the same bests.
     /// </summary>
-    private static async Task<(List<SessionSet> Sets, List<(DeviceRecording Recording, DeviceCalibrationResult Result)> Calibrated)> CalibrateAsync(
+    internal static async Task<CalibratedSession> CalibrateAsync(
         StatisticsDbContext storage, RidingSession session, IReadOnlyList<DeviceRecording> recordings, CancellationToken cancellationToken)
     {
         var rows = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == session.Id)
@@ -435,11 +437,22 @@ internal static class DeviceRecordingEndpoints
                 .ToListAsync(cancellationToken))
             .ToLookup(s => s.RecordingId);
         var calibrated = recordings.Select(recording => (recording, DeviceCalibration.Calibrate(intervals,
-                records[recording.Id].Select(s => new DeviceRecord(Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence)).ToList(),
+                records[recording.Id].Select(Record).ToList(),
                 sets, lap)))
             .ToList();
-        return (sets, calibrated);
+        var power = new PowerBests();
+        for (var order = 0; order < recordings.Count; order++)
+            foreach (var sample in records[recordings[order].Id])
+                if (sample.Power is { } watts && sample.Time >= session.TimeStart && sample.Time <= session.TimeEnd)
+                    power.Add(sample.Time, watts, order);
+        return new(sets, calibrated, power, records, lap);
     }
+
+    /// <summary>A session's recordings (oldest upload first) calibrated against it, with their stored records and the length of its lap.</summary>
+    internal sealed record CalibratedSession(List<SessionSet> Sets, List<(DeviceRecording Recording, DeviceCalibrationResult Result)> Recordings,
+        PowerBests Power, ILookup<Guid, DeviceSample> Records, double? LapMetres);
+
+    internal static DeviceRecord Record(DeviceSample s) => new(Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence);
 
     private static async Task<DeviceRecording?> ExistingAsync(StatisticsDbContext storage, Guid rider, string hash, CancellationToken cancellationToken) =>
         await storage.Set<DeviceRecording>().AsNoTracking().SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken);
@@ -448,8 +461,8 @@ internal static class DeviceRecordingEndpoints
     private static async Task<DeviceRecordingDTO> DtoAsync(StatisticsDbContext storage, DeviceRecording recording, RidingSession session,
         CancellationToken cancellationToken)
     {
-        var (_, calibrated) = await CalibrateAsync(storage, session, [recording], cancellationToken);
-        return Dto(recording, calibrated[0].Result.SpeedAvailable);
+        var calibrated = await CalibrateAsync(storage, session, [recording], cancellationToken);
+        return Dto(recording, calibrated.Recordings[0].Result.SpeedAvailable);
     }
 
     private static DeviceRecordingDTO Dto(DeviceRecording recording, bool speedAvailable) => new(

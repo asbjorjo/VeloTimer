@@ -1,0 +1,118 @@
+@* A rider's best average power per duration (api/device-recording-contract.md "Power bests"), from the device files they
+   uploaded: the best with when and where, opening to its trend over the sessions. Nothing shows for a rider without power
+   data; a coach sees the same, read-only. *@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IDeviceRecordingService Recordings
+@inject ILogger<PowerBests> Logger
+@implements IDisposable
+
+@if (Display.IsReady && (_failed || _data is { Bests.Count: > 0 }))
+{
+    <PageSection Title="@L["PowerBestsTitle"]" Subtitle="@L["PowerBestsNote"]" TestId="power-bests">
+        @if (_failed)
+        {
+            <ErrorState Message="@L["PowerBestsLoadFailed"]" OnRetry="LoadAsync" />
+        }
+        else
+        {
+            <ol class="vt-set-list vt-pb-list" data-list="power-bests">
+                @foreach (var best in _data!.Bests)
+                {
+                    var open = _expanded.Contains(best.Duration);
+                    var seconds = (int)best.Duration.TotalSeconds;
+                    var panelId = $"power-best-{seconds}";
+                    var name = RiderSessionFormat.PowerDuration(best.Duration, L);
+                    var (date, time) = FacilityTime.When(best.Start, best.FacilityId, Facilities, Display);
+                    <li class="vt-set @(open ? "open" : null)" data-duration="@seconds">
+                        <button type="button" class="vt-set-toggle" aria-expanded="@(open ? "true" : "false")" aria-controls="@panelId"
+                                @onclick="() => Toggle(best.Duration)">
+                            <MudIcon Icon="@Icons.Material.Filled.Bolt" Class="vt-pb-icon" aria-hidden="true" />
+                            <span class="vt-set-summary">
+                                <span class="vt-pb-head">
+                                    <span class="vt-set-title">@name</span>
+                                    <span class="vt-pb-time">@RiderSessionFormat.Power(Display, best.Power)</span>
+                                </span>
+                                <span class="vt-set-stats">
+                                    <span class="vt-set-stat">@date @time</span>
+                                    <span class="vt-set-stat">@FacilityTime.Name(best.FacilityId, Facilities)</span>
+                                </span>
+                            </span>
+                            <MudIcon Icon="@(open ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Class="vt-set-chevron" aria-hidden="true" />
+                        </button>
+                        @if (open)
+                        {
+                            var trend = RiderSessionExtras.PowerTrend(_data, best.Duration, Display, name);
+                            <div class="vt-set-body" id="@panelId" role="region" aria-label="@L["PowerBestsTrend", name]">
+                                <TrendChart Key="@($"power-trend-{seconds}")" Title="@L["PowerBestsTrend", name]" Height="200px" EmptyText="@L["SessionTrendTooFew"]"
+                                            Options="@RiderSessionExtras.TrendOptions(_data)" Series="@(trend.Data.Count > 1 ? [trend] : [])" />
+                                <MudButton Href="@RiderSessionRoutes.DetailPage(best.SessionId, RiderId)" Variant="Variant.Text" Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Filled.ArrowForward" data-testid="power-best-session">@L["PowerBestsSession"]</MudButton>
+                            </div>
+                        }
+                    </li>
+                }
+            </ol>
+            @if (_data.Truncated)
+            {
+                <MudText Typo="Typo.caption" Class="vt-muted">@L["PowerBestsTruncated", _data.Sessions.Count.ToString(Display.NumberCulture)]</MudText>
+            }
+        }
+    </PageSection>
+}
+
+@code {
+    /// <summary>The coached rider, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
+    /// <summary>The facilities whose names and time zones the bests are shown with.</summary>
+    [Parameter] public IReadOnlyList<FacilityView> Facilities { get; set; } = [];
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly HashSet<TimeSpan> _expanded = [];
+    private (Guid? Rider, bool Done) _loaded;
+    private RiderPowerBestsDTO? _data;
+    private bool _failed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == (RiderId, true)) return;
+        _loaded = (RiderId, true);
+        _expanded.Clear();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var rider = RiderId;
+        (_failed, _data) = (false, null);
+        RiderPowerBestsDTO? data = null;
+        var failed = false;
+        try
+        {
+            data = await Recordings.GetPowerBestsAsync(rider, _lifetime.Token);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        // A Statistics API from before power bests (during a rollout): nothing to show, not a failure.
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Extra to the page: the best times show without it.
+            Logger.LogWarning(exception, "Power bests could not be loaded.");
+            failed = true;
+        }
+        // Another rider was picked meanwhile: their own read answers.
+        if (rider == RiderId) (_failed, _data) = (failed, data);
+    }
+
+    private void Toggle(TimeSpan duration)
+    {
+        if (!_expanded.Remove(duration)) _expanded.Add(duration);
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

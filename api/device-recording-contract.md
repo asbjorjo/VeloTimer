@@ -48,6 +48,13 @@ Per recording and session, as in the phase 0 prototype:
    local k of the session's slowest third of laps (rolling); per set, `extraDistanceRatio = kReference / kSet - 1`
    (positive = rode further than the line). Null when speed was not accepted or the set has fewer than 2 laps.
 
+8. **Development** (the gear) per set: the median of wheel distance over crank revolutions in 10 s stretches of unbroken
+   pedalling (cadence of at least 40 rpm, no device gap over 5 s). The device's own wheel distance is used, not the pinned distance: a
+   rider high on the banking covers more ground than the line on the same gear. It is multiplied by the rolling
+   reference k only when that is more than 3 % from 1, a wrong wheel size on the device: smaller differences come from the line
+   ridden and would make the same gear read differently between sessions. Null when speed was not accepted, with fewer
+   than 10 stretches, or when the middle half of them spreads over more than 8 % (freewheeling or changing gears).
+
 No raw k, residual or acceptance figure is returned to riders (owner, 2026-12-21).
 
 ## Routes
@@ -94,9 +101,68 @@ coach with `rider.view`. Not open to personal access tokens (`mcp:read`): device
   distance from its start; null in pauses or without accepted speed), `Speed` (pinned; null likewise), `HeartRate`,
   `Power`, `Cadence`. When recordings overlap each other, the latest upload wins for its seconds (whole seconds of the
   session's clock).
-- `Sets`: `DeviceSetDTO[]` (`Start`, `End`, `ExtraDistanceRatio` nullable).
+- `Sets`: `DeviceSetDTO[]` (`Start`, `End`, `ExtraDistanceRatio` nullable, `DevelopmentMetres` nullable: metres
+  forward per crank revolution).
+- `PowerBests`: `DevicePowerBestDTO[]`, the session's [power bests](#power-bests); null from a release before them.
 
 An empty `Recordings` list returns 200 with empty arrays.
+
+### Power bests
+
+`GET /api/statistics/me/power-bests` (`GetOwnPowerBests`)
+`GET /api/statistics/riders/{riderId}/power-bests` (`GetRiderPowerBests`), the rider or a coach with `rider.view`. Not open
+to personal access tokens. Optional `from` and `to` (400 unless `from` is before `to`) keep sessions overlapping
+[`from`, `to`).
+
+`RiderPowerBestsDTO`:
+
+- `Bests`: `RiderPowerBestDTO[]`, one per duration, shortest first: `Duration` (1, 5, 15 and 30 seconds, 1, 5 and 20
+  minutes), `Power` (average watts), `Start`, `SessionId`, `FacilityId`. A duration no session is long enough for is left out.
+- `Sessions`: `RiderSessionPowerDTO[]`, newest first: `SessionId`, `FacilityId`, `TimeStart` and `Bests`
+  (`DevicePowerBestDTO[]`: `Duration`, `Power`, `Start`), for the trend per duration.
+- `Truncated`: only the latest 200 sessions with power are read, and there are older ones.
+
+Worked out on every read from the stored records inside each session's window, one value per second, on the device's own
+clock (so `Start` can be a second or two from the session's clock); nothing is stored. Coasting counts. Gaps of up to 5 s
+are interpolated and longer ones count as 0 W, so missing data never raises a best. Where recordings overlap, the latest upload
+with power wins for its seconds. Sessions at facilities hidden from the caller are left out. No figure per kilogram: the
+rider's weight is only used for the [drag area](#steady-efforts).
+
+### Steady efforts
+
+`GET /api/statistics/me/sessions/{id}/steady-efforts` (`GetOwnSessionSteadyEfforts`)
+`GET /api/statistics/riders/{riderId}/riding-sessions/{id}/steady-efforts` (`GetRiderSessionSteadyEfforts`), the rider or a
+coach with `rider.view`. Not open to personal access tokens. Method and rules:
+[docs/power-analysis-plan.md](../docs/power-analysis-plan.md), `SteadyEfforts`. Worked out on every read; nothing is stored.
+
+`SessionSteadyEffortsDTO`:
+
+- `Efforts`: `SteadyEffortDTO[]` in time order, runs of whole laps at steady speed and power: `Start`, `End`, `Laps`,
+  `DistanceMetres`, `Speed`, `Power` (as measured), `Drafting`, `OtherRiders` (other transponders timed during it),
+  `AirDensity` (kg/m³, between the hours either side; nullable) with `AirDensityEstimated`, and `DragArea` (CdA, m²),
+  `DragAreaLapMin` and `DragAreaLapMax` (the lowest and highest single lap), rounded to 0.001 and null when
+  `DragAreaMissing` is set or the effort's own `AirDensity` is null.
+- An effort never starts or ends with a lap that was mostly the other kind (clear or behind somebody).
+- `NoneReason`: `no-laps`, `uneven`, `traffic`, `high-line` or `derny` when the session has power and no effort. No
+  efforts and no reason: no power, no recording, or a sport other than track cycling.
+- `DragAreaMissing`: `total-mass`, `air-density` (for none of the efforts) or `outdoor`; the efforts then show speed and power only. Which laps make
+  an effort depends on neither the weight nor the density.
+- `TotalMass`: the rider's weight in use (kg), null when unset and **always null on the coach route**.
+- `RollingResistance`, `DrivetrainEfficiency`: the constants assumed.
+
+`Drafting` is true when another transponder passed the same timing loop at most 4 s before the rider at 90 % of the
+passings or more, false when at 10 % or fewer; anything between gives no effort. The rider's own other transponders do not
+count. No identity of another rider or transponder is returned.
+
+A coach knows everything else that goes into the drag area, so the exact weight could be worked back from a few efforts. On
+the coach route the drag areas are therefore worked out with the weight rounded to the nearest 10 kg: a coach can learn no
+more than that step, and sees a CdA up to about 1 % off the rider's own.
+
+`PUT /api/statistics/me/sessions/{id}/total-mass` (`SaveOwnSessionTotalMass`), body `SaveTotalMassRequest` (`TotalMass`: 30 to
+250 kg with bike and kit, else 400): 204, or 404 when the session is not the caller's. It counts from that session until the
+next session with one (`statistics.rider_total_mass`: `user_id`, `valid_from`, `kilograms`); sessions before the first use
+the first. Null removes every weight the rider entered. Deleting the statistics profile deletes them too. The weight is in
+no other response, export or event.
 
 ### Delete
 
@@ -118,7 +184,20 @@ to Statistics, and the picker offers `.fit` and `.zip`. Refusals keep the proble
 201 alike, so the BFF answers 200 ("already uploaded") when the returned recording was stored more than 30 s before the
 upload started, else 201. The session page shows the recordings, device speed (or the timing speed when none lined
 up), heart rate, power and cadence as stacked charts on the session's time axis, and the distance over the measuring
-line per set; coaches see it read-only and nothing when there is no recording.
+line per set. The result, part and passings tables of a set show the average power of each row (the samples' power
+interpolated over the row's exact times, 0 W included; no value when more than a fifth of it, or one second of a short
+row, has no power, or less than half of it is covered) and leave the column out when no row has any; coaches see it read-only and nothing when there is no recording.
+
+The session page also shows the session's power bests with the charts, the gear of each set in metres and gear inches
+(development / π / 0.0254), and in a result's sprint breakdown the power of each part, the peak from the start of the
+lead-in lap to the finish (from the entry, or the result itself, when the breakdown has no lead-in lap) with its cadence, the highest cadence and the power fade (1 - final part / first part). The
+peak is left out when too much of that stretch has no power. The BFF serves the power bests on `GET /api/me/power-bests` and
+`GET /api/riders/{riderId}/power-bests`; the personal bests page shows them, each with its trend over the sessions, and
+nothing for a rider without power.
+
+Under the device data the session page shows the steady efforts (`GET /api/me/sessions/{id}/steady-efforts` and the coach's
+`GET /api/riders/{riderId}/sessions/{id}/steady-efforts`) with the figures that went into each and no verdict, and the rider's
+weight field (`PUT /api/me/sessions/{id}/total-mass`). It is left out without power.
 
 ## Export (Garmin plan phase 2)
 

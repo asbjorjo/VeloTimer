@@ -111,6 +111,7 @@
                 </ol>
             </PageSection>
         }
+        <PowerBests RiderId="_rider" Facilities="_facilities" />
     }
 </MudContainer>
 
@@ -213,20 +214,9 @@
         };
     }).ToList();
 
-    /// <summary>
-    /// The result's date and clock time where it was ridden: in the facility's time zone (the visitor's display zone
-    /// when the facility is unknown), with the visitor's date format and 12/24-hour clock.
-    /// </summary>
-    private (string Date, string Time) When(RiderPersonalResultDTO result)
-    {
-        var local = TimeZoneInfo.ConvertTime(result.TimeEnd, Zone(result.FacilityId));
-        return (local.ToString("d", Display.DateTimeCulture), local.ToString("t", Display.DateTimeCulture));
-    }
+    private (string Date, string Time) When(RiderPersonalResultDTO result) => FacilityTime.When(result.TimeEnd, result.FacilityId, _facilities, Display);
 
-    private TimeZoneInfo Zone(Guid facilityId) =>
-        IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == facilityId)?.TimeZone) ?? Display.Zone ?? TimeZoneInfo.Utc;
-
-    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";
+    private string FacilityName(Guid id) => FacilityTime.Name(id, _facilities);
 
     public void Dispose()
     {

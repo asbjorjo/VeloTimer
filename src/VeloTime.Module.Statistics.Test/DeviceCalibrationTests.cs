@@ -295,4 +295,48 @@ public sealed class DeviceCalibrationTests
         Assert.NotNull(result.ExtraDistanceRatios[0]);
         Assert.Null(result.ExtraDistanceRatios[2]);
     }
+
+    /// <summary>The device riding a fixed gear: cadence in whole revolutions per minute from the wheel's own speed.</summary>
+    private static List<DeviceRecord> Pedalling(List<DeviceRecord> records, Func<int, double> developmentInWheelMetres) =>
+        records.Select((record, i) => record with
+        {
+            Cadence = i == 0 ? 0 : (int)Math.Round(Math.Max(0, record.DistanceMetres!.Value - records[i - 1].DistanceMetres!.Value) * 60 / developmentInWheelMetres(i))
+        }).ToList();
+
+    [Theory]
+    [InlineData(1.05, 1.05)] // a wrong wheel size on the device is corrected
+    [InlineData(1.01, 1.0)] // a percent is the line ridden: the wheel is trusted
+    public void Development_is_the_fixed_gear_of_each_set_also_when_riding_high_on_the_banking(double scale, double corrected)
+    {
+        const double further = 1.04;
+        var ride = TwoSets();
+        var stopped = ride.Distance(ride.Restart);
+        double Wheel(double t, double metres) => t < ride.Restart ? metres : stopped + (metres - stopped) * further;
+        // 7.40 m in the rolling set and 8.40 m in the fast one, which rides 4 % further than the measuring line.
+        var records = Pedalling(Device(ride, offset: 1.2, scale, Wheel), i => (i - 30 < ride.Restart ? 7.40 : 8.40) / corrected);
+
+        var result = DeviceCalibration.Calibrate(ride.Samples(), records, ride.Sets);
+
+        Assert.True(result.SpeedAvailable);
+        Assert.Equal(7.40, result.DevelopmentMetres[0]!.Value, 0.05);
+        Assert.Equal(8.40, result.DevelopmentMetres[1]!.Value, 0.05);
+    }
+
+    [Fact]
+    public void Development_is_null_without_one_steady_gear_cadence_or_accepted_speed()
+    {
+        var ride = TwoSets();
+        var device = Device(ride, offset: 0, scale: 1);
+
+        // Gears changed every half a minute, no cadence, and a wheel that does not fit the passings.
+        var geared = DeviceCalibration.Calibrate(ride.Samples(), Pedalling(device, i => i / 30 % 2 == 0 ? 6.0 : 8.0), ride.Sets);
+        var noCadence = DeviceCalibration.Calibrate(ride.Samples(), device.Select(r => r with { Cadence = null }).ToList(), ride.Sets);
+        var rejected = DeviceCalibration.Calibrate(ride.Samples(), Pedalling(Device(ride, offset: 0, scale: 1.3), _ => 7.0), ride.Sets);
+
+        Assert.True(geared.SpeedAvailable);
+        Assert.All(geared.DevelopmentMetres, Assert.Null);
+        Assert.All(noCadence.DevelopmentMetres, Assert.Null);
+        Assert.False(rejected.SpeedAvailable);
+        Assert.All(rejected.DevelopmentMetres, Assert.Null);
+    }
 }

@@ -6,15 +6,12 @@ namespace VeloTime.WebUI.Mud.Notifications;
 
 /// <summary>
 /// Hides the API does not store: anonymous visitors' hides and "this browser session" hides.
-/// <see cref="PersistentName"/> lives about 30 days; <see cref="SessionName"/> ends with the browser session.
-/// Each holds only notice ids, the chosen option and when it was hidden, pruned to active notices.
+/// <see cref="Name"/> ends with the browser session, so it needs no consent. It holds only notice ids, the chosen option and when it was hidden, pruned to active notices.
 /// </summary>
 public static class HiddenNoticeCookies
 {
-    public const string PersistentName = "vt_hidden";
-    public const string SessionName = "vt_hidden_session";
+    public const string Name = "vt_hidden_session";
     public const int MaximumEntries = NotificationLimits.MaximumActive;
-    public static readonly TimeSpan PersistentLifetime = TimeSpan.FromDays(30);
 
     public sealed record Entry(Guid Id, NotificationHideOption Option, DateTimeOffset HiddenAtUtc)
     {
@@ -27,12 +24,11 @@ public static class HiddenNoticeCookies
         public NotificationHideDTO ToDto() => new(Option, HiddenAtUtc, HiddenUntilUtc);
     }
 
-    /// <summary>Both cookies' entries; a session entry wins over a persistent one for the same notice.</summary>
+    /// <summary>The cookie's entries, by notice.</summary>
     public static Dictionary<Guid, Entry> Read(IRequestCookieCollection cookies)
     {
         var entries = new Dictionary<Guid, Entry>();
-        foreach (var entry in Parse(cookies[PersistentName])) entries[entry.Id] = entry;
-        foreach (var entry in Parse(cookies[SessionName])) entries[entry.Id] = entry;
+        foreach (var entry in Parse(cookies[Name])) entries[entry.Id] = entry;
         return entries;
     }
 
@@ -55,34 +51,27 @@ public static class HiddenNoticeCookies
             .ToDictionary(entry => entry.Id);
     }
 
-    /// <summary>Writes both cookies from <paramref name="entries"/>; empty cookies are deleted.</summary>
-    public static void Write(HttpContext http, IReadOnlyDictionary<Guid, Entry> entries)
-    {
-        Write(http, SessionName, entries.Values.Where(entry => entry.Option == NotificationHideOption.Session), persistent: false);
-        Write(http, PersistentName, entries.Values.Where(entry => entry.Option != NotificationHideOption.Session), persistent: true);
-    }
-
     public static bool SameEntries(IReadOnlyDictionary<Guid, Entry> left, IReadOnlyDictionary<Guid, Entry> right) =>
         left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var other) && other == pair.Value);
 
-    private static void Write(HttpContext http, string name, IEnumerable<Entry> entries, bool persistent)
+    /// <summary>Writes the cookie from <paramref name="entries"/>; with none it is deleted.</summary>
+    public static void Write(HttpContext http, IReadOnlyDictionary<Guid, Entry> entries)
     {
-        var value = Format(entries.OrderByDescending(entry => entry.HiddenAtUtc).Take(MaximumEntries));
+        var value = Format(entries.Values.OrderByDescending(entry => entry.HiddenAtUtc).Take(MaximumEntries));
         var options = new CookieOptions
         {
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.Lax,
             Path = "/",
-            IsEssential = true,
-            MaxAge = persistent ? PersistentLifetime : null
+            IsEssential = true
         };
         if (value.Length == 0)
         {
-            if (http.Request.Cookies.ContainsKey(name)) http.Response.Cookies.Delete(name, options);
+            if (http.Request.Cookies.ContainsKey(Name)) http.Response.Cookies.Delete(Name, options);
             return;
         }
-        http.Response.Cookies.Append(name, value, options);
+        http.Response.Cookies.Append(Name, value, options);
     }
 
     // Entry: 32 hex digits, option letter, Unix seconds hidden at; entries joined by '.'.

@@ -1,4 +1,5 @@
 @using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
 @inherits PresentationComponentBase
 @* The passings of one result (docs/sprint-breakdown-plan.md, drill-down): each passing pair inside it, from and to point,
    when it ended, the time since the result started, its own time, distance and speed. The samples come from the set's
@@ -21,6 +22,7 @@
         }
         else
         {
+            var withPower = inside.Any(s => Power.Average(s.TimeStart, s.TimeEnd) is not null);
             <table class="vt-passings-table" data-table="passings">
                 <thead>
                     <tr>
@@ -30,6 +32,10 @@
                         <th scope="col" class="numeric">@L["Duration"]</th>
                         <th scope="col" class="numeric">@L["Distance"]</th>
                         <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                        @if (withPower)
+                        {
+                            <th scope="col" class="numeric" data-column="power">@L["SessionAveragePower"]</th>
+                        }
                     </tr>
                 </thead>
                 <tbody>
@@ -42,6 +48,10 @@
                             <td class="numeric primary">@RiderSessionFormat.Result(sample.Duration)</td>
                             <td class="numeric">@RiderSessionFormat.Distance(Display, sample.DistanceMetres)</td>
                             <td class="numeric">@RiderSessionFormat.Speed(Display, sample.Speed)</td>
+                            @if (withPower)
+                            {
+                                <td class="numeric">@RiderSessionFormat.Power(Display, Power.Average(sample.TimeStart, sample.TimeEnd))</td>
+                            }
                         </tr>
                     }
                 </tbody>
@@ -58,6 +68,9 @@
     [Parameter] public EventCallback OnRetry { get; set; }
     /// <summary>Course point names by id, from the facility's course layouts; unknown points show a dash.</summary>
     [Parameter] public IReadOnlyDictionary<Guid, string> PointNames { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>The session's device power; the column is left out when none of the passings has any.</summary>
+    [Parameter] public DevicePower Power { get; set; } = DevicePower.None;
 
     private string Point(Guid? id) => id is { } point && PointNames.TryGetValue(point, out var name) && !string.IsNullOrWhiteSpace(name) ? name : "-";
 }

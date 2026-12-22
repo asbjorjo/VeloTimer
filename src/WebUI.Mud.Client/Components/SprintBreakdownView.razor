@@ -1,17 +1,47 @@
 @using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
 @inherits PresentationComponentBase
 @* The sprint breakdown of one result (docs/sprint-breakdown-plan.md): lead-in lap, entry segment, first and final part
-   with the drop-off, and a strip of every segment inside the result, each as wide as its distance. *@
+   with the drop-off, and a strip of every segment inside the result, each as wide as its distance.
+   With power from the rider's device: the power of each part, the peak with its cadence, the fade and the gear. *@
 <div class="vt-sprint" data-testid="sprint-breakdown">
     <dl class="vt-sprint-facts">
-        @Fact(L["SprintLeadIn"], Breakdown.LeadIn, "lead-in")
-        @Fact(L["SprintEntry"], Breakdown.Entry, "entry")
-        @Fact(L["SprintFirstPart"], Breakdown.FirstPart, "first")
-        @Fact(L["SprintFinalPart"], Breakdown.FinalPart, "final")
+        @Fact(L["SprintLeadIn"], Breakdown.LeadIn, "lead-in", Power?.LeadIn)
+        @Fact(L["SprintEntry"], Breakdown.Entry, "entry", Power?.Entry)
+        @Fact(L["SprintFirstPart"], Breakdown.FirstPart, "first", Power?.FirstPart)
+        @Fact(L["SprintFinalPart"], Breakdown.FinalPart, "final", Power?.FinalPart)
         <div class="vt-sprint-fact" data-part="drop-off">
             <dt>@L["SprintDropOff"]</dt>
             <dd>@RiderSessionFormat.DropOff(Display, Breakdown.DropOff, Breakdown.DropOffTime)</dd>
         </div>
+        @if (Power?.Peak is { } peak)
+        {
+            <div class="vt-sprint-fact" data-part="peak-power" title="@L["SprintPeakPowerHint"]">
+                <dt>@L["SprintPeakPower"]</dt>
+                <dd>@(Power.CadenceAtPeak is { } at ? L["SprintPowerAtCadence", RiderSessionFormat.Power(Display, peak), at] : RiderSessionFormat.Power(Display, peak))</dd>
+            </div>
+        }
+        @if (Power?.Fade is { } fade)
+        {
+            <div class="vt-sprint-fact" data-part="power-fade" title="@L["SprintPowerFadeHint"]">
+                <dt>@L["SprintPowerFade"]</dt>
+                <dd>@RiderSessionFormat.DropOff(Display, fade, null)</dd>
+            </div>
+        }
+        @if (Power?.MaxCadence is { } cadence)
+        {
+            <div class="vt-sprint-fact" data-part="max-cadence">
+                <dt>@L["SprintMaxCadence"]</dt>
+                <dd>@L["CadenceValue", cadence]</dd>
+            </div>
+        }
+        @if (DevelopmentMetres is { } development)
+        {
+            <div class="vt-sprint-fact" data-part="gear" title="@L["SessionGearHint"]">
+                <dt>@L["SessionGear"]</dt>
+                <dd>@RiderSessionFormat.Gear(Display, development)</dd>
+            </div>
+        }
     </dl>
     @if (Breakdown.Segments.Count > 0)
     {
@@ -34,11 +64,15 @@
 
 @code {
     [Parameter, EditorRequired] public StatisticsSprintBreakdownDTO Breakdown { get; set; } = default!;
+    /// <summary>The sprint's power from the rider's device, or null without any.</summary>
+    [Parameter] public SprintPower? Power { get; set; }
+    /// <summary>The gear of the set the sprint was in: metres per crank revolution, or null when unknown.</summary>
+    [Parameter] public double? DevelopmentMetres { get; set; }
 
-    private RenderFragment Fact(string label, StatisticsSprintSegmentDTO? part, string key) =>
+    private RenderFragment Fact(string label, StatisticsSprintSegmentDTO? part, string key, double? watts) =>
         @<div class="vt-sprint-fact" data-part="@key">
             <dt>@label</dt>
-            <dd>@(part is null ? "-" : $"{RiderSessionFormat.Distance(Display, part.DistanceMetres)} · {RiderSessionFormat.Result(part.Duration)} · {RiderSessionFormat.Speed(Display, part.Speed)}")</dd>
+            <dd>@(part is null ? "-" : $"{RiderSessionFormat.Distance(Display, part.DistanceMetres)} · {RiderSessionFormat.Result(part.Duration)} · {RiderSessionFormat.Speed(Display, part.Speed)}{(watts is null ? "" : $" · {RiderSessionFormat.Power(Display, watts)}")}")</dd>
         </div>;
 
     // The effort's average speed over its segments: faster segments are marked against it.

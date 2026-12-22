@@ -116,6 +116,8 @@
 
         <SessionDeviceData RiderId="_rider" SessionId="session.Id" Sets="_sets" SessionLength="session.TimeOnTrack" OnLoaded="DeviceDataLoaded" />
 
+        <SteadyEfforts RiderId="_rider" SessionId="session.Id" DeviceData="_deviceData" />
+
         @if (_sets.Count > 0)
         {
             <PageSection Title="@L["SessionSets"]" Subtitle="@L["SessionSetsNote"]" TestId="sets">
@@ -148,6 +150,10 @@
                                             @if (DeviceDataChartView.ExtraDistanceFor(set, _deviceSets) is { } extra)
                                             {
                                                 @SetStat(L["DeviceExtraDistance"], DeviceDataChartView.ExtraDistance(extra, Display.NumberCulture))
+                                            }
+                                            @if (DeviceDataChartView.DevelopmentFor(set.Start, set.End, _deviceSets) is { } development)
+                                            {
+                                                @SetStat(L["SessionGear"], RiderSessionFormat.Gear(Display, development), L["SessionGearHint"])
                                             }
                                         </span>
                                         <span class="vt-set-bests"><span class="vt-set-label">@L["SessionSetBests"]</span> @SetBests(set)</span>
@@ -300,7 +306,7 @@
     {
         var range = PassingsRange(entry, set);
         return @<EntryPassingsView Entry="entry" Samples="@_rangeSamples.GetValueOrDefault(range)" Failed="@_rangeFailed.Contains(range)"
-                                   PointNames="_pointNames" OnRetry="() => LoadRangeAsync(range)" />;
+                                   PointNames="_pointNames" Power="_power" OnRetry="() => LoadRangeAsync(range)" />;
     }
 
     // The parts of a Multi result (its laps of the parent item) with their intermediate times; each part opens to its passings.
@@ -323,7 +329,8 @@
             else
             {
                 var withIntermediates = parts.Any(p => p.Intermediates.Count > 0);
-                var columns = 6 + (withIntermediates ? 1 : 0);
+                var withPower = parts.Any(p => Power(p) is not null);
+                var columns = 6 + (withIntermediates ? 1 : 0) + (withPower ? 1 : 0);
                 <table class="vt-passings-table" data-table="parts">
                     <thead>
                         <tr>
@@ -335,6 +342,10 @@
                                 <th scope="col" class="numeric">@L["IntermediateTimes"]</th>
                             }
                             <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                            @if (withPower)
+                            {
+                                <th scope="col" class="numeric" data-column="power">@L["SessionAveragePower"]</th>
+                            }
                             <th scope="col">@L["SessionValidity"]</th>
                             <th scope="col"><span class="vt-visually-hidden">@L["SessionPassings"]</span></th>
                         </tr>
@@ -351,6 +362,10 @@
                                     <td class="numeric wrap">@RiderSessionFormat.Intermediates(Display, part.Intermediates)</td>
                                 }
                                 <td class="numeric">@RiderSessionFormat.Speed(Display, part.Speed)</td>
+                                @if (withPower)
+                                {
+                                    <td class="numeric">@RiderSessionFormat.Power(Display, Power(part))</td>
+                                }
                                 <td>@(part.IsValid ? L["SessionValid"] : part.InvalidReason is { } reason ? L[RiderSessionFormat.InvalidReasonKey(reason)] : L["SessionInvalid"])</td>
                                 @PassingsToggle(part, set, $"{key}-part")
                             </tr>
@@ -367,8 +382,8 @@
         </div>;
     }
 
-    private static RenderFragment SetStat(string label, string value) =>
-        @<span class="vt-set-stat"><span class="vt-set-label">@label</span> <span class="vt-set-value">@value</span></span>;
+    private static RenderFragment SetStat(string label, string value, string? hint = null) =>
+        @<span class="vt-set-stat" title="@hint"><span class="vt-set-label">@label</span> <span class="vt-set-value">@value</span></span>;
 
     // The time-per-attempt chart and the results for the chosen item, for the whole session or one set. A set's chart
     // switches between time per attempt (the default) and the set's own speed.
@@ -399,8 +414,9 @@
             <div class="table-scroll mt-4" tabindex="0" role="region" aria-label="@L["SessionEntries"]">
                 @{ var withIntermediates = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Intermediates is { Count: > 0 });
                    var withBreakdown = entries.Any(e => e.StatisticsItemId == _entriesItem && e.Breakdown is not null);
+                   var withPower = entries.Any(e => e.StatisticsItemId == _entriesItem && Power(e) is not null);
                    var drillDown = set is not null;
-                   var columns = 4 + (withIntermediates ? 1 : 0) + (withBreakdown ? 1 : 0) + (drillDown ? 1 : 0); }
+                   var columns = 4 + (withPower ? 1 : 0) + (withIntermediates ? 1 : 0) + (withBreakdown ? 1 : 0) + (drillDown ? 1 : 0); }
                 <table class="vt-results-table vt-session-table" data-table="entries">
                     <thead>
                         <tr>
@@ -411,6 +427,10 @@
                                 <th scope="col" class="numeric">@L["IntermediateTimes"]</th>
                             }
                             <th scope="col" class="numeric">@L["SpeedInUnit", Display.SpeedUnit]</th>
+                            @if (withPower)
+                            {
+                                <th scope="col" class="numeric" data-column="power">@L["SessionAveragePower"]</th>
+                            }
                             @if (withBreakdown)
                             {
                                 <th scope="col" class="numeric">@L["SprintDropOff"]</th>
@@ -450,6 +470,10 @@
                                     </td>
                                 }
                                 <td class="numeric">@RiderSessionFormat.Speed(Display, entry.Speed)</td>
+                                @if (withPower)
+                                {
+                                    <td class="numeric">@RiderSessionFormat.Power(Display, Power(entry))</td>
+                                }
                                 @if (withBreakdown)
                                 {
                                     <td class="numeric vt-sprint-cell" @onclick:stopPropagation="true">
@@ -485,7 +509,8 @@
                             @if (entry.Breakdown is { } shown && _openBreakdowns.Contains(entry.Id))
                             {
                                 <tr class="vt-sprint-row" id="@($"sprint-{key}-{entry.Id:N}")">
-                                    <td colspan="@columns"><SprintBreakdownView Breakdown="shown" /></td>
+                                    <td colspan="@columns"><SprintBreakdownView Breakdown="shown" Power="SprintPower.For(entry, shown, _power)"
+                                                                                        DevelopmentMetres="DeviceDataChartView.DevelopmentFor(entry.TimeStart, entry.TimeEnd, _deviceSets)" /></td>
                                 </tr>
                             }
                             @if (drillDown && _openPassings.Contains(entry.Id))
@@ -555,6 +580,9 @@
     private IReadOnlyList<DeviceSetDTO> _deviceSets = [];
     /// <summary>The session's device data as last read: exported files and Strava sends include it.</summary>
     private SessionDeviceDataDTO? _deviceData;
+    /// <summary>The device's power, averaged per result, part and passing pair; without any the tables have no power column.</summary>
+    private DevicePower _power = DevicePower.None;
+    private (Guid? Rider, Guid Session)? _deviceFor;
     /// <summary>The timed points laps in the exported files can start at, and those chosen (the lap line at first).</summary>
     private IReadOnlyList<SessionLapPointView> _lapPoints = [];
     private IReadOnlyCollection<Guid> _lapPointsChosen = [];
@@ -566,6 +594,15 @@
     protected override async Task OnParametersSetAsync()
     {
         var rider = RiderId;
+        // Another rider's or session's device data (power, gear, export line) must not show while the new device data loads. Not cleared in LoadAsync: a retry
+        // for the same session does not read the device data again.
+        if (_deviceFor != (rider, Id))
+        {
+            _deviceFor = (rider, Id);
+            _power = DevicePower.None;
+            _deviceSets = [];
+            _deviceData = null;
+        }
         if (rider != _rider || (rider is not null && _riderName is null))
         {
             _rider = rider;
@@ -669,7 +706,10 @@
     {
         _deviceSets = data.Sets;
         _deviceData = data;
+        _power = new DevicePower(data.Samples);
     }
+
+    private double? Power(RiderSessionEntryDTO entry) => _power.Average(entry.TimeStart, entry.TimeEnd);
 
     private async Task ShownChanged(IReadOnlyCollection<Guid>? values)
     {

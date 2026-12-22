@@ -77,7 +77,7 @@
   <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>The skaters you coach on one screen. Skaters on the ice come first; open a card for their times and callouts.</value></data>
   <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Your best time for every distance, and how many laps you have skated. Open a distance to see your top 10 with when and where.</value></data>
   <data name="SportSwitcher" xml:space="preserve"><value>Sport</value></data>
-  <data name="CookiePurposeSport" xml:space="preserve"><value>Remembers the sport you picked, cycling or skating, on this device.</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Remembers the sport you picked, cycling or skating.</value></data>
   <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rider</value></data>
   <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Riders</value></data>
   <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rider</value></data>
@@ -1226,23 +1226,24 @@
   <data name="CookiePurposeSignInRoundTrip" xml:space="preserve"><value>Protects the sign-in round trip to the login page. Removed when sign-in finishes.</value></data>
   <data name="CookiePurposeAntiforgery" xml:space="preserve"><value>Protects forms and settings against cross-site request forgery.</value></data>
   <data name="CookiePurposeIdentityProvider" xml:space="preserve"><value>Set by the login service on its own address to keep your login session.</value></data>
-  <data name="CookiePurposeConsent" xml:space="preserve"><value>Remembers whether you allowed optional cookies. Set only when you choose.</value></data>
+  <data name="CookiePurposeConsent" xml:space="preserve"><value>Remembers your answer if VeloTime ever asks about optional cookies. Not in use today.</value></data>
   <data name="CookiePurposeLanguage" xml:space="preserve"><value>Remembers the language you picked when you are not signed in.</value></data>
   <data name="CookiePurposeTheme" xml:space="preserve"><value>Remembers the light or dark theme you picked.</value></data>
   <data name="CookiePurposeDark" xml:space="preserve"><value>Copies your browser's light or dark setting so pages open in the right colours.</value></data>
-  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Remembers notices you hid when you are not signed in.</value></data>
-  <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Remembers notices you hid for this browser session.</value></data>
+  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Remembers notices you hid. When you are signed in, most are saved to your account instead.</value></data>
   <data name="PrivacySubtitle" xml:space="preserve"><value>What VeloTime stores about you, the cookies it uses, and how to reach us.</value></data>
   <data name="PrivacyStoredTitle" xml:space="preserve"><value>What we store</value></data>
   <data name="PrivacyStoredIntro" xml:space="preserve"><value>When you create an account and ride with a registered transponder, VeloTime stores:</value></data>
   <data name="PrivacyStoredAccount" xml:space="preserve"><value>Your account in the login service: name, username and email address.</value></data>
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Your settings, such as language, display preferences and home facility.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
+  <data name="PrivacyStoredWeight" xml:space="preserve"><value>Your weight with bike and kit, if you enter it on a session page, to work out your CdA. Only you can see it. Coaches you have invited see a CdA worked out with your weight rounded to the nearest 10 kg. Remove it on the session page; it is also deleted with your statistics profile.</value></data>
   <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
-  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime only uses cookies it needs to work or to remember choices you make. None of them track you, and none come from other companies.</value></data>
+  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime only uses cookies it needs to work or to remember display settings until you close the browser. None of them track you, and none come from other companies.</value></data>
+  <data name="PrivacyDeviceSettings" xml:space="preserve"><value>Two settings are kept in this browser until you clear its data: the spoken lap time settings on the live page and the effort limit you set for sprint trends.</value></data>
   <data name="CookieName" xml:space="preserve"><value>Name</value></data>
   <data name="CookiePurpose" xml:space="preserve"><value>Purpose</value></data>
   <data name="CookieLifetime" xml:space="preserve"><value>Lasts</value></data>
@@ -1252,7 +1253,7 @@
   <data name="CookieLifetimeHours" xml:space="preserve"><value>{0} hours</value></data>
   <data name="CookieLifetimeMinutes" xml:space="preserve"><value>{0} minutes</value></data>
   <data name="CookieCategoryNecessary" xml:space="preserve"><value>Necessary</value></data>
-  <data name="CookieCategoryPreference" xml:space="preserve"><value>Your choice</value></data>
+  <data name="CookieCategoryPreference" xml:space="preserve"><value>Display setting</value></data>
   <data name="CookieCategoryOptional" xml:space="preserve"><value>Optional</value></data>
   <data name="PrivacyRightsTitle" xml:space="preserve"><value>Your rights and contact</value></data>
   <data name="PrivacyRightsBody" xml:space="preserve"><value>You can ask to see the data we hold about you, have it corrected or deleted, or get a copy to take elsewhere.</value></data>
@@ -2756,11 +2757,30 @@
   <data name="DeviceHeartRateNote" xml:space="preserve"><value>Beats per minute.</value></data>
   <data name="DevicePower" xml:space="preserve"><value>Power</value></data>
   <data name="DevicePowerNote" xml:space="preserve"><value>Watts.</value></data>
+  <data name="SessionAveragePower" xml:space="preserve"><value>Avg. power (W)</value></data>
   <data name="DeviceCadence" xml:space="preserve"><value>Cadence</value></data>
   <data name="DeviceCadenceNote" xml:space="preserve"><value>Revolutions per minute.</value></data>
   <data name="DeviceShowCadence" xml:space="preserve"><value>Show cadence</value></data>
   <data name="DeviceNoSensors" xml:space="preserve"><value>The file has no heart rate, power or cadence.</value></data>
   <data name="DeviceExtraDistance" xml:space="preserve"><value>Distance over the measuring line</value></data>
+  <data name="SessionPowerBests" xml:space="preserve"><value>Best power</value></data>
+  <data name="SessionPowerBestsNote" xml:space="preserve"><value>Highest average power held for each time in this session.</value></data>
+  <data name="PowerPeakSecond" xml:space="preserve"><value>Peak (1 s)</value></data>
+  <data name="PowerBestsTitle" xml:space="preserve"><value>Best power</value></data>
+  <data name="PowerBestsNote" xml:space="preserve"><value>Highest average power held for each time, from the device files uploaded to the sessions. Open one to see how it develops; times are local to the facility.</value></data>
+  <data name="PowerBestsTrend" xml:space="preserve"><value>{0} per session, in watts</value></data>
+  <data name="PowerBestsSession" xml:space="preserve"><value>Open the session</value></data>
+  <data name="PowerBestsTruncated" xml:space="preserve"><value>From the latest {0} sessions with power.</value></data>
+  <data name="PowerBestsLoadFailed" xml:space="preserve"><value>The best power could not be loaded.</value></data>
+  <data name="SprintPeakPower" xml:space="preserve"><value>Peak power</value></data>
+  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Highest second up to the finish, from the start of the lead-in lap when it is shown, otherwise from the entry or the start.</value></data>
+  <data name="SprintPowerAtCadence" xml:space="preserve"><value>{0} at {1} rpm</value></data>
+  <data name="SprintPowerFade" xml:space="preserve"><value>Power fade</value></data>
+  <data name="SprintPowerFadeHint" xml:space="preserve"><value>Average power lost from the first part to the final part.</value></data>
+  <data name="SprintMaxCadence" xml:space="preserve"><value>Highest cadence</value></data>
+  <data name="CadenceValue" xml:space="preserve"><value>{0} rpm</value></data>
+  <data name="SessionGear" xml:space="preserve"><value>Gear</value></data>
+  <data name="SessionGearHint" xml:space="preserve"><value>Metres forward per turn of the cranks, and the same in gear inches. Read from your speed and cadence sensors.</value></data>
   <data name="To" xml:space="preserve"><value>To</value></data>
   <data name="InstallationFacilityApplies" xml:space="preserve"><value>When the facility applies</value></data>
   <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>A changed facility applies from now. Earlier passings keep the facility they were recorded at.</value></data>
@@ -2773,4 +2793,31 @@
   <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>This installation has never belonged to a facility.</value></data>
   <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>The facility history could not be loaded. Please try again.</value></data>
   <data name="InstallationFacilityOngoing" xml:space="preserve"><value>Ongoing</value></data>
+  <data name="SteadyEffortsTitle" xml:space="preserve"><value>Steady efforts</value></data>
+  <data name="SteadyEffortsNote" xml:space="preserve"><value>Stretches of whole laps where your speed and power held steady, and the drag area (CdA) they work out to.</value></data>
+  <data name="SteadyEffortsLoadFailed" xml:space="preserve"><value>The steady efforts could not be loaded.</value></data>
+  <data name="SteadyNone_no-laps" xml:space="preserve"><value>No whole laps with power in this session.</value></data>
+  <data name="SteadyNone_uneven" xml:space="preserve"><value>No steady stretch in this session. It takes at least 6 laps and 1,500 m in a row over 30 km/h with even speed and power.</value></data>
+  <data name="SteadyNone_traffic" xml:space="preserve"><value>Your steady laps were ridden with somebody just ahead some of the time, so no CdA can be worked out from them.</value></data>
+  <data name="SteadyNone_high-line" xml:space="preserve"><value>Your steady laps were ridden higher on the track than the rest of the session, so no CdA can be worked out from them.</value></data>
+  <data name="SteadyNone_derny" xml:space="preserve"><value>A derny was on the track during your steady laps, so no CdA can be worked out from them.</value></data>
+  <data name="SteadyMissingWeight" xml:space="preserve"><value>Enter your weight to see CdA.</value></data>
+  <data name="SteadyMissingWeightCoach" xml:space="preserve"><value>The rider has not entered their weight, so there is no CdA.</value></data>
+  <data name="SteadyMissingAirDensity" xml:space="preserve"><value>The air density is not known for this session, so there is no CdA.</value></data>
+  <data name="SteadyEffortMissingAirDensity" xml:space="preserve"><value>The air density is not known for this stretch, so there is no CdA.</value></data>
+  <data name="SteadyMethodCoach" xml:space="preserve"><value>The rider's weight is private, so it is rounded to the nearest 10 kg here. The rider's own page can show a CdA up to about 1 % different.</value></data>
+  <data name="SteadyMissingOutdoor" xml:space="preserve"><value>No CdA outdoors: the wind changes too much around a lap.</value></data>
+  <data name="SteadyWeight" xml:space="preserve"><value>Weight with bike and kit</value></data>
+  <data name="SteadyWeightRange" xml:space="preserve"><value>Enter {0} to {1} kg.</value></data>
+  <data name="SteadyWeightRemove" xml:space="preserve"><value>Remove my weight</value></data>
+  <data name="SteadyWeightHelp" xml:space="preserve"><value>Only you can see it. It counts from this session until you enter a new one. A change of 5 kg moves CdA by about 1 %.</value></data>
+  <data name="SteadyWeightSaveFailed" xml:space="preserve"><value>Your weight could not be saved. Please try again.</value></data>
+  <data name="SteadyLaps" xml:space="preserve"><value>{0} laps</value></data>
+  <data name="SteadyDrafting" xml:space="preserve"><value>Drafting</value></data>
+  <data name="SteadyDraftingNote" xml:space="preserve"><value>Somebody was timed just ahead, so this is the CdA behind them.</value></data>
+  <data name="SteadyLapRange" xml:space="preserve"><value>Laps {0}–{1} m²</value></data>
+  <data name="SteadyAirDensity" xml:space="preserve"><value>Air {0} kg/m³</value></data>
+  <data name="SteadyAirDensityEstimated" xml:space="preserve"><value>Air {0} kg/m³ (estimated)</value></data>
+  <data name="SteadyOtherRiders" xml:space="preserve"><value>Other riders on track: {0}</value></data>
+  <data name="SteadyMethod" xml:space="preserve"><value>Worked out from power, speed, air density and weight, assuming a rolling resistance of {0} and {1} of the power reaching the wheel. A power meter that reads wrong, a line high on the track, riders without a transponder and air set moving by others all shift it, often by several percent.</value></data>
 </root>

@@ -14,6 +14,17 @@ public interface IDeviceRecordingService
     /// measuring line per set; empty lists when the rider uploaded none.</summary>
     Task<SessionDeviceDataDTO> GetAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default);
 
+    /// <summary>The rider's best average power per duration, and each session's own; empty lists without recorded power.</summary>
+    Task<RiderPowerBestsDTO> GetPowerBestsAsync(Guid? riderId, CancellationToken cancellationToken = default);
+
+    /// <summary>The session's stretches of steady speed and power with the drag area of each; empty without power. The rider's
+    /// weight is only returned for their own session.</summary>
+    Task<SessionSteadyEffortsDTO> GetSteadyEffortsAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets what the signed-in rider weighs with bike and kit (kg) from one of their sessions on; null removes every
+    /// weight they entered.</summary>
+    Task SaveTotalMassAsync(Guid sessionId, double? kilograms, CancellationToken cancellationToken = default);
+
     /// <summary>Uploads a FIT file for one of the signed-in rider's sessions. Throws <see cref="DeviceRecordingFailure"/>
     /// with the Statistics problem code when the file is unreadable, too large or does not overlap the session.</summary>
     Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
@@ -46,6 +57,12 @@ public static class DeviceRecordingRoutes
     public const string FilePart = "file";
 
     public static string DataUrl(Guid sessionId, Guid? riderId = null) => $"{RiderSessionRoutes.SessionsUrl(riderId)}/{sessionId:D}/device-data";
+
+    public static string PowerBestsUrl(Guid? riderId) => $"{RiderSessionRoutes.Root(riderId)}/power-bests";
+
+    public static string SteadyEffortsUrl(Guid sessionId, Guid? riderId = null) => $"{RiderSessionRoutes.SessionsUrl(riderId)}/{sessionId:D}/steady-efforts";
+
+    public static string TotalMassUrl(Guid sessionId) => $"{RiderSessionRoutes.Sessions}/{sessionId:D}/total-mass";
 
     public static string UploadUrl(Guid sessionId) => $"{RiderSessionRoutes.Sessions}/{sessionId:D}/device-recordings";
 

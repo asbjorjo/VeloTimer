@@ -77,7 +77,7 @@
   <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for på én skjerm. Skøyteløpere på isen kommer først; åpne et kort for tidene og opplesningen.</value></data>
   <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har gått. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
   <data name="SportSwitcher" xml:space="preserve"><value>Idrett</value></data>
-  <data name="CookiePurposeSport" xml:space="preserve"><value>Husker idretten du valgte, sykling eller skøyter, på denne enheten.</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Husker idretten du valgte, sykling eller skøyter.</value></data>
   <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rytter</value></data>
   <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Ryttere</value></data>
   <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rytter</value></data>
@@ -1226,23 +1226,24 @@
   <data name="CookiePurposeSignInRoundTrip" xml:space="preserve"><value>Beskytter innloggingen mot innloggingssiden. Fjernes når innloggingen er ferdig.</value></data>
   <data name="CookiePurposeAntiforgery" xml:space="preserve"><value>Beskytter skjemaer og innstillinger mot forfalskede forespørsler fra andre nettsteder.</value></data>
   <data name="CookiePurposeIdentityProvider" xml:space="preserve"><value>Settes av innloggingstjenesten på dens egen adresse for å holde på innloggingen.</value></data>
-  <data name="CookiePurposeConsent" xml:space="preserve"><value>Husker om du tillot valgfrie informasjonskapsler. Settes bare når du velger.</value></data>
+  <data name="CookiePurposeConsent" xml:space="preserve"><value>Husker svaret ditt hvis VeloTime en gang spør om valgfrie informasjonskapsler. Ikke i bruk i dag.</value></data>
   <data name="CookiePurposeLanguage" xml:space="preserve"><value>Husker språket du valgte når du ikke er innlogget.</value></data>
   <data name="CookiePurposeTheme" xml:space="preserve"><value>Husker om du valgte lyst eller mørkt tema.</value></data>
   <data name="CookiePurposeDark" xml:space="preserve"><value>Kopierer nettleserens lyse eller mørke innstilling så sidene åpnes med riktige farger.</value></data>
-  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Husker meldinger du skjulte når du ikke er innlogget.</value></data>
-  <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Husker meldinger du skjulte for denne nettleserøkten.</value></data>
+  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Husker meldinger du skjulte. Når du er innlogget, lagres de fleste på kontoen din i stedet.</value></data>
   <data name="PrivacySubtitle" xml:space="preserve"><value>Hva VeloTime lagrer om deg, hvilke informasjonskapsler som brukes, og hvordan du når oss.</value></data>
   <data name="PrivacyStoredTitle" xml:space="preserve"><value>Hva vi lagrer</value></data>
   <data name="PrivacyStoredIntro" xml:space="preserve"><value>Når du oppretter en konto og sykler med en registrert transponder, lagrer VeloTime:</value></data>
   <data name="PrivacyStoredAccount" xml:space="preserve"><value>Kontoen din i innloggingstjenesten: navn, brukernavn og e-postadresse.</value></data>
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Innstillingene dine, som språk, visningsvalg og hjemmeanlegg.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Transponderne dine, passeringene de registrerer på banen, og rundetidene, øktene og statistikken som beregnes fra dem.</value></data>
+  <data name="PrivacyStoredWeight" xml:space="preserve"><value>Vekten din med sykkel og utstyr, hvis du legger den inn på en øktside, for å regne ut CdA. Bare du kan se den. Trenere du har invitert, ser en CdA regnet ut med vekten din avrundet til nærmeste 10 kg. Fjern den på øktsiden; den slettes også sammen med statistikkprofilen din.</value></data>
   <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle. Resultater fra private profiler vises bare for deg.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Informasjonskapsler</value></data>
-  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime bruker bare informasjonskapsler som trengs for at tjenesten skal virke, eller for å huske valg du gjør. Ingen av dem sporer deg, og ingen kommer fra andre selskaper.</value></data>
+  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime bruker bare informasjonskapsler som trengs for at tjenesten skal virke, eller for å huske visningsinnstillinger til du lukker nettleseren. Ingen av dem sporer deg, og ingen kommer fra andre selskaper.</value></data>
+  <data name="PrivacyDeviceSettings" xml:space="preserve"><value>To innstillinger lagres i denne nettleseren til du sletter nettleserdataene: innstillingene for opplest rundetid på direktesiden og grensen du setter for sprinttrender.</value></data>
   <data name="CookieName" xml:space="preserve"><value>Navn</value></data>
   <data name="CookiePurpose" xml:space="preserve"><value>Formål</value></data>
   <data name="CookieLifetime" xml:space="preserve"><value>Varighet</value></data>
@@ -1252,7 +1253,7 @@
   <data name="CookieLifetimeHours" xml:space="preserve"><value>{0} timer</value></data>
   <data name="CookieLifetimeMinutes" xml:space="preserve"><value>{0} minutter</value></data>
   <data name="CookieCategoryNecessary" xml:space="preserve"><value>Nødvendig</value></data>
-  <data name="CookieCategoryPreference" xml:space="preserve"><value>Ditt valg</value></data>
+  <data name="CookieCategoryPreference" xml:space="preserve"><value>Visningsinnstilling</value></data>
   <data name="CookieCategoryOptional" xml:space="preserve"><value>Valgfri</value></data>
   <data name="PrivacyRightsTitle" xml:space="preserve"><value>Dine rettigheter og kontakt</value></data>
   <data name="PrivacyRightsBody" xml:space="preserve"><value>Du kan be om å se opplysningene vi har om deg, få dem rettet eller slettet, eller få en kopi du kan ta med deg.</value></data>
@@ -2756,11 +2757,30 @@
   <data name="DeviceHeartRateNote" xml:space="preserve"><value>Slag per minutt.</value></data>
   <data name="DevicePower" xml:space="preserve"><value>Effekt</value></data>
   <data name="DevicePowerNote" xml:space="preserve"><value>Watt.</value></data>
+  <data name="SessionAveragePower" xml:space="preserve"><value>Snitteffekt (W)</value></data>
   <data name="DeviceCadence" xml:space="preserve"><value>Tråkkfrekvens</value></data>
   <data name="DeviceCadenceNote" xml:space="preserve"><value>Omdreininger per minutt.</value></data>
   <data name="DeviceShowCadence" xml:space="preserve"><value>Vis tråkkfrekvens</value></data>
   <data name="DeviceNoSensors" xml:space="preserve"><value>Fila har ikke puls, effekt eller tråkkfrekvens.</value></data>
   <data name="DeviceExtraDistance" xml:space="preserve"><value>Distanse over målelinja</value></data>
+  <data name="SessionPowerBests" xml:space="preserve"><value>Beste effekt</value></data>
+  <data name="SessionPowerBestsNote" xml:space="preserve"><value>Høyeste snitteffekt holdt i hver varighet i denne økten.</value></data>
+  <data name="PowerPeakSecond" xml:space="preserve"><value>Topp (1 s)</value></data>
+  <data name="PowerBestsTitle" xml:space="preserve"><value>Beste effekt</value></data>
+  <data name="PowerBestsNote" xml:space="preserve"><value>Høyeste snitteffekt holdt i hver varighet, fra enhetsfilene som er lastet opp til øktene. Åpne en for å se utviklingen; tidene er lokale for anlegget.</value></data>
+  <data name="PowerBestsTrend" xml:space="preserve"><value>{0} per økt, i watt</value></data>
+  <data name="PowerBestsSession" xml:space="preserve"><value>Åpne økten</value></data>
+  <data name="PowerBestsTruncated" xml:space="preserve"><value>Fra de siste {0} øktene med effekt.</value></data>
+  <data name="PowerBestsLoadFailed" xml:space="preserve"><value>Beste effekt kunne ikke lastes.</value></data>
+  <data name="SprintPeakPower" xml:space="preserve"><value>Toppeffekt</value></data>
+  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Høyeste sekund fram til mål, fra starten av innkjøringsrunden når den vises, ellers fra innkjøringen eller starten.</value></data>
+  <data name="SprintPowerAtCadence" xml:space="preserve"><value>{0} ved {1} o/min</value></data>
+  <data name="SprintPowerFade" xml:space="preserve"><value>Effektfall</value></data>
+  <data name="SprintPowerFadeHint" xml:space="preserve"><value>Snitteffekt tapt fra første til siste del.</value></data>
+  <data name="SprintMaxCadence" xml:space="preserve"><value>Høyeste tråkkfrekvens</value></data>
+  <data name="CadenceValue" xml:space="preserve"><value>{0} o/min</value></data>
+  <data name="SessionGear" xml:space="preserve"><value>Utveksling</value></data>
+  <data name="SessionGearHint" xml:space="preserve"><value>Meter framover per omdreining med krankene, og det samme i girtommer. Lest fra farts- og tråkkfrekvenssensoren.</value></data>
   <data name="To" xml:space="preserve"><value>Til</value></data>
   <data name="InstallationFacilityApplies" xml:space="preserve"><value>Når anlegget gjelder</value></data>
   <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>Et endret anlegg gjelder fra nå. Tidligere passeringer beholder anlegget de ble registrert på.</value></data>
@@ -2773,4 +2793,31 @@
   <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>Denne installasjonen har aldri hørt til et anlegg.</value></data>
   <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>Kunne ikke laste anleggshistorikken. Prøv igjen.</value></data>
   <data name="InstallationFacilityOngoing" xml:space="preserve"><value>Pågår</value></data>
+  <data name="SteadyEffortsTitle" xml:space="preserve"><value>Jevne drag</value></data>
+  <data name="SteadyEffortsNote" xml:space="preserve"><value>Strekk med hele runder der farten og effekten holdt seg jevn, og luftmotstandsarealet (CdA) de gir.</value></data>
+  <data name="SteadyEffortsLoadFailed" xml:space="preserve"><value>Jevne drag kunne ikke lastes.</value></data>
+  <data name="SteadyNone_no-laps" xml:space="preserve"><value>Ingen hele runder med effekt i denne økten.</value></data>
+  <data name="SteadyNone_uneven" xml:space="preserve"><value>Ingen jevne drag i denne økten. Det krever minst 6 runder og 1500 m på rad over 30 km/t med jevn fart og effekt.</value></data>
+  <data name="SteadyNone_traffic" xml:space="preserve"><value>I de jevne rundene lå det noen rett foran en del av tiden, så CdA kan ikke regnes ut fra dem.</value></data>
+  <data name="SteadyNone_high-line" xml:space="preserve"><value>De jevne rundene ble syklet høyere på banen enn resten av økten, så CdA kan ikke regnes ut fra dem.</value></data>
+  <data name="SteadyNone_derny" xml:space="preserve"><value>En derny var på banen i de jevne rundene, så CdA kan ikke regnes ut fra dem.</value></data>
+  <data name="SteadyMissingWeight" xml:space="preserve"><value>Legg inn vekten din for å se CdA.</value></data>
+  <data name="SteadyMissingWeightCoach" xml:space="preserve"><value>Rytteren har ikke lagt inn vekten sin, så CdA vises ikke.</value></data>
+  <data name="SteadyMissingAirDensity" xml:space="preserve"><value>Lufttettheten er ikke kjent for denne økten, så CdA vises ikke.</value></data>
+  <data name="SteadyEffortMissingAirDensity" xml:space="preserve"><value>Lufttettheten er ikke kjent for dette draget, så CdA vises ikke.</value></data>
+  <data name="SteadyMethodCoach" xml:space="preserve"><value>Vekten til rytteren er privat, så her er den avrundet til nærmeste 10 kg. Rytterens egen side kan vise en CdA som er opptil omtrent 1 % annerledes.</value></data>
+  <data name="SteadyMissingOutdoor" xml:space="preserve"><value>Ingen CdA utendørs: vinden endrer seg for mye rundt en runde.</value></data>
+  <data name="SteadyWeight" xml:space="preserve"><value>Vekt med sykkel og utstyr</value></data>
+  <data name="SteadyWeightRange" xml:space="preserve"><value>Skriv inn {0} til {1} kg.</value></data>
+  <data name="SteadyWeightRemove" xml:space="preserve"><value>Fjern vekten min</value></data>
+  <data name="SteadyWeightHelp" xml:space="preserve"><value>Bare du kan se den. Den gjelder fra denne økten til du legger inn en ny. 5 kg endrer CdA med omtrent 1 %.</value></data>
+  <data name="SteadyWeightSaveFailed" xml:space="preserve"><value>Vekten kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="SteadyLaps" xml:space="preserve"><value>{0} runder</value></data>
+  <data name="SteadyDrafting" xml:space="preserve"><value>På hjul</value></data>
+  <data name="SteadyDraftingNote" xml:space="preserve"><value>Noen passerte rett foran, så dette er CdA bak dem.</value></data>
+  <data name="SteadyLapRange" xml:space="preserve"><value>Runder {0}–{1} m²</value></data>
+  <data name="SteadyAirDensity" xml:space="preserve"><value>Luft {0} kg/m³</value></data>
+  <data name="SteadyAirDensityEstimated" xml:space="preserve"><value>Luft {0} kg/m³ (anslått)</value></data>
+  <data name="SteadyOtherRiders" xml:space="preserve"><value>Andre ryttere på banen: {0}</value></data>
+  <data name="SteadyMethod" xml:space="preserve"><value>Regnet ut fra effekt, fart, lufttetthet og vekt, med antatt rullemotstand på {0} og at {1} av effekten når hjulet. En effektmåler som viser feil, et spor høyt på banen, ryttere uten transponder og luft som andre setter i bevegelse, flytter tallet, ofte med flere prosent.</value></data>
 </root>

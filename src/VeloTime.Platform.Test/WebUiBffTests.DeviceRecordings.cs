@@ -40,11 +40,85 @@ public sealed partial class WebUiBffTests
         Assert.Equal(DeviceStart.AddSeconds(0.37), sample.Time); // the session's clock, not a whole second
         Assert.Equal((152, 310, 98), (sample.HeartRate, sample.Power, sample.Cadence));
         Assert.Equal(0.013, Assert.Single(own.Sets).ExtraDistanceRatio);
+        Assert.Equal(7.39, own.Sets[0].DevelopmentMetres);
+        Assert.Equal(new DevicePowerBestDTO(TimeSpan.FromSeconds(5), 993.4, DeviceStart.AddMinutes(3)), Assert.Single(own.PowerBests!));
 
         var coached = await browser.GetAsync(DeviceRider, DeviceSession);
         Assert.Null(Assert.Single(coached.Recordings).DeviceName);
 
         using var response = await client.GetAsync(DeviceRecordingRoutes.DataUrl(DeviceSession));
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task SteadyEfforts_ReadOwnAndCoachedWithNoStoreAndSaveTheWeight()
+    {
+        Wire.SessionSteadyEffortsDTO Efforts(double? mass) => new()
+        {
+            Efforts = [new Wire.SteadyEffortDTO { Start = DeviceStart, End = DeviceStart.AddMinutes(2), Laps = 6, DistanceMetres = 1500, Speed = 12.5, Power = 271.5,
+                Drafting = true, OtherRiders = 3, AirDensity = 1.19, AirDensityEstimated = true, DragArea = 0.14, DragAreaLapMin = 0.13, DragAreaLapMax = 0.15 }],
+            TotalMass = mass, RollingResistance = 0.0025, DrivetrainEfficiency = 0.98
+        };
+        var saved = new List<(Guid Session, double? Kilograms)>();
+        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, args) =>
+        {
+            switch (method.Name)
+            {
+                case nameof(Wire.IStatisticsClient.GetOwnSessionSteadyEffortsAsync) when (Guid)args[0]! == DeviceSession: return Efforts(86);
+                case nameof(Wire.IStatisticsClient.GetRiderSessionSteadyEffortsAsync) when (Guid)args[0]! == DeviceRider && (Guid)args[1]! == DeviceSession: return Efforts(null);
+                case nameof(Wire.IStatisticsClient.SaveOwnSessionTotalMassAsync):
+                    saved.Add(((Guid)args[0]!, ((Wire.SaveTotalMassRequest)args[1]!).TotalMass));
+                    return null!;
+                default: throw new NotSupportedException(method.Name);
+            }
+        });
+        await using var app = await CreateAppAsync(statisticsClient: statistics, configure: services =>
+            services.AddScoped<IDeviceRecordingService, DeviceRecordingService>());
+        using var client = CreateClient(app);
+        await client.GetAsync("signin");
+        var browser = new DeviceRecordingHttpService(client);
+
+        var own = await browser.GetSteadyEffortsAsync(null, DeviceSession);
+        Assert.Equal((86, null, null, 0.0025, 0.98), (own.TotalMass, own.NoneReason, own.DragAreaMissing, own.RollingResistance, own.DrivetrainEfficiency));
+        Assert.Equal(new SteadyEffortDTO(DeviceStart, DeviceStart.AddMinutes(2), 6, 1500, 12.5, 271.5, true, 3, 1.19, true, 0.14, 0.13, 0.15), Assert.Single(own.Efforts));
+        Assert.Null((await browser.GetSteadyEffortsAsync(DeviceRider, DeviceSession)).TotalMass);
+        using var response = await client.GetAsync(DeviceRecordingRoutes.SteadyEffortsUrl(DeviceSession));
+        Assert.True(response.Headers.CacheControl?.NoStore);
+
+        await browser.SaveTotalMassAsync(DeviceSession, 86.5);
+        await browser.SaveTotalMassAsync(DeviceSession, null);
+        Assert.Equal([(DeviceSession, 86.5), (DeviceSession, null)], saved);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Assert.ThrowsAsync<HttpRequestException>(() => browser.SaveTotalMassAsync(DeviceSession, 5))).StatusCode);
+        Assert.Equal(2, saved.Count);
+    }
+
+    [Fact]
+    public async Task PowerBests_ReadOwnAndCoachedWithNoStore()
+    {
+        Wire.RiderPowerBestsDTO Bests() => new()
+        {
+            Bests = [new Wire.RiderPowerBestDTO { Duration = "00:20:00", Power = 254.5, Start = DeviceStart, SessionId = DeviceSession, FacilityId = DeviceRecording }],
+            Sessions = [new Wire.RiderSessionPowerDTO { SessionId = DeviceSession, FacilityId = DeviceRecording, TimeStart = DeviceStart, Bests = [WireBest()] }],
+            Truncated = true
+        };
+        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, args) => method.Name switch
+        {
+            nameof(Wire.IStatisticsClient.GetOwnPowerBestsAsync) => new Wire.RiderPowerBestsDTO { Bests = [], Sessions = [] },
+            nameof(Wire.IStatisticsClient.GetRiderPowerBestsAsync) when (Guid)args[0]! == DeviceRider => Bests(),
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var app = await CreateAppAsync(statisticsClient: statistics, configure: services =>
+            services.AddScoped<IDeviceRecordingService, DeviceRecordingService>());
+        using var client = CreateClient(app);
+        await client.GetAsync("signin");
+        var browser = new DeviceRecordingHttpService(client);
+
+        Assert.Empty((await browser.GetPowerBestsAsync(null)).Bests);
+        var coached = await browser.GetPowerBestsAsync(DeviceRider);
+        Assert.Equal(new RiderPowerBestDTO(TimeSpan.FromMinutes(20), 254.5, DeviceStart, DeviceSession, DeviceRecording), Assert.Single(coached.Bests));
+        Assert.Equal(993.4, Assert.Single(Assert.Single(coached.Sessions).Bests).Power);
+        Assert.True(coached.Truncated);
+        using var response = await client.GetAsync(DeviceRecordingRoutes.PowerBestsUrl(null));
         Assert.True(response.Headers.CacheControl?.NoStore);
     }
 
@@ -191,10 +265,13 @@ public sealed partial class WebUiBffTests
         SpeedAvailable = true
     };
 
+    private static Wire.DevicePowerBestDTO WireBest() => new() { Duration = "00:00:05", Power = 993.4, Start = DeviceStart.AddMinutes(3) };
+
     private static Wire.SessionDeviceDataDTO WireData(string? device) => new()
     {
         Recordings = [WireRecording(DeviceStart.AddHours(2), device)],
         Samples = [new Wire.DeviceSampleDTO { Time = DeviceStart.AddSeconds(0.37), DistanceMetres = 3.2, Speed = 12.4, HeartRate = 152, Power = 310, Cadence = 98 }],
-        Sets = [new Wire.DeviceSetDTO { Start = DeviceStart, End = DeviceStart.AddMinutes(20), ExtraDistanceRatio = 0.013 }]
+        Sets = [new Wire.DeviceSetDTO { Start = DeviceStart, End = DeviceStart.AddMinutes(20), ExtraDistanceRatio = 0.013, DevelopmentMetres = 7.39 }],
+        PowerBests = [WireBest()]
     };
 }

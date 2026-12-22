@@ -45,13 +45,14 @@ public sealed class SiteSportTests
     }
 
     [Fact]
-    public void SportCookie_IsAYearLongBrowserPreference()
+    public void SportCookie_IsASessionBrowserPreference()
     {
         var cookie = CookieRegister.Find(SiteSport.Cookie)!;
-        Assert.Equal((CookieCategory.Preference, CookieWriter.Browser, TimeSpan.FromDays(365)), (cookie.Category, cookie.Writer, cookie.Lifetime));
+        Assert.Equal((CookieCategory.Preference, CookieWriter.Browser, null), (cookie.Category, cookie.Writer, cookie.Lifetime));
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sport.js"));
         Assert.Contains("velotime-sport=", script);
-        Assert.Contains("Max-Age=31536000", script);
+        Assert.DoesNotContain("Max-Age=3", script);
+        Assert.DoesNotContain("expires", script, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

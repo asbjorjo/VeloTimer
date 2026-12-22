@@ -21,6 +21,34 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.14.0-alpha.3"></a>
+## [2.14.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.0-alpha.3) (2026-12-22)
+
+### Features
+
+* **statistics:** CdA from steady laps on the session page ([#539](https://www.github.com/asbjorjo/VeloTimer/issues/539)) ([c742f01](https://www.github.com/asbjorjo/VeloTimer/commit/c742f016a8071438f3783f936af1585a8724a671))
+
+<a name="2.14.0-alpha.2"></a>
+## [2.14.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.0-alpha.2) (2026-12-22)
+
+### Bug Fixes
+
+* **webui:** keep settings cookies only until the browser closes ([#537](https://www.github.com/asbjorjo/VeloTimer/issues/537)) ([478307f](https://www.github.com/asbjorjo/VeloTimer/commit/478307fe5a3b3718eaeaf3317eedbab88886797c))
+
+<a name="2.14.0-alpha.1"></a>
+## [2.14.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.0-alpha.1) (2026-12-22)
+
+### Features
+
+* **statistics:** power bests, sprint power and gear ([#535](https://www.github.com/asbjorjo/VeloTimer/issues/535)) ([b2ba14a](https://www.github.com/asbjorjo/VeloTimer/commit/b2ba14a91d96005a11873a755896d8644e03774b))
+
+<a name="2.14.0-alpha.0"></a>
+## [2.14.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.0-alpha.0) (2026-12-22)
+
+### Features
+
+* **webui:** show average power in session set results ([#533](https://www.github.com/asbjorjo/VeloTimer/issues/533)) ([be8076d](https://www.github.com/asbjorjo/VeloTimer/commit/be8076ddbbe113c7edaae786adaeb1514cae5e9e))
+
 <a name="2.13.0"></a>
 ## [2.13.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.13.0) (2026-12-22)
 
