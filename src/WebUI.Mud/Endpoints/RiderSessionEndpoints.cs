@@ -190,7 +190,10 @@ internal static class RiderSessionEndpoints
             var course = http.RequestServices.GetService<Services.IExportCourseSource>() is { } courses
                 ? await courses.GetAsync(session.Session.FacilityId, cancellationToken)
                 : null;
-            var activity = ExportActivityBuilder.Build(session.Session, samples, course);
+            // The merged activity when the session has device recordings (api/export-contract.md "Device data").
+            var device = await Services.ExportDeviceData.ReadAsync(http.RequestServices.GetService<IDeviceRecordingService>(), rider, id,
+                http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("VeloTime.WebUI.Mud.Export"), cancellationToken);
+            var activity = ExportActivityBuilder.Build(session.Session, samples, course, device);
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.{format}";
             return format == "fit"
                 ? Results.File(FitActivityWriter.Write(activity), FitActivityWriter.ContentType, name)
