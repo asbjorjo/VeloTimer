@@ -270,13 +270,14 @@ internal static class StatsProfileEndpoints
             return TypedResults.NotFound();
         }
 
-        // The rider's device recordings (heart rate, power) go with the profile, in the same transaction: they have no
+        // The rider's device recordings (heart rate, power) and weight go with the profile, in the same transaction: they have no
         // foreign key to it, and without the profile there is no page left to delete them from.
         await using (var transaction = await storage.Database.BeginTransactionAsync())
         {
             await storage.Set<DeviceSample>().Where(s => storage.Set<DeviceRecording>().Any(r => r.Id == s.RecordingId && r.UserId == userId))
                 .ExecuteDeleteAsync();
             await storage.Set<DeviceRecording>().Where(r => r.UserId == userId).ExecuteDeleteAsync();
+            await storage.Set<RiderTotalMass>().Where(m => m.UserId == userId).ExecuteDeleteAsync();
             storage.Set<StatsProfile>().Remove(profile);
             await storage.SaveChangesAsync();
             await transaction.CommitAsync();

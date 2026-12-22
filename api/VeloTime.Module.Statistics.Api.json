@@ -3769,6 +3769,186 @@
         ]
       }
     },
+    "/api/statistics/me/sessions/{id}/steady-efforts": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the stretches of steady speed and power in one of the signed-in rider's sessions with a device recording, and the drag area (CdA) worked out for each",
+        "operationId": "GetOwnSessionSteadyEfforts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSteadyEffortsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/me/sessions/{id}/total-mass": {
+      "put": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Set what the signed-in rider weighs with bike and kit (30-250 kg) from this session on; null removes every weight they entered. Only the rider can read it",
+        "operationId": "SaveOwnSessionTotalMass",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTotalMassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/riding-sessions/{id}/steady-efforts": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the steady stretches of one of a rider's sessions and their drag area, without the rider's weight (the rider themself or their coach; not open to personal access tokens)",
+        "operationId": "GetRiderSessionSteadyEfforts",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSteadyEffortsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/me/ranking-profile": {
       "get": {
         "tags": [
@@ -9996,6 +10176,21 @@
           }
         }
       },
+      "SaveTotalMassRequest": {
+        "required": [
+          "totalMass"
+        ],
+        "type": "object",
+        "properties": {
+          "totalMass": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "SessionDeviceDataDTO": {
         "required": [
           "recordings",
@@ -10030,6 +10225,52 @@
             "items": {
               "$ref": "#/components/schemas/DevicePowerBestDTO"
             }
+          }
+        }
+      },
+      "SessionSteadyEffortsDTO": {
+        "required": [
+          "efforts",
+          "noneReason",
+          "dragAreaMissing",
+          "totalMass",
+          "rollingResistance",
+          "drivetrainEfficiency"
+        ],
+        "type": "object",
+        "properties": {
+          "efforts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SteadyEffortDTO"
+            }
+          },
+          "noneReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dragAreaMissing": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalMass": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rollingResistance": {
+            "type": "number",
+            "format": "double"
+          },
+          "drivetrainEfficiency": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -10534,6 +10775,88 @@
           },
           "isPublic": {
             "type": "boolean"
+          }
+        }
+      },
+      "SteadyEffortDTO": {
+        "required": [
+          "start",
+          "end",
+          "laps",
+          "distanceMetres",
+          "speed",
+          "power",
+          "drafting",
+          "otherRiders",
+          "airDensity",
+          "airDensityEstimated",
+          "dragArea",
+          "dragAreaLapMin",
+          "dragAreaLapMax"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "laps": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distanceMetres": {
+            "type": "number",
+            "format": "double"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "power": {
+            "type": "number",
+            "format": "double"
+          },
+          "drafting": {
+            "type": "boolean"
+          },
+          "otherRiders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "airDensity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "airDensityEstimated": {
+            "type": "boolean"
+          },
+          "dragArea": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dragAreaLapMin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dragAreaLapMax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

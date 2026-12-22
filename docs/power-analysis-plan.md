@@ -5,7 +5,7 @@
 Plan, 2026-12-22. Owner decisions the same day under [Decisions](#decisions); some
 [questions](#owner-questions) are open. Power bests, sprint detail and gear (phase 3) are built first, on the owner's go
 the same day. CdA (phase 1) no longer waits for a test with two known positions: VeloTime supplies the math and riders
-judge what it means for them, for now (owner, 2026-12-22). No CdA code yet. Builds on the device
+judge what it means for them, for now (owner, 2026-12-22). Phase 1 is built on the owner's go the same day. Builds on the device
 recordings of [garmin-connect-plan.md](garmin-connect-plan.md) (phases 1 and 2, contract
 [api/device-recording-contract.md](../api/device-recording-contract.md)) and the air density of
 [atmospheric-conditions-plan.md](atmospheric-conditions-plan.md).
@@ -51,7 +51,7 @@ K = ½ · (v_end² − v_start²)    kinetic energy change per kg
   rider leans in the bends, so the centre of mass takes a shorter path than the wheels. `load` is the extra tyre load
   in the bends, `1 / cos(lean)`. Lean follows from speed and bend radius ([bicycle power on velodromes][arxiv],
   [Fitton and Symons 2018][fitton]).
-- The bend radius comes from the layout's oval outline when the facility has one, else 23 m for a 250 m track. Leaving
+- The bend radius is 23 m for a 250 m track, scaled with the lap for others. Leaving
   the bends out altogether makes CdA 2 to 4 % too low, and more so at higher speed, so faster runs would look better
   than they are. (That is from our simulation; a [TU Delft study][delft] measured no difference with and without the track
   geometry, so phase 0 compares both.)
@@ -73,7 +73,9 @@ K = ½ · (v_end² − v_start²)    kinetic energy change per kg
 
 **Riding line.** A rider above the black line covers more distance than the passings say, and drag power goes with the
 cube of speed, so this matters. The recording's `ExtraDistanceRatio` already measures distance over the line per set,
-relative to the rider's rolling laps. First version: a block over 1 % further than the reference is not given a CdA.
+relative to the rider's rolling laps. That reference turned out too loose here: on the steady ride it put three of the four
+blocks over 1 %, because some rolling laps cut inside the line. A block is instead left out when its laps are over 1 %
+longer than the session's median lap. A whole session ridden high goes unnoticed, and the page says a high line shifts CdA.
 Correcting for it instead is a phase 0 question.
 
 `Crr` and CdA cannot be told apart at one speed. With blocks at clearly different speeds (say 35, 42 and 50 km/h) in
@@ -92,7 +94,7 @@ consecutive laps that passes all of these. The numbers are starting values, to b
 | Lap CdA | Varies under 5 % | Speed and power that are steady but don't belong together |
 | Halves | First and second half agree within 4 % | A position change or tiring halfway |
 | Same air | All clear or all sheltered, see below | Moving between the front and a wheel |
-| Line | At most 1 % over the reference line | Riding high on the banking |
+| Line | At most 1 % longer than the session's median lap | Riding high on the banking |
 | Not derny-paced | Existing derny periods | Paced riding |
 
 A block grows lap by lap until a rule breaks, then a new one starts. A position change halfway therefore gives two
@@ -115,8 +117,7 @@ the facility. The rider's own other transponders are left out.
 - **Drafting blocks are shown, marked "Drafting"**, below the clear ones. Their CdA is what the rider felt behind
   someone, not the rider's own, so it stays out of the trend, averages, comparisons and everything built on CdA. If
   they turn out to cost more than this or to clutter the page, they are dropped.
-- Somebody close behind (within 0.5 s) also helps the leader a little, about 5 % in the same study. The block is kept
-  and marked.
+- Somebody close behind (within 0.5 s) also helps the leader a little, about 5 % in the same study. Not marked yet.
 
 Limits: a rider without a transponder is invisible, so the page says "nobody timed ahead of you", not "alone". On a
 busy track 4 s may leave few blocks, which phase 0 measures. Other riders also set the air in the hall moving:
@@ -202,11 +203,11 @@ In the order suggested; each is small once the first two phases exist.
 - **Same rider's read rules as power today**: the rider, and coaches with `rider.view`. No public pages, no Hall of
   Fame, and not in the MCP server (device data stays out of AI features). Once Garmin Connect is a source, its
   attribution shows here too.
-- **Weight** is private: stored in kilograms, set by the rider, never shown to coaches or in exports. The value in use
-  is copied to each recording at upload and can be changed there.
+- **Weight** is private: stored in kilograms, set by the rider, never shown to coaches or in exports. It is entered on a
+  session page and counts from that session until the next one with a weight.
 - **Read, not stored, on the session page** (phase 1), as the calibration is today:
-  `GET /api/statistics/me/sessions/{id}/power-blocks` and the coach route. Returns the blocks (start, end, laps, speed,
-  power, density and whether estimated, CdA with the spread of its laps, the inputs used, clear or drafting, other riders on track) and, per set, why laps were left out.
+  `GET /api/statistics/me/sessions/{id}/steady-efforts` and the coach route
+  ([contract](../api/device-recording-contract.md#steady-efforts)).
 - **Stored for the trend** (phase 2): one row per block with the four integrals `E`, `A`, `B`, `K`, not only the CdA. A
   corrected weight or `Crr` then only redoes the division. Rows are rebuilt when the session, the recording or its
   hours of density change, and carry the method version.
@@ -215,8 +216,8 @@ In the order suggested; each is small once the first two phases exist.
 
 ### Session page
 
-A "Steady efforts" card under the power chart: one row per block with time, laps, speed, power and CdA, and the block
-shaded on the chart. When there is none, the card gives the main reason, for example "Someone was just ahead of you in
+A "Steady efforts" card under the power chart: one row per block with time, laps, speed, power and CdA, with the
+lowest and highest lap. When there is none, the card gives the main reason, for example "Someone was just ahead of you in
 most of your steady laps". No card without power data.
 
 ## Phases
@@ -224,11 +225,11 @@ most of your steady laps". No card without power data.
 0. **Check on real rides (offline).** Done on two rides, see the findings above. A session with two known positions,
    alternating, 8 to 10 laps each at the same speed and mostly alone, would show how small a change the method can tell
    apart. It is welcome whenever someone rides one, and nothing waits for it.
-1. **Steady efforts and CdA on the session page**, next, in this order:
+1. **Steady efforts and CdA on the session page.** Built:
    1. The estimator and the block rules as a pure class, tested on the synthetic rides.
-   2. The clear-air check from the session's passing facts, built in from the start. It has not run on real rides yet, so
-      the 4 s limit is checked on real sessions before release.
-   3. Weight in the rider's settings, private to the rider. Without it the blocks show speed and power, and ask for the
+   2. The clear-air check from the session's passing facts, built in from the start. It has not run on real rides yet:
+      the 4 s limit is still to be checked on real sessions with several riders.
+   3. Weight on the session page, private to the rider. Without it the blocks show speed and power, and ask for the
       weight instead of showing a CdA.
    4. The route, the card on the session page and the coach view.
 2. **Trend and comparison**: stored blocks, CdA over time, comparing blocks side by side with a note (position,
@@ -243,8 +244,8 @@ most of your steady laps". No card without power data.
 - Every simulated ride in the table above, with the clear-air rule on: a rider on a wheel all the way gives one block
   marked drafting. The paceline gives drafting blocks only, and none that mixes front and wheel laps.
 - The clear blocks are the same with and without the drafting pass.
-- Power dropouts, a clock offset, missing density, missing weight, an outdoor facility, a derny and a layout without an
-  outline each give a reason, not a number or an error.
+- Missing density, missing weight, an outdoor facility and a derny each give a reason, not a number or an error. A power
+  dropout ends a block, and a clock offset changes nothing.
 - The response never carries another rider's or transponder's identity.
 
 ## Decisions

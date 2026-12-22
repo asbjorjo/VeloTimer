@@ -526,6 +526,26 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("rider_session_item_preference", "statistics");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RiderTotalMass", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<double>("Kilograms")
+                        .HasColumnType("double precision")
+                        .HasColumnName("kilograms");
+
+                    b.HasKey("UserId", "ValidFrom")
+                        .HasName("pk_rider_total_mass");
+
+                    b.ToTable("rider_total_mass", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.RidingSession", b =>
                 {
                     b.Property<Guid>("Id")
