@@ -3,7 +3,8 @@
 ## Status
 
 Plan, 2026-12-22. Owner decisions the same day under [Decisions](#decisions); some
-[questions](#owner-questions) are open. No code. Builds on the device
+[questions](#owner-questions) are open. Power bests, sprint detail and gear (phase 3) are built first, on the owner's go
+the same day; CdA waits for the two-position test. Builds on the device
 recordings of [garmin-connect-plan.md](garmin-connect-plan.md) (phases 1 and 2, contract
 [api/device-recording-contract.md](../api/device-recording-contract.md)) and the air density of
 [atmospheric-conditions-plan.md](atmospheric-conditions-plan.md).
@@ -182,10 +183,10 @@ In the order suggested; each is small once the first two phases exist.
 
 | Analysis | What the rider learns | Needs |
 | --- | --- | --- |
-| Power per result, lap and passing | Watts behind each time | In progress separately (session page) |
-| **Power bests** | Best 5 s, 15 s, 30 s, 1, 5, 20 min, per session and over time | Recording only |
-| **Sprint detail** | Peak power, cadence at peak, power into the 200 m and its fade, next to the existing sprint breakdown | Recording and passings |
-| **Gear** | Development in metres, from speed and cadence on a fixed gear; best gear per item | Cadence |
+| Power per result, lap and passing | Watts behind each time | Built (session page) |
+| **Power bests** | Built: best 1 s (peak), 5 s, 15 s, 30 s, 1, 5, 20 min, per session and over time | Recording only |
+| **Sprint detail** | Built: peak power, cadence at peak, power into the 200 m and its fade, next to the existing sprint breakdown | Recording and passings |
+| **Gear** | Built: development in metres and gear inches per set, from speed and cadence on a fixed gear. Later: best gear per item | Cadence |
 | Same power, more speed? | Speed at a given power over time, corrected for air density | Recording, conditions |
 | Personal conditions adjustment | Adjusted times from the rider's own CdA and power instead of the general cube-root rule | CdA |
 | Pacing target | Power needed for a 4,000 m time with this CdA and today's air | CdA, conditions |
@@ -227,7 +228,8 @@ most of your steady laps". No card without power data.
 1. **Steady efforts and CdA on the session page**: weight, estimator, clear-air check, route, card, coach view.
 2. **Trend and comparison**: stored blocks, CdA over time, comparing blocks side by side with a note (position,
    helmet, wheels), and a guided test that can also fit `Crr`.
-3. **Power bests, sprint detail and gear.**
+3. **Power bests, sprint detail and gear.** Built first (2026-12-22); how they are worked out is in the
+   [device recording contract](../api/device-recording-contract.md).
 4. **Personal conditions adjustment, pacing target, what drafting saves.**
 
 Phase 3 does not depend on CdA and can go first if phase 0 disappoints.
@@ -254,7 +256,7 @@ Owner, 2026-12-22:
 
 1. **Assumed constants** (`Crr`, drivetrain): fixed defaults, not a rider setting, until the guided test? *Recommended:
    yes. Fewer knobs, and they cancel in comparisons.*
-2. **After CdA**: power bests, sprint detail and gear next? *Recommended: yes.*
+2. **After CdA**: power bests, sprint detail and gear next? Answered 2026-12-22: yes, and before CdA.
 3. **Phase 0 data**: two sessions received 2026-12-22. Still wanted: the two-position test above.
 
 ## Sources

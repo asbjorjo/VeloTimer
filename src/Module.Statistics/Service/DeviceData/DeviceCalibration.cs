@@ -28,7 +28,8 @@ public sealed record DeviceCalibrationResult(
     int IntervalsMatched,
     int IntervalsTotal,
     IReadOnlyList<PinnedSample> Samples,
-    IReadOnlyList<double?> ExtraDistanceRatios);
+    IReadOnlyList<double?> ExtraDistanceRatios,
+    IReadOnlyList<double?> DevelopmentMetres);
 
 /// <summary>
 /// Lines a rider's device recording up with the session's passings (api/device-recording-contract.md "Calibration";
@@ -63,6 +64,17 @@ public static class DeviceCalibration
     /// <summary>A recording with fewer distance records, or less distance, than this has no usable wheel distance.</summary>
     public const int MinDistanceRecords = 10;
     public const double MinDeviceDistanceMetres = 50;
+    /// <summary>The gear is read over stretches this long (seconds), so whole-number cadence rounds off.</summary>
+    public const int GearWindowSeconds = 10;
+    /// <summary>Cadence under this is starting or stopping, not a steady gear (revolutions per minute).</summary>
+    public const int MinGearCadence = 40;
+    /// <summary>The fewest stretches a set's gear is read from.</summary>
+    public const int MinGearWindows = 10;
+    /// <summary>The middle half of a set's stretches must agree this well, else it is not one fixed gear.</summary>
+    public const double MaxGearSpread = 0.08;
+    /// <summary>The wheel's distance is trusted for the gear unless the rolling laps put it further off than this: the
+    /// line ridden moves their scale by a percent or two between sessions, a wrong wheel size by more.</summary>
+    public const double MaxWheelError = 0.03;
 
     private static double MovingPauseSeconds => SessionBuilder.MovingPause.TotalSeconds;
 
@@ -84,7 +96,7 @@ public static class DeviceCalibration
         var sortedRecords = records.OrderBy(r => r.Time).ToArray();
         var passings = Passings(samples);
         if (passings.Count == 0)
-            return new(false, 0, null, null, 0, 0, 0, [], sets.Select(_ => (double?)null).ToList());
+            return new(false, 0, null, null, 0, 0, 0, [], sets.Select(_ => (double?)null).ToList(), sets.Select(_ => (double?)null).ToList());
 
         var origin = passings[0].Time;
         double Seconds(DateTime time) => (time - origin).Ticks / (double)TimeSpan.TicksPerSecond;
@@ -195,24 +207,66 @@ public static class DeviceCalibration
             pinned[j] = new PinnedSample(time, distance[j], speed, record.HeartRate, record.Power, record.Cadence);
         }
 
-        var ratios = sets.Select(set => accepted ? ExtraDistanceRatio(laps, Seconds(set.Start), Seconds(set.End)) : null).ToList();
-        return new(accepted, offset, scale, medianLapError, laps.Count, matched, intervals.Length, pinned, ratios);
+        var reference = accepted ? ReferenceScale(laps) : null;
+        var ratios = sets.Select(set => reference is { } rolling ? ExtraDistanceRatio(laps, rolling, Seconds(set.Start), Seconds(set.End)) : null).ToList();
+        var development = sets.Select(set => reference is { } rolling
+            ? Development(wheel, rolling, set.Start.AddTicks(offsetTicks), set.End.AddTicks(offsetTicks)) : null).ToList();
+        return new(accepted, offset, scale, medianLapError, laps.Count, matched, intervals.Length, pinned, ratios, development);
+    }
+
+    /// <summary>Track metres per wheel metre when riding along the measuring line: the median local scale of the session's
+    /// slowest third of laps (rolling). Null without laps.</summary>
+    private static double? ReferenceScale(List<Lap> laps)
+    {
+        if (laps.Count == 0) return null;
+        var slowest = laps.OrderBy(l => l.Track / (l.End - l.Start)).Take(Math.Max(1, laps.Count / 3))
+            .Select(l => l.LocalScale).Order().ToArray();
+        return slowest.Length % 2 == 1
+            ? slowest[slowest.Length / 2]
+            : (slowest[slowest.Length / 2 - 1] + slowest[slowest.Length / 2]) / 2;
     }
 
     /// <summary>
-    /// How much further than the measuring line a set was ridden: the median local scale of the session's slowest third of
-    /// laps (rolling) over the set's own scale, minus 1. Null with fewer than 2 laps in the set.
+    /// The metres ridden per crank revolution between two device times: the median over <see cref="GearWindowSeconds"/>
+    /// stretches of unbroken pedalling. It uses the wheel's own distance and not the pinned distance: a rider high on the
+    /// banking covers more ground than the measuring line, on the same gear. The rolling laps' scale corrects it only when
+    /// the device's wheel size is clearly wrong (<see cref="MaxWheelError"/>). Null with too few stretches or when they
+    /// disagree (freewheeling, changing gears, a poor sensor).
     /// </summary>
-    private static double? ExtraDistanceRatio(List<Lap> laps, double start, double end)
+    private static double? Development(DeviceRecord[] wheel, double reference, DateTime start, DateTime end)
+    {
+        var values = new List<double>();
+        var first = 0; // where the stretch ending at i begins; revolutions[i] - revolutions[first] is its pedalling
+        var revolutions = new double[wheel.Length];
+        for (var i = 0; i < wheel.Length; i++)
+        {
+            var gap = i > 0 ? (wheel[i].Time - wheel[i - 1].Time).TotalSeconds : 0;
+            var pedalling = wheel[i].Cadence >= MinGearCadence && wheel[i].Time >= start && wheel[i].Time <= end;
+            if (i > 0) revolutions[i] = revolutions[i - 1] + (wheel[i].Cadence ?? 0) * gap / 60;
+            if (!pedalling) first = i + 1;
+            else if (gap > MaxDeviceGapSeconds) first = i;
+            while (first < i && (wheel[i].Time - wheel[first + 1].Time).TotalSeconds >= GearWindowSeconds) first++;
+            if (first >= i || (wheel[i].Time - wheel[first].Time).TotalSeconds < GearWindowSeconds) continue;
+            var turned = revolutions[i] - revolutions[first];
+            var rolled = wheel[i].DistanceMetres!.Value - wheel[first].DistanceMetres!.Value;
+            if (turned > 0 && rolled > 0) values.Add(rolled / turned);
+        }
+        if (values.Count < MinGearWindows) return null;
+        values.Sort();
+        var median = values[values.Count / 2];
+        return (values[values.Count * 3 / 4] - values[values.Count / 4]) / median <= MaxGearSpread
+            ? median * (Math.Abs(reference - 1) > MaxWheelError ? reference : 1) : null;
+    }
+
+    /// <summary>
+    /// How much further than the measuring line a set was ridden: the rolling laps' <paramref name="reference"/> scale over
+    /// the set's own scale, minus 1. Null with fewer than 2 laps in the set.
+    /// </summary>
+    private static double? ExtraDistanceRatio(List<Lap> laps, double reference, double start, double end)
     {
         const double epsilon = 1e-6;
         var inSet = laps.Where(l => l.Start >= start - epsilon && l.End <= end + epsilon).ToList();
-        if (inSet.Count < 2 || laps.Count == 0) return null;
-        var slowest = laps.OrderBy(l => l.Track / (l.End - l.Start)).Take(Math.Max(1, laps.Count / 3))
-            .Select(l => l.LocalScale).Order().ToArray();
-        var reference = slowest.Length % 2 == 1
-            ? slowest[slowest.Length / 2]
-            : (slowest[slowest.Length / 2 - 1] + slowest[slowest.Length / 2]) / 2;
+        if (inSet.Count < 2) return null;
         var set = LeastSquares(inSet.Select(l => (l.Track, l.Device)));
         return set > 0 ? reference / set - 1 : null;
     }

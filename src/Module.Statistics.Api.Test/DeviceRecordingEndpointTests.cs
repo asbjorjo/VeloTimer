@@ -136,6 +136,9 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         var set = Assert.Single(data.Sets);
         Assert.Equal(session.TimeStart, set.Start.UtcDateTime);
         Assert.InRange(set.ExtraDistanceRatio!.Value, -0.01, 0.01);
+        Assert.Null(set.DevelopmentMetres); // the cadence does not follow the speed, so it is no fixed gear
+        Assert.Equal([1, 5, 15, 30, 60, 300], data.PowerBests!.Select(b => (int)b.Duration.TotalSeconds)); // under 20 minutes
+        Assert.All(data.PowerBests!, b => Assert.Equal(300, b.Power, 1e-6));
 
         using var coach = Client(Coach, $"rider.view|rider|{rider:D}");
         var coachRoute = $"/api/statistics/riders/{rider}/riding-sessions/{session.Id}/device-data";
@@ -150,6 +153,72 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         factory.Visibility.Hidden.Add(Facility);
         Assert.Equal(HttpStatusCode.PaymentRequired, (await client.GetAsync(route)).StatusCode);
         Assert.Equal(HttpStatusCode.PaymentRequired, (await coach.GetAsync(coachRoute)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Power_bests_cover_the_riders_sessions_for_the_rider_and_their_coach_only()
+    {
+        const string route = "/api/statistics/me/power-bests";
+        using var client = Client(rider.ToString());
+        var none = (await client.GetFromJsonAsync<RiderPowerBestsDTO>(route))!;
+        Assert.Empty(none.Bests);
+        Assert.Empty(none.Sessions);
+
+        var (older, laps) = await SeedAsync(rider, Start.AddDays(-1));
+        var (newer, _) = await SeedAsync(rider);
+        await SeedAsync(rider, Start.AddDays(-2)); // no recording
+        var (theirs, _) = await SeedAsync(other);
+        // Harder than any minute inside the session, but before it: not counted.
+        await RecordAsync(rider, older.TimeStart.AddMinutes(-3), 60, _ => 900);
+        await RecordAsync(rider, older.TimeStart, 400, i => i is >= 100 and < 105 ? 800 : 200);
+        await RecordAsync(rider, newer.TimeStart, 90, _ => 350);
+        // A second device on the same ride: the latest upload with power wins, one without power takes nothing away.
+        await RecordAsync(rider, newer.TimeStart, 90, _ => 340, uploaded: 1);
+        await RecordAsync(rider, newer.TimeStart, 90, _ => null, uploaded: 2);
+        await RecordAsync(other, theirs.TimeStart, 90, _ => 1500);
+
+        var response = await client.GetAsync(route);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        var data = (await response.Content.ReadFromJsonAsync<RiderPowerBestsDTO>())!;
+        Assert.False(data.Truncated);
+        Assert.Equal([newer.Id, older.Id], data.Sessions.Select(s => s.SessionId));
+        Assert.Equal(Facility, data.Sessions[0].FacilityId);
+        Assert.All(data.Sessions[0].Bests, b => Assert.Equal(340, b.Power, 1e-6));
+        Assert.Equal([1, 5, 15, 30, 60, 300], data.Bests.Select(b => (int)b.Duration.TotalSeconds));
+        Assert.Equal((800d, older.Id, older.TimeStart.AddSeconds(100)), (data.Bests[1].Power, data.Bests[1].SessionId, data.Bests[1].Start.UtcDateTime));
+        Assert.Equal((340d, newer.Id), (data.Bests[4].Power, data.Bests[4].SessionId));
+        // The session page shows the same figures.
+        var page = (await client.GetFromJsonAsync<SessionDeviceDataDTO>($"/api/statistics/me/sessions/{older.Id}/device-data"))!;
+        Assert.Equal(data.Sessions[1].Bests, page.PowerBests!);
+
+        var period = (await client.GetFromJsonAsync<RiderPowerBestsDTO>($"{route}?to={Start.AddHours(-1):yyyy-MM-ddTHH:mm:ssZ}"))!;
+        Assert.Equal(older.Id, Assert.Single(period.Sessions).SessionId);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync($"{route}?from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z")).StatusCode);
+
+        using var coach = Client(Coach, $"rider.view|rider|{rider:D}");
+        var coachRoute = $"/api/statistics/riders/{rider}/power-bests";
+        Assert.Equal(await response.Content.ReadAsStringAsync(), await (await coach.GetAsync(coachRoute)).Content.ReadAsStringAsync());
+        using var stranger = Client(Guid.NewGuid().ToString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.GetAsync(coachRoute)).StatusCode);
+
+        factory.Visibility.Hidden.Add(Facility);
+        Assert.Empty((await client.GetFromJsonAsync<RiderPowerBestsDTO>(route))!.Sessions);
+    }
+
+    /// <summary>A stored recording with one record per second from <paramref name="from"/>.</summary>
+    private async Task RecordAsync(Guid owner, DateTime from, int seconds, Func<int, int?> watts, int uploaded = 0)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        var id = Guid.NewGuid();
+        storage.Add(new DeviceRecording
+        {
+            Id = id, UserId = owner, TimeStart = from, TimeEnd = from.AddSeconds(seconds - 1), UploadedAt = Start.AddDays(1).AddMinutes(uploaded),
+            ContentHash = $"{id:N}{id:N}",
+            Samples = Enumerable.Range(0, seconds).Select(i => new DeviceSample { RecordingId = id, Time = from.AddSeconds(i), Power = watts(i) }).ToList()
+        });
+        await storage.SaveChangesAsync();
     }
 
     [Fact]

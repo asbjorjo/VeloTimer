@@ -48,6 +48,13 @@ Per recording and session, as in the phase 0 prototype:
    local k of the session's slowest third of laps (rolling); per set, `extraDistanceRatio = kReference / kSet - 1`
    (positive = rode further than the line). Null when speed was not accepted or the set has fewer than 2 laps.
 
+8. **Development** (the gear) per set: the median of wheel distance over crank revolutions in 10 s stretches of unbroken
+   pedalling (cadence of at least 40 rpm, no device gap over 5 s). The device's own wheel distance is used, not the pinned distance: a
+   rider high on the banking covers more ground than the line on the same gear. It is multiplied by the rolling
+   reference k only when that is more than 3 % from 1, a wrong wheel size on the device: smaller differences come from the line
+   ridden and would make the same gear read differently between sessions. Null when speed was not accepted, with fewer
+   than 10 stretches, or when the middle half of them spreads over more than 8 % (freewheeling or changing gears).
+
 No raw k, residual or acceptance figure is returned to riders (owner, 2026-12-21).
 
 ## Routes
@@ -94,9 +101,32 @@ coach with `rider.view`. Not open to personal access tokens (`mcp:read`): device
   distance from its start; null in pauses or without accepted speed), `Speed` (pinned; null likewise), `HeartRate`,
   `Power`, `Cadence`. When recordings overlap each other, the latest upload wins for its seconds (whole seconds of the
   session's clock).
-- `Sets`: `DeviceSetDTO[]` (`Start`, `End`, `ExtraDistanceRatio` nullable).
+- `Sets`: `DeviceSetDTO[]` (`Start`, `End`, `ExtraDistanceRatio` nullable, `DevelopmentMetres` nullable: metres
+  forward per crank revolution).
+- `PowerBests`: `DevicePowerBestDTO[]`, the session's [power bests](#power-bests); null from a release before them.
 
 An empty `Recordings` list returns 200 with empty arrays.
+
+### Power bests
+
+`GET /api/statistics/me/power-bests` (`GetOwnPowerBests`)
+`GET /api/statistics/riders/{riderId}/power-bests` (`GetRiderPowerBests`), the rider or a coach with `rider.view`. Not open
+to personal access tokens. Optional `from` and `to` (400 unless `from` is before `to`) keep sessions overlapping
+[`from`, `to`).
+
+`RiderPowerBestsDTO`:
+
+- `Bests`: `RiderPowerBestDTO[]`, one per duration, shortest first: `Duration` (1, 5, 15 and 30 seconds, 1, 5 and 20
+  minutes), `Power` (average watts), `Start`, `SessionId`, `FacilityId`. A duration no session is long enough for is left out.
+- `Sessions`: `RiderSessionPowerDTO[]`, newest first: `SessionId`, `FacilityId`, `TimeStart` and `Bests`
+  (`DevicePowerBestDTO[]`: `Duration`, `Power`, `Start`), for the trend per duration.
+- `Truncated`: only the latest 200 sessions with power are read, and there are older ones.
+
+Worked out on every read from the stored records inside each session's window, one value per second, on the device's own
+clock (so `Start` can be a second or two from the session's clock); nothing is stored. Coasting counts. Gaps of up to 5 s
+are interpolated and longer ones count as 0 W, so missing data never raises a best. Where recordings overlap, the latest upload
+with power wins for its seconds. Sessions at facilities hidden from the caller are left out. No figure per kilogram: the
+rider's weight is not stored.
 
 ### Delete
 
@@ -121,6 +151,13 @@ up), heart rate, power and cadence as stacked charts on the session's time axis,
 line per set. The result, part and passings tables of a set show the average power of each row (the samples' power
 interpolated over the row's exact times, 0 W included; no value when more than a fifth of it, or one second of a short
 row, has no power, or less than half of it is covered) and leave the column out when no row has any; coaches see it read-only and nothing when there is no recording.
+
+The session page also shows the session's power bests with the charts, the gear of each set in metres and gear inches
+(development / π / 0.0254), and in a result's sprint breakdown the power of each part, the peak from the start of the
+lead-in lap to the finish with its cadence, the highest cadence and the power fade (1 - final part / first part). The
+peak is left out when too much of that stretch has no power. The BFF serves the power bests on `GET /api/me/power-bests` and
+`GET /api/riders/{riderId}/power-bests`; the personal bests page shows them, each with its trend over the sessions, and
+nothing for a rider without power.
 
 ## Export (Garmin plan phase 2)
 
