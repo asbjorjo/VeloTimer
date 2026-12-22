@@ -1104,7 +1104,22 @@ public sealed class DisplaySettingsBrowserHostTests
             return new(
                 [new(RecordingId, Stats.DeviceRecordingSources.Upload, "Garmin Edge 1050", start.AddMinutes(-4), end.AddMinutes(3), DateTimeOffset.UtcNow.AddHours(-1), true)],
                 samples,
-                sets.Select((set, index) => new Stats.DeviceSetDTO(set.Start, set.End, index == 0 ? 0.013 : 0.009)).ToList());
+                sets.Select((set, index) => new Stats.DeviceSetDTO(set.Start, set.End, index == 0 ? 0.013 : 0.009, index == 0 ? 7.39 : 8.31)).ToList(),
+                PowerBests(start.AddMinutes(8), 0));
+        }
+
+        /// <summary>A falling power curve; earlier sessions a little lower.</summary>
+        private static List<Stats.DevicePowerBestDTO> PowerBests(DateTimeOffset start, int sessionsAgo) =>
+            new (int Seconds, double Watts)[] { (1, 1104), (5, 993), (15, 705), (30, 558), (60, 431), (300, 312), (1200, 254) }
+                .Select(b => new Stats.DevicePowerBestDTO(TimeSpan.FromSeconds(b.Seconds), b.Watts * (1 - 0.012 * sessionsAgo - 0.03 * (sessionsAgo % 3)), start)).ToList();
+
+        public async Task<Stats.RiderPowerBestsDTO> GetPowerBestsAsync(Guid? riderId, CancellationToken cancellationToken = default)
+        {
+            if (!_present) return new([], [], false);
+            var start = (await sessions.GetSamplesAsync(riderId, FakeRiderSessionService.SampleSessionId, cancellationToken)).Samples[0].TimeStart;
+            var rides = Enumerable.Range(0, 12).Select(i => new Stats.RiderSessionPowerDTO(FakeRiderSessionService.SampleSessionId, FacilityId,
+                start.AddDays(-5 * i), PowerBests(start.AddDays(-5 * i).AddMinutes(8), i))).ToList();
+            return new(rides[0].Bests.Select(b => new Stats.RiderPowerBestDTO(b.Duration, b.Power, b.Start, rides[0].SessionId, FacilityId)).ToList(), rides, false);
         }
 
         public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,

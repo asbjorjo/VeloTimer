@@ -280,6 +280,11 @@ internal static class RiderSessionEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await sessions.GetSetsAsync(Rider(http), id, cancellationToken));
         });
+        group.MapGet("/power-bests", async (HttpContext http, [FromServices] IDeviceRecordingService recordings, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await recordings.GetPowerBestsAsync(Rider(http), cancellationToken));
+        });
         group.MapGet("/personal-bests", async (HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";

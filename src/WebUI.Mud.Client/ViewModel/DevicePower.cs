@@ -18,12 +18,14 @@ public sealed class DevicePower
 
     private readonly DateTimeOffset[] _times;
     private readonly int[] _watts;
+    private readonly int?[] _cadence;
 
     public DevicePower(IEnumerable<DeviceSampleDTO> samples)
     {
         var present = samples.Where(s => s.Power.HasValue).OrderBy(s => s.Time).ToList();
         _times = present.Select(s => s.Time).ToArray();
         _watts = present.Select(s => s.Power!.Value).ToArray();
+        _cadence = present.Select(s => s.Cadence).ToArray();
     }
 
     /// <summary>The average power in watts from <paramref name="start"/> to <paramref name="end"/>, or null when the device
@@ -49,5 +51,25 @@ public sealed class DevicePower
         var duration = (end - start).TotalSeconds;
         var enough = covered >= duration / 2 && duration - covered <= Math.Max(1, duration * MaxMissingShare);
         return enough ? joules / covered : null;
+    }
+
+    /// <summary>The highest recorded second from <paramref name="start"/> to <paramref name="end"/> with the cadence there, or
+    /// null when too little of it has power (as <see cref="Average"/>), since the peak may then be missing.</summary>
+    public (int Watts, int? Cadence)? Peak(DateTimeOffset start, DateTimeOffset end)
+    {
+        if (Average(start, end) is null) return null;
+        var inside = Inside(start, end).ToList();
+        if (inside.Count == 0) return null;
+        var peak = inside.MaxBy(i => _watts[i]);
+        return (_watts[peak], _cadence[peak]);
+    }
+
+    /// <summary>The highest cadence recorded with the power from <paramref name="start"/> to <paramref name="end"/>.</summary>
+    public int? MaxCadence(DateTimeOffset start, DateTimeOffset end) => Inside(start, end).Max(i => _cadence[i]);
+
+    private IEnumerable<int> Inside(DateTimeOffset start, DateTimeOffset end)
+    {
+        var found = Array.BinarySearch(_times, start);
+        for (var i = found >= 0 ? found : ~found; i < _times.Length && _times[i] <= end; i++) yield return i;
     }
 }

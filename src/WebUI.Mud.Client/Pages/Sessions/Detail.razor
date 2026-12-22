@@ -149,6 +149,10 @@
                                             {
                                                 @SetStat(L["DeviceExtraDistance"], DeviceDataChartView.ExtraDistance(extra, Display.NumberCulture))
                                             }
+                                            @if (DeviceDataChartView.DevelopmentFor(set.Start, set.End, _deviceSets) is { } development)
+                                            {
+                                                @SetStat(L["SessionGear"], RiderSessionFormat.Gear(Display, development), L["SessionGearHint"])
+                                            }
                                         </span>
                                         <span class="vt-set-bests"><span class="vt-set-label">@L["SessionSetBests"]</span> @SetBests(set)</span>
                                     </span>
@@ -376,8 +380,8 @@
         </div>;
     }
 
-    private static RenderFragment SetStat(string label, string value) =>
-        @<span class="vt-set-stat"><span class="vt-set-label">@label</span> <span class="vt-set-value">@value</span></span>;
+    private static RenderFragment SetStat(string label, string value, string? hint = null) =>
+        @<span class="vt-set-stat" title="@hint"><span class="vt-set-label">@label</span> <span class="vt-set-value">@value</span></span>;
 
     // The time-per-attempt chart and the results for the chosen item, for the whole session or one set. A set's chart
     // switches between time per attempt (the default) and the set's own speed.
@@ -503,7 +507,8 @@
                             @if (entry.Breakdown is { } shown && _openBreakdowns.Contains(entry.Id))
                             {
                                 <tr class="vt-sprint-row" id="@($"sprint-{key}-{entry.Id:N}")">
-                                    <td colspan="@columns"><SprintBreakdownView Breakdown="shown" /></td>
+                                    <td colspan="@columns"><SprintBreakdownView Breakdown="shown" Power="SprintPower.For(entry, shown, _power)"
+                                                                                        DevelopmentMetres="DeviceDataChartView.DevelopmentFor(entry.TimeStart, entry.TimeEnd, _deviceSets)" /></td>
                                 </tr>
                             }
                             @if (drillDown && _openPassings.Contains(entry.Id))

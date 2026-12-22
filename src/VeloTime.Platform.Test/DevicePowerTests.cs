@@ -49,6 +49,77 @@ public sealed class DevicePowerTests
         Assert.Equal(200, power.Average(At(-0.9), At(2))!.Value, 6); // the first sample comes just after the start
     }
 
+    [Fact]
+    public void Sprint_HasThePeakFromTheLeadInAndThePowerOfEachPart()
+    {
+        // Lead-in 0-20 s at 300 W with the jump at 18 s, entry 20-24 s at 800 W, then 100 m at 700 W and 100 m at 500 W.
+        int Watts(int i) => i == 18 ? 1100 : i < 20 ? 300 : i <= 24 ? 800 : i <= 30 ? 700 : 500;
+        var power = new DevicePower(Enumerable.Range(0, 60).Select(i => new DeviceSampleDTO(At(i), null, null, null, i > 40 ? 2000 : Watts(i), 80 + i)));
+
+        var sprint = SprintPower.For(Sprint(), Breakdown(), power)!;
+
+        Assert.Equal((1100, 98, 116), (sprint.Peak, sprint.CadenceAtPeak, sprint.MaxCadence)); // nothing after the finish
+        Assert.Equal(300 + 800 / 20.0 + 250 / 20.0, sprint.LeadIn!.Value, 1); // half a second of the rise to the entry's power
+        Assert.Equal(800, sprint.Entry!.Value, 1);
+        Assert.Equal(700, sprint.FirstPart!.Value, 10d);
+        Assert.Equal(500, sprint.FinalPart!.Value, 20d);
+        Assert.Equal(1 - sprint.FinalPart.Value / sprint.FirstPart.Value, sprint.Fade!.Value, 9);
+    }
+
+    [Fact]
+    public void Sprint_WithoutEntryStartsAtTheResultAndWithoutPowerIsNull()
+    {
+        var power = new DevicePower(Enumerable.Range(0, 60).Select(i => Sample(i, i < 24 ? 1500 : 600)));
+
+        var sprint = SprintPower.For(Sprint(), Breakdown() with { Entry = null }, power)!;
+
+        Assert.Equal(600, sprint.Peak); // the lead-in does not join the result without its entry
+        Assert.Null(sprint.LeadIn);
+        Assert.Null(sprint.Entry);
+        Assert.Null(sprint.CadenceAtPeak);
+        Assert.Null(sprint.MaxCadence);
+        Assert.Null(SprintPower.For(Sprint(), Breakdown(), DevicePower.None));
+        // Half the sprint missing: its peak may be in the gap.
+        Assert.Null(SprintPower.For(Sprint(), Breakdown(), new DevicePower(Enumerable.Range(0, 12).Select(i => Sample(i, 900))))?.Peak);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SprintBreakdown_ShowsPowerAndGearOnlyWhenRecorded(bool recorded)
+    {
+        var power = recorded ? new SprintPower(1104, 83, 137, 310, 850, 780, 640) : null;
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var html = await renderer.Dispatcher.InvokeAsync(async () => System.Net.WebUtility.HtmlDecode(
+            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<SprintBreakdownView>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    [nameof(SprintBreakdownView.Breakdown)] = Breakdown(),
+                    [nameof(SprintBreakdownView.Power)] = power,
+                    [nameof(SprintBreakdownView.DevelopmentMetres)] = recorded ? 7.39 : null
+                })))).ToHtmlString()));
+
+        Assert.Contains("data-part=\"first\"", html);
+        Assert.Equal(recorded, html.Contains("1,104 W at 83 rpm"));
+        Assert.Equal(recorded, html.Contains("780 W"));
+        Assert.Equal(recorded, html.Contains("data-part=\"power-fade\""));
+        Assert.Equal(recorded, html.Contains("137 rpm"));
+        Assert.Equal(recorded, html.Contains("7.39 m · 92.6″"));
+        Assert.Equal(recorded, html.Contains(" W"));
+    }
+
+    private static RiderSessionEntryDTO Sprint() => new(Guid.NewGuid(), Guid.NewGuid(), At(24), At(36), TimeSpan.FromSeconds(12), 200 / 12.0, 200, true, null);
+
+    private static StatisticsSprintBreakdownDTO Breakdown()
+    {
+        StatisticsSprintSegmentDTO Part(double metres, double seconds) => new(Guid.NewGuid(), Guid.NewGuid(), metres, TimeSpan.FromSeconds(seconds), metres / seconds);
+        return new(Part(250, 20), Part(50, 4), [], Part(100, 6), Part(100, 6), 0, TimeSpan.Zero);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -66,6 +66,15 @@ public sealed class DeviceDataChartViewTests
         Assert.Null(DeviceDataChartView.ExtraDistanceFor(set, []));
     }
 
+    [Fact]
+    public void DevelopmentFor_IsTheGearOfTheSetRidden()
+    {
+        DeviceSetDTO[] sets = [new(Start, Start.AddMinutes(10), null, 7.39), new(Start.AddMinutes(20), Start.AddMinutes(30), 0.01, 8.31), new(Start.AddMinutes(40), Start.AddMinutes(50), null)];
+        Assert.Equal(8.31, DeviceDataChartView.DevelopmentFor(Start.AddMinutes(25), Start.AddMinutes(25.2), sets));
+        Assert.Null(DeviceDataChartView.DevelopmentFor(Start.AddMinutes(41), Start.AddMinutes(42), sets));
+        Assert.Null(DeviceDataChartView.DevelopmentFor(Start.AddMinutes(12), Start.AddMinutes(13), sets));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, DeviceRecordingProblems.Unreadable, "DeviceUploadUnreadable")]
     [InlineData(HttpStatusCode.UnprocessableEntity, DeviceRecordingProblems.NoOverlap, "DeviceUploadNoOverlap")]

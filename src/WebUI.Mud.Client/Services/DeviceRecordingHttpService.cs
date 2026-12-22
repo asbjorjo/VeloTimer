@@ -12,6 +12,10 @@ public sealed class DeviceRecordingHttpService(HttpClient httpClient) : IDeviceR
         await httpClient.GetFromJsonAsync<SessionDeviceDataDTO>(DeviceRecordingRoutes.DataUrl(sessionId, riderId), cancellationToken)
         ?? new SessionDeviceDataDTO([], [], []);
 
+    public async Task<RiderPowerBestsDTO> GetPowerBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RiderPowerBestsDTO>(DeviceRecordingRoutes.PowerBestsUrl(riderId), cancellationToken)
+        ?? new RiderPowerBestsDTO([], [], false);
+
     public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
         CancellationToken cancellationToken = default)
     {
