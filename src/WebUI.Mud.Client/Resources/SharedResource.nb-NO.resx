@@ -1836,6 +1836,9 @@
   <data name="ExportTooLong" xml:space="preserve">
     <value>Denne økten er for lang til å sendes til Strava.</value>
   </data>
+  <data name="ExportDeviceDataUnavailable" xml:space="preserve">
+    <value>Kunne ikke lese enhetsdataene for økten, så ingenting ble sendt. Prøv igjen.</value>
+  </data>
   <data name="ExportSendFailed" xml:space="preserve">
     <value>Kunne ikke sende økten. Prøv igjen.</value>
   </data>

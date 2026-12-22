@@ -101,6 +101,11 @@ VeloTime writes (FIT and TCX downloads, manual Strava send, automatic Strava upl
   that adds samples keeps the recording's id and upload time); with no recordings it is unchanged, so existing exports
   are not flagged. A recording uploaded, extended by a re-upload or deleted after a send therefore flags the export out
   of date and the session page offers **Send again**.
+- **Reading the device data** (BFF, with the signed-in user's token): a successful read with no recordings is the
+  timing-only file. Any other read failure differs by use: a **download** falls back to the timing-only file (a
+  download can be repeated); a **manual Strava send** fails before anything is queued with a retryable
+  `device_data_unavailable` problem (502 from the BFF; the session page says so and the rider tries again), since
+  Strava cannot replace an uploaded activity's data and no later event would flag a timing-only send.
 - **Auto-export** keeps its schedule (`closesAt` + settle delay) and reads device data when it sends. A device-data read
   failure retries like a session read failure; 404 means no device data is read (the session read decides).
 

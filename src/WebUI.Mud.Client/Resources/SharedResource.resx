@@ -1836,6 +1836,9 @@
   <data name="ExportTooLong" xml:space="preserve">
     <value>This session is too long to send to Strava.</value>
   </data>
+  <data name="ExportDeviceDataUnavailable" xml:space="preserve">
+    <value>Could not read the device data for this session, so nothing was sent. Try again.</value>
+  </data>
   <data name="ExportSendFailed" xml:space="preserve">
     <value>Could not send the session. Try again.</value>
   </data>

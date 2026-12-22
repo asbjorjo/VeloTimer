@@ -11,7 +11,8 @@ using StatisticsWire = VeloTime.Module.Statistics.Client;
 namespace VeloTime.Platform.Test;
 
 /// <summary>The merged export through the BFF (api/export-contract.md "Device data", docs/garmin-connect-plan.md phase 2):
-/// downloads and manual sends include the session's device data, and still work without it when it can't be read.</summary>
+/// downloads and manual sends include the session's device data; downloads still work without it when it can't be read,
+/// sends fail retryably before queueing.</summary>
 public sealed partial class WebUiBffTests
 {
     [Fact]
@@ -104,17 +105,63 @@ public sealed partial class WebUiBffTests
         var service = new ExportService(export, ExportSessions(), devices: devices);
 
         await service.SendSessionAsync(ExportSession, new(ExportProviders.Strava, "Track session", null));
-        devices.ReadFailure = new HttpRequestException("Statistics is down");
+        // No recordings: the file and its hash are the session's alone, so they still agree.
+        devices.Sessions[ExportSession] = new SessionDeviceDataDTO([], [], []);
         await service.SendSessionAsync(ExportSession, new(ExportProviders.Strava, "Track session", null, Again: true));
 
         Assert.Equal(2, queued.Count);
         Assert.Equal(FitActivityWriter.Write(ExportActivityBuilder.Build(ExportSummary(), ExportSamples(), null, device)), queued[0].File);
         Assert.Equal(ExportContentHash.Of(ExportSummary(), ExportSamples(), device), queued[0].ContentHash);
         Assert.NotEqual(ExportContentHash.Of(ExportSummary(), ExportSamples()), queued[0].ContentHash);
-        // Without device data the file and its hash are the session's alone, so they still agree.
         Assert.Equal(FitActivityWriter.Write(ExportActivityBuilder.Build(ExportSummary(), ExportSamples())), queued[1].File);
         Assert.Equal(ExportContentHash.Of(ExportSummary(), ExportSamples()), queued[1].ContentHash);
         Assert.Equal([(null, ExportSession), (null, ExportSession)], devices.Calls);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(null)]
+    public async Task ExportDevice_SendFailsRetryablyWithoutQueueingWhenTheDeviceDataCannotBeRead(HttpStatusCode? status)
+    {
+        var queued = new List<QueueSessionExportRequest>();
+        var export = PlatformServiceTests.TestProxy.Create<ExportWire.IExportClient>((method, args) => method.Name switch
+        {
+            nameof(ExportWire.IExportClient.QueueOwnSessionExportAsync) => Queued(Add(queued, (QueueSessionExportRequest)args[1]!)),
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var devices = new FakeDeviceRecordingService { ReadFailure = new HttpRequestException("Statistics is down", null, status) };
+        var service = new ExportService(export, ExportSessions(), devices: devices);
+
+        var failure = await Assert.ThrowsAsync<ExportFailure>(() =>
+            service.SendSessionAsync(ExportSession, new(ExportProviders.Strava, "Track session", null)));
+
+        Assert.Equal("device_data_unavailable", failure.Code);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
+        Assert.Empty(queued);
+        Assert.Equal([(null, ExportSession)], devices.Calls);
+    }
+
+    [Fact]
+    public async Task ExportDevice_SendAnswersTheDeviceDataFailureCodeThroughTheBff()
+    {
+        var queued = new List<QueueSessionExportRequest>();
+        var export = PlatformServiceTests.TestProxy.Create<ExportWire.IExportClient>((method, args) => method.Name switch
+        {
+            nameof(ExportWire.IExportClient.QueueOwnSessionExportAsync) => Queued(Add(queued, (QueueSessionExportRequest)args[1]!)),
+            _ => throw new NotSupportedException(method.Name)
+        });
+        var devices = new FakeDeviceRecordingService { ReadFailure = new HttpRequestException("Statistics is down", null, HttpStatusCode.ServiceUnavailable) };
+        await using var app = await CreateAppAsync(export: new ExportService(export, ExportSessions(), devices: devices));
+        using var client = CreateClient(app);
+        await client.GetAsync("signin");
+
+        var failure = await Assert.ThrowsAsync<ExportFailure>(() => new ExportHttpService(client)
+            .SendSessionAsync(ExportSession, new(ExportProviders.Strava, "Track session", null)));
+
+        Assert.Equal("device_data_unavailable", failure.Code);
+        Assert.Equal(HttpStatusCode.BadGateway, failure.StatusCode);
+        Assert.Empty(queued);
     }
 
     private static T Add<T>(List<T> list, T item)

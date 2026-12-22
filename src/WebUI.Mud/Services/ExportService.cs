@@ -12,7 +12,8 @@ namespace VeloTime.WebUI.Mud.Services;
 /// The BFF side of session export (docs/session-export-plan.md). The FIT file is built here from the signed-in
 /// rider's own session, read from Statistics with their token, so the Export service only ever uploads a rider's own
 /// data to the rider's own account. With device recordings the file is the merged activity (api/export-contract.md
-/// "Device data"); when the device data can't be read it is sent without it.
+/// "Device data"); when the device data can't be read the send fails with a retryable
+/// <c>device_data_unavailable</c> before anything is queued, since Strava can't replace the file later.
 /// </summary>
 public sealed class ExportService(IExportClient export, IRiderSessionService sessions, IExportCourseSource? courses = null,
     IDeviceRecordingService? devices = null, ILogger<ExportService>? logger = null) : IExportService
@@ -42,7 +43,7 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         if (samples.Truncated)
             throw new ExportFailure(HttpStatusCode.UnprocessableEntity, "too_long", "The session is too long to send.");
         var course = courses is null ? null : await courses.GetAsync(session.Session.FacilityId, cancellationToken);
-        var device = await ExportDeviceData.ReadAsync(devices, null, sessionId, logger ?? (ILogger)NullLogger.Instance, cancellationToken);
+        var device = await ExportDeviceData.ReadForSendAsync(devices, sessionId, logger ?? (ILogger)NullLogger.Instance, cancellationToken);
         var activity = ExportActivityBuilder.Build(session.Session, samples, course, device);
         var file = FitActivityWriter.Write(activity);
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);
