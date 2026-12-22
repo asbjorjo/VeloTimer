@@ -275,6 +275,11 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-device-power { margin-bottom: 16px; }
 .vt-power-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 8px 16px; margin: 8px 0 0; }
 .vt-power-facts dt { text-transform: none; }
+.vt-steady { padding: 10px 14px; }
+.vt-steady .vt-set-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.vt-steady-weight { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.vt-steady-weight-field { flex: 0 1 14rem; }
+.vt-steady-weight-help { flex-basis: 100%; }
 .vt-device-charts { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .vt-set-stat { white-space: nowrap; }
 .vt-set-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vt-text-muted); }

@@ -66,6 +66,14 @@ internal static class RiderSessionEndpoints
         me.MapDelete("/device-recordings/{recordingId:guid}", async (Guid recordingId, [FromServices] IDeviceRecordingService recordings,
             CancellationToken cancellationToken) =>
             await recordings.DeleteAsync(recordingId, cancellationToken) ? Results.NoContent() : Results.NotFound());
+        me.MapPut("/sessions/{id:guid}/total-mass", async (Guid id, SaveTotalMassRequest request, [FromServices] IDeviceRecordingService recordings,
+            CancellationToken cancellationToken) =>
+        {
+            if (!SaveTotalMassRequest.IsValid(request.TotalMass))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["totalMass"] = [$"Enter {SaveTotalMassRequest.Min} to {SaveTotalMassRequest.Max} kg, or leave it empty."] });
+            await recordings.SaveTotalMassAsync(id, request.TotalMass, cancellationToken);
+            return Results.NoContent();
+        });
         me.MapPut("/session-items", async (RiderSessionItemsDTO request, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
             Results.Ok(new RiderSessionItemsDTO(await sessions.SaveSelectedItemsAsync(request.StatisticsItemIds ?? [], cancellationToken))));
 
@@ -274,6 +282,12 @@ internal static class RiderSessionEndpoints
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await recordings.GetAsync(Rider(http), id, cancellationToken));
+        });
+        group.MapGet("/sessions/{id:guid}/steady-efforts", async (Guid id, HttpContext http, [FromServices] IDeviceRecordingService recordings,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await recordings.GetSteadyEffortsAsync(Rider(http), id, cancellationToken));
         });
         group.MapGet("/sessions/{id:guid}/sets", async (Guid id, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {

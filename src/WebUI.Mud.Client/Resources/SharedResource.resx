@@ -1237,6 +1237,7 @@
   <data name="PrivacyStoredAccount" xml:space="preserve"><value>Your account in the login service: name, username and email address.</value></data>
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Your settings, such as language, display preferences and home facility.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
+  <data name="PrivacyStoredWeight" xml:space="preserve"><value>Your weight with bike and kit, if you enter it on a session page, to work out your CdA. Only you can see it. Coaches you have invited see a CdA worked out with your weight rounded to the nearest 10 kg. Remove it on the session page; it is also deleted with your statistics profile.</value></data>
   <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
@@ -2792,4 +2793,31 @@
   <data name="InstallationFacilityHistoryEmpty" xml:space="preserve"><value>This installation has never belonged to a facility.</value></data>
   <data name="InstallationFacilityHistoryFailed" xml:space="preserve"><value>The facility history could not be loaded. Please try again.</value></data>
   <data name="InstallationFacilityOngoing" xml:space="preserve"><value>Ongoing</value></data>
+  <data name="SteadyEffortsTitle" xml:space="preserve"><value>Steady efforts</value></data>
+  <data name="SteadyEffortsNote" xml:space="preserve"><value>Stretches of whole laps where your speed and power held steady, and the drag area (CdA) they work out to.</value></data>
+  <data name="SteadyEffortsLoadFailed" xml:space="preserve"><value>The steady efforts could not be loaded.</value></data>
+  <data name="SteadyNone_no-laps" xml:space="preserve"><value>No whole laps with power in this session.</value></data>
+  <data name="SteadyNone_uneven" xml:space="preserve"><value>No steady stretch in this session. It takes at least 6 laps and 1,500 m in a row over 30 km/h with even speed and power.</value></data>
+  <data name="SteadyNone_traffic" xml:space="preserve"><value>Your steady laps were ridden with somebody just ahead some of the time, so no CdA can be worked out from them.</value></data>
+  <data name="SteadyNone_high-line" xml:space="preserve"><value>Your steady laps were ridden higher on the track than the rest of the session, so no CdA can be worked out from them.</value></data>
+  <data name="SteadyNone_derny" xml:space="preserve"><value>A derny was on the track during your steady laps, so no CdA can be worked out from them.</value></data>
+  <data name="SteadyMissingWeight" xml:space="preserve"><value>Enter your weight to see CdA.</value></data>
+  <data name="SteadyMissingWeightCoach" xml:space="preserve"><value>The rider has not entered their weight, so there is no CdA.</value></data>
+  <data name="SteadyMissingAirDensity" xml:space="preserve"><value>The air density is not known for this session, so there is no CdA.</value></data>
+  <data name="SteadyEffortMissingAirDensity" xml:space="preserve"><value>The air density is not known for this stretch, so there is no CdA.</value></data>
+  <data name="SteadyMethodCoach" xml:space="preserve"><value>The rider's weight is private, so it is rounded to the nearest 10 kg here. The rider's own page can show a CdA up to about 1 % different.</value></data>
+  <data name="SteadyMissingOutdoor" xml:space="preserve"><value>No CdA outdoors: the wind changes too much around a lap.</value></data>
+  <data name="SteadyWeight" xml:space="preserve"><value>Weight with bike and kit</value></data>
+  <data name="SteadyWeightRange" xml:space="preserve"><value>Enter {0} to {1} kg.</value></data>
+  <data name="SteadyWeightRemove" xml:space="preserve"><value>Remove my weight</value></data>
+  <data name="SteadyWeightHelp" xml:space="preserve"><value>Only you can see it. It counts from this session until you enter a new one. A change of 5 kg moves CdA by about 1 %.</value></data>
+  <data name="SteadyWeightSaveFailed" xml:space="preserve"><value>Your weight could not be saved. Please try again.</value></data>
+  <data name="SteadyLaps" xml:space="preserve"><value>{0} laps</value></data>
+  <data name="SteadyDrafting" xml:space="preserve"><value>Drafting</value></data>
+  <data name="SteadyDraftingNote" xml:space="preserve"><value>Somebody was timed just ahead, so this is the CdA behind them.</value></data>
+  <data name="SteadyLapRange" xml:space="preserve"><value>Laps {0}–{1} m²</value></data>
+  <data name="SteadyAirDensity" xml:space="preserve"><value>Air {0} kg/m³</value></data>
+  <data name="SteadyAirDensityEstimated" xml:space="preserve"><value>Air {0} kg/m³ (estimated)</value></data>
+  <data name="SteadyOtherRiders" xml:space="preserve"><value>Other riders on track: {0}</value></data>
+  <data name="SteadyMethod" xml:space="preserve"><value>Worked out from power, speed, air density and weight, assuming a rolling resistance of {0} and {1} of the power reaching the wheel. A power meter that reads wrong, a line high on the track, riders without a transponder and air set moving by others all shift it, often by several percent.</value></data>
 </root>

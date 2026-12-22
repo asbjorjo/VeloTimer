@@ -126,7 +126,43 @@ Worked out on every read from the stored records inside each session's window, o
 clock (so `Start` can be a second or two from the session's clock); nothing is stored. Coasting counts. Gaps of up to 5 s
 are interpolated and longer ones count as 0 W, so missing data never raises a best. Where recordings overlap, the latest upload
 with power wins for its seconds. Sessions at facilities hidden from the caller are left out. No figure per kilogram: the
-rider's weight is not stored.
+rider's weight is only used for the [drag area](#steady-efforts).
+
+### Steady efforts
+
+`GET /api/statistics/me/sessions/{id}/steady-efforts` (`GetOwnSessionSteadyEfforts`)
+`GET /api/statistics/riders/{riderId}/riding-sessions/{id}/steady-efforts` (`GetRiderSessionSteadyEfforts`), the rider or a
+coach with `rider.view`. Not open to personal access tokens. Method and rules:
+[docs/power-analysis-plan.md](../docs/power-analysis-plan.md), `SteadyEfforts`. Worked out on every read; nothing is stored.
+
+`SessionSteadyEffortsDTO`:
+
+- `Efforts`: `SteadyEffortDTO[]` in time order, runs of whole laps at steady speed and power: `Start`, `End`, `Laps`,
+  `DistanceMetres`, `Speed`, `Power` (as measured), `Drafting`, `OtherRiders` (other transponders timed during it),
+  `AirDensity` (kg/m³, between the hours either side; nullable) with `AirDensityEstimated`, and `DragArea` (CdA, m²),
+  `DragAreaLapMin` and `DragAreaLapMax` (the lowest and highest single lap), rounded to 0.001 and null when
+  `DragAreaMissing` is set or the effort's own `AirDensity` is null.
+- An effort never starts or ends with a lap that was mostly the other kind (clear or behind somebody).
+- `NoneReason`: `no-laps`, `uneven`, `traffic`, `high-line` or `derny` when the session has power and no effort. No
+  efforts and no reason: no power, no recording, or a sport other than track cycling.
+- `DragAreaMissing`: `total-mass`, `air-density` (for none of the efforts) or `outdoor`; the efforts then show speed and power only. Which laps make
+  an effort depends on neither the weight nor the density.
+- `TotalMass`: the rider's weight in use (kg), null when unset and **always null on the coach route**.
+- `RollingResistance`, `DrivetrainEfficiency`: the constants assumed.
+
+`Drafting` is true when another transponder passed the same timing loop at most 4 s before the rider at 90 % of the
+passings or more, false when at 10 % or fewer; anything between gives no effort. The rider's own other transponders do not
+count. No identity of another rider or transponder is returned.
+
+A coach knows everything else that goes into the drag area, so the exact weight could be worked back from a few efforts. On
+the coach route the drag areas are therefore worked out with the weight rounded to the nearest 10 kg: a coach can learn no
+more than that step, and sees a CdA up to about 1 % off the rider's own.
+
+`PUT /api/statistics/me/sessions/{id}/total-mass` (`SaveOwnSessionTotalMass`), body `SaveTotalMassRequest` (`TotalMass`: 30 to
+250 kg with bike and kit, else 400): 204, or 404 when the session is not the caller's. It counts from that session until the
+next session with one (`statistics.rider_total_mass`: `user_id`, `valid_from`, `kilograms`); sessions before the first use
+the first. Null removes every weight the rider entered. Deleting the statistics profile deletes them too. The weight is in
+no other response, export or event.
 
 ### Delete
 
@@ -158,6 +194,10 @@ lead-in lap to the finish (from the entry, or the result itself, when the breakd
 peak is left out when too much of that stretch has no power. The BFF serves the power bests on `GET /api/me/power-bests` and
 `GET /api/riders/{riderId}/power-bests`; the personal bests page shows them, each with its trend over the sessions, and
 nothing for a rider without power.
+
+Under the device data the session page shows the steady efforts (`GET /api/me/sessions/{id}/steady-efforts` and the coach's
+`GET /api/riders/{riderId}/sessions/{id}/steady-efforts`) with the figures that went into each and no verdict, and the rider's
+weight field (`PUT /api/me/sessions/{id}/total-mass`). It is left out without power.
 
 ## Export (Garmin plan phase 2)
 

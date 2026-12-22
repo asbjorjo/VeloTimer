@@ -18,6 +18,7 @@ internal static class StatisticsEndpoints
         statistics.MapOwnerProfileEndpoints();
         statistics.MapRiderSessionEndpoints();
         statistics.MapDeviceRecordingEndpoints();
+        statistics.MapSteadyEffortEndpoints();
         statistics.MapRankingProfileEndpoints();
         statistics.MapRiderPersonalBestEndpoints();
         statistics.MapRiderPowerBestEndpoints();

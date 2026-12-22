@@ -1122,6 +1122,26 @@ public sealed class DisplaySettingsBrowserHostTests
             return new(rides[0].Bests.Select(b => new Stats.RiderPowerBestDTO(b.Duration, b.Power, b.Start, rides[0].SessionId, FacilityId)).ToList(), rides, false);
         }
 
+        private double? _kilograms;
+
+        /// <summary>Two steady stretches alone and one behind somebody; the drag area shows once a weight is saved.</summary>
+        public async Task<Stats.SessionSteadyEffortsDTO> GetSteadyEffortsAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default)
+        {
+            if (!_present || sessionId != FakeRiderSessionService.SampleSessionId) return new([], null, null, null, 0.0025, 0.98);
+            var start = (await sessions.GetSamplesAsync(riderId, sessionId, cancellationToken)).Samples[0].TimeStart;
+            Stats.SteadyEffortDTO Effort(int minute, int laps, double speed, double power, bool drafting, double area, double spread, int others) =>
+                new(start.AddMinutes(minute), start.AddMinutes(minute).AddSeconds(laps * 250 / speed), laps, laps * 250, speed, power, drafting, others, 1.193,
+                    true, _kilograms is null ? null : area, _kilograms is null ? null : area - spread, _kilograms is null ? null : area + spread);
+            return new([Effort(2, 8, 12.4, 268, false, 0.221, 0.007, 3), Effort(7, 11, 12.6, 171, true, 0.128, 0.006, 5), Effort(14, 7, 12.9, 291, false, 0.216, 0.009, 2)],
+                null, _kilograms is null ? Stats.DragAreaMissingReasons.TotalMass : null, riderId is null ? _kilograms : null, 0.0025, 0.98);
+        }
+
+        public Task SaveTotalMassAsync(Guid sessionId, double? kilograms, CancellationToken cancellationToken = default)
+        {
+            _kilograms = kilograms;
+            return Task.CompletedTask;
+        }
+
         public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
             CancellationToken cancellationToken = default)
         {

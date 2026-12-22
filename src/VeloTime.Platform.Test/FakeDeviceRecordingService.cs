@@ -29,6 +29,20 @@ public sealed class FakeDeviceRecordingService : IDeviceRecordingService
     public Task<RiderPowerBestsDTO> GetPowerBestsAsync(Guid? riderId, CancellationToken cancellationToken = default) =>
         ReadFailure is { } failure ? Task.FromException<RiderPowerBestsDTO>(failure) : Task.FromResult(PowerBests);
 
+    /// <summary>What every steady efforts read returns; none unless a test sets it.</summary>
+    public SessionSteadyEffortsDTO SteadyEfforts { get; set; } = new([], null, null, null, 0.0025, 0.98);
+    /// <summary>When set, every steady efforts read fails with it.</summary>
+    public Exception? SteadyFailure { get; set; }
+
+    public Task<SessionSteadyEffortsDTO> GetSteadyEffortsAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default) =>
+        SteadyFailure is { } failure ? Task.FromException<SessionSteadyEffortsDTO>(failure) : Task.FromResult(SteadyEfforts);
+
+    public Task SaveTotalMassAsync(Guid sessionId, double? kilograms, CancellationToken cancellationToken = default)
+    {
+        SteadyEfforts = SteadyEfforts with { TotalMass = kilograms };
+        return Task.CompletedTask;
+    }
+
     public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
         CancellationToken cancellationToken = default)
     {

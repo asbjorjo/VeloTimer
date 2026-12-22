@@ -323,6 +323,83 @@ public sealed class RiderSessionRenderingTests
         Assert.Equal([(rider, SessionId)], devices.Calls);
     }
 
+    private static readonly SessionSteadyEffortsDTO Steady = new(
+        [
+            new(Start.AddMinutes(2), Start.AddMinutes(4), 7, 1750, 12.4, 268.4, false, 1, 1.193, true, 0.221, 0.214, 0.229),
+            new(Start.AddMinutes(8), Start.AddMinutes(10), 6, 1500, 12.5, 171, true, 4, 1.193, false, 0.128, 0.122, 0.135),
+        ], null, null, 86, 0.0025, 0.98);
+
+    [Fact]
+    public async Task Detail_ShowsSteadyEffortsWithWhatWentIntoThemAndTheWeightOnlyToTheRider()
+    {
+        var devices = new FakeDeviceRecordingService { SteadyEfforts = Steady };
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        var own = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+
+        Assert.Contains("CdA 0.221 m²", own);
+        Assert.Contains("Laps 0.214–0.229 m²", own);
+        Assert.Contains("Air 1.193 kg/m³ (estimated)", own);
+        Assert.Contains("Other riders on track: 4", own);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(own, "Somebody was timed just ahead"));
+        Assert.Contains("rolling resistance of 0.0025", own);
+        Assert.Contains("data-testid=\"steady-weight\"", own);
+        Assert.Contains("value=\"86\"", own);
+
+        devices.SteadyEfforts = Steady with { TotalMass = null };
+        var coach = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices, rider: Guid.NewGuid()));
+        Assert.Contains("CdA 0.221 m²", coach);
+        Assert.DoesNotContain("data-testid=\"steady-weight\"", coach);
+        Assert.Contains("rounded to the nearest 10 kg here", coach);
+        Assert.DoesNotContain("rounded to the nearest 10 kg", own);
+
+        Assert.DoesNotContain("The air density is not known for this stretch", own);
+        devices.SteadyEfforts = Steady with { Efforts = [Steady.Efforts[0], Steady.Efforts[1] with { AirDensity = null, DragArea = null, DragAreaLapMin = null, DragAreaLapMax = null }] };
+        Assert.Contains("The air density is not known for this stretch", System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices)));
+    }
+
+    [Fact]
+    public async Task Detail_SaysWhyThereIsNoDragAreaAndShowsNothingWithoutPower()
+    {
+        var devices = new FakeDeviceRecordingService
+        {
+            SteadyEfforts = Steady with
+            {
+                Efforts = Steady.Efforts.Select(e => e with { DragArea = null, DragAreaLapMin = null, DragAreaLapMax = null }).ToList(),
+                DragAreaMissing = DragAreaMissingReasons.TotalMass, TotalMass = null
+            }
+        };
+        devices.Sessions[SessionId] = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        async Task<string> Html(Guid? rider = null) => System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices, rider: rider));
+
+        var unset = await Html();
+        Assert.Contains("Enter your weight to see CdA.", unset);
+        Assert.Contains("data-testid=\"steady-weight\"", unset);
+        Assert.DoesNotContain("m²", unset);
+        Assert.Contains("The rider has not entered their weight", await Html(Guid.NewGuid()));
+
+        devices.SteadyEfforts = devices.SteadyEfforts with { DragAreaMissing = DragAreaMissingReasons.Outdoor };
+        var outdoor = await Html();
+        Assert.Contains("No CdA outdoors", outdoor);
+        Assert.DoesNotContain("data-testid=\"steady-weight\"", outdoor);
+
+        foreach (var reason in new[] { NoSteadyEffortReasons.NoLaps, NoSteadyEffortReasons.Uneven, NoSteadyEffortReasons.Traffic, NoSteadyEffortReasons.HighLine, NoSteadyEffortReasons.Derny })
+        {
+            devices.SteadyEfforts = Steady with { Efforts = [], NoneReason = reason };
+            var none = await Html();
+            Assert.Contains("data-testid=\"steady-none\"", none);
+            Assert.DoesNotContain($"SteadyNone_{reason}", none);
+        }
+
+        devices.SteadyFailure = new HttpRequestException("down");
+        Assert.Contains("The steady efforts could not be loaded.", await Html());
+        devices.SteadyFailure = new HttpRequestException("older release", null, System.Net.HttpStatusCode.NotFound);
+        Assert.DoesNotContain("data-testid=\"steady-efforts\"", await Html());
+        devices.SteadyFailure = null;
+        devices.SteadyEfforts = Steady;
+        devices.Sessions[SessionId] = devices.Sessions[SessionId] with { Samples = devices.Sessions[SessionId].Samples.Select(s => s with { Power = null }).ToList() };
+        Assert.DoesNotContain("data-testid=\"steady-efforts\"", await Html());
+    }
+
     [Fact]
     public async Task Detail_HidesDeviceDataFromACoachWhenThereIsNone()
     {

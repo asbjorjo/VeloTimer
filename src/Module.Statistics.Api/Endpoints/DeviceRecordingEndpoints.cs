@@ -375,7 +375,7 @@ internal static class DeviceRecordingEndpoints
 
         var recordings = await OverlappingAsync(storage, rider, session, cancellationToken);
         if (recordings.Count == 0) return TypedResults.Ok(new SessionDeviceDataDTO([], [], [], []));
-        var (sets, calibrated, power) = await CalibrateAsync(storage, session, recordings, cancellationToken);
+        var (sets, calibrated, power, _, _) = await CalibrateAsync(storage, session, recordings, cancellationToken);
 
         // Where recordings overlap each other, the latest upload wins for its seconds (on the session's clock).
         var bySecond = new SortedDictionary<long, PinnedSample>();
@@ -395,7 +395,7 @@ internal static class DeviceRecordingEndpoints
 
     /// <summary>The rider's latest <see cref="MaxRecordingsPerSession"/> recordings with stored records inside the session (the upload keeps
     /// to the cap; concurrent uploads could pass it), oldest upload first.</summary>
-    private static async Task<List<DeviceRecording>> OverlappingAsync(StatisticsDbContext storage, Guid rider, RidingSession session,
+    internal static async Task<List<DeviceRecording>> OverlappingAsync(StatisticsDbContext storage, Guid rider, RidingSession session,
         CancellationToken cancellationToken)
     {
         var latest = await storage.Set<DeviceRecording>().AsNoTracking()
@@ -415,7 +415,7 @@ internal static class DeviceRecordingEndpoints
     /// the session's most common closed-loop length. The power inside the session is gathered from the same records, on the
     /// devices' own clock as <see cref="RiderPowerBestEndpoints"/> reads it, so both show the same bests.
     /// </summary>
-    private static async Task<(List<SessionSet> Sets, List<(DeviceRecording Recording, DeviceCalibrationResult Result)> Calibrated, PowerBests Power)> CalibrateAsync(
+    internal static async Task<CalibratedSession> CalibrateAsync(
         StatisticsDbContext storage, RidingSession session, IReadOnlyList<DeviceRecording> recordings, CancellationToken cancellationToken)
     {
         var rows = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == session.Id)
@@ -437,7 +437,7 @@ internal static class DeviceRecordingEndpoints
                 .ToListAsync(cancellationToken))
             .ToLookup(s => s.RecordingId);
         var calibrated = recordings.Select(recording => (recording, DeviceCalibration.Calibrate(intervals,
-                records[recording.Id].Select(s => new DeviceRecord(Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence)).ToList(),
+                records[recording.Id].Select(Record).ToList(),
                 sets, lap)))
             .ToList();
         var power = new PowerBests();
@@ -445,8 +445,14 @@ internal static class DeviceRecordingEndpoints
             foreach (var sample in records[recordings[order].Id])
                 if (sample.Power is { } watts && sample.Time >= session.TimeStart && sample.Time <= session.TimeEnd)
                     power.Add(sample.Time, watts, order);
-        return (sets, calibrated, power);
+        return new(sets, calibrated, power, records, lap);
     }
+
+    /// <summary>A session's recordings (oldest upload first) calibrated against it, with their stored records and the length of its lap.</summary>
+    internal sealed record CalibratedSession(List<SessionSet> Sets, List<(DeviceRecording Recording, DeviceCalibrationResult Result)> Recordings,
+        PowerBests Power, ILookup<Guid, DeviceSample> Records, double? LapMetres);
+
+    internal static DeviceRecord Record(DeviceSample s) => new(Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence);
 
     private static async Task<DeviceRecording?> ExistingAsync(StatisticsDbContext storage, Guid rider, string hash, CancellationToken cancellationToken) =>
         await storage.Set<DeviceRecording>().AsNoTracking().SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken);
@@ -455,8 +461,8 @@ internal static class DeviceRecordingEndpoints
     private static async Task<DeviceRecordingDTO> DtoAsync(StatisticsDbContext storage, DeviceRecording recording, RidingSession session,
         CancellationToken cancellationToken)
     {
-        var (_, calibrated, _) = await CalibrateAsync(storage, session, [recording], cancellationToken);
-        return Dto(recording, calibrated[0].Result.SpeedAvailable);
+        var calibrated = await CalibrateAsync(storage, session, [recording], cancellationToken);
+        return Dto(recording, calibrated.Recordings[0].Result.SpeedAvailable);
     }
 
     private static DeviceRecordingDTO Dto(DeviceRecording recording, bool speedAvailable) => new(
