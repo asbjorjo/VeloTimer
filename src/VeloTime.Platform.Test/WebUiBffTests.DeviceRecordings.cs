@@ -51,6 +51,48 @@ public sealed partial class WebUiBffTests
     }
 
     [Fact]
+    public async Task SteadyEfforts_ReadOwnAndCoachedWithNoStoreAndSaveTheWeight()
+    {
+        Wire.SessionSteadyEffortsDTO Efforts(double? mass) => new()
+        {
+            Efforts = [new Wire.SteadyEffortDTO { Start = DeviceStart, End = DeviceStart.AddMinutes(2), Laps = 6, DistanceMetres = 1500, Speed = 12.5, Power = 271.5,
+                Drafting = true, OtherRiders = 3, AirDensity = 1.19, AirDensityEstimated = true, DragArea = 0.14, DragAreaLapMin = 0.13, DragAreaLapMax = 0.15 }],
+            TotalMass = mass, RollingResistance = 0.0025, DrivetrainEfficiency = 0.98
+        };
+        var saved = new List<(Guid Session, double? Kilograms)>();
+        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, args) =>
+        {
+            switch (method.Name)
+            {
+                case nameof(Wire.IStatisticsClient.GetOwnSessionSteadyEffortsAsync) when (Guid)args[0]! == DeviceSession: return Efforts(86);
+                case nameof(Wire.IStatisticsClient.GetRiderSessionSteadyEffortsAsync) when (Guid)args[0]! == DeviceRider && (Guid)args[1]! == DeviceSession: return Efforts(null);
+                case nameof(Wire.IStatisticsClient.SaveOwnSessionTotalMassAsync):
+                    saved.Add(((Guid)args[0]!, ((Wire.SaveTotalMassRequest)args[1]!).TotalMass));
+                    return null!;
+                default: throw new NotSupportedException(method.Name);
+            }
+        });
+        await using var app = await CreateAppAsync(statisticsClient: statistics, configure: services =>
+            services.AddScoped<IDeviceRecordingService, DeviceRecordingService>());
+        using var client = CreateClient(app);
+        await client.GetAsync("signin");
+        var browser = new DeviceRecordingHttpService(client);
+
+        var own = await browser.GetSteadyEffortsAsync(null, DeviceSession);
+        Assert.Equal((86, null, null, 0.0025, 0.98), (own.TotalMass, own.NoneReason, own.DragAreaMissing, own.RollingResistance, own.DrivetrainEfficiency));
+        Assert.Equal(new SteadyEffortDTO(DeviceStart, DeviceStart.AddMinutes(2), 6, 1500, 12.5, 271.5, true, 3, 1.19, true, 0.14, 0.13, 0.15), Assert.Single(own.Efforts));
+        Assert.Null((await browser.GetSteadyEffortsAsync(DeviceRider, DeviceSession)).TotalMass);
+        using var response = await client.GetAsync(DeviceRecordingRoutes.SteadyEffortsUrl(DeviceSession));
+        Assert.True(response.Headers.CacheControl?.NoStore);
+
+        await browser.SaveTotalMassAsync(DeviceSession, 86.5);
+        await browser.SaveTotalMassAsync(DeviceSession, null);
+        Assert.Equal([(DeviceSession, 86.5), (DeviceSession, null)], saved);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Assert.ThrowsAsync<HttpRequestException>(() => browser.SaveTotalMassAsync(DeviceSession, 5))).StatusCode);
+        Assert.Equal(2, saved.Count);
+    }
+
+    [Fact]
     public async Task PowerBests_ReadOwnAndCoachedWithNoStore()
     {
         Wire.RiderPowerBestsDTO Bests() => new()

@@ -1,0 +1,177 @@
+@* The session's stretches of steady speed and power and the drag area (CdA) each works out to (api/device-recording-contract.md
+   "Steady efforts"), from the rider's device file. The figures and what went into them are shown without a verdict: the rider
+   judges what they mean (owner, 2026-12-22). The rider enters their weight here; a coach sees the same without it. Nothing shows
+   without power. *@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@inject IDeviceRecordingService Recordings
+@inject ILogger<SteadyEfforts> Logger
+@implements IDisposable
+
+@if (Display.IsReady && (_failed || _data is { Efforts.Count: > 0 } or { NoneReason: not null }))
+{
+    <PageSection Title="@L["SteadyEffortsTitle"]" Subtitle="@L["SteadyEffortsNote"]" TestId="steady-efforts" @bind-Expanded="_expanded">
+        @if (_failed)
+        {
+            <ErrorState Message="@L["SteadyEffortsLoadFailed"]" OnRetry="LoadAsync" />
+        }
+        else if (_data!.Efforts.Count == 0)
+        {
+            <MudText Typo="Typo.body2" data-testid="steady-none">@L[$"SteadyNone_{_data.NoneReason}"]</MudText>
+        }
+        else
+        {
+            @if (Missing is { } missing)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" data-testid="steady-missing">@L[missing]</MudAlert>
+            }
+            @if (Own && _data.DragAreaMissing is null or DragAreaMissingReasons.TotalMass)
+            {
+                @* No Min/Max on the field: it would change the number while it is typed. *@
+                <form class="vt-steady-weight" @onsubmit="SaveAsync" data-testid="steady-weight">
+                    <MudNumericField T="double?" @bind-Value="_kilograms" InputId="steady-total-mass" Label="@L["SteadyWeight"]" Step="0.5"
+                                     Error="_outOfRange" ErrorText="@L["SteadyWeightRange", SaveTotalMassRequest.Min, SaveTotalMassRequest.Max]" HideSpinButtons="true" Culture="Display.NumberCulture" Format="0.#"
+                                     Adornment="Adornment.End" AdornmentText="kg" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                                     Disabled="_saving" Class="vt-steady-weight-field" aria-describedby="steady-weight-help" />
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_saving || !CanSave)"
+                               data-testid="steady-weight-save">@L["Save"]</MudButton>
+                    @if (_data.TotalMass is not null)
+                    {
+                        <MudButton Variant="Variant.Text" Disabled="_saving" OnClick="() => SaveMassAsync(null)" data-testid="steady-weight-remove">@L["SteadyWeightRemove"]</MudButton>
+                    }
+                    <MudText Typo="Typo.caption" Class="vt-muted vt-steady-weight-help" id="steady-weight-help">@L["SteadyWeightHelp"]</MudText>
+                </form>
+                @if (_saveFailed)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@L["SteadyWeightSaveFailed"]</MudAlert>
+                }
+            }
+            <ol class="vt-set-list" data-list="steady-efforts">
+                @foreach (var effort in _data.Efforts)
+                {
+                    <li class="vt-set vt-steady" data-drafting="@(effort.Drafting ? "true" : "false")">
+                        <span class="vt-set-summary">
+                            <span class="vt-pb-head">
+                                <span class="vt-set-title">
+                                    @L["SteadyLaps", effort.Laps.ToString(Display.NumberCulture)]
+                                    @if (effort.Drafting) { <StatusChip Tone="StatusTone.Warning" Text="@L["SteadyDrafting"]" State="drafting" /> }
+                                </span>
+                                @if (effort.DragArea is { } area)
+                                {
+                                    <span class="vt-pb-time">CdA @Area(area) m²</span>
+                                }
+                            </span>
+                            <span class="vt-set-stats">
+                                <span class="vt-set-stat">@RiderSessionFormat.Clock(Display, effort.Start) – @RiderSessionFormat.Clock(Display, effort.End)</span>
+                                <span class="vt-set-stat">@RiderSessionFormat.Speed(Display, effort.Speed)</span>
+                                <span class="vt-set-stat">@RiderSessionFormat.Power(Display, effort.Power)</span>
+                                @if (effort is { DragAreaLapMin: { } low, DragAreaLapMax: { } high })
+                                {
+                                    <span class="vt-set-stat">@L["SteadyLapRange", Area(low), Area(high)]</span>
+                                }
+                                @if (effort.AirDensity is { } density)
+                                {
+                                    <span class="vt-set-stat">@L[effort.AirDensityEstimated ? "SteadyAirDensityEstimated" : "SteadyAirDensity", density.ToString("N3", Display.NumberCulture)]</span>
+                                }
+                                <span class="vt-set-stat">@L["SteadyOtherRiders", effort.OtherRiders.ToString(Display.NumberCulture)]</span>
+                            </span>
+                            @if (effort.Drafting)
+                            {
+                                <span class="vt-muted">@L["SteadyDraftingNote"]</span>
+                            }
+                        </span>
+                    </li>
+                }
+            </ol>
+            @if (_data.Efforts.Any(e => e.DragArea is not null))
+            {
+                <MudText Typo="Typo.caption" Class="vt-muted d-block mt-3" data-testid="steady-method">@L["SteadyMethod",
+                    _data.RollingResistance.ToString("0.####", Display.NumberCulture), _data.DrivetrainEfficiency.ToString("P0", Display.NumberCulture)]</MudText>
+            }
+        }
+    </PageSection>
+}
+
+@code {
+    /// <summary>The coached rider, or null for the signed-in rider's own session (who may enter their weight).</summary>
+    [Parameter] public Guid? RiderId { get; set; }
+    [Parameter, EditorRequired] public Guid SessionId { get; set; }
+    /// <summary>The session's device data as last read: the efforts are read when it has power, and again when it changes.</summary>
+    [Parameter] public SessionDeviceDataDTO? DeviceData { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private SessionDeviceDataDTO? _for;
+    private SessionSteadyEffortsDTO? _data;
+    private double? _kilograms;
+    private bool _expanded = true;
+    private bool _failed, _saving, _saveFailed, _outOfRange;
+
+    private bool Own => RiderId is null;
+    private bool CanSave => _kilograms is not null && _kilograms != _data?.TotalMass;
+
+    private string? Missing => _data?.DragAreaMissing switch
+    {
+        DragAreaMissingReasons.TotalMass => Own ? "SteadyMissingWeight" : "SteadyMissingWeightCoach",
+        DragAreaMissingReasons.AirDensity => "SteadyMissingAirDensity",
+        DragAreaMissingReasons.Outdoor => "SteadyMissingOutdoor",
+        _ => null
+    };
+
+    private string Area(double value) => value.ToString("N3", Display.NumberCulture);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_for, DeviceData)) return;
+        _for = DeviceData;
+        (_data, _failed, _saveFailed, _outOfRange, _kilograms) = (null, false, false, false, null);
+        if (DeviceData?.Samples.Any(s => s.Power is not null) == true) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var wanted = _for;
+        SessionSteadyEffortsDTO? data = null;
+        var failed = false;
+        try
+        {
+            data = await Recordings.GetSteadyEffortsAsync(RiderId, SessionId, _lifetime.Token);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        // A Statistics API from before steady efforts (during a rollout): nothing to show, not a failure.
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // Extra to the page: the rest of the session shows without it.
+            Logger.LogWarning(exception, "Steady efforts for session {SessionId} could not be loaded.", SessionId);
+            failed = true;
+        }
+        // Another session or recording was opened meanwhile: its own read answers.
+        if (ReferenceEquals(wanted, _for)) (_data, _failed, _kilograms) = (data, failed, data?.TotalMass);
+    }
+
+    private Task SaveAsync()
+    {
+        _outOfRange = !SaveTotalMassRequest.IsValid(_kilograms);
+        return CanSave && !_outOfRange ? SaveMassAsync(_kilograms) : Task.CompletedTask;
+    }
+
+    private async Task SaveMassAsync(double? kilograms)
+    {
+        if (!Own || _saving) return;
+        (_saving, _saveFailed, _outOfRange) = (true, false, false);
+        try
+        {
+            await Recordings.SaveTotalMassAsync(SessionId, kilograms, _lifetime.Token);
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException) { _saveFailed = true; }
+        finally { _saving = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

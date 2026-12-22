@@ -49,6 +49,27 @@ public sealed class DeviceRecordingService(IStatisticsClient statistics, TimePro
                 data.Truncated);
         });
 
+    public Task<Contracts.SessionSteadyEffortsDTO> GetSteadyEffortsAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var data = riderId is { } rider
+                ? await statistics.GetRiderSessionSteadyEffortsAsync(rider, sessionId, cancellationToken)
+                : await statistics.GetOwnSessionSteadyEffortsAsync(sessionId, cancellationToken);
+            return new Contracts.SessionSteadyEffortsDTO(
+                data.Efforts.Select(effort => new Contracts.SteadyEffortDTO(effort.Start, effort.End, effort.Laps, effort.DistanceMetres, effort.Speed,
+                    effort.Power, effort.Drafting, effort.OtherRiders, effort.AirDensity, effort.AirDensityEstimated, effort.DragArea,
+                    effort.DragAreaLapMin, effort.DragAreaLapMax)).ToList(),
+                data.NoneReason, data.DragAreaMissing, data.TotalMass, data.RollingResistance, data.DrivetrainEfficiency);
+        });
+
+    public Task SaveTotalMassAsync(Guid sessionId, double? kilograms, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            await AdministrationClientCall.ExecuteNoContent(() =>
+                statistics.SaveOwnSessionTotalMassAsync(sessionId, new SaveTotalMassRequest { TotalMass = kilograms }, cancellationToken));
+            return true;
+        });
+
     public async Task<DeviceRecordingUpload> UploadAsync(Guid sessionId, Stream content, string fileName, string? contentType,
         CancellationToken cancellationToken = default)
     {

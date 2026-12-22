@@ -116,6 +116,8 @@
 
         <SessionDeviceData RiderId="_rider" SessionId="session.Id" Sets="_sets" SessionLength="session.TimeOnTrack" OnLoaded="DeviceDataLoaded" />
 
+        <SteadyEfforts RiderId="_rider" SessionId="session.Id" DeviceData="_deviceData" />
+
         @if (_sets.Count > 0)
         {
             <PageSection Title="@L["SessionSets"]" Subtitle="@L["SessionSetsNote"]" TestId="sets">
