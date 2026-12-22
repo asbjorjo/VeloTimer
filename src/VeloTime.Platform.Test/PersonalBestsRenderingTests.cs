@@ -76,6 +76,9 @@ public sealed class PersonalBestsRenderingTests
     public async Task PowerBests_AreLeftOutWithoutPowerAndSayWhenTheyFail()
     {
         Assert.DoesNotContain("data-testid=\"power-bests\"", await Render(new([], 0, 0)));
+        // A Statistics API without the route yet, during a rollout.
+        Assert.DoesNotContain("data-testid=\"power-bests\"", await Render(new([], 0, 0), new FakeDeviceRecordingService
+            { ReadFailure = new HttpRequestException("not found", null, System.Net.HttpStatusCode.NotFound) }));
         var failed = await Render(new([], 0, 0), new FakeDeviceRecordingService { ReadFailure = new HttpRequestException("down") });
         Assert.Contains("The best power could not be loaded.", failed);
         Assert.Contains("data-testid=\"personal-totals\"", failed);

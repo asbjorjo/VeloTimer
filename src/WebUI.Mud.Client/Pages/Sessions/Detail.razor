@@ -580,7 +580,7 @@
     private SessionDeviceDataDTO? _deviceData;
     /// <summary>The device's power, averaged per result, part and passing pair; without any the tables have no power column.</summary>
     private DevicePower _power = DevicePower.None;
-    private (Guid? Rider, Guid Session)? _powerFor;
+    private (Guid? Rider, Guid Session)? _deviceFor;
     /// <summary>The timed points laps in the exported files can start at, and those chosen (the lap line at first).</summary>
     private IReadOnlyList<SessionLapPointView> _lapPoints = [];
     private IReadOnlyCollection<Guid> _lapPointsChosen = [];
@@ -592,9 +592,15 @@
     protected override async Task OnParametersSetAsync()
     {
         var rider = RiderId;
-        // Another rider's or session's power must not show while the new device data loads. Not cleared in LoadAsync: a retry
+        // Another rider's or session's device data (power, gear, export line) must not show while the new device data loads. Not cleared in LoadAsync: a retry
         // for the same session does not read the device data again.
-        if (_powerFor != (rider, Id)) (_powerFor, _power) = ((rider, Id), DevicePower.None);
+        if (_deviceFor != (rider, Id))
+        {
+            _deviceFor = (rider, Id);
+            _power = DevicePower.None;
+            _deviceSets = [];
+            _deviceData = null;
+        }
         if (rider != _rider || (rider is not null && _riderName is null))
         {
             _rider = rider;

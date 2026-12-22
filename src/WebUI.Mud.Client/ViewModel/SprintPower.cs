@@ -4,7 +4,8 @@ namespace VeloTime.WebUI.Mud.Client.ViewModel;
 
 /// <summary>
 /// A sprint's power from the rider's device, next to its breakdown (docs/power-analysis-plan.md, sprint detail): the peak
-/// from the start of the lead-in lap to the finish (the jump comes before the timed part) with the cadence there, the average
+/// from the start of the lead-in lap (without one the entry, or the result) to the finish, as the jump comes before the timed part,
+/// with the cadence there, the average
 /// over each part, and the power lost from the first to the final part. Values the device did not record are null.
 /// </summary>
 public sealed record SprintPower(double? Peak, int? CadenceAtPeak, int? MaxCadence, double? LeadIn, double? Entry, double? FirstPart, double? FinalPart)

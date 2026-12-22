@@ -2772,7 +2772,7 @@
   <data name="PowerBestsTruncated" xml:space="preserve"><value>Fra de siste {0} øktene med effekt.</value></data>
   <data name="PowerBestsLoadFailed" xml:space="preserve"><value>Beste effekt kunne ikke lastes.</value></data>
   <data name="SprintPeakPower" xml:space="preserve"><value>Toppeffekt</value></data>
-  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Høyeste sekund fra starten av innkjøringsrunden til mål.</value></data>
+  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Høyeste sekund fram til mål, fra starten av innkjøringsrunden når den vises, ellers fra innkjøringen eller starten.</value></data>
   <data name="SprintPowerAtCadence" xml:space="preserve"><value>{0} ved {1} o/min</value></data>
   <data name="SprintPowerFade" xml:space="preserve"><value>Effektfall</value></data>
   <data name="SprintPowerFadeHint" xml:space="preserve"><value>Snitteffekt tapt fra første til siste del.</value></data>

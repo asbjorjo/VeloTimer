@@ -93,6 +93,8 @@
             data = await Recordings.GetPowerBestsAsync(rider, _lifetime.Token);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        // A Statistics API from before power bests (during a rollout): nothing to show, not a failure.
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound) { }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
             // Extra to the page: the best times show without it.

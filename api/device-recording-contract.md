@@ -154,7 +154,7 @@ row, has no power, or less than half of it is covered) and leave the column out 
 
 The session page also shows the session's power bests with the charts, the gear of each set in metres and gear inches
 (development / π / 0.0254), and in a result's sprint breakdown the power of each part, the peak from the start of the
-lead-in lap to the finish with its cadence, the highest cadence and the power fade (1 - final part / first part). The
+lead-in lap to the finish (from the entry, or the result itself, when the breakdown has no lead-in lap) with its cadence, the highest cadence and the power fade (1 - final part / first part). The
 peak is left out when too much of that stretch has no power. The BFF serves the power bests on `GET /api/me/power-bests` and
 `GET /api/riders/{riderId}/power-bests`; the personal bests page shows them, each with its trend over the sessions, and
 nothing for a rider without power.

@@ -2772,7 +2772,7 @@
   <data name="PowerBestsTruncated" xml:space="preserve"><value>From the latest {0} sessions with power.</value></data>
   <data name="PowerBestsLoadFailed" xml:space="preserve"><value>The best power could not be loaded.</value></data>
   <data name="SprintPeakPower" xml:space="preserve"><value>Peak power</value></data>
-  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Highest second from the start of the lead-in lap to the finish.</value></data>
+  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Highest second up to the finish, from the start of the lead-in lap when it is shown, otherwise from the entry or the start.</value></data>
   <data name="SprintPowerAtCadence" xml:space="preserve"><value>{0} at {1} rpm</value></data>
   <data name="SprintPowerFade" xml:space="preserve"><value>Power fade</value></data>
   <data name="SprintPowerFadeHint" xml:space="preserve"><value>Average power lost from the first part to the final part.</value></data>
