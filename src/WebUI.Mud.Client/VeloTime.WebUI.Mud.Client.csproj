@@ -20,6 +20,8 @@
 	  <PackageReference Include="Extensions.MudBlazor.StaticInput" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="UnitsNet" />
+    <!-- Pins the transitive Microsoft.Extensions.Validation (via Components.Forms 10.0.15) to a patched version (GHSA-rqwp-67g9-2w53). -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
   </ItemGroup>
 
   <ItemGroup>
