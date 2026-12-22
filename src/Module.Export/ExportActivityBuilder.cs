@@ -5,8 +5,14 @@ namespace VeloTime.Module.Export;
 /// <summary>
 /// Builds an <see cref="ExportActivity"/> from a riding session and its samples (docs/session-export-plan.md
 /// "Activity mapping"). Samples of <see cref="MovingPause"/> or more are track exits: they stop the timer and end the
-/// current lap, the same rule as the session's moving time. Other samples are grouped into laps of the layout's full
-/// closed-loop length; when that length is unknown, each sample is a lap.
+/// current lap, the same rule as the session's moving time.
+/// <para>
+/// Laps start and end where the rider passes a lap point (api/export-contract.md "Laps"): the course points asked for, or
+/// by default the layout's lap line. The stretches before the first and after the last lap point of a set are laps of their
+/// own, so the laps always add up to the riding. By default, when the session never passed the lap line (no loop there) or
+/// the course is unknown, laps are full closed-loop lengths from the first passing; when that length is unknown too, each
+/// sample is a lap.
+/// </para>
 /// <para>
 /// With an <see cref="ExportCourse"/> that places every moving sample on a layout outline, the records carry map
 /// positions (docs/track-map-plan.md "Export with positions"): one every <see cref="PositionInterval"/> inside each
@@ -28,7 +34,8 @@ public static class ExportActivityBuilder
     /// <summary>The moving-time rule of the session pages and Statistics' SessionBuilder.</summary>
     public static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
 
-    /// <summary>A lap closes once its distance reaches this share of the lap length (timing points are not exact).</summary>
+    /// <summary>Without a lap point, a lap closes once its distance reaches this share of the lap length (timing points are
+    /// not exact).</summary>
     internal const double LapCompletion = 0.98;
 
     /// <summary>Time between position points inside a sample (1 Hz, like a GPS head unit).</summary>
@@ -39,10 +46,11 @@ public static class ExportActivityBuilder
 
     /// <param name="session">The session.</param>
     /// <param name="samples">Its samples (passing to passing).</param>
-    /// <param name="course">The facility's layouts, for map positions.</param>
+    /// <param name="course">The facility's layouts, for map positions and the lap line.</param>
     /// <param name="device">The session's device data; null or without recordings, the activity is as without it.</param>
+    /// <param name="lapPoints">The course points that start a new lap; null or empty for the layout's lap line.</param>
     public static ExportActivity Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, ExportCourse? course = null,
-        SessionDeviceDataDTO? device = null)
+        SessionDeviceDataDTO? device = null, IReadOnlyCollection<Guid>? lapPoints = null)
     {
         var ordered = samples.Samples.OrderBy(s => s.TimeStart).ThenBy(s => s.TimeEnd).ToList();
         var placed = course is not null && Placeable(ordered, course);
@@ -70,6 +78,20 @@ public static class ExportActivityBuilder
             lapStart = null;
             lapDistance = 0;
             lapMax = 0;
+        }
+
+        var chosen = lapPoints is { Count: > 0 } ? lapPoints.ToHashSet() : null;
+        Guid? LapLine(RiderSessionSampleDTO sample) =>
+            sample.CourseLayoutId is { } layout ? course?.LapLine(layout, sample.TimeStart) : null;
+        var passesLapLine = chosen is null && ordered.Any(sample => sample.Duration < MovingPause
+            && LapLine(sample) is { } line && (sample.CoursePointStartId == line || sample.CoursePointEndId == line));
+        bool EndsLap(RiderSessionSampleDTO sample)
+        {
+            if (chosen is not null) return sample.CoursePointEndId is { } end && chosen.Contains(end);
+            if (sample.ClosedLoopDistanceMetres is not { } loop || loop <= 0) return true;
+            return passesLapLine && LapLine(sample) is { } line
+                ? sample.CoursePointEndId == line
+                : lapDistance >= loop * LapCompletion;
         }
 
         foreach (var sample in ordered)
@@ -113,8 +135,7 @@ public static class ExportActivityBuilder
             lapStart ??= sampleStart;
             lapDistance += sample.DistanceMetres;
             lapMax = Math.Max(lapMax, sample.Speed);
-            if (sample.ClosedLoopDistanceMetres is not { } loop || loop <= 0 || lapDistance >= loop * LapCompletion)
-                CloseLap(sampleEnd);
+            if (EndsLap(sample)) CloseLap(sampleEnd);
         }
 
         var end = ordered.Count > 0 ? ordered[^1].TimeEnd.ToUniversalTime() : session.TimeEnd.ToUniversalTime();

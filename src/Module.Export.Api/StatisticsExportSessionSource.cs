@@ -87,8 +87,8 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
         try
         {
             var history = await facilities.GetFacilityCourseHistoryAsync(facilityId, cancellationToken);
-            return new ExportCourse(history.Layouts.Where(layout => layout.Outline is { Count: >= 2 }).Select(layout =>
-                new ExportCourseLayout(layout.LayoutId, layout.Outline.Select(point => point.ToArray()).ToList(),
+            return new ExportCourse(history.Layouts.Select(layout =>
+                new ExportCourseLayout(layout.LayoutId, layout.Outline?.Select(point => point.ToArray()).ToList(),
                     layout.Revisions.Select(revision => new ExportCourseRevision(revision.ValidFromUtc, revision.ValidToUtc,
                         revision.Segments.Select(segment => new CourseSegmentHistoryDTO
                         {
@@ -98,7 +98,7 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "Could not read the course of facility {FacilityId}; exporting without positions", facilityId);
+            logger.LogWarning(exception, "Could not read the course of facility {FacilityId}; exporting without positions, with laps from the first passing", facilityId);
             return ExportCourse.Empty;
         }
     }

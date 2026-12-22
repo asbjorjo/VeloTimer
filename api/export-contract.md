@@ -30,7 +30,7 @@ Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the c
 | --- | --- | --- |
 | `GET /api/me/export/connections`, `POST …/{provider}/authorize`, `DELETE …/{provider}` | cookie, antiforgery on writes | Account › Security (`/me/account?tab=security`) connections |
 | `PUT /api/me/export/connections/{provider}/auto-export` | cookie, antiforgery | Account › Security auto-export switch; passes `UpdateAutoExportRequest` through |
-| `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false, text?)`; the BFF builds the FIT file from the rider's own session |
+| `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false, text?, lapPoints?)`; the BFF builds the FIT file from the rider's own session |
 | `GET /api/me/sessions/{id}/exports` | cookie | Job status for the session page |
 | `GET /export/strava/callback` | cookie | Strava's redirect URI: completes the connection and redirects to the local return path with `?export=connected` or the problem code |
 | `GET`/`POST /webhooks/strava/{key}` | anonymous | Strava's push subscription callback, forwarded unchanged to the Export API (bodies over 16 KB are refused) |
@@ -71,12 +71,35 @@ worker reads the current state, so a late `Removed` for a session that came back
 A refused grant on a connection with auto-export on stores a reconnect notice id; the worker sends it as a warning
 notice to the rider (`PUT /api/system/notifications/{id}`, 14 days), retrying 8 times.
 
+## Laps
+
+A lap in an activity file starts and ends where the rider passes a **lap point**, one of the layout's course points.
+
+- **Default**: the layout's lap line, where its first segment starts in the revision in effect when the sample started.
+  Automatic Strava uploads always use it.
+- **Chosen points**: the rider (or coach, for downloads) picks up to 20 on the session page. Every passing of any of
+  them starts a new lap: 200 m and Finish give each sprint as a lap and the way round to the next as another; Red alone
+  gives red to red.
+- The stretch before the first lap point of a set and the one after the last are laps of their own, so the laps add up to
+  the riding. A track exit of 2 minutes or more always ends the lap.
+- Only recorded passings count: a lap point the timing missed is not made up, so that lap runs on to the next passing of
+  a lap point.
+- **Default without a lap line**: when the session never passed the lap line (it has no loop) or the course can't be read,
+  laps are full closed-loop lengths from the first passing; without a loop length each sample is a lap.
+- Lap points change only the laps, not records, totals or the content hash, so another choice never flags an export out of
+  date. The choice is not stored.
+
+`GET /api/facilities/{facilityId}/lap-points?at={instant}` (BFF, signed in) lists the points to choose from: the timed
+points of the closed layouts the facility ran then, as `SessionLapPointView(id, name, isLapLine)` in riding order.
+`GET /api/me/sessions/{id}/activity.{fit|tcx}` and `/api/riders/{riderId}/sessions/{id}/activity.{fit|tcx}` take them as
+repeated `lap={coursePointId}`; more than 20 or an empty id is 400.
+
 ## Device data (Garmin plan phase 2)
 
 When the session has device recordings ([device-recording-contract.md](device-recording-contract.md)), every file
 VeloTime writes (FIT and TCX downloads, manual Strava send, automatic Strava upload) is the merged activity:
 
-- **Timing stays the source of truth** for laps, distance, moving time and pauses. Laps are unchanged.
+- **Timing stays the source of truth** for laps, distance, moving time and pauses.
 - **Records**: every passing as today (exact time), plus one record per device second inside the session
   (`DeviceSampleDTO.Time`, shifted by the clock offset), in time order. The 1 Hz interpolated position points are
   not added for seconds a device sample already covers. Distance at a device second is the pinned
