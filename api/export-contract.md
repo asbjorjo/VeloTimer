@@ -91,7 +91,11 @@ VeloTime writes (FIT and TCX downloads, manual Strava send, automatic Strava upl
   (`http://www.garmin.com/xmlschemas/ActivityExtension/v2`); lap `AverageHeartRateBpm` and `MaximumHeartRateBpm`.
   Times keep milliseconds.
 - **Description**: one line naming the device, e.g. "Heart rate and power: Garmin Fenix 8" (localized; "Heart rate" /
-  "Power" / "Cadence" only for channels present). No calibration figures.
+  "Power" / "Cadence" only for channels present). No calibration figures. The line describes the file that was sent:
+  when Export later updates a sent activity's title and description after a recompute, only the timing text follows
+  the session; the device line (or its absence) is kept from the description the activity was sent with (written in
+  the rider's current language), since a recording uploaded or deleted after the send is not in the activity until
+  **Send again**.
 - **Fingerprint**: when recordings exist, the content hash adds each recording's id, `UploadedAt` and
   `SpeedAvailable`; with no recordings it is unchanged, so existing exports are not flagged. A recording uploaded or
   deleted after a send therefore flags the export out of date and the session page offers **Send again**.

@@ -14,7 +14,7 @@ namespace VeloTime.Module.Export.Service;
 /// to the rider's service when they have auto-export on and it started after they turned it on. A session sent before
 /// whose samples or device recordings changed since (a recompute, a recording uploaded or deleted) gets its export
 /// flagged out of date, and a done activity gets its title and description updated, since Strava can't replace an
-/// activity's data. Files are the merged activity with the session's device data (api/export-contract.md "Device data"). One session at a time, claimed with
+/// activity's data; the description's device line keeps describing the file that was sent. Files are the merged activity with the session's device data (api/export-contract.md "Device data"). One session at a time, claimed with
 /// <c>FOR UPDATE SKIP LOCKED</c>, so replicas never look at one twice.
 /// </summary>
 public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoExportOptions> options, TimeProvider time,
@@ -143,10 +143,11 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
                     logger.LogInformation("Export {JobId} of session {SessionId} is out of date after a recompute or a device recording change", job.Id, watch.SessionId);
                 }
                 // Strava keeps the uploaded data; only the title and description can follow the recompute (or come back
-                // with the session).
+                // with the session). The device line describes the file that was sent, so it stays as sent: a recording
+                // added or deleted since is in a new file only after Send again.
                 if (job.Status != ExportJobStatus.Done || string.IsNullOrEmpty(job.RemoteActivityId)
                     || connection is not { Status: ExportConnectionStatus.Connected, Text: { } text }) continue;
-                var texts = ExportActivityText.Build(session, data.Samples, data.FacilityName, text, data.Device);
+                var texts = ExportActivityText.Rebuild(session, data.Samples, data.FacilityName, text, job.Description);
                 if (texts.Name == job.Name && texts.Description == job.Description) continue;
                 (job.Name, job.Description) = (texts.Name, texts.Description);
                 job.UpdateDueAt = now;

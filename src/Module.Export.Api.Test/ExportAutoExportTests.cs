@@ -264,8 +264,83 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         Assert.True(job.OutOfDate);
         await using var check = factory.Db();
         var updated = await check.Jobs.SingleAsync();
-        Assert.DoesNotContain("Garmin", updated.Description);
-        Assert.NotNull(updated.UpdateDueAt);
+        // The activity on Strava still holds the device data it was sent with: its description keeps saying so.
+        Assert.EndsWith("\nHeart rate and power: Garmin Fenix 8\n\nTimed by VeloTime", updated.Description);
+        Assert.Null(updated.UpdateDueAt);
+        Assert.False(await factory.RunWorkerAsync());
+    }
+
+    [PostgresFact]
+    public async Task A_recording_added_after_a_send_flags_the_export_but_leaves_its_text()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18, 17, 16);
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+        string sent;
+        await using (var db = factory.Db()) sent = (await db.Jobs.SingleAsync()).Description!;
+
+        // The rider uploads a device file: Statistics announces the session again.
+        factory.Sessions.Sessions[SessionId] = data with { Device = Device(data, factory.Time.Now) };
+        factory.Time.Advance(TimeSpan.FromHours(1));
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        Assert.True(await factory.RunAutoExportAsync());
+
+        Assert.True(Assert.Single(await ExportsAsync(client)).OutOfDate);
+        await using var check = factory.Db();
+        var job = await check.Jobs.SingleAsync();
+        // Strava has the timing-only file until the rider sends it again: no device line.
+        Assert.Equal(sent, job.Description);
+        Assert.DoesNotContain("Garmin", job.Description);
+        Assert.Null(job.UpdateDueAt);
+        Assert.False(await factory.RunWorkerAsync());
+        Assert.DoesNotContain(factory.Strava.Requests, r => r.Method == HttpMethod.Put);
+    }
+
+    [PostgresFact]
+    public async Task A_recompute_of_a_session_sent_with_device_data_updates_the_timing_and_keeps_the_device_line()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var plain = Session(TimeSpan.FromMinutes(5), 18, 18, 17, 16);
+        var data = plain with { Device = Device(plain, factory.Time.Now) };
+        factory.Sessions.Sessions[SessionId] = data;
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+        factory.Strava.Reply(HttpStatusCode.Created, """{"id":7,"id_str":"7","activity_id":3030,"error":null,"status":"Your activity is ready."}""");
+        Assert.True(await factory.RunWorkerAsync());
+
+        // A recompute changes the top speed; the recording was deleted meanwhile, so the session has no device data.
+        var recomputed = data with
+        {
+            Detail = data.Detail with { Session = data.Detail.Session with { MaxSpeed = 20 } },
+            Device = new SessionDeviceDataDTO([], [], []),
+        };
+        factory.Sessions.Sessions[SessionId] = recomputed;
+        factory.Time.Advance(TimeSpan.FromHours(1));
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        Assert.True(await factory.RunAutoExportAsync());
+
+        await using (var db = factory.Db())
+        {
+            var job = await db.Jobs.SingleAsync();
+            Assert.NotNull(job.OutOfDateAt);
+            Assert.NotNull(job.UpdateDueAt);
+            Assert.Contains("Top speed: 72.000 km/h", job.Description);
+            Assert.EndsWith("\nHeart rate and power: Garmin Fenix 8\n\nTimed by VeloTime", job.Description);
+        }
+        factory.Strava.Reply(HttpStatusCode.OK, """{"id":3030}""");
+        Assert.True(await factory.RunWorkerAsync());
+        var update = factory.Strava.Requests[^1];
+        Assert.Equal(HttpMethod.Put, update.Method);
+        Assert.Contains(Uri.EscapeDataString("Heart rate and power: Garmin Fenix 8").Replace("%20", "+"), update.Body);
     }
 
     [PostgresFact]
