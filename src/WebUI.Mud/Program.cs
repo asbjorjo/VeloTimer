@@ -210,6 +210,7 @@ builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditi
 builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Maps.IMapBasemapService, VeloTime.WebUI.Mud.Client.Maps.ConfiguredMapBasemapService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
+builder.Services.AddScoped<IDeviceRecordingService, DeviceRecordingService>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, RiderConditionsService>();
 builder.Services.AddScoped<IRiderOverviewService, RiderOverviewService>();
 builder.Services.AddScoped<IRankingProfileService, RankingProfileService>();

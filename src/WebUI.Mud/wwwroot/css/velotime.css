@@ -262,6 +262,11 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-set-summary { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .vt-set-title { font-weight: 700; }
 .vt-set-stats { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; font-variant-numeric: tabular-nums; }
+/* Device data (api/device-recording-contract.md): the recordings, then speed, heart rate, power and cadence stacked on one timeline. */
+.vt-device-recordings { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.vt-device-recordings > li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; min-width: 0; }
+.vt-device-name { font-weight: 600; overflow-wrap: anywhere; }
+.vt-device-charts { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .vt-set-stat { white-space: nowrap; }
 .vt-set-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vt-text-muted); }
 .vt-set-bests { overflow-wrap: anywhere; }

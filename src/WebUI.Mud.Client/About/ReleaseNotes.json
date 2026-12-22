@@ -10,6 +10,11 @@
       "items": [
         {
           "audience": "riders",
+          "en": "Upload the FIT file from your head unit or watch on a session page to see your heart rate, power and cadence next to your passings, with your device's speed lined up with every passing. Each set also shows how much further than the measuring line you rode. In Garmin Connect, open the activity and choose Export original; you can upload the downloaded ZIP file or the FIT file inside it. Riders you coach can show you theirs too.",
+          "nb": "Last opp FIT-fila fra sykkelcomputeren eller klokka på en øktside for å se puls, effekt og tråkkfrekvens ved siden av passeringene, med farten fra enheten stilt opp mot hver passering. Hvert drag viser også hvor mye lenger enn målelinja du syklet. I Garmin Connect åpner du aktiviteten og velger Eksporter original; du kan laste opp ZIP-fila du får, eller FIT-fila inne i den. Utøvere du er trener for, kan også vise deg sine."
+        },
+        {
+          "audience": "riders",
           "en": "AI assistants such as Claude can now read your sessions, results, personal bests and the conditions you rode in, and the riders you coach. Make a token under Account, Security with AI assistants ticked and add it to your assistant. The assistant can only read, never change anything.",
           "nb": "KI-assistenter som Claude kan nå lese øktene, resultatene og personlige rekorder dine og forholdene du syklet i, og utøverne du er trener for. Lag en nøkkel under Konto, Sikkerhet med KI-assistenter krysset av, og legg den inn i assistenten. Assistenten kan bare lese, aldri endre noe."
         },

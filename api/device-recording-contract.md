@@ -1,0 +1,121 @@
+# Device recording API contract
+
+A rider's own device recording (a FIT file from a head unit or watch) lined up with VeloTime's passings
+(plan: [docs/garmin-connect-plan.md](../docs/garmin-connect-plan.md), phase 1; method:
+[docs/sensor-speed-calibration-plan.md](../docs/sensor-speed-calibration-plan.md)). Owner: Module.Statistics.
+Times are UTC with offsets, distances metres, speeds metres per second, power watts, heart rate beats per minute,
+cadence revolutions per minute. Responses are `no-store`.
+
+## Model
+
+A recording belongs to the rider (`stats_profile_user_id`), not to a riding session: session IDs change when a
+recompute merges or splits sessions, so a recording is found by its stored records inside the session being read (a
+recording spanning a session it has no records in, such as a file covering the sessions before and after it and
+stopped during it, is not on that session). Only the
+part of the file that overlaps the rider's riding sessions (plus 10 minutes either side) is stored; the rest of the
+file, and the file itself, are discarded after parsing.
+
+- `statistics.device_recording`: `id`, `user_id`, `source` (`upload`; later `garmin`), `device_name` (e.g. "Garmin
+  fenix 8", from the FIT `file_id`/`device_info`), `time_start`, `time_end` (UTC, the stored part), `uploaded_at`,
+  `content_hash` (SHA-256 of the FIT file; the same file twice for the same rider updates the existing recording).
+- `statistics.device_sample`: `recording_id` (FK, cascade delete), `time` (UTC, whole seconds as recorded),
+  `distance_metres` (device cumulative wheel distance, nullable), `speed` (device, nullable), `heart_rate`, `power`,
+  `cadence` (nullable). Primary key (`recording_id`, `time`). About 3,600 rows an hour.
+
+Nothing is derived and stored: calibration and pinning run on read against the session's current samples, so a
+recompute never leaves a recording stale.
+
+## Calibration (on read)
+
+Per recording and session, as in the phase 0 prototype:
+
+1. Moving intervals: consecutive session samples shorter than the sport's moving pause (2 minutes).
+2. Clock offset δ: search ±60 s in 0.1 s steps, then 0.01 s around the best step, minimising the relative residual of
+   track distance ≈ k × device distance gained over each interval (device distance interpolated linearly between its
+   seconds; device gaps over 5 s give no value).
+3. Laps: runs of consecutive intervals of at least one lap length (98 %). Each lap's error is measured against a local
+   k fitted over the lap and its two neighbours on each side.
+4. **Speed accepted** when 0.9 ≤ k ≤ 1.1, the median lap error is under 2 % (a constant, `DeviceCalibration.MaxMedianLapError`)
+   and at least half of the intervals have device distance. Otherwise speed falls back to constant speed between
+   passings for the whole recording; heart rate, power and cadence are still shown, on the device's own clock (offset
+   0: the best fit of a rejected relation is no better a guess than the device clock).
+5. Pinning: inside each moving interval the device distance (shifted by δ) is stretched so it hits both passings
+   exactly. A lap whose local error is over 5 % falls back to constant speed between its passings. Pauses carry no
+   speed. Speed is the derivative of the pinned distance (central difference over the neighbouring seconds).
+6. Passing times are never rounded: the pinned series is evaluated at the device's whole seconds, and passings keep
+   their exact times in the session samples.
+7. **Distance over the measuring line** per set (riding between track exits, as `/sets`): the reference is the median
+   local k of the session's slowest third of laps (rolling); per set, `extraDistanceRatio = kReference / kSet - 1`
+   (positive = rode further than the line). Null when speed was not accepted or the set has fewer than 2 laps.
+
+No raw k, residual or acceptance figure is returned to riders (owner, 2026-12-21).
+
+## Routes
+
+### Upload
+
+`POST /api/statistics/me/sessions/{id}/device-recordings` (`UploadOwnDeviceRecording`), `multipart/form-data` with
+one `file` part, at most 10 MB: a FIT file, or a ZIP holding exactly one `.fit` entry (an "original" export from a
+device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not its name; other entries are ignored.
+
+- The session must be the caller's (else 404). The file must parse as a FIT activity with record messages, at most
+  200,000 of them (else 400 problem `device-recording.unreadable`; a request without the `file` part, a malformed
+  multipart body, a body that ends inside a part, and a ZIP with no `.fit` entry or several get the same; the BFF
+  answers malformed and truncated bodies the same way). At least one record must fall inside the
+  session (else 422 problem `device-recording.no-overlap`; records only before and after it do not count). A file over
+  10 MB, a `.fit` entry decompressing past 10 MB (counted while reading, not the declared size) and a request body over
+  the route's limits get 413 problem `device-recording.too-large`. Problem codes are in the problem's `code` extension
+  (`DeviceRecordingProblems`).
+- Stores the records near any of the rider's sessions (±10 minutes, not only this one) and returns 201 with
+  `DeviceRecordingDTO` (`SpeedAvailable` against the session in the path).
+- `content_hash` is the SHA-256 of the FIT file (of the `.fit` entry for a ZIP), so the same recording zipped or not is
+  the same file. The same file again is read and checked against the session like a new one, then the records now near
+  one of the rider's sessions that are not stored yet (a session added since by late passings or a recompute) are added
+  and the recording's `time_start`/`time_end` widened; it returns 200 with the recording, also when nothing was added.
+  A concurrent upload of the same file storing the rows first (a unique or primary key violation) is answered the same
+  way; any other storage failure is an error, not a 200.
+- At most 10 recordings per session: an upload that would make an 11th recording with stored records inside any of
+  the rider's sessions gets 422 problem `device-recording.too-many` (delete one first); a recording only spanning a
+  session does not count on it. Reads calibrate the latest 10 with records inside the session.
+- At most two files are parsed at once per Statistics API process; further uploads wait for a turn.
+
+### Read for a session
+
+`GET /api/statistics/me/sessions/{id}/device-data` (`GetOwnSessionDeviceData`)
+`GET /api/statistics/riders/{riderId}/riding-sessions/{id}/device-data` (`GetRiderSessionDeviceData`), the rider or a
+coach with `rider.view`. Not open to personal access tokens (`mcp:read`): device data is kept out of the MCP server.
+
+`SessionDeviceDataDTO`:
+
+- `Recordings`: `DeviceRecordingDTO[]` with stored records inside the session window, the latest 10 at most (`Id`,
+  `Source`, `DeviceName`, `TimeStart`, `TimeEnd`, `UploadedAt`, `SpeedAvailable` (calibration accepted)).
+- `Samples`: `DeviceSampleDTO[]` inside the session window, time order: `Time` (the device's whole second shifted by
+  the clock offset, so on the session's clock and not a whole UTC second), `DistanceMetres` (pinned, session
+  distance from its start; null in pauses or without accepted speed), `Speed` (pinned; null likewise), `HeartRate`,
+  `Power`, `Cadence`. When recordings overlap each other, the latest upload wins for its seconds (whole seconds of the
+  session's clock).
+- `Sets`: `DeviceSetDTO[]` (`Start`, `End`, `ExtraDistanceRatio` nullable).
+
+An empty `Recordings` list returns 200 with empty arrays.
+
+### Delete
+
+`DELETE /api/statistics/me/device-recordings/{recordingId}` (`DeleteOwnDeviceRecording`): the caller's recording
+(else 404); 204. Coaches can't upload or delete. Deleting the rider's statistics profile (`DeleteStatsProfile`) deletes
+all their device recordings and samples in the same transaction.
+
+## Facility gate
+
+The session reads go through the same facility gate as the other session routes (402 for a hidden facility).
+
+## WebUI
+
+The BFF mirrors the routes for the session page (`RiderSessionEndpoints`, `IDeviceRecordingService`):
+`POST /api/me/sessions/{id}/device-recordings` (multipart `file`, 10 MB, also checked at the BFF; antiforgery header),
+`GET /api/me/sessions/{id}/device-data`, `GET /api/riders/{riderId}/sessions/{id}/device-data` (coach) and
+`DELETE /api/me/device-recordings/{recordingId}`. The BFF does not check the file name or type, so a ZIP passes through
+to Statistics, and the picker offers `.fit` and `.zip`. Refusals keep the problem `code`. The generated client answers 200 and
+201 alike, so the BFF answers 200 ("already uploaded") when the returned recording was stored more than 30 s before the
+upload started, else 201. The session page shows the recordings, device speed (or the timing speed when none lined
+up), heart rate, power and cadence as stacked charts on the session's time axis, and the distance over the measuring
+line per set; coaches see it read-only and nothing when there is no recording.

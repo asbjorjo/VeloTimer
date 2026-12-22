@@ -28,13 +28,15 @@
     [Parameter] public string Height { get; set; } = "260px";
     [Parameter] public string? EmptyText { get; set; }
     [Parameter] public string? Class { get; set; }
+    /// <summary>Colours for the series in order; the theme palette when null.</summary>
+    [Parameter] public string[]? Palette { get; set; }
 
     private TimeSeriesChartOptions ThemedOptions
     {
         get
         {
             var options = Options ?? new TimeSeriesChartOptions { ShowDataMarkers = false };
-            options.ChartPalette = ChartColors.Palette;
+            options.ChartPalette = Palette ?? ChartColors.Palette;
             return options;
         }
     }

@@ -169,6 +169,9 @@ approves the Strava upload.
    Statistics `device_recording`/`device_sample` and calibration, session chart (speed with passing marks, heart rate
    and power), coach view with `rider.view`, delete by the rider. Source recorded per recording (`upload`, later
    `garmin`).
+   Deferred, not in PR #523: upload from My sessions matching several sessions, and passing/lap marks on the charts.
+   PR #523 ships the upload on the session page only (a FIT file, or the ZIP from an original export), with the charts
+   on the session's time axis.
 2. **Merged export (generic).** Merged FIT/TCX downloads and merged Strava upload whenever a recording exists.
    Auto-export keeps its schedule for uploaded files: a file uploaded before the session is sent goes into the
    automatic upload; one uploaded after it is merged into downloads and offers **Send again**.
