@@ -235,6 +235,47 @@ public sealed class RiderSessionRenderingTests
     }
 
     [Fact]
+    public async Task Detail_ShowsAveragePowerInTheResultsOnlyWhenTheDeviceRecordedIt()
+    {
+        var devices = new FakeDeviceRecordingService();
+        var recording = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        devices.Sessions[SessionId] = recording with { Samples = recording.Samples.Select(s => s with { Power = 321 }).ToList() };
+        var with = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+        devices.Sessions[SessionId] = recording with { Samples = recording.Samples.Select(s => s with { Power = null }).ToList() };
+        var heartRateOnly = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices));
+        var none = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));
+
+        Assert.Contains("data-column=\"power\">Avg. power (W)</th>", with);
+        Assert.Equal(2, with.Split(">321 W</td>").Length - 1); // both laps of the chosen item
+        Assert.Contains("data-chart=\"device-heart-rate\"", heartRateOnly);
+        Assert.DoesNotContain("data-column=\"power\"", heartRateOnly);
+        Assert.DoesNotContain("data-column=\"power\"", none);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Detail_ShowsAveragePowerPerPartOnlyWhenTheDeviceRecordedIt(bool recorded)
+    {
+        var devices = new FakeDeviceRecordingService();
+        var recording = FakeDeviceRecordingService.Sample(Start, Start.AddMinutes(20));
+        // The result ends at 4:18; its first part at 4:09 has no power, so that part shows a dash.
+        devices.Sessions[SessionId] = recording with
+        {
+            Samples = recording.Samples.Select(s => s with { Power = recorded && s.Time > Start.AddSeconds(249) ? 321 : null }).ToList()
+        };
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices, clicks: ["result-row", "part-row"]));
+
+        var parts = html[html.IndexOf("data-table=\"parts\"", StringComparison.Ordinal)..];
+        parts = parts[..parts.IndexOf("</div>", StringComparison.Ordinal)];
+        var heading = parts[..parts.IndexOf("</thead>", StringComparison.Ordinal)];
+        Assert.Equal(recorded, heading.Contains("data-column=\"power\">Avg. power (W)</th>"));
+        Assert.Equal(recorded, html.Contains(">321 W</td>"));
+        // The row under an opened part spans every column.
+        Assert.Contains($"<td colspan=\"{heading.Split("<th ").Length - 1}\" class=\"vt-part-passings\">", parts);
+    }
+
+    [Fact]
     public async Task Detail_ExplainsTheUploadWhenTheRiderHasNoDeviceData()
     {
         var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false));
@@ -330,7 +371,7 @@ public sealed class RiderSessionRenderingTests
 
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
         bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null, bool? outOfDate = null,
-        Func<IReadOnlyList<SessionLapPointView>>? lapPoints = null)
+        Func<IReadOnlyList<SessionLapPointView>>? lapPoints = null, string[]? clicks = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -352,6 +393,9 @@ public sealed class RiderSessionRenderingTests
             var sprint = new StatisticsSprintBreakdownDTO(null, null, [], null, null, 0.05, TimeSpan.FromSeconds(0.4));
             entries = entries.Select(e => e.StatisticsItemId == Lap ? e with { Breakdown = sprint } : e).ToList();
         }
+        if (clicks is not null) entries = entries.Select(e => e with { PartCount = 2 }).ToList();
+        IReadOnlyList<RiderSessionEntryDTO> parts = Enumerable.Range(0, 2).Select(i => new RiderSessionEntryDTO(Guid.NewGuid(), Lap,
+            Start.AddSeconds(240 + 9 * i), Start.AddSeconds(249 + 9 * i), TimeSpan.FromSeconds(9), 125 / 9.0, 125, true, null)).ToList();
         var samples = new RiderSessionSamplesDTO(Enumerable.Range(1, 60)
             .Select(i => new RiderSessionSampleDTO(Start.AddSeconds(20 * (i - 1)), Start.AddSeconds(20 * i),
                 TimeSpan.FromSeconds(i == breakAfter ? 300 : 20), 250, 12.5))
@@ -386,6 +430,7 @@ public sealed class RiderSessionRenderingTests
                 ]
                 : []),
             nameof(IRiderSessionService.GetEntriesAsync) => entries,
+            nameof(IRiderSessionService.GetPartsAsync) => parts,
             nameof(IRiderSessionService.GetSetsAsync) => samplesFail ? throw new HttpRequestException("down") : sets,
             nameof(IRiderSessionService.GetSamplesAsync) => arguments!.Length == 5
                 ? TestSessionSets.Inside(samples.Samples, (DateTimeOffset)arguments[2]!, (DateTimeOffset)arguments[3]!)
@@ -409,12 +454,18 @@ public sealed class RiderSessionRenderingTests
             _ => throw new NotSupportedException(method.Name)
         }));
         await using var provider = services.BuildServiceProvider();
+        var page = DisplayTestRendering.Parameters<DetailPage>(
+            ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DetailPage.Id)] = SessionId, [nameof(DetailPage.RiderId)] = rider }));
+        if (clicks is not null)
+        {
+            await using var clickable = new ClickableHtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+            return await clickable.RenderAsync<CascadingValue<EffectiveDisplaySettings>>(page, clicks);
+        }
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
             (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(list
                 ? DisplayTestRendering.Parameters<ListPage>()
-                : DisplayTestRendering.Parameters<DetailPage>(
-                    ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(DetailPage.Id)] = SessionId, [nameof(DetailPage.RiderId)] = rider })))).ToHtmlString());
+                : page)).ToHtmlString());
     }
 
     private sealed class TestNavigation : NavigationManager

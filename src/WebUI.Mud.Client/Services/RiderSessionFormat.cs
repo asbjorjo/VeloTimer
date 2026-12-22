@@ -17,6 +17,10 @@ public static class RiderSessionFormat
     public static string Speed(EffectiveDisplaySettings display, double? metresPerSecond) =>
         metresPerSecond is { } speed && double.IsFinite(speed) ? display.StatisticsSpeed(speed * 3.6) : "-";
 
+    /// <summary>Average power in whole watts: "253 W", or "-" without power data.</summary>
+    public static string Power(EffectiveDisplaySettings display, double? watts) =>
+        watts is { } value && double.IsFinite(value) ? $"{value.ToString("N0", display.NumberCulture)} W" : "-";
+
     public static string Distance(EffectiveDisplaySettings display, double metres) => display.Distance(metres, "N0");
 
     /// <summary>Intermediate times, each with its distance from the start when known: "100 m 6.123 · 150 m 9.010".</summary>
