@@ -33,4 +33,7 @@ public class FacilityHttpService(HttpClient httpClient) : IFacilityService
         return await httpClient.GetFromJsonAsync<CourseLayoutDetailView>(url, cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("Layout not found.");
     }
+
+    public async Task<IReadOnlyList<SessionLapPointView>> GetLapPointsAsync(Guid facilityId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<List<SessionLapPointView>>(SessionLapPoints.Url(facilityId, at), cancellationToken) ?? [];
 }

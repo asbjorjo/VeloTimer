@@ -370,6 +370,8 @@ public sealed class StatisticsRequiredPointsEditorTests
         public Task<CourseLayoutDetailView> GetCourseLayoutDetailAsync(Guid layoutId, CancellationToken cancellationToken = default) =>
             Fail ? Task.FromException<CourseLayoutDetailView>(new HttpRequestException("Unavailable")) :
             Pending?.Task ?? Task.FromResult(layoutId == SavedLayout.Id ? SavedLayout : FirstLayout);
+        public Task<IReadOnlyList<SessionLapPointView>> GetLapPointsAsync(Guid facilityId, DateTimeOffset at, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SessionLapPointView>>([]);
         public Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
     private sealed class NoBrowser : IJSRuntime

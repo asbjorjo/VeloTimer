@@ -106,6 +106,24 @@ public sealed class RiderSessionRenderingTests
     }
 
     [Fact]
+    public async Task Detail_OffersTheLapPointsWithTheLapLineChosen()
+    {
+        var points = new SessionLapPointView[] { new(Guid.NewGuid(), "Finish", true), new(Guid.NewGuid(), "Red", false) };
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => points));
+
+        Assert.Contains("data-testid=\"export-lap-points\"", html);
+        Assert.Contains("Finish (lap line)", html);
+        Assert.Contains("Red", html);
+        // The default asks for nothing.
+        Assert.Contains($"href=\"api/me/sessions/{SessionId:D}/activity.fit\"", html);
+
+        Assert.DoesNotContain("export-lap-points", await Render(samplesFail: false, lapPoints: () => points[..1]));
+        var failed = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => throw new TimeoutException()));
+        Assert.DoesNotContain("export-lap-points", failed);
+        Assert.Contains("0:17.500", failed);
+    }
+
+    [Fact]
     public async Task Detail_OffersSendToStravaOnlyWhileConnected()
     {
         var connected = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, strava: ExportConnectionStatus.Connected));
@@ -304,7 +322,8 @@ public sealed class RiderSessionRenderingTests
     }
 
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
-        bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null, bool? outOfDate = null)
+        bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null, bool? outOfDate = null,
+        Func<IReadOnlyList<SessionLapPointView>>? lapPoints = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -379,6 +398,7 @@ public sealed class RiderSessionRenderingTests
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
             nameof(IFacilityService.GetFacilitiesAsync) or nameof(IFacilityService.GetVisibleFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = FacilityId, Name = "Arena" }],
+            nameof(IFacilityService.GetLapPointsAsync) => lapPoints?.Invoke() ?? [],
             _ => throw new NotSupportedException(method.Name)
         }));
         await using var provider = services.BuildServiceProvider();

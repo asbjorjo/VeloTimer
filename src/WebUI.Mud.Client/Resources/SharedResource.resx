@@ -1794,6 +1794,10 @@
   <data name="ExportDeviceUnnamed" xml:space="preserve">
     <value>unnamed device</value>
   </data>
+  <data name="ExportLapPoints" xml:space="preserve"><value>New laps in FIT, TCX and Strava start at</value></data>
+  <data name="ExportLapPointLine" xml:space="preserve"><value>{0} (lap line)</value></data>
+  <data name="ExportLapPointsHelp" xml:space="preserve"><value>Every time you pass a chosen point, a new lap starts. For example, choose 200 m and Finish to get each sprint as a lap of its own.</value></data>
+  <data name="ExportLapPointsNone" xml:space="preserve"><value>No point chosen, so laps start at the lap line.</value></data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Files and Strava uploads include heart rate, power and cadence from your device.</value>
   </data>
