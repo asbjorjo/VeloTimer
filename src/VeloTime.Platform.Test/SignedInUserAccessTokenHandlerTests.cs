@@ -45,6 +45,41 @@ public sealed class SignedInUserAccessTokenHandlerTests
         Assert.Contains(harness.Logs.Entries, level => level == LogLevel.Warning);
     }
 
+    [Fact]
+    public async Task TokenRefreshCancelledByTheCallerIsReportedAsCancellation()
+    {
+        using var leaving = new CancellationTokenSource();
+        var harness = new Harness(SignedInRider, failure: () =>
+        {
+            leaving.Cancel();
+            return ConfigurationNotLoaded;
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => harness.Client.GetAsync("https://api.invalid/me", leaving.Token));
+
+        Assert.Empty(harness.Authorization);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TokenRefreshThatFailsForACallerStillWaitingIsAFailedRequest(bool sharedRefreshCancelled)
+    {
+        Exception failure = sharedRefreshCancelled ? new TaskCanceledException() : ConfigurationNotLoaded;
+        var harness = new Harness(SignedInRider, failure: () => failure);
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => harness.Client.GetAsync("https://api.invalid/me"));
+
+        Assert.Same(failure, exception.InnerException);
+        Assert.Empty(harness.Authorization);
+    }
+
+    private static ClaimsPrincipal SignedInRider => new(new ClaimsIdentity([new Claim("sub", "rider")], "cookie"));
+
+    /// <summary>What Duende throws when the sign-in service's configuration could not be loaded, also after a cancel.</summary>
+    private static InvalidOperationException ConfigurationNotLoaded =>
+        new("Unable to load OpenID configuration for configured scheme: A task was canceled.");
+
     private sealed class Harness
     {
         public List<string?> Authorization { get; } = [];
@@ -52,9 +87,9 @@ public sealed class SignedInUserAccessTokenHandlerTests
         public RecordingLogger Logs { get; } = new();
         public HttpClient Client { get; }
 
-        public Harness(ClaimsPrincipal user, bool fail = false)
+        public Harness(ClaimsPrincipal user, bool fail = false, Func<Exception>? failure = null)
         {
-            Tokens = new FakeTokens(fail);
+            Tokens = new FakeTokens(fail, failure);
             var handler = new SignedInUserAccessTokenHandler(new FixedUser(user), Tokens, new NoNonces(), new NoProofs(), Logs)
             {
                 InnerHandler = new Terminal(request =>
@@ -72,13 +107,14 @@ public sealed class SignedInUserAccessTokenHandlerTests
         public Task<ClaimsPrincipal> GetCurrentUserAsync(CancellationToken ct = default) => Task.FromResult(user);
     }
 
-    private sealed class FakeTokens(bool fail) : IUserTokenManager
+    private sealed class FakeTokens(bool fail, Func<Exception>? failure) : IUserTokenManager
     {
         public int Calls { get; private set; }
 
         public Task<TokenResult<UserToken>> GetAccessTokenAsync(ClaimsPrincipal user, UserTokenRequestParameters? parameters = null, CancellationToken ct = default)
         {
             Calls++;
+            if (failure is not null) return Task.FromException<TokenResult<UserToken>>(failure());
             if (fail) return Task.FromResult<TokenResult<UserToken>>(TokenResult.Failure("refresh failed"));
             return Task.FromResult<TokenResult<UserToken>>(new UserToken
             {
