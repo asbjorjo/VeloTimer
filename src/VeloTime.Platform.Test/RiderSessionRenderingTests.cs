@@ -217,6 +217,10 @@ public sealed class RiderSessionRenderingTests
 
         Assert.Contains("data-testid=\"device-data\"", html);
         Assert.Contains("Recorded with Garmin Fenix 8", html);
+        Assert.Contains("data-testid=\"session-power-bests\"", html);
+        Assert.Contains("Peak (1 s)", html);
+        Assert.Contains(">1,104 W<", html);
+        Assert.Contains("7.39 m · 92.6″", html);
         Assert.Contains("data-chart=\"device-speed\"", html);
         Assert.Contains("From the device's speed sensor, pinned to every passing", html);
         Assert.Contains("data-chart=\"device-heart-rate\"", html);

@@ -425,6 +425,8 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
         // Device data stays out of the MCP server (api/device-recording-contract.md).
         Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync($"/api/statistics/riders/{rider:D}/riding-sessions/{live.Id:D}/device-data")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync($"/api/statistics/me/sessions/{live.Id:D}/device-data")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync($"/api/statistics/riders/{rider:D}/power-bests")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await own.GetAsync("/api/statistics/me/power-bests")).StatusCode);
 
         using var coaching = TokenClient(tokens.Issue(coach, scopes: [PersonalTokenScopes.McpRead]));
         Assert.Equal(HttpStatusCode.OK, (await coaching.GetAsync($"/api/statistics/riders/{rider:D}/riding-sessions")).StatusCode);

@@ -2762,6 +2762,24 @@
   <data name="DeviceShowCadence" xml:space="preserve"><value>Show cadence</value></data>
   <data name="DeviceNoSensors" xml:space="preserve"><value>The file has no heart rate, power or cadence.</value></data>
   <data name="DeviceExtraDistance" xml:space="preserve"><value>Distance over the measuring line</value></data>
+  <data name="SessionPowerBests" xml:space="preserve"><value>Best power</value></data>
+  <data name="SessionPowerBestsNote" xml:space="preserve"><value>Highest average power held for each time in this session.</value></data>
+  <data name="PowerPeakSecond" xml:space="preserve"><value>Peak (1 s)</value></data>
+  <data name="PowerBestsTitle" xml:space="preserve"><value>Best power</value></data>
+  <data name="PowerBestsNote" xml:space="preserve"><value>Highest average power held for each time, from the device files uploaded to the sessions. Open one to see how it develops; times are local to the facility.</value></data>
+  <data name="PowerBestsTrend" xml:space="preserve"><value>{0} per session, in watts</value></data>
+  <data name="PowerBestsSession" xml:space="preserve"><value>Open the session</value></data>
+  <data name="PowerBestsTruncated" xml:space="preserve"><value>From the latest {0} sessions with power.</value></data>
+  <data name="PowerBestsLoadFailed" xml:space="preserve"><value>The best power could not be loaded.</value></data>
+  <data name="SprintPeakPower" xml:space="preserve"><value>Peak power</value></data>
+  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Highest second up to the finish, from the start of the lead-in lap when it is shown, otherwise from the entry or the start.</value></data>
+  <data name="SprintPowerAtCadence" xml:space="preserve"><value>{0} at {1} rpm</value></data>
+  <data name="SprintPowerFade" xml:space="preserve"><value>Power fade</value></data>
+  <data name="SprintPowerFadeHint" xml:space="preserve"><value>Average power lost from the first part to the final part.</value></data>
+  <data name="SprintMaxCadence" xml:space="preserve"><value>Highest cadence</value></data>
+  <data name="CadenceValue" xml:space="preserve"><value>{0} rpm</value></data>
+  <data name="SessionGear" xml:space="preserve"><value>Gear</value></data>
+  <data name="SessionGearHint" xml:space="preserve"><value>Metres forward per turn of the cranks, and the same in gear inches. Read from your speed and cadence sensors.</value></data>
   <data name="To" xml:space="preserve"><value>To</value></data>
   <data name="InstallationFacilityApplies" xml:space="preserve"><value>When the facility applies</value></data>
   <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>A changed facility applies from now. Earlier passings keep the facility they were recorded at.</value></data>

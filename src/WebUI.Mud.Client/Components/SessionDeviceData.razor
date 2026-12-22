@@ -76,6 +76,22 @@
                 {
                     <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert" data-testid="device-delete-error">@L["DeviceDeleteFailed"]</MudAlert>
                 }
+                @if (_data.PowerBests is { Count: > 0 } bests)
+                {
+                    <div class="vt-device-power" data-testid="session-power-bests">
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h3">@L["SessionPowerBests"]</MudText>
+                        <MudText Typo="Typo.caption" Class="vt-muted">@L["SessionPowerBestsNote"]</MudText>
+                        <dl class="vt-power-facts">
+                            @foreach (var best in bests)
+                            {
+                                <div class="vt-sprint-fact" data-duration="@((int)best.Duration.TotalSeconds)" title="@RiderSessionFormat.Clock(Display, best.Start)">
+                                    <dt>@RiderSessionFormat.PowerDuration(best.Duration, L)</dt>
+                                    <dd>@RiderSessionFormat.Power(Display, best.Power)</dd>
+                                </div>
+                            }
+                        </dl>
+                    </div>
+                }
                 var charts = Charts();
                 <div class="vt-device-charts">
                     <TrendChart Key="device-speed" Title="@L["SessionSpeed"]" Height="200px" Series="charts.Speed" EmptyText="@L["SessionChartEmpty"]"

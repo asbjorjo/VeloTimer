@@ -2762,6 +2762,24 @@
   <data name="DeviceShowCadence" xml:space="preserve"><value>Vis tråkkfrekvens</value></data>
   <data name="DeviceNoSensors" xml:space="preserve"><value>Fila har ikke puls, effekt eller tråkkfrekvens.</value></data>
   <data name="DeviceExtraDistance" xml:space="preserve"><value>Distanse over målelinja</value></data>
+  <data name="SessionPowerBests" xml:space="preserve"><value>Beste effekt</value></data>
+  <data name="SessionPowerBestsNote" xml:space="preserve"><value>Høyeste snitteffekt holdt i hver varighet i denne økten.</value></data>
+  <data name="PowerPeakSecond" xml:space="preserve"><value>Topp (1 s)</value></data>
+  <data name="PowerBestsTitle" xml:space="preserve"><value>Beste effekt</value></data>
+  <data name="PowerBestsNote" xml:space="preserve"><value>Høyeste snitteffekt holdt i hver varighet, fra enhetsfilene som er lastet opp til øktene. Åpne en for å se utviklingen; tidene er lokale for anlegget.</value></data>
+  <data name="PowerBestsTrend" xml:space="preserve"><value>{0} per økt, i watt</value></data>
+  <data name="PowerBestsSession" xml:space="preserve"><value>Åpne økten</value></data>
+  <data name="PowerBestsTruncated" xml:space="preserve"><value>Fra de siste {0} øktene med effekt.</value></data>
+  <data name="PowerBestsLoadFailed" xml:space="preserve"><value>Beste effekt kunne ikke lastes.</value></data>
+  <data name="SprintPeakPower" xml:space="preserve"><value>Toppeffekt</value></data>
+  <data name="SprintPeakPowerHint" xml:space="preserve"><value>Høyeste sekund fram til mål, fra starten av innkjøringsrunden når den vises, ellers fra innkjøringen eller starten.</value></data>
+  <data name="SprintPowerAtCadence" xml:space="preserve"><value>{0} ved {1} o/min</value></data>
+  <data name="SprintPowerFade" xml:space="preserve"><value>Effektfall</value></data>
+  <data name="SprintPowerFadeHint" xml:space="preserve"><value>Snitteffekt tapt fra første til siste del.</value></data>
+  <data name="SprintMaxCadence" xml:space="preserve"><value>Høyeste tråkkfrekvens</value></data>
+  <data name="CadenceValue" xml:space="preserve"><value>{0} o/min</value></data>
+  <data name="SessionGear" xml:space="preserve"><value>Utveksling</value></data>
+  <data name="SessionGearHint" xml:space="preserve"><value>Meter framover per omdreining med krankene, og det samme i girtommer. Lest fra farts- og tråkkfrekvenssensoren.</value></data>
   <data name="To" xml:space="preserve"><value>Til</value></data>
   <data name="InstallationFacilityApplies" xml:space="preserve"><value>Når anlegget gjelder</value></data>
   <data name="InstallationFacilityNowHelp" xml:space="preserve"><value>Et endret anlegg gjelder fra nå. Tidligere passeringer beholder anlegget de ble registrert på.</value></data>

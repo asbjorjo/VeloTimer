@@ -42,6 +42,19 @@ public static class RiderSessionExtras
     /// <summary>Date labels for the drop-off trend, spread like <see cref="TrendOptions(RiderItemTrendDTO)"/>.</summary>
     public static TimeSeriesChartOptions TrendOptions(RiderDropOffTrendDTO trend) => TimeOptions(trend.Sessions.Select(p => p.TimeStart).ToList());
 
+    /// <summary>Date labels for the power bests' trend, spread like <see cref="TrendOptions(RiderItemTrendDTO)"/>.</summary>
+    public static TimeSeriesChartOptions TrendOptions(RiderPowerBestsDTO power) => TimeOptions(power.Sessions.Select(s => s.TimeStart).ToList());
+
+    /// <summary>Each session's best average power for <paramref name="duration"/> in watts, oldest first.</summary>
+    public static ChartSeries<double> PowerTrend(RiderPowerBestsDTO power, TimeSpan duration, EffectiveDisplaySettings display, string name) => new()
+    {
+        Name = name,
+        Data = power.Sessions.OrderBy(s => s.TimeStart)
+            .SelectMany(s => s.Bests.Where(b => b.Duration == duration)
+                .Select(b => new TimeValue<double>(display.Local(s.TimeStart).DateTime, Math.Round(b.Power))))
+            .ToList()
+    };
+
     /// <summary>
     /// The drop-off trend in percent (docs/sprint-breakdown-plan.md): the median of each session's efforts and the drop-off of
     /// its fastest effort; sessions without a value are left out of that line.

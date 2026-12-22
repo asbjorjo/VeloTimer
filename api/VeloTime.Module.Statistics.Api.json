@@ -4219,6 +4219,135 @@
         ]
       }
     },
+    "/api/statistics/me/power-bests": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get the signed-in rider's best average power per duration and per session, from their device recordings (the latest 200 sessions with power, optionally overlapping [from, to))",
+        "operationId": "GetOwnPowerBests",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderPowerBestsDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/power-bests": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "Get a rider's best average power per duration and per session (the rider themself or their coach; not open to personal access tokens)",
+        "operationId": "GetRiderPowerBests",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderPowerBestsDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/me/sessions/{id}/conditions": {
       "get": {
         "tags": [
@@ -6628,6 +6757,28 @@
           }
         }
       },
+      "DevicePowerBestDTO": {
+        "required": [
+          "duration",
+          "power",
+          "start"
+        ],
+        "type": "object",
+        "properties": {
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "power": {
+            "type": "number",
+            "format": "double"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "DeviceRecordingDTO": {
         "required": [
           "id",
@@ -6739,6 +6890,13 @@
             "format": "date-time"
           },
           "extraDistanceRatio": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "developmentMetres": {
             "type": [
               "null",
               "number"
@@ -8822,6 +8980,63 @@
           }
         }
       },
+      "RiderPowerBestDTO": {
+        "required": [
+          "duration",
+          "power",
+          "start",
+          "sessionId",
+          "facilityId"
+        ],
+        "type": "object",
+        "properties": {
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "power": {
+            "type": "number",
+            "format": "double"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RiderPowerBestsDTO": {
+        "required": [
+          "bests",
+          "sessions",
+          "truncated"
+        ],
+        "type": "object",
+        "properties": {
+          "bests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderPowerBestDTO"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderSessionPowerDTO"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
       "RiderProfileDTO": {
         "required": [
           "userId",
@@ -9287,6 +9502,35 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        }
+      },
+      "RiderSessionPowerDTO": {
+        "required": [
+          "sessionId",
+          "facilityId",
+          "timeStart",
+          "bests"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DevicePowerBestDTO"
             }
           }
         }
@@ -9776,6 +10020,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeviceSetDTO"
+            }
+          },
+          "powerBests": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DevicePowerBestDTO"
             }
           }
         }
