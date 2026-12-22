@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using VeloTime.Module.Export;
 using VeloTime.Module.Export.Client;
 using VeloTime.Module.Export.Interface;
@@ -10,9 +11,12 @@ namespace VeloTime.WebUI.Mud.Services;
 /// <summary>
 /// The BFF side of session export (docs/session-export-plan.md). The FIT file is built here from the signed-in
 /// rider's own session, read from Statistics with their token, so the Export service only ever uploads a rider's own
-/// data to the rider's own account.
+/// data to the rider's own account. With device recordings the file is the merged activity (api/export-contract.md
+/// "Device data"); when the device data can't be read the send fails with a retryable
+/// <c>device_data_unavailable</c> before anything is queued, since Strava can't replace the file later.
 /// </summary>
-public sealed class ExportService(IExportClient export, IRiderSessionService sessions, IExportCourseSource? courses = null) : IExportService
+public sealed class ExportService(IExportClient export, IRiderSessionService sessions, IExportCourseSource? courses = null,
+    IDeviceRecordingService? devices = null, ILogger<ExportService>? logger = null) : IExportService
 {
     public Task<IReadOnlyList<ExportConnectionDTO>> GetConnectionsAsync(CancellationToken cancellationToken = default) =>
         Call(async () => (IReadOnlyList<ExportConnectionDTO>)(await export.ListOwnExportConnectionsAsync(cancellationToken)).ToList());
@@ -39,12 +43,13 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
         if (samples.Truncated)
             throw new ExportFailure(HttpStatusCode.UnprocessableEntity, "too_long", "The session is too long to send.");
         var course = courses is null ? null : await courses.GetAsync(session.Session.FacilityId, cancellationToken);
-        var activity = ExportActivityBuilder.Build(session.Session, samples, course);
+        var device = await ExportDeviceData.ReadForSendAsync(devices, sessionId, logger ?? (ILogger)NullLogger.Instance, cancellationToken);
+        var activity = ExportActivityBuilder.Build(session.Session, samples, course, device);
         var file = FitActivityWriter.Write(activity);
         var name = Clip(request.Name, ExportLimits.MaximumNameLength);
         var description = request.Description is null ? null : Clip(request.Description, ExportLimits.MaximumDescriptionLength);
         return await Call(() => export.QueueOwnSessionExportAsync(sessionId,
-            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ExportContentHash.Of(session.Session, samples), activity.HasPositions, request.Again,
+            new QueueSessionExportRequest(request.Provider, "fit", file, name, description, ExportContentHash.Of(session.Session, samples, device), activity.HasPositions, request.Again,
                 ExportTextOptions.IsValid(request.Text) ? request.Text : null), cancellationToken));
     }
 

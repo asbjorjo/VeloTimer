@@ -57,6 +57,10 @@
                 }
             </Actions>
         </PageHeader>
+        @if (_rider is null && _deviceData is { Recordings.Count: > 0 })
+        {
+            <MudText Typo="Typo.caption" Class="vt-muted d-block mb-4" data-testid="export-device-note">@L["ExportDeviceNote"]</MudText>
+        }
         @if (_rider is not null)
         {
             <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="coach-read-only">@L["CoachReadOnlyNotice", _riderName ?? L["CoachRiderUnnamed"]]</MudAlert>
@@ -534,6 +538,8 @@
     private (IReadOnlyList<RiderSessionSetDTO> Sets, EffectiveDisplaySettings Display, List<ChartSeries<double>> Series)? _speedCache;
     /// <summary>The device sets with their distance over the measuring line, from the device data section.</summary>
     private IReadOnlyList<DeviceSetDTO> _deviceSets = [];
+    /// <summary>The session's device data as last read: exported files and Strava sends include it.</summary>
+    private SessionDeviceDataDTO? _deviceData;
     private string? _error;
     private bool _notFound, _entriesError, _saveFailed, _setsError, _setsTruncated;
 
@@ -574,6 +580,7 @@
         };
         foreach (var flying in _flying)
             lines.Add($"{L["SessionFastestFlying", Display.Distance(flying.TargetMetres, "N0")]}: {RiderSessionFormat.Result(flying.Time)} ({RiderSessionFormat.Speed(Display, flying.SpeedMetresPerSecond)})");
+        if (ExportDeviceLine.Format(_deviceData, L) is { } device) lines.Add(device);
         lines.Add("");
         lines.Add(L["ExportTimedBy"]);
         return string.Join("\n", lines);
@@ -620,7 +627,11 @@
         }
     }
 
-    private void DeviceDataLoaded(SessionDeviceDataDTO data) => _deviceSets = data.Sets;
+    private void DeviceDataLoaded(SessionDeviceDataDTO data)
+    {
+        _deviceSets = data.Sets;
+        _deviceData = data;
+    }
 
     private async Task ShownChanged(IReadOnlyCollection<Guid>? values)
     {

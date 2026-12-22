@@ -2,10 +2,10 @@
 
 ## Status
 
-Plan, 2026-12-20; owner decisions 2026-12-21 under [Decisions](#decisions). No code yet. VeloTime is approved for the
+Plan, 2026-12-20; owner decisions 2026-12-21 under [Decisions](#decisions). Phase 1 (device file upload) merged in #523; phase 2 (merged export) in progress. VeloTime is approved for the
 Garmin Connect Developer Program (Starter tier). This builds on
 [session-export-plan.md](session-export-plan.md) (Strava export, auto-export) and the calibration method in
-[sensor-speed-calibration-plan.md](sensor-speed-calibration-plan.md) (PR #488, still open), and takes the place of
+[sensor-speed-calibration-plan.md](sensor-speed-calibration-plan.md) (PR #488, closed unmerged), and takes the place of
 that plan's option C for Garmin.
 
 ## Ask

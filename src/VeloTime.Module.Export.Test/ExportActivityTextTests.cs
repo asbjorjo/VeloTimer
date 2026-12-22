@@ -69,6 +69,54 @@ public class ExportActivityTextTests
         Assert.DoesNotContain("Fastest flying 1,000 m", text.Description);
     }
 
+    private static SessionDeviceDataDTO Device(RiderSessionSummaryDTO session, string? name, int? heartRate, int? power, int? cadence) =>
+        new([new DeviceRecordingDTO(Guid.NewGuid(), DeviceRecordingSources.Upload, name, session.TimeStart, session.TimeEnd, Start, false)],
+            [new DeviceSampleDTO(Start.AddSeconds(1), null, null, heartRate, power, cadence)], []);
+
+    [Fact]
+    public void Rebuild_keeps_the_device_line_as_sent_and_lets_the_timing_follow()
+    {
+        var (session, samples) = Session();
+        var sent = ExportActivityText.Build(session, samples, "Sola", English, Device(session, "Garmin Fenix 8", 150, 300, null));
+        var faster = session with { MaxSpeed = 20 };
+
+        var rebuilt = ExportActivityText.Rebuild(faster, samples, "Sola", English, sent.Description);
+
+        Assert.Equal(ExportActivityText.Build(faster, samples, "Sola", English, Device(session, "Garmin Fenix 8", 150, 300, null)), rebuilt);
+        Assert.Contains("Top speed: 72.000 km/h", rebuilt.Description);
+        Assert.EndsWith("\nHeart rate and power: Garmin Fenix 8\n\nTimed by VeloTime", rebuilt.Description);
+    }
+
+    [Fact]
+    public void Rebuild_without_a_device_line_sent_adds_none()
+    {
+        var (session, samples) = Session();
+        var sent = ExportActivityText.Build(session, samples, "Sola", English);
+
+        Assert.Equal(sent, ExportActivityText.Rebuild(session, samples, "Sola", English, sent.Description));
+        Assert.Equal(sent, ExportActivityText.Rebuild(session, samples, "Sola", English, null));
+        Assert.Equal(sent, ExportActivityText.Rebuild(session, samples, "Sola", English, "By hand"));
+    }
+
+    [Theory]
+    [InlineData("Garmin Fenix 8", 150, 300, 90, "Heart rate, power and cadence: Garmin Fenix 8", "Puls, effekt og tråkkfrekvens: Garmin Fenix 8")]
+    [InlineData(null, null, 300, null, "Power: unnamed device", "Effekt: ukjent enhet")]
+    [InlineData("Wahoo ELEMNT", 140, null, 85, "Heart rate and cadence: Wahoo ELEMNT", "Puls og tråkkfrekvens: Wahoo ELEMNT")]
+    public void Rebuild_writes_the_sent_device_line_in_the_riders_current_language(string? name, int? heartRate, int? power, int? cadence,
+        string english, string norwegian)
+    {
+        var (session, samples) = Session();
+        var device = Device(session, name, heartRate, power, cadence);
+        var norwegianText = new ExportTextSettings("nb-NO", "nb-NO", "m", "km/h");
+        var sentInEnglish = ExportActivityText.Build(session, samples, "Sola", English, device).Description;
+        var sentInNorwegian = ExportActivityText.Build(session, samples, "Sola", norwegianText, device).Description;
+        Assert.Contains("\n" + english + "\n", sentInEnglish);
+        Assert.Contains("\n" + norwegian + "\n", sentInNorwegian);
+
+        Assert.Contains("\n" + norwegian + "\n", ExportActivityText.Rebuild(session, samples, "Sola", norwegianText, sentInEnglish).Description);
+        Assert.Contains("\n" + english + "\n", ExportActivityText.Rebuild(session, samples, "Sola", English, sentInNorwegian).Description);
+    }
+
     [Theory]
     [InlineData(9_999, false, "9,999 m")]
     [InlineData(12_345, false, "12.3 km")]

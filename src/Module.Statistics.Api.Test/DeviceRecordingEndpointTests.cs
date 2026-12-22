@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Interface.Messages;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
 using DateTime = System.DateTime;
@@ -149,6 +150,135 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         factory.Visibility.Hidden.Add(Facility);
         Assert.Equal(HttpStatusCode.PaymentRequired, (await client.GetAsync(route)).StatusCode);
         Assert.Equal(HttpStatusCode.PaymentRequired, (await coach.GetAsync(coachRoute)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_export_service_account_reads_the_device_data_and_riders_do_not()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        using var client = Client(rider.ToString());
+        var fit = Fit(Start.AddMinutes(-2), Start.AddSeconds(laps[^1].Time + 60), laps, offsetSeconds: -2.3);
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit))).StatusCode);
+        var route = $"/api/statistics/export/riders/{rider}/riding-sessions/{session.Id}/device-data";
+        // The Export API's service account: its realm role carries statistics.sessions.export.
+        using var service = Client(Guid.NewGuid().ToString());
+        service.DefaultRequestHeaders.Add("X-Test-Username", "service-account-velotime.export.api");
+        service.DefaultRequestHeaders.Add("X-Test-Role", "export-api");
+
+        var response = await service.GetAsync(route);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        var own = await (await client.GetAsync($"/api/statistics/me/sessions/{session.Id}/device-data")).Content.ReadAsStringAsync();
+        Assert.Equal(own, await response.Content.ReadAsStringAsync());
+        Assert.NotEmpty((await response.Content.ReadFromJsonAsync<SessionDeviceDataDTO>())!.Samples);
+        // Not that rider's session, or no session at all.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await service.GetAsync($"/api/statistics/export/riders/{other}/riding-sessions/{session.Id}/device-data")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await service.GetAsync($"/api/statistics/export/riders/{rider}/riding-sessions/{Guid.NewGuid()}/device-data")).StatusCode);
+        // The rider's own token, even with the export permission, is not the service account.
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(route)).StatusCode);
+        using var granted = Client(rider.ToString(), ExportGrant);
+        Assert.Equal(HttpStatusCode.Forbidden, (await granted.GetAsync(route)).StatusCode);
+        using var anonymous = factory.CreateClient();
+        anonymous.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(route)).StatusCode);
+
+        factory.Visibility.Hidden.Add(Facility);
+        Assert.Equal(HttpStatusCode.PaymentRequired, (await service.GetAsync(route)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Uploads_additions_and_deletes_announce_the_rider_closed_sessions_they_touch()
+    {
+        // At two hours after Start: A (Start) and L (Start + 25 min, seeded later) have closed, B (Start + 65 min) is open.
+        var now = Start.AddHours(2);
+        var (a, laps) = await SeedAsync(rider);
+        var (b, _) = await SeedAsync(rider, Start.AddMinutes(65));
+        var (yesterday, _) = await SeedAsync(rider, Start.AddDays(-1));
+        var (theirs, _) = await SeedAsync(other);
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            foreach (var descriptor in services.Where(d => d.ServiceType == typeof(TimeProvider)).ToList()) services.Remove(descriptor);
+            services.AddSingleton<TimeProvider>(new FixedClock(now));
+        }));
+        factory.Visibility.WebsiteUntil[Facility] = DateTimeOffset.UtcNow.AddDays(1);
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", rider.ToString());
+        List<RidingSessionChangedV1> Announced()
+        {
+            var events = factory.Events.Events.Where(e => e.RiderId == rider || e.SessionId == theirs.Id).ToList();
+            factory.Events.Clear();
+            return events;
+        }
+        factory.Events.Clear();
+
+        // A file from a minute before A to 40 minutes after Start: stored up to 10 minutes after A.
+        var fit = Fit(Start.AddMinutes(-1), Start.AddMinutes(40), laps);
+        var created = await client.PostAsync($"/api/statistics/me/sessions/{a.Id}/device-recordings", Form(fit));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recording = (await created.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        var announced = Assert.Single(Announced());
+        Assert.Equal((a.Id, rider, Facility, RidingSessionChange.Updated), (announced.SessionId, announced.RiderId, announced.FacilityId, announced.Change));
+        Assert.Equal(a.TimeEnd.AddHours(1), announced.ClosesAtUtc.UtcDateTime);
+        Assert.Equal(now, announced.OccurredAtUtc.UtcDateTime);
+
+        // The same file again adds nothing: nothing to announce.
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/statistics/me/sessions/{a.Id}/device-recordings", Form(fit))).StatusCode);
+        Assert.Empty(Announced());
+
+        // A late session inside the file: the records added to it announce it, not A again.
+        var (late, _) = await SeedAsync(rider, Start.AddMinutes(25));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/statistics/me/sessions/{late.Id}/device-recordings", Form(fit))).StatusCode);
+        Assert.Equal([late.Id], Announced().Select(e => e.SessionId));
+
+        // A file during the open session only: nothing yet (it is read again when it closes).
+        var during = Fit(b.TimeStart.AddMinutes(-1), b.TimeEnd, laps, heartRate: 140);
+        var onB = await client.PostAsync($"/api/statistics/me/sessions/{b.Id}/device-recordings", Form(during));
+        Assert.Equal(HttpStatusCode.Created, onB.StatusCode);
+        Assert.Empty(Announced());
+
+        // Deleting announces every closed session the recording had records in.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/statistics/me/device-recordings/{recording.Id}")).StatusCode);
+        var deleted = Announced();
+        Assert.Equal(new[] { a.Id, late.Id }.Order(), deleted.Select(e => e.SessionId).Order());
+        Assert.All(deleted, e => Assert.Equal(RidingSessionChange.Updated, e.Change));
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await client.DeleteAsync($"/api/statistics/me/device-recordings/{(await onB.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!.Id}")).StatusCode);
+        Assert.Empty(Announced());
+        Assert.DoesNotContain(factory.Events.Events, e => e.SessionId == yesterday.Id || e.SessionId == theirs.Id);
+    }
+
+    [Fact]
+    public async Task Without_a_message_bus_the_api_starts_and_uploads_and_deletes_succeed_without_announcing()
+    {
+        // Until a deployment has a Service Bus connection or identity, change events are skipped, not fatal.
+        await using var noBus = new StatisticsApiFactory { MessageBusConfigured = false };
+        await noBus.InitializeDatabaseAsync();
+        await using (var scope = noBus.Services.CreateAsyncScope())
+            Assert.IsType<DisabledStatisticsEventPublisher>(scope.ServiceProvider.GetRequiredService<Messaging.IStatisticsEventPublisher>());
+        // A closed session (the real clock is past its ClosesAt), so the upload and delete have events to skip.
+        var (session, laps) = await SeedAsync(rider, host: noBus);
+        noBus.Visibility.WebsiteUntil[Facility] = DateTimeOffset.UtcNow.AddDays(1);
+        using var client = noBus.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", rider.ToString());
+
+        var created = await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings",
+            Form(Fit(Start.AddMinutes(-1), Start.AddMinutes(40), laps)));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recording = (await created.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/statistics/me/device-recordings/{recording.Id}")).StatusCode);
+        Assert.Empty(noBus.Events.Events);
+    }
+
+    private const string ExportGrant = "statistics.sessions.export|platform|";
+
+    private sealed class FixedClock(DateTime now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(now, TimeSpan.Zero);
     }
 
     [Fact]
@@ -473,7 +603,8 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
     }
 
     /// <summary>A session of <see cref="Laps"/> 250 m laps with lap times varying between about 16 and 20 seconds.</summary>
-    private async Task<(RidingSession Session, List<(double Time, double Distance)> Laps)> SeedAsync(Guid owner, DateTime? start = null)
+    private async Task<(RidingSession Session, List<(double Time, double Distance)> Laps)> SeedAsync(Guid owner, DateTime? start = null,
+        StatisticsApiFactory? host = null)
     {
         var begin = start ?? Start;
         var laps = new List<(double Time, double Distance)> { (0, 0) };
@@ -486,7 +617,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             SampleCount = Laps, DistanceMetres = Laps * 250, MovingTime = TimeSpan.FromSeconds(laps[^1].Time), MaxSpeed = 16,
             ValidEntryCount = 1, StatsProfileUserId = owner
         };
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = (host ?? factory).Services.CreateAsyncScope();
         var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
         storage.Add(session);
         storage.AddRange(laps.Zip(laps.Skip(1)).Select(p => new Sample

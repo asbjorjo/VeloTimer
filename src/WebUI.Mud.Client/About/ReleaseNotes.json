@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-22",
+      "title": {
+        "en": "Your device data in FIT, TCX and Strava",
+        "nb": "Enhetsdataene dine i FIT, TCX og Strava"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "When you have uploaded the FIT file from your head unit or watch to a session, the FIT and TCX downloads and the activities sent to Strava now include your heart rate, power and cadence, with the laps and distance still from the timing. If you add the file after the session was sent, the session page shows that Strava is out of date and offers Send again.",
+          "nb": "Når du har lastet opp FIT-fila fra sykkelcomputeren eller klokka til en økt, tar FIT- og TCX-nedlastingene og aktivitetene som sendes til Strava nå med puls, effekt og tråkkfrekvens, mens rundene og distansen fortsatt kommer fra tidtakingen. Legger du til fila etter at økta ble sendt, viser øktsiden at den er utdatert på Strava og tilbyr Send på nytt."
+        }
+      ]
+    },
+    {
       "date": "2026-12-21",
       "title": {
         "en": "Ask an AI assistant about your lap times",

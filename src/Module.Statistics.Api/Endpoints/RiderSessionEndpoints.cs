@@ -197,6 +197,14 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        // The merged export (api/device-recording-contract.md "Export"): the same device data as the rider's own read.
+        export.MapGet("{id:guid}/device-data", ExportDeviceData).WithName("GetRidingSessionDeviceDataForExport")
+            .WithSummary("Get the device recordings of one of a rider's sessions, pinned to the passings, for export (Export service account only)")
+            .Produces<SessionDeviceDataDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
     }
 
     private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ExportGet(
@@ -211,6 +219,13 @@ internal static class RiderSessionEndpoints
         CancellationToken cancellationToken) =>
         AdministrationAuthorization.IsServiceAccount(user)
             ? await SamplesOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
+            : TypedResults.Forbid();
+
+    private static async Task<Results<Ok<SessionDeviceDataDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ExportDeviceData(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate,
+        CancellationToken cancellationToken) =>
+        AdministrationAuthorization.IsServiceAccount(user)
+            ? await DeviceRecordingEndpoints.DataOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
             : TypedResults.Forbid();
 
     /// <summary>

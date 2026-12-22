@@ -10,7 +10,9 @@ namespace VeloTime.Module.Export.Api;
 
 /// <summary>
 /// Reads a rider's session from Statistics with the Export service client (<c>velotime.export.api</c>, realm role
-/// <c>export-api</c>), and the facility's name and map from Facilities (docs/session-export-plan.md, phase 3).
+/// <c>export-api</c>), and the facility's name and map from Facilities (docs/session-export-plan.md, phase 3). The
+/// session's device data comes along for the merged export (api/export-contract.md "Device data"): a 404 there means no
+/// device data (the session read decides whether the session is gone); any other failure throws, so the worker retries.
 /// </summary>
 internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics, IFacilitiesClient facilities,
     ILogger<StatisticsExportSessionSource> logger) : IExportSessionSource
@@ -30,6 +32,15 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
         {
             return null;
         }
+        Contracts.SessionDeviceDataDTO? device;
+        try
+        {
+            device = Map(await statistics.GetRidingSessionDeviceDataForExportAsync(riderId, sessionId, cancellationToken));
+        }
+        catch (Statistics.Client.ApiException exception) when (exception.StatusCode is (int)HttpStatusCode.NotFound)
+        {
+            device = null;
+        }
         var facilityId = detail.Session.FacilityId;
         string? name = null;
         try
@@ -41,7 +52,7 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
             // The title then leaves the facility out rather than the session waiting.
             logger.LogWarning(exception, "Could not read facility {FacilityId} for an automatic export title", facilityId);
         }
-        return new ExportSessionData(detail, samples, name, await CourseAsync(facilityId, cancellationToken));
+        return new ExportSessionData(detail, samples, name, await CourseAsync(facilityId, cancellationToken), device);
     }
 
     // The generated client's wire types to the contracts the activity builder reads (as the WebUI's RiderSessionService).
@@ -58,6 +69,12 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
     private static Contracts.RiderSessionSamplesDTO Map(RiderSessionSamplesDTO samples) => new(samples.Samples.Select(sample =>
         new Contracts.RiderSessionSampleDTO(sample.TimeStart, sample.TimeEnd, Duration(sample.Duration), sample.DistanceMetres, sample.Speed,
             sample.ClosedLoopDistanceMetres, sample.CourseLayoutId, sample.CoursePointStartId, sample.CoursePointEndId)).ToList(), samples.Truncated);
+
+    private static Contracts.SessionDeviceDataDTO Map(SessionDeviceDataDTO device) => new(
+        device.Recordings.Select(r => new Contracts.DeviceRecordingDTO(r.Id, r.Source, r.DeviceName, r.TimeStart, r.TimeEnd, r.UploadedAt,
+            r.SpeedAvailable)).ToList(),
+        device.Samples.Select(s => new Contracts.DeviceSampleDTO(s.Time, s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence)).ToList(),
+        device.Sets.Select(s => new Contracts.DeviceSetDTO(s.Start, s.End, s.ExtraDistanceRatio)).ToList());
 
     // NSwag carries TimeSpan as the invariant "c" string.
     private static TimeSpan Duration(string? value) =>
