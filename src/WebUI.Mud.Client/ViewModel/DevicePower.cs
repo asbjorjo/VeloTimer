@@ -27,7 +27,7 @@ public sealed class DevicePower
     }
 
     /// <summary>The average power in watts from <paramref name="start"/> to <paramref name="end"/>, or null when the device
-    /// recorded none or too little of it (at most a fifth, or one second of a short span, may be missing).</summary>
+    /// recorded none or too little of it (at most a fifth, or one second of a short span, may be missing, and never more than half).</summary>
     public double? Average(DateTimeOffset start, DateTimeOffset end)
     {
         if (end <= start || _times.Length < 2) return null;

@@ -26,7 +26,7 @@
         {
           "audience": "riders",
           "en": "When the device file you uploaded to a session has power, the results in each set now show your average power, also for each lap and passing when you open a result. Coaches you have invited see it too.",
-          "nb": "Når enhetsfila du har lastet opp til en økt har effekt, viser resultatene i hvert sett nå snitteffekten din, også for hver runde og passering når du åpner et resultat. Trenere du har invitert ser den også."
+          "nb": "Når enhetsfila du har lastet opp til en økt har effekt, viser resultatene i hvert sett nå snitteffekten din, også for hver runde og passering når du åpner et resultat. Trenere du har invitert, ser den også."
         }
       ]
     },

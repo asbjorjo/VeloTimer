@@ -120,7 +120,7 @@ upload started, else 201. The session page shows the recordings, device speed (o
 up), heart rate, power and cadence as stacked charts on the session's time axis, and the distance over the measuring
 line per set. The result, part and passings tables of a set show the average power of each row (the samples' power
 interpolated over the row's exact times, 0 W included; no value when more than a fifth of it, or one second of a short
-row, has no power) and leave the column out when no row has any; coaches see it read-only and nothing when there is no recording.
+row, has no power, or less than half of it is covered) and leave the column out when no row has any; coaches see it read-only and nothing when there is no recording.
 
 ## Export (Garmin plan phase 2)
 
