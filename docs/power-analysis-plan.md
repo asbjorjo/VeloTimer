@@ -22,9 +22,11 @@ moved between the front and a wheel, or changed position.
   instead of 0.230. They also accepted the sheltered laps of a paceline.
 - **VeloTime can check that from timing.** It knows when every other transponder passed the same loops, so it can
   tell whether someone was just ahead. A lap counts only when the air ahead was clear. A head unit alone cannot do this.
-- **Comparisons are the product, not the absolute number.** Changes of about 3 % between blocks with the same power
-  meter should be meaningful; the absolute value can be 5 % or more off because of the power meter and the assumptions.
-- **First step is a check on real rides**, offline, before any production code (phase 0).
+- **Comparisons are the product, not the absolute number.** The absolute value can be 5 % or more off because of the
+  power meter and the assumptions.
+- **A first check on two real rides works** (see [Phase 0 findings](#phase-0-findings-2026-12-22)): steady blocks of a
+  ride alone came out about 3 % apart (standard deviation), and a ride in company shows why clear air matters. A test
+  with known positions is still needed to say how small a change can be trusted.
 
 ## CdA method
 
@@ -136,8 +138,34 @@ The last two rows ran without the clear-air rule, and are why it exists. The rul
 - **Power meters** are the largest risk: in a study of 54 meters, [six were more than 5 % off][meters]. A constant error
   cancels when a rider compares blocks on the same meter.
 
-So the page shows CdA with three decimals and a range, calls differences under 3 % "about the same", and never ranks
-riders by CdA. Phase 0 replaces the 3 % with a measured figure.
+So the page shows CdA with a range, calls small differences "about the same", and never ranks riders by CdA. The limit
+for "small" comes from the test with known positions; see the findings below.
+
+## Phase 0 findings (2026-12-22)
+
+Offline, on two of the sessions used for the Garmin prototype, with an assumed total weight and the default constants.
+Figures are relative; no rider data is kept here.
+
+| Session | Timed public riders on track | Laps with power | Steady blocks (start values) |
+| --- | --- | --- | --- |
+| Steady ride | 1 | 97 | 4 blocks, 31 laps |
+| Sprint session, warm-up in company | 15 | 56 | None |
+
+- **Repeatability**: the four blocks differ by 3.1 % (standard deviation), 7 % from lowest to highest. Whether the
+  rider changed position between them is unknown, so this is an upper limit on the noise of the method, not a
+  measurement of it. Until a test with known positions says otherwise, two single blocks need to differ by about 8 %
+  before the difference is convincing.
+- **Drafting shows up as expected.** With looser rules (speed 2 %, power 10 %, lap CdA 10 %, halves 8 %) the warm-up
+  gives one block of 7 laps with a CdA 46 % lower than the steady ride's mean. At the same speed the power was about a
+  third lower. The size fits riding on a wheel, but it is not confirmed: the check against other riders' passings has
+  not been run, and the sessions are from different days.
+- **Keep the strict start values.** The looser rules find 41 laps instead of 31 in the steady ride, but in simulation
+  they also accept a rider who changes position every 3 laps.
+- **Weight hardly matters**: 5 kg moves CdA by about 1 % at these speeds (34 to 37 km/h), and the spread between
+  blocks stays the same. `Crr` moves it by 3 % per 0.0005. Leaving out the bends moves it by 2 to 3 %.
+- **Laps next to a stop are unusable** (accelerating or rolling out), and the rules leave them out.
+- **Gear works**: speed over cadence gives a steady development per lap, and the gear changes between sprint efforts
+  are clear.
 
 ## Other uses of power
 
@@ -181,7 +209,8 @@ most of your steady laps". No card without power data.
 
 ## Phases
 
-0. **Check on real rides (offline).** A script on the rider's FIT files and VeloTime data: how many blocks a normal
+0. **Check on real rides (offline).** Started, see the findings above; still open are the test with two known positions
+   and the clear-air query. A script on the rider's FIT files and VeloTime data: how many blocks a normal
    session gives, how well repeated blocks agree, the rule values, the riding-line correction. Best input: a session
    with two known positions, alternating, 8 to 10 laps each at the same speed and mostly alone. **Go on only if
    repeated blocks in the same position agree within about 3 %.** Clear air needs other riders' passings, so that part
@@ -206,13 +235,12 @@ Phase 3 does not depend on CdA and can go first if phase 0 disappoints.
 
 1. **Sheltered laps**: give CdA only for laps with clear air ahead, and none otherwise? *Recommended: yes.*
 2. **Weight**: one total weight (rider, bike and kit) set by the rider, private also from coaches? *Recommended: yes.
-   An error of 5 kg only moves CdA by under 1 %.*
+   An error of 5 kg only moves CdA by about 1 %.*
 3. **Coaches** see CdA with the same access as power (`rider.view`)? *Recommended: yes.*
 4. **Assumed constants** (`Crr`, drivetrain): fixed defaults, not a rider setting, until the guided test? *Recommended:
    yes. Fewer knobs, and they cancel in comparisons.*
 5. **After CdA**: power bests, sprint detail and gear next? *Recommended: yes.*
-6. **Phase 0 data**: can you share two or three FIT files with the sessions' TCX downloads and your total weight,
-   ideally including the two-position test above?
+6. **Phase 0 data**: two sessions received 2026-12-22. Still wanted: the two-position test above.
 
 ## Sources
 
