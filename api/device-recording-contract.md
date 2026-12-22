@@ -141,18 +141,22 @@ coach with `rider.view`. Not open to personal access tokens. Method and rules:
   `DistanceMetres`, `Speed`, `Power` (as measured), `Drafting`, `OtherRiders` (other transponders timed during it),
   `AirDensity` (kg/m³, between the hours either side; nullable) with `AirDensityEstimated`, and `DragArea` (CdA, m²),
   `DragAreaLapMin` and `DragAreaLapMax` (the lowest and highest single lap), rounded to 0.001 and null when
-  `DragAreaMissing` is set.
+  `DragAreaMissing` is set or the effort's own `AirDensity` is null.
+- An effort never starts or ends with a lap that was mostly the other kind (clear or behind somebody).
 - `NoneReason`: `no-laps`, `uneven`, `traffic`, `high-line` or `derny` when the session has power and no effort. No
   efforts and no reason: no power, no recording, or a sport other than track cycling.
-- `DragAreaMissing`: `total-mass`, `air-density` or `outdoor`; the efforts then show speed and power only. Which laps make
+- `DragAreaMissing`: `total-mass`, `air-density` (for none of the efforts) or `outdoor`; the efforts then show speed and power only. Which laps make
   an effort depends on neither the weight nor the density.
 - `TotalMass`: the rider's weight in use (kg), null when unset and **always null on the coach route**.
 - `RollingResistance`, `DrivetrainEfficiency`: the constants assumed.
 
 `Drafting` is true when another transponder passed the same timing loop at most 4 s before the rider at 90 % of the
 passings or more, false when at 10 % or fewer; anything between gives no effort. The rider's own other transponders do not
-count. No identity of another rider or transponder is returned. A coach could still estimate the weight roughly from the
-drag area and the other figures; the rounding keeps that to some kilograms.
+count. No identity of another rider or transponder is returned.
+
+A coach knows everything else that goes into the drag area, so the exact weight could be worked back from a few efforts. On
+the coach route the drag areas are therefore worked out with the weight rounded to the nearest 10 kg: a coach can learn no
+more than that step, and sees a CdA up to about 1 % off the rider's own.
 
 `PUT /api/statistics/me/sessions/{id}/total-mass` (`SaveOwnSessionTotalMass`), body `SaveTotalMassRequest` (`TotalMass`: 30 to
 250 kg with bike and kit, else 400): 204, or 404 when the session is not the caller's. It counts from that session until the

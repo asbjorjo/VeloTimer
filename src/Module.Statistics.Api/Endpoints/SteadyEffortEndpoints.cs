@@ -12,11 +12,16 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
 /// The steady efforts of a session and their drag area (api/device-recording-contract.md "Steady efforts"), worked out on every
-/// read. The rider themself or a coach with <c>rider.view</c> reads; the rider's weight is only ever returned to the rider.
+/// read. The rider themself or a coach with <c>rider.view</c> reads; the rider's weight is only ever returned to the rider,
+/// and a coach's figures are worked out with a rounded one.
 /// Like all device data it is not open to personal access tokens, and nothing about other riders but their number leaves here.
 /// </summary>
 internal static class SteadyEffortEndpoints
 {
+    /// <summary>A coach's figures use the weight rounded to this (kg). Everything else that goes into them is known to the coach, so
+    /// with the exact weight a few efforts would give it away; this moves CdA by about 1 % at most.</summary>
+    internal const double CoachMassStep = 10;
+
     internal static void MapSteadyEffortEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var me = endpoints.MapGroup("/me").RequireAuthorization().WithTags(["RiderSessions"]);
@@ -94,6 +99,7 @@ internal static class SteadyEffortEndpoints
         if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
 
         var mass = await MassAsync(storage, rider, session, cancellationToken);
+        if (!showMass && mass is { } exact) mass = Math.Round(exact / CoachMassStep, MidpointRounding.AwayFromZero) * CoachMassStep;
         SessionSteadyEffortsDTO Answer(IReadOnlyList<SteadyEffortDTO> efforts, string? none, string? missing) => new(efforts, none, missing,
             showMass ? mass : null, SteadyEfforts.RollingResistance, SteadyEfforts.DrivetrainEfficiency);
 
@@ -105,9 +111,6 @@ internal static class SteadyEffortEndpoints
 
         var hours = await HoursAsync(storage, session, cancellationToken);
         var outdoor = hours.Values.Any(h => h.Environment == "Outdoor");
-        var missing = outdoor ? DragAreaMissingReasons.Outdoor
-            : !hours.Values.Any(h => h.AirDensity is not null) ? DragAreaMissingReasons.AirDensity
-            : mass is null ? DragAreaMissingReasons.TotalMass : null;
         var (intervals, traffic) = await IntervalsAsync(storage, rider, session, cancellationToken);
         var dernies = await storage.Set<DernyPresence>().AsNoTracking()
             .Where(p => p.FacilityId == session.FacilityId && p.TimeStart <= session.TimeEnd && p.TimeEnd >= session.TimeStart)
@@ -119,9 +122,14 @@ internal static class SteadyEffortEndpoints
                 r.Result.OffsetSeconds)).ToList(),
             data.LapMetres ?? DeviceCalibration.DefaultLapMetres, mass, time => outdoor ? null : Density(hours, time),
             dernies.Select(p => (p.TimeStart, p.TimeEnd)).ToList());
+        // An hour without density leaves out its own efforts only; those say so with a null AirDensity.
+        var dense = efforts.Count > 0 ? efforts.Any(e => e.AirDensity is not null) : hours.Values.Any(h => h.AirDensity is not null);
+        var missing = outdoor ? DragAreaMissingReasons.Outdoor
+            : !dense ? DragAreaMissingReasons.AirDensity
+            : mass is null ? DragAreaMissingReasons.TotalMass : null;
         return TypedResults.Ok(Answer(efforts.Select(e => new SteadyEffortDTO(RiderSessionEndpoints.Utc(e.Start), RiderSessionEndpoints.Utc(e.End),
                 e.Laps, e.DistanceMetres, e.Speed, e.Power, e.Drafting, traffic.Riders(e.Start, e.End), e.AirDensity,
-                e.AirDensity is not null && hours.Values.Any(h => h.AirDensityEstimated && h.HourStart <= e.End && h.HourStart > e.Start.AddHours(-1)),
+                e.AirDensity is not null && hours.Values.Any(h => h.AirDensityEstimated && h.HourStart < e.End.AddHours(1) && h.HourStart > e.Start.AddHours(-1)),
                 Rounded(e.DragArea), Rounded(e.DragAreaLapMin), Rounded(e.DragAreaLapMax))).ToList(),
             none switch
             {
@@ -133,7 +141,7 @@ internal static class SteadyEffortEndpoints
                 _ => NoSteadyEffortReasons.Uneven,
             }, missing));
 
-        // More decimals than the method can carry would also let a coach work the weight back out of the figures.
+        // The method carries no more decimals.
         static double? Rounded(double? area) => area is { } value ? Math.Round(value, 3) : null;
     }
 

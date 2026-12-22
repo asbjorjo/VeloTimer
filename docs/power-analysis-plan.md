@@ -203,7 +203,8 @@ In the order suggested; each is small once the first two phases exist.
 - **Same rider's read rules as power today**: the rider, and coaches with `rider.view`. No public pages, no Hall of
   Fame, and not in the MCP server (device data stays out of AI features). Once Garmin Connect is a source, its
   attribution shows here too.
-- **Weight** is private: stored in kilograms, set by the rider, never shown to coaches or in exports. It is entered on a
+- **Weight** is private: stored in kilograms, set by the rider, never shown to coaches or in exports. Coaches
+  get CdA worked out with the weight rounded to 10 kg, as the exact one could be worked back from the figures. It is entered on a
   session page and counts from that session until the next one with a weight.
 - **Read, not stored, on the session page** (phase 1), as the calibration is today:
   `GET /api/statistics/me/sessions/{id}/steady-efforts` and the coach route

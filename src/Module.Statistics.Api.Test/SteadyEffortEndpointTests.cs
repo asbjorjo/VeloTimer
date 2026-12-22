@@ -57,7 +57,16 @@ public sealed class SteadyEffortEndpointTests(StatisticsApiFactory factory) : IC
         var seen = (await coach.GetFromJsonAsync<SessionSteadyEffortsDTO>(Coached(session)))!;
         Assert.Null(seen.TotalMass);
         Assert.Null(seen.DragAreaMissing);
-        Assert.Equal(effort, Assert.Single(seen.Efforts));
+        // Worked out with 90 kg: a coach gets the same whatever the weight is within the 10 kg step.
+        Assert.InRange(Assert.Single(seen.Efforts).DragArea!.Value, effort.DragArea.Value * 0.985, effort.DragArea.Value - 0.001);
+        var coached = await coach.GetStringAsync(Coached(session));
+        foreach (var kilograms in new[] { 86.5, 94.9 })
+        {
+            await SaveAsync(client, session, kilograms);
+            Assert.Equal(coached, await coach.GetStringAsync(Coached(session)));
+        }
+        await SaveAsync(client, session, 95);
+        Assert.NotEqual(coached, await coach.GetStringAsync(Coached(session)));
         using var stranger = Client(Guid.NewGuid().ToString());
         Assert.Equal(HttpStatusCode.Forbidden, (await stranger.GetAsync(Coached(session))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(Own(session))).StatusCode);
@@ -100,7 +109,7 @@ public sealed class SteadyEffortEndpointTests(StatisticsApiFactory factory) : IC
         var efforts = (await ReadAsync(client, session)).Efforts;
 
         Assert.Equal([false, true], efforts.Select(e => e.Drafting));
-        Assert.Equal([13, 11], efforts.Select(e => e.Laps)); // one lap behind somebody in 13 is like overtaking
+        Assert.Equal([12, 12], efforts.Select(e => e.Laps));
         Assert.Equal([2, 2], efforts.Select(e => e.OtherRiders)); // the one ahead crosses the last line of the first half
         Assert.DoesNotContain(other.ToString(), json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("ransponder", json);
@@ -123,6 +132,37 @@ public sealed class SteadyEffortEndpointTests(StatisticsApiFactory factory) : IC
         var paced = await ReadAsync(client, await SeedAsync(Start.AddDays(-14), derny: true));
         Assert.Empty(paced.Efforts);
         Assert.Equal(NoSteadyEffortReasons.Derny, paced.NoneReason);
+    }
+
+    [Fact]
+    public async Task An_hour_without_density_leaves_out_its_own_efforts_and_an_estimate_in_the_next_hour_shows()
+    {
+        using var client = Client(rider.ToString());
+        // 18:56 to 19:04 with somebody just ahead from 19:00: two efforts, and a density at 20:00 only reaches the second.
+        var session = await SeedAsync(Start.AddMinutes(26), ahead: Guid.NewGuid(), environment: null);
+        await SaveAsync(client, session, 85);
+        await AddHourAsync(20, estimated: true);
+        var partly = await ReadAsync(client, session);
+        Assert.Null(partly.DragAreaMissing);
+        Assert.Equal([false, true], partly.Efforts.Select(e => e.DragArea is not null));
+        Assert.Equal([false, true], partly.Efforts.Select(e => e.AirDensityEstimated));
+
+        // The first one lies between a measured 18:00 and an estimated 19:00.
+        await AddHourAsync(18, estimated: false);
+        await AddHourAsync(19, estimated: true);
+        Assert.All((await ReadAsync(client, session)).Efforts, e => Assert.True(e is { DragArea: not null, AirDensityEstimated: true }));
+
+        async Task AddHourAsync(int hour, bool estimated)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Add(new FacilityConditionsHour
+            {
+                FacilityId = facility, HourStart = Start.Date.AddHours(hour), Environment = "Indoor", AirDensity = 1.2,
+                AirDensityEstimated = estimated, SyncedAtUtc = Start
+            });
+            await storage.SaveChangesAsync();
+        }
     }
 
     [Fact]

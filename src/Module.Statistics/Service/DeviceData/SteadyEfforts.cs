@@ -15,7 +15,7 @@ public sealed record SteadyRecording(IReadOnlyList<DeviceRecord> Records, double
 public sealed record SteadyEffort(DateTime Start, DateTime End, int Laps, double DistanceMetres, double Speed, double Power,
     bool Drafting, double? AirDensity, double? DragArea, double? DragAreaLapMin, double? DragAreaLapMax);
 
-/// <summary>Why a session with power has no steady effort: the rule that, left out, would have given one.</summary>
+/// <summary>Why a session with power has no steady effort: the rule that stood in the way.</summary>
 public enum NoSteadyEffort
 {
     /// <summary>No whole laps with power.</summary>
@@ -82,6 +82,8 @@ public static class SteadyEfforts
         public double? Extra { get; set; }
         public double Seconds => (End - Start).TotalSeconds;
         public double Power => Energy / Seconds;
+        /// <summary>Most of its passings were the other kind of air than the effort's.</summary>
+        public bool Other(bool drafting) => 2 * (drafting ? Passings - Sheltered : Sheltered) > Passings;
         public double Work(double mass) => DrivetrainEfficiency * Energy - mass * (RollingResistance * Rolling + Kinetic);
     }
 
@@ -107,12 +109,16 @@ public static class SteadyEfforts
             .Select(b => Effort(b.Laps, b.Drafting, mass, density)).ToList();
         if (found.Count > 0) return (found, null);
 
-        bool Without(Rules rule) => Search(laps, new bool[laps.Count], lapMetres, false, Rules.All & ~rule).Any()
-            || Search(laps, new bool[laps.Count], lapMetres, true, Rules.All & ~rule).Any();
-        return ([], Without(Rules.Derny) ? NoSteadyEffort.Derny
-            : Without(Rules.Air) ? NoSteadyEffort.Traffic
-            : Without(Rules.Line) ? NoSteadyEffort.HighLine
-            : NoSteadyEffort.Uneven);
+        bool Any(Rules rules) => Search(laps, new bool[laps.Count], lapMetres, false, rules).Count > 0
+            || Search(laps, new bool[laps.Count], lapMetres, true, rules).Count > 0;
+        // The one rule that stands in the way, else, when it takes more than one, the first that does so on its own.
+        return ([], !Any(Rules.None) ? NoSteadyEffort.Uneven
+            : Any(Rules.All & ~Rules.Derny) ? NoSteadyEffort.Derny
+            : Any(Rules.All & ~Rules.Air) ? NoSteadyEffort.Traffic
+            : Any(Rules.All & ~Rules.Line) ? NoSteadyEffort.HighLine
+            : !Any(Rules.Derny) ? NoSteadyEffort.Derny
+            : !Any(Rules.Line) ? NoSteadyEffort.HighLine
+            : NoSteadyEffort.Traffic);
     }
 
     private static SteadyEffort Effort(List<Lap> laps, bool drafting, double? mass, Func<DateTime, double?> density)
@@ -133,7 +139,9 @@ public static class SteadyEfforts
             known ? air.Average() : null, drag, low, high);
     }
 
-    /// <summary>Runs of consecutive unused laps that keep the rules, each grown lap by lap until one breaks; marks them used.</summary>
+    /// <summary>Runs of consecutive unused laps that keep the rules, each grown lap by lap until one breaks; marks them used.
+    /// A lap mostly in the other kind of air can be inside a run (overtaking) but not first or last in it, where it belongs
+    /// to what came before or after.</summary>
     private static List<(List<Lap> Laps, bool Drafting)> Search(List<Lap> laps, bool[] used, double lapMetres, bool drafting, Rules rules)
     {
         var fewest = Math.Max(MinLaps, (int)Math.Ceiling(MinDistanceMetres / lapMetres));
@@ -143,8 +151,13 @@ public static class SteadyEfforts
             var n = 1;
             bool Next() => i + n < laps.Count && !used[i + n] && laps[i + n].Start == laps[i + n - 1].End;
             while (!used[i] && n < fewest && Next()) n++;
-            if (used[i] || n < fewest || !Steady(laps.GetRange(i, n), drafting, rules)) { i++; continue; }
-            while (Next() && Steady(laps.GetRange(i, n + 1), drafting, rules)) n++;
+            bool Other(int lap) => rules.HasFlag(Rules.Air) && laps[lap].Other(drafting);
+            if (used[i] || n < fewest || Other(i) || !Steady(laps.GetRange(i, n), drafting, rules)) { i++; continue; }
+            var whole = Other(i + n - 1) ? 0 : n;
+            while (Next() && Steady(laps.GetRange(i, n + 1), drafting, rules))
+                if (!Other(i + n++)) whole = n;
+            if (whole == 0) { i++; continue; }
+            n = whole;
             found.Add((laps.GetRange(i, n), drafting));
             Array.Fill(used, true, i, n);
             i += n;

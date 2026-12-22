@@ -29,7 +29,7 @@
             {
                 @* No Min/Max on the field: it would change the number while it is typed. *@
                 <form class="vt-steady-weight" @onsubmit="SaveAsync" data-testid="steady-weight">
-                    <MudNumericField T="double?" @bind-Value="_kilograms" InputId="steady-total-mass" Label="@L["SteadyWeight"]" Step="0.5"
+                    <MudNumericField T="double?" @bind-Value="_kilograms" InputId="steady-total-mass" Label="@L["SteadyWeight"]" ShrinkLabel="true" Step="0.5"
                                      Error="_outOfRange" ErrorText="@L["SteadyWeightRange", SaveTotalMassRequest.Min, SaveTotalMassRequest.Max]" HideSpinButtons="true" Culture="Display.NumberCulture" Format="0.#"
                                      Adornment="Adornment.End" AdornmentText="kg" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
                                      Disabled="_saving" Class="vt-steady-weight-field" aria-describedby="steady-weight-help" />
@@ -79,6 +79,10 @@
                             {
                                 <span class="vt-muted">@L["SteadyDraftingNote"]</span>
                             }
+                            @if (_data.DragAreaMissing is null && effort.DragArea is null)
+                            {
+                                <span class="vt-muted">@L["SteadyEffortMissingAirDensity"]</span>
+                            }
                         </span>
                     </li>
                 }
@@ -86,7 +90,9 @@
             @if (_data.Efforts.Any(e => e.DragArea is not null))
             {
                 <MudText Typo="Typo.caption" Class="vt-muted d-block mt-3" data-testid="steady-method">@L["SteadyMethod",
-                    _data.RollingResistance.ToString("0.####", Display.NumberCulture), _data.DrivetrainEfficiency.ToString("P0", Display.NumberCulture)]</MudText>
+                    _data.RollingResistance.ToString("0.####", Display.NumberCulture), _data.DrivetrainEfficiency.ToString("P0", Display.NumberCulture)]
+                    @if (!Own) { <text> @L["SteadyMethodCoach"]</text> }
+                </MudText>
             }
         }
     </PageSection>

@@ -142,6 +142,31 @@ public sealed class SteadyEffortsTests
         Assert.True(effort.Laps >= 22);
     }
 
+    [Theory]
+    [InlineData(20)]
+    [InlineData(30)]
+    public void Whole_laps_on_a_wheel_do_not_join_the_end_or_start_of_a_clear_effort(int clear)
+    {
+        // Close enough in CdA that only the passings tell the two apart.
+        var after = Find(Simulate(clear + 10, _ => 45, lap => lap < clear ? 0.23 : 0.22, sheltered: lap => lap >= clear)).Efforts;
+        Assert.Equal([false, true], after.Select(e => e.Drafting));
+        Assert.InRange(after[0].Laps, clear - 1, clear);
+        Assert.InRange(after[1].Laps, 9, 10);
+
+        var before = Find(Simulate(clear + 10, _ => 45, lap => lap < 10 ? 0.22 : 0.23, sheltered: lap => lap < 10)).Efforts;
+        Assert.Equal([true, false], before.Select(e => e.Drafting));
+        Assert.InRange(before[1].Laps, clear - 1, clear);
+    }
+
+    [Fact]
+    public void Two_rules_broken_at_once_are_not_called_uneven()
+    {
+        var ride = Simulate(24, lap => lap < 13 ? 25 : 45, _ => 0.23, high: lap => lap < 13 ? 1 : 1.02);
+        ride = ride with { Intervals = ride.Intervals.Select((s, i) => s with { Sheltered = i % 2 == 0 }).ToList() };
+        Assert.Equal(NoSteadyEffort.HighLine, Find(ride).None);
+        Assert.Equal(NoSteadyEffort.Derny, Find(ride, dernies: (Start, Start.AddHours(1))).None);
+    }
+
     [Fact]
     public void Says_which_rule_left_the_steady_laps_out()
     {

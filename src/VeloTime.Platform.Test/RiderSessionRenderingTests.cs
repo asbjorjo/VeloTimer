@@ -349,6 +349,12 @@ public sealed class RiderSessionRenderingTests
         var coach = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices, rider: Guid.NewGuid()));
         Assert.Contains("CdA 0.221 m²", coach);
         Assert.DoesNotContain("data-testid=\"steady-weight\"", coach);
+        Assert.Contains("rounded to the nearest 10 kg here", coach);
+        Assert.DoesNotContain("rounded to the nearest 10 kg", own);
+
+        Assert.DoesNotContain("The air density is not known for this stretch", own);
+        devices.SteadyEfforts = Steady with { Efforts = [Steady.Efforts[0], Steady.Efforts[1] with { AirDensity = null, DragArea = null, DragAreaLapMin = null, DragAreaLapMax = null }] };
+        Assert.Contains("The air density is not known for this stretch", System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, devices: devices)));
     }
 
     [Fact]

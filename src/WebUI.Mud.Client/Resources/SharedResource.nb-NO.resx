@@ -1237,7 +1237,7 @@
   <data name="PrivacyStoredAccount" xml:space="preserve"><value>Kontoen din i innloggingstjenesten: navn, brukernavn og e-postadresse.</value></data>
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Innstillingene dine, som språk, visningsvalg og hjemmeanlegg.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Transponderne dine, passeringene de registrerer på banen, og rundetidene, øktene og statistikken som beregnes fra dem.</value></data>
-  <data name="PrivacyStoredWeight" xml:space="preserve"><value>Vekten din med sykkel og utstyr, hvis du legger den inn på en øktside, for å regne ut CdA. Bare du kan se den. Trenere du har invitert, ser CdA, og ut fra den kan vekten din anslås grovt. Fjern den på øktsiden; den slettes også sammen med statistikkprofilen din.</value></data>
+  <data name="PrivacyStoredWeight" xml:space="preserve"><value>Vekten din med sykkel og utstyr, hvis du legger den inn på en øktside, for å regne ut CdA. Bare du kan se den. Trenere du har invitert, ser en CdA regnet ut med vekten din avrundet til nærmeste 10 kg. Fjern den på øktsiden; den slettes også sammen med statistikkprofilen din.</value></data>
   <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle. Resultater fra private profiler vises bare for deg.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
@@ -2797,13 +2797,15 @@
   <data name="SteadyEffortsNote" xml:space="preserve"><value>Strekk med hele runder der farten og effekten holdt seg jevn, og luftmotstandsarealet (CdA) de gir.</value></data>
   <data name="SteadyEffortsLoadFailed" xml:space="preserve"><value>Jevne drag kunne ikke lastes.</value></data>
   <data name="SteadyNone_no-laps" xml:space="preserve"><value>Ingen hele runder med effekt i denne økten.</value></data>
-  <data name="SteadyNone_uneven" xml:space="preserve"><value>Ingen jevne drag i denne økten. Det krever minst 6 runder på rad over 30 km/t med jevn fart og effekt.</value></data>
+  <data name="SteadyNone_uneven" xml:space="preserve"><value>Ingen jevne drag i denne økten. Det krever minst 6 runder og 1500 m på rad over 30 km/t med jevn fart og effekt.</value></data>
   <data name="SteadyNone_traffic" xml:space="preserve"><value>I de jevne rundene lå det noen rett foran en del av tiden, så CdA kan ikke regnes ut fra dem.</value></data>
   <data name="SteadyNone_high-line" xml:space="preserve"><value>De jevne rundene ble syklet høyere på banen enn resten av økten, så CdA kan ikke regnes ut fra dem.</value></data>
   <data name="SteadyNone_derny" xml:space="preserve"><value>En derny var på banen i de jevne rundene, så CdA kan ikke regnes ut fra dem.</value></data>
   <data name="SteadyMissingWeight" xml:space="preserve"><value>Legg inn vekten din for å se CdA.</value></data>
   <data name="SteadyMissingWeightCoach" xml:space="preserve"><value>Rytteren har ikke lagt inn vekten sin, så CdA vises ikke.</value></data>
   <data name="SteadyMissingAirDensity" xml:space="preserve"><value>Lufttettheten er ikke kjent for denne økten, så CdA vises ikke.</value></data>
+  <data name="SteadyEffortMissingAirDensity" xml:space="preserve"><value>Lufttettheten er ikke kjent for dette draget, så CdA vises ikke.</value></data>
+  <data name="SteadyMethodCoach" xml:space="preserve"><value>Vekten til rytteren er privat, så her er den avrundet til nærmeste 10 kg. Rytterens egen side kan vise en CdA som er opptil omtrent 1 % annerledes.</value></data>
   <data name="SteadyMissingOutdoor" xml:space="preserve"><value>Ingen CdA utendørs: vinden endrer seg for mye rundt en runde.</value></data>
   <data name="SteadyWeight" xml:space="preserve"><value>Vekt med sykkel og utstyr</value></data>
   <data name="SteadyWeightRange" xml:space="preserve"><value>Skriv inn {0} til {1} kg.</value></data>

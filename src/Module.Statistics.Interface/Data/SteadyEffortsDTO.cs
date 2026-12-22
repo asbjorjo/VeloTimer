@@ -5,8 +5,9 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// <param name="Efforts">In time order; empty without power or without a steady stretch.</param>
 /// <param name="NoneReason"><see cref="NoSteadyEffortReasons"/> when the session has power and no steady stretch; null when
 /// there is one, or no power to look at.</param>
-/// <param name="DragAreaMissing"><see cref="DragAreaMissingReasons"/>: why no effort has a drag area; null when they can have one.</param>
-/// <param name="TotalMass">Rider, bike and kit in kilograms as the rider entered it; null when unset, and always for a coach.</param>
+/// <param name="DragAreaMissing"><see cref="DragAreaMissingReasons"/>: why no effort has a drag area; null when at least one can have it.</param>
+/// <param name="TotalMass">Rider, bike and kit in kilograms as the rider entered it; null when unset, and always for a coach,
+/// whose drag areas are worked out with the weight rounded to 10 kg.</param>
 /// <param name="RollingResistance">The rolling resistance coefficient assumed.</param>
 /// <param name="DrivetrainEfficiency">The share of the measured power assumed to reach the wheel.</param>
 public sealed record SessionSteadyEffortsDTO(
@@ -28,7 +29,8 @@ public sealed record SessionSteadyEffortsDTO(
 /// <param name="OtherRiders">Other transponders timed on the track during it.</param>
 /// <param name="AirDensity">Average air density in kg/m³; null when unknown.</param>
 /// <param name="AirDensityEstimated">The density rests on typical hall values rather than a measurement.</param>
-/// <param name="DragArea">CdA in m², rounded to 0.001; null when <see cref="SessionSteadyEffortsDTO.DragAreaMissing"/> says why.</param>
+/// <param name="DragArea">CdA in m², rounded to 0.001; null when <see cref="SessionSteadyEffortsDTO.DragAreaMissing"/> says why, or
+/// without <paramref name="AirDensity"/> for this effort.</param>
 /// <param name="DragAreaLapMin">The lowest single lap's CdA.</param>
 /// <param name="DragAreaLapMax">The highest single lap's CdA.</param>
 public sealed record SteadyEffortDTO(
