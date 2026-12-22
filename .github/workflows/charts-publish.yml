@@ -123,8 +123,22 @@ jobs:
         run: |
           set -e
           echo "$REGISTRY_PASSWORD" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
+          # GHCR sometimes answers "failed to perform "Tag" on destination: ... not found" right after an
+          # upload. Pushing the same package again is safe.
+          push() {
+            local attempt
+            for attempt in 1 2 3 4; do
+              helm push "$1" oci://ghcr.io/${{ github.repository_owner }}/charts && return 0
+              if (( attempt < 4 )); then
+                echo "::warning ::Pushing $1 failed (attempt $attempt of 4)."
+                sleep $(( attempt * 10 ))
+              fi
+            done
+            echo "::error ::Pushing $1 failed 4 times."
+            return 1
+          }
           for pkg in .cr-release/*.tgz; do
-            helm push "$pkg" oci://ghcr.io/${{ github.repository_owner }}/charts
+            push "$pkg"
           done
 
       - name: Commit chart changes
