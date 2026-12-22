@@ -140,7 +140,10 @@
     {
         if (!Display.IsReady) return;
         if (_facilities.Count == 0) await LoadFacilitiesAsync();
+        // The visitor can leave during any of these loads; the page is then disposed and must not start the next one.
+        if (_lifetime.IsCancellationRequested) return;
         if (!_homeFacilityLoaded) await LoadHomeFacilityAsync();
+        if (_lifetime.IsCancellationRequested) return;
         _facilityId = Guid.TryParse(FacilityQuery, out var id) && id != Guid.Empty ? id
             : string.Equals(FacilityQuery, AllFacilities, StringComparison.OrdinalIgnoreCase) ? null
             : _homeFacilityId;
@@ -148,6 +151,7 @@
         if (_loaded == key) return;
         _loaded = key;
         await LoadAsync();
+        if (_lifetime.IsCancellationRequested) return;
         if (RendererInfo.IsInteractive && _refresh is null)
         {
             _refresh = new PeriodicTimer(RefreshInterval);
