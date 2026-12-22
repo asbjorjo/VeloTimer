@@ -84,6 +84,12 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 /* Section card. */
 .vt-section { background: var(--vt-surface); border: 1px solid var(--vt-line); border-radius: var(--vt-radius-card); padding: 20px; margin-bottom: 24px; }
 .vt-section-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+/* Collapsible section card: the title is a button and only the header stays when collapsed. */
+.vt-section.collapsed > .vt-section-header { align-items: center; margin-bottom: 0; }
+.vt-section-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; padding: 0 4px 0 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.vt-section-toggle:hover { background: var(--vt-hover); }
+.vt-section-toggle:focus-visible { outline: 2px solid var(--vt-primary); outline-offset: 2px; }
+.vt-section-chevron { flex: none; color: var(--vt-text-muted); }
 /* Plain reference tables (Privacy cookie list): ruled rows, top-aligned cells, scrolls inside .vt-plain-scroll on narrow screens. */
 .vt-plain-scroll { overflow-x: auto; }
 .vt-plain-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 0.875rem; }

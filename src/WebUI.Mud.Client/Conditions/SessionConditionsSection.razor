@@ -12,7 +12,7 @@
     var culture = Display.NumberCulture;
     var deviation = conditions is { AirDensity: { } now, AirDensityReference: { } mean } && mean > 0 ? (now / mean - 1) * 100 : (double?)null;
     var indoor = conditions.Environment == "Indoor";
-    <PageSection Title="@L["SessionConditionsTitle"]" Subtitle="@L["SessionConditionsSubtitle"]" TestId="session-conditions">
+    <PageSection Title="@L["SessionConditionsTitle"]" Subtitle="@L["SessionConditionsSubtitle"]" TestId="session-conditions" @bind-Expanded="_expanded">
         <Actions>
             <MudButton Href="@RiderConditionsRoutes.Page(RiderId)" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ChevronRight"
                        UserAttributes="@(new Dictionary<string, object> { ["data-testid"] = "conditions-analysis-link" })">@L["RiderConditionsLink"]</MudButton>
@@ -59,6 +59,7 @@
     private readonly CancellationTokenSource _lifetime = new();
     private RiderSessionConditionsDTO? _conditions;
     private (Guid?, Guid)? _loaded;
+    private bool _expanded = true;
 
     protected override async Task OnParametersSetAsync()
     {
