@@ -22,6 +22,29 @@
           "description": "Serve the OpenAPI document and Swagger UI under /api/statistics."
         }
       }
+    },
+    "azureIdentity": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "keycloakClientId": {
+          "type": "string"
+        },
+        "keycloakScope": {
+          "type": "string"
+        },
+        "serviceBusNamespace": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "tenantId": {
+          "type": "string"
+        }
+      }
     }
   }
 }

@@ -1,5 +1,14 @@
 module: statistics
 existingSecret: ""
+# Keycloak-brokered Azure identity for Service Bus (VeloTimer docs/azure-workload-identity-plan.md), Data Sender on
+# velotime-statistics for device recording change events. Off keeps ConnectionStrings__MessageBus.
+azureIdentity:
+  enabled: false
+  keycloakClientId: ""
+  # e.g. velotime-development.servicebus.windows.net
+  serviceBusNamespace: ""
+  clientId: ""
+  tenantId: ""
 oidcAudience: ""
 # Serve the OpenAPI document (/api/statistics/openapi/v1.json) and Swagger UI (/api/statistics/swagger/). The
 # document is public; keep it off in production.
@@ -15,7 +24,8 @@ database:
   user: velotime
   password: ""
 secrets:
-  # Required at runtime; use existingSecret for externally managed credentials.
+  # Send on velotime-statistics for device recording change events, unless azureIdentity is on. Without either the API
+  # starts and skips those events. Use existingSecret for externally managed credentials.
   MessageBus: ""
 image:
   tag: 3.0.0.alpha.11
