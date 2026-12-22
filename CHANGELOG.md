@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.13.0-alpha.3"></a>
+## [2.13.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.13.0-alpha.3) (2026-12-22)
+
+### Features
+
+* **export:** choose which course points start a lap ([#525](https://www.github.com/asbjorjo/VeloTimer/issues/525)) ([104289d](https://www.github.com/asbjorjo/VeloTimer/commit/104289d86a7c6047525fd552102e6da080b8cead))
+
 <a name="2.13.0-alpha.2"></a>
 ## [2.13.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.13.0-alpha.2) (2026-12-22)
 
