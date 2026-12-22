@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.13.0-alpha.4"></a>
+## [2.13.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.13.0-alpha.4) (2026-12-22)
+
+### Features
+
+* **webui:** make session page cards collapsible ([#529](https://www.github.com/asbjorjo/VeloTimer/issues/529)) ([25ef2ee](https://www.github.com/asbjorjo/VeloTimer/commit/25ef2eea57e92bcfd0220c81b0c389317dbc7978))
+
+### Bug Fixes
+
+* **ci:** keep hotfix project and chart changes in the back-merge ([#528](https://www.github.com/asbjorjo/VeloTimer/issues/528)) ([e258dfc](https://www.github.com/asbjorjo/VeloTimer/commit/e258dfc3d1c107f380b816c915329701a22a42e0))
+* **deps:** restore the vulnerable package pins lost in back-merges ([#527](https://www.github.com/asbjorjo/VeloTimer/issues/527)) ([7578f50](https://www.github.com/asbjorjo/VeloTimer/commit/7578f50d0a7d7e4a389c2a1fc63f6c5b3c6bac4e))
+
 <a name="2.13.0-alpha.3"></a>
 ## [2.13.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.13.0-alpha.3) (2026-12-22)
 
