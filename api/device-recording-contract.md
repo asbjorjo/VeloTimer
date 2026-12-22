@@ -135,4 +135,5 @@ An upload that stores samples in a session, a re-upload that adds samples to one
 `RidingSessionChangedV1` with `Change = Updated` through the Statistics outbox, in the same transaction, for every
 affected session of the rider whose `ClosesAt` has passed (an open session is read again when it closes anyway).
 No new enum value or topic, so the release before reads these events unchanged. Consumers re-read the session and its
-device data.
+device data. A Statistics API without a message bus connection skips these events (warning at startup); uploads and
+deletes answer the same.

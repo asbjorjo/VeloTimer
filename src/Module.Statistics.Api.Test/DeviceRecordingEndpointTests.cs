@@ -251,6 +251,29 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         Assert.DoesNotContain(factory.Events.Events, e => e.SessionId == yesterday.Id || e.SessionId == theirs.Id);
     }
 
+    [Fact]
+    public async Task Without_a_message_bus_the_api_starts_and_uploads_and_deletes_succeed_without_announcing()
+    {
+        // Until a deployment has a Service Bus connection or identity, change events are skipped, not fatal.
+        await using var noBus = new StatisticsApiFactory { MessageBusConfigured = false };
+        await noBus.InitializeDatabaseAsync();
+        await using (var scope = noBus.Services.CreateAsyncScope())
+            Assert.IsType<DisabledStatisticsEventPublisher>(scope.ServiceProvider.GetRequiredService<Messaging.IStatisticsEventPublisher>());
+        // A closed session (the real clock is past its ClosesAt), so the upload and delete have events to skip.
+        var (session, laps) = await SeedAsync(rider, host: noBus);
+        noBus.Visibility.WebsiteUntil[Facility] = DateTimeOffset.UtcNow.AddDays(1);
+        using var client = noBus.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", rider.ToString());
+
+        var created = await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings",
+            Form(Fit(Start.AddMinutes(-1), Start.AddMinutes(40), laps)));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var recording = (await created.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/statistics/me/device-recordings/{recording.Id}")).StatusCode);
+        Assert.Empty(noBus.Events.Events);
+    }
+
     private const string ExportGrant = "statistics.sessions.export|platform|";
 
     private sealed class FixedClock(DateTime now) : TimeProvider
@@ -580,7 +603,8 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
     }
 
     /// <summary>A session of <see cref="Laps"/> 250 m laps with lap times varying between about 16 and 20 seconds.</summary>
-    private async Task<(RidingSession Session, List<(double Time, double Distance)> Laps)> SeedAsync(Guid owner, DateTime? start = null)
+    private async Task<(RidingSession Session, List<(double Time, double Distance)> Laps)> SeedAsync(Guid owner, DateTime? start = null,
+        StatisticsApiFactory? host = null)
     {
         var begin = start ?? Start;
         var laps = new List<(double Time, double Distance)> { (0, 0) };
@@ -593,7 +617,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             SampleCount = Laps, DistanceMetres = Laps * 250, MovingTime = TimeSpan.FromSeconds(laps[^1].Time), MaxSpeed = 16,
             ValidEntryCount = 1, StatsProfileUserId = owner
         };
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = (host ?? factory).Services.CreateAsyncScope();
         var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
         storage.Add(session);
         storage.AddRange(laps.Zip(laps.Skip(1)).Select(p => new Sample

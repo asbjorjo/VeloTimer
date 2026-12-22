@@ -28,6 +28,11 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
     public TestFacilityCourses Courses { get; } = new();
     /// <summary>Statistics events the endpoints enqueued (in place of the PostgreSQL outbox).</summary>
     public RecordingStatisticsEvents Events { get; } = new();
+    /// <summary>
+    /// False starts the API without a message bus and keeps its own (disabled) event publisher, so <see cref="Events"/>
+    /// records nothing.
+    /// </summary>
+    public bool MessageBusConfigured { get; init; } = true;
     public string? PostgreSqlConnectionString { get; init; }
     public int PublicLeaderboardCacheSeconds { get; init; }
     /// <summary>Facility activity row reuse (both live and past periods); 0, the default, reads the database every time.</summary>
@@ -44,7 +49,7 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             connection.Open();
         builder.UseEnvironment("Development");
         // Synthetic configuration only; all message-bus startup is removed below.
-        builder.UseSetting("ConnectionStrings:MessageBus", "Endpoint=sb://localhost/");
+        builder.UseSetting("ConnectionStrings:MessageBus", MessageBusConfigured ? "Endpoint=sb://localhost/" : "");
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:velotimedb"] = "Host=localhost;Database=statistics-tests;Username=test;Password=test",
@@ -65,8 +70,11 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
                 && (descriptor.ImplementationType?.Namespace?.StartsWith("SlimMessageBus", StringComparison.Ordinal) == true
                     || descriptor.ImplementationType?.Name is "StatisticsValidityThresholdsOutboxStartup" or "StatisticsEventsOutboxStartup")).ToList())
                 services.Remove(descriptor);
-            RemoveServices<Messaging.IStatisticsEventPublisher>(services);
-            services.AddSingleton<Messaging.IStatisticsEventPublisher>(Events);
+            if (MessageBusConfigured)
+            {
+                RemoveServices<Messaging.IStatisticsEventPublisher>(services);
+                services.AddSingleton<Messaging.IStatisticsEventPublisher>(Events);
+            }
 
             RemoveServices<StatisticsDbContext>(services);
             RemoveServices<DbContextOptions<StatisticsDbContext>>(services);

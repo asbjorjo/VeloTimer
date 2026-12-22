@@ -527,8 +527,10 @@ top of the above:
 1. The `velotime-statistics` topic with subscription `export` (rule `RidingSessionChangedV1`), created by the
    topology job from [topology.json](src/MessageBus.Topology/topology.json). The Statistics processor publishes to it
    through its outbox (`statistics` schema), and so does the Statistics API when a rider uploads or deletes a device
-   recording (api/device-recording-contract.md), so its Service Bus connection (`module-statistics-api.secrets.MessageBus`)
-   needs Send on `velotime-statistics`.
+   recording (api/device-recording-contract.md), so its Service Bus connection (`module-statistics-api.secrets.MessageBus`,
+   or `module-statistics-api.azureIdentity` with Data Sender) needs Send on `velotime-statistics`. Without either the
+   Statistics API still starts and stores uploads, but logs a warning at startup and skips these events, so device
+   data changes to closed sessions are not sent again automatically.
 2. The Keycloak service client `velotime.export.api` with realm role `export-api` (permissions
    `statistics.sessions.export` and `notifications.send`) and Full scope allowed, like the other service clients;
    its secret is `CLIENT_SECRET` on the Export API (`module-export-api.secrets.clientSecret` or the existing Secret),
