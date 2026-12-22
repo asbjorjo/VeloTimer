@@ -4,7 +4,8 @@
 
 Plan, 2026-12-22. Owner decisions the same day under [Decisions](#decisions); some
 [questions](#owner-questions) are open. Power bests, sprint detail and gear (phase 3) are built first, on the owner's go
-the same day; CdA waits for the two-position test. Builds on the device
+the same day. CdA (phase 1) no longer waits for a test with two known positions: VeloTime supplies the math and riders
+judge what it means for them, for now (owner, 2026-12-22). No CdA code yet. Builds on the device
 recordings of [garmin-connect-plan.md](garmin-connect-plan.md) (phases 1 and 2, contract
 [api/device-recording-contract.md](../api/device-recording-contract.md)) and the air density of
 [atmospheric-conditions-plan.md](atmospheric-conditions-plan.md).
@@ -28,8 +29,8 @@ moved between the front and a wheel, or changed position.
 - **Comparisons are the product, not the absolute number.** The absolute value can be 5 % or more off because of the
   power meter and the assumptions.
 - **A first check on two real rides works** (see [Phase 0 findings](#phase-0-findings-2026-12-22)): steady blocks of a
-  ride alone came out about 3 % apart (standard deviation), and a ride in company shows why clear air matters. A test
-  with known positions is still needed to say how small a change can be trusted.
+  ride alone came out about 3 % apart (standard deviation), and a ride in company shows why clear air matters. How small
+  a change of position the method can tell apart is not known, and the page says nothing it can't back up.
 
 ## CdA method
 
@@ -148,8 +149,9 @@ The last two rows ran without the clear-air rule, and are why it exists. The rul
 - **Power meters** are the largest risk: in a study of 54 meters, [six were more than 5 % off][meters]. A constant error
   cancels when a rider compares blocks on the same meter.
 
-So the page shows CdA with a range, calls small differences "about the same", and never ranks riders by CdA. The limit
-for "small" comes from the test with known positions; see the findings below.
+So the page shows the math and leaves the meaning to the rider: CdA per block, how much its laps vary, and the weight,
+air density and constants used. It gives no verdict such as "better" or "about the same", states no precision we have
+not measured, and never ranks riders by CdA.
 
 ## Phase 0 findings (2026-12-22)
 
@@ -204,7 +206,7 @@ In the order suggested; each is small once the first two phases exist.
   is copied to each recording at upload and can be changed there.
 - **Read, not stored, on the session page** (phase 1), as the calibration is today:
   `GET /api/statistics/me/sessions/{id}/power-blocks` and the coach route. Returns the blocks (start, end, laps, speed,
-  power, density and whether estimated, CdA with its range, clear or drafting, other riders on track) and, per set, why laps were left out.
+  power, density and whether estimated, CdA with the spread of its laps, the inputs used, clear or drafting, other riders on track) and, per set, why laps were left out.
 - **Stored for the trend** (phase 2): one row per block with the four integrals `E`, `A`, `B`, `K`, not only the CdA. A
   corrected weight or `Crr` then only redoes the division. Rows are rebuilt when the session, the recording or its
   hours of density change, and carry the method version.
@@ -219,20 +221,21 @@ most of your steady laps". No card without power data.
 
 ## Phases
 
-0. **Check on real rides (offline).** Started, see the findings above; still open are the test with two known positions
-   and the clear-air query. A script on the rider's FIT files and VeloTime data: how many blocks a normal
-   session gives, how well repeated blocks agree, the rule values, the riding-line correction. Best input: a session
-   with two known positions, alternating, 8 to 10 laps each at the same speed and mostly alone. **Go on only if
-   repeated blocks in the same position agree within about 3 %.** Clear air needs other riders' passings, so that part
-   runs as a read-only query for the facility and time range, returning gaps without identities.
-1. **Steady efforts and CdA on the session page**: weight, estimator, clear-air check, route, card, coach view.
+0. **Check on real rides (offline).** Done on two rides, see the findings above. A session with two known positions,
+   alternating, 8 to 10 laps each at the same speed and mostly alone, would show how small a change the method can tell
+   apart. It is welcome whenever someone rides one, and nothing waits for it.
+1. **Steady efforts and CdA on the session page**, next, in this order:
+   1. The estimator and the block rules as a pure class, tested on the synthetic rides.
+   2. The clear-air check from the session's passing facts, built in from the start. It has not run on real rides yet, so
+      the 4 s limit is checked on real sessions before release.
+   3. Weight in the rider's settings, private to the rider. Without it the blocks show speed and power, and ask for the
+      weight instead of showing a CdA.
+   4. The route, the card on the session page and the coach view.
 2. **Trend and comparison**: stored blocks, CdA over time, comparing blocks side by side with a note (position,
    helmet, wheels), and a guided test that can also fit `Crr`.
 3. **Power bests, sprint detail and gear.** Built first (2026-12-22); how they are worked out is in the
    [device recording contract](../api/device-recording-contract.md).
 4. **Personal conditions adjustment, pacing target, what drafting saves.**
-
-Phase 3 does not depend on CdA and can go first if phase 0 disappoints.
 
 ### Tests (phase 1)
 
@@ -251,13 +254,15 @@ Owner, 2026-12-22:
 1. **Weight** is hidden from coaches. They see CdA like power, with `rider.view` (our reading of the answer).
 2. **Laps behind someone** are shown and marked as drafting, as long as they are cheap to compute and do not get in the
    way of the more valuable results.
+3. **No test session first.** VeloTime supplies the math and people work out what it means for them, at least for now.
+   The steady-riding rules stay: they decide which laps the math is valid for, not what the result means (our reading).
 
 ## Owner questions
 
 1. **Assumed constants** (`Crr`, drivetrain): fixed defaults, not a rider setting, until the guided test? *Recommended:
    yes. Fewer knobs, and they cancel in comparisons.*
 2. **After CdA**: power bests, sprint detail and gear next? Answered 2026-12-22: yes, and before CdA.
-3. **Phase 0 data**: two sessions received 2026-12-22. Still wanted: the two-position test above.
+3. **Phase 0 data**: two sessions received 2026-12-22. The two-position test is no longer required (decision 3).
 
 ## Sources
 
