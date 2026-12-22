@@ -26,6 +26,8 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
     public InMemoryRiderLiveHints LiveHints { get; } = new();
     public TestFacilityVisibilityState Visibility { get; } = new();
     public TestFacilityCourses Courses { get; } = new();
+    /// <summary>Statistics events the endpoints enqueued (in place of the PostgreSQL outbox).</summary>
+    public RecordingStatisticsEvents Events { get; } = new();
     public string? PostgreSqlConnectionString { get; init; }
     public int PublicLeaderboardCacheSeconds { get; init; }
     /// <summary>Facility activity row reuse (both live and past periods); 0, the default, reads the database every time.</summary>
@@ -61,8 +63,10 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
             // outbox. Real transactional messaging tests must keep these services.
             foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)
                 && (descriptor.ImplementationType?.Namespace?.StartsWith("SlimMessageBus", StringComparison.Ordinal) == true
-                    || descriptor.ImplementationType?.Name == "StatisticsValidityThresholdsOutboxStartup")).ToList())
+                    || descriptor.ImplementationType?.Name is "StatisticsValidityThresholdsOutboxStartup" or "StatisticsEventsOutboxStartup")).ToList())
                 services.Remove(descriptor);
+            RemoveServices<Messaging.IStatisticsEventPublisher>(services);
+            services.AddSingleton<Messaging.IStatisticsEventPublisher>(Events);
 
             RemoveServices<StatisticsDbContext>(services);
             RemoveServices<DbContextOptions<StatisticsDbContext>>(services);
@@ -185,6 +189,28 @@ public sealed class StatisticsApiFactory : WebApplicationFactory<Program>
         foreach (var descriptor in services.Where(descriptor => descriptor.ServiceType == typeof(TService)).ToList())
         {
             services.Remove(descriptor);
+        }
+    }
+
+    /// <summary>Records the events enqueued.</summary>
+    public sealed class RecordingStatisticsEvents : Messaging.IStatisticsEventPublisher
+    {
+        private readonly List<Interface.Messages.RidingSessionChangedV1> events = [];
+
+        public IReadOnlyList<Interface.Messages.RidingSessionChangedV1> Events
+        {
+            get { lock (events) return events.ToList(); }
+        }
+
+        public void Clear()
+        {
+            lock (events) events.Clear();
+        }
+
+        public Task EnqueueAsync(IReadOnlyList<Interface.Messages.RidingSessionChangedV1> batch, CancellationToken cancellationToken)
+        {
+            lock (events) events.AddRange(batch);
+            return Task.CompletedTask;
         }
     }
 

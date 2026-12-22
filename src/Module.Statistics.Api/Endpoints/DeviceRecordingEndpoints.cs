@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Statistics.Messaging;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.DeviceData;
+using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -15,7 +17,9 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 /// (api/device-recording-contract.md). A recording belongs to the rider and is found by its stored records inside the session
 /// being read; calibration and pinning run on every read against the session's current samples, so a recompute never
 /// leaves a recording stale. The rider uploads and deletes; the rider or a coach with <c>rider.view</c> reads. Device
-/// data is kept out of the MCP server: no route here accepts personal access tokens.
+/// data is kept out of the MCP server: no route here accepts personal access tokens. An upload that stores records in a
+/// session, a re-upload adding records to one and a delete enqueue <c>RidingSessionChangedV1</c> (Updated) in the same
+/// transaction for each affected closed session of the rider, so Export can tell a sent file is out of date.
 /// </summary>
 internal static class DeviceRecordingEndpoints
 {
@@ -131,7 +135,7 @@ internal static class DeviceRecordingEndpoints
 
     private static async Task<Results<Created<DeviceRecordingDTO>, Ok<DeviceRecordingDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> Upload(
         Guid id, IFormFile? file, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, TimeProvider clock,
-        CancellationToken cancellationToken)
+        [FromServices] IStatisticsEventPublisher events, CancellationToken cancellationToken)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } rider) return TypedResults.Forbid();
         http.Response.Headers.CacheControl = "no-store";
@@ -177,7 +181,7 @@ internal static class DeviceRecordingEndpoints
 
         if (await storage.Set<DeviceRecording>().SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken)
             is { } existing)
-            return await AddMissingAsync(storage, rider, existing, kept, windows, session, cancellationToken);
+            return await AddMissingAsync(storage, events, clock, rider, existing, kept, windows, session, cancellationToken);
 
         if (await TooManyAsync(storage, rider, null, kept, windows, cancellationToken))
             return TooMany();
@@ -193,18 +197,24 @@ internal static class DeviceRecordingEndpoints
             ContentHash = hash,
         };
         recording.Samples.AddRange(kept.Select(r => Sample(recording.Id, r)));
-        storage.Add(recording);
-        try
+        await using (var transaction = await storage.Database.BeginTransactionAsync(cancellationToken))
         {
-            await storage.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
-        {
-            // The same file uploaded concurrently: the other request stored it.
-            storage.ChangeTracker.Clear();
-            if (await ExistingAsync(storage, rider, hash, cancellationToken) is { } stored)
-                return TypedResults.Ok(await DtoAsync(storage, stored, session, cancellationToken));
-            throw;
+            storage.Add(recording);
+            try
+            {
+                await storage.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+            {
+                // The same file uploaded concurrently: the other request stored it (and announced its sessions).
+                await transaction.RollbackAsync(cancellationToken);
+                storage.ChangeTracker.Clear();
+                if (await ExistingAsync(storage, rider, hash, cancellationToken) is { } stored)
+                    return TypedResults.Ok(await DtoAsync(storage, stored, session, cancellationToken));
+                throw;
+            }
+            await EnqueueChangedAsync(storage, events, rider, kept, recording.UploadedAt, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         storage.ChangeTracker.Clear();
         return TypedResults.Created($"/api/statistics/me/sessions/{session.Id}/device-data",
@@ -216,8 +226,8 @@ internal static class DeviceRecordingEndpoints
     /// was not there at the first upload, after late passings or a recompute) and widens the recording; 200 either way.
     /// </summary>
     private static async Task<Results<Created<DeviceRecordingDTO>, Ok<DeviceRecordingDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> AddMissingAsync(
-        StatisticsDbContext storage, Guid rider, DeviceRecording existing, List<DeviceRecord> kept, List<(DateTime Start, DateTime End)> windows,
-        RidingSession session, CancellationToken cancellationToken)
+        StatisticsDbContext storage, IStatisticsEventPublisher events, TimeProvider clock, Guid rider, DeviceRecording existing,
+        List<DeviceRecord> kept, List<(DateTime Start, DateTime End)> windows, RidingSession session, CancellationToken cancellationToken)
     {
         var (first, last) = (kept[0].Time, kept[^1].Time);
         var stored = (await storage.Set<DeviceSample>().AsNoTracking()
@@ -234,13 +244,17 @@ internal static class DeviceRecordingEndpoints
             existing.TimeStart = start;
             existing.TimeEnd = end;
             storage.AddRange(missing.Select(r => Sample(existing.Id, r)));
+            await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
             try
             {
                 await storage.SaveChangesAsync(cancellationToken);
+                await EnqueueChangedAsync(storage, events, rider, missing, clock.GetUtcNow().UtcDateTime, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException exception) when (IsUniqueViolation(exception))
             {
-                // The same file uploaded again concurrently: the other request added the records.
+                // The same file uploaded again concurrently: the other request added the records (and announced them).
+                await transaction.RollbackAsync(cancellationToken);
             }
         }
         storage.ChangeTracker.Clear();
@@ -287,6 +301,29 @@ internal static class DeviceRecordingEndpoints
         Cadence = (short?)record.Cadence,
     };
 
+    /// <summary>
+    /// Enqueues <c>RidingSessionChangedV1</c> (Updated) for the rider's closed sessions with any of <paramref name="records"/>
+    /// inside them (a recording is on a session through its records inside it). In the caller's transaction.
+    /// </summary>
+    private static async Task EnqueueChangedAsync(StatisticsDbContext storage, IStatisticsEventPublisher events, Guid rider,
+        List<DeviceRecord> records, DateTime now, CancellationToken cancellationToken)
+    {
+        if (records.Count == 0) return;
+        var times = records.Select(r => r.Time).Order().ToList();
+        var (first, last) = (times[0], times[^1]);
+        var sessions = await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
+            .Where(s => s.TimeStart <= last && s.TimeEnd >= first)
+            .ToListAsync(cancellationToken);
+        var affected = sessions.Where(s =>
+        {
+            // The first stored second at or after the session's start, if any, inside it.
+            var at = times.BinarySearch(s.TimeStart);
+            if (at < 0) at = ~at;
+            return at < times.Count && times[at] <= s.TimeEnd;
+        });
+        await events.EnqueueAsync(RidingSessionChanges.DeviceDataChanged(affected, now), cancellationToken);
+    }
+
     private static ProblemHttpResult TooLarge() => Problem(StatusCodes.Status413PayloadTooLarge, DeviceRecordingProblems.TooLarge,
         "Device file too large", $"The FIT file may be at most {MaxFileBytes / (1024 * 1024)} MB.");
 
@@ -307,12 +344,18 @@ internal static class DeviceRecordingEndpoints
             : TypedResults.Forbid();
 
     private static async Task<Results<NoContent, NotFound, ForbidHttpResult>> Delete(
-        Guid recordingId, ClaimsPrincipal user, StatisticsDbContext storage, CancellationToken cancellationToken)
+        Guid recordingId, ClaimsPrincipal user, StatisticsDbContext storage, TimeProvider clock,
+        [FromServices] IStatisticsEventPublisher events, CancellationToken cancellationToken)
     {
         if (RiderSessionEndpoints.Rider(user) is not { } rider) return TypedResults.Forbid();
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         if (!await storage.Set<DeviceRecording>().AnyAsync(r => r.Id == recordingId && r.UserId == rider, cancellationToken))
             return TypedResults.NotFound();
+        // The sessions the recording was on: those with any of its records inside them, found before the records go.
+        var affected = await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
+            .Where(s => storage.Set<DeviceSample>().Any(d => d.RecordingId == recordingId && d.Time >= s.TimeStart && d.Time <= s.TimeEnd))
+            .ToListAsync(cancellationToken);
+        await events.EnqueueAsync(RidingSessionChanges.DeviceDataChanged(affected, clock.GetUtcNow().UtcDateTime), cancellationToken);
         // The foreign key cascades too; deleting the samples first does not rely on it.
         await storage.Set<DeviceSample>().Where(s => s.RecordingId == recordingId).ExecuteDeleteAsync(cancellationToken);
         await storage.Set<DeviceRecording>().Where(r => r.Id == recordingId && r.UserId == rider).ExecuteDeleteAsync(cancellationToken);
@@ -320,7 +363,8 @@ internal static class DeviceRecordingEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<Ok<SessionDeviceDataDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> DataOf(
+    /// <summary>The session's device data (api/device-recording-contract.md "Read for a session"), also read by Export.</summary>
+    internal static async Task<Results<Ok<SessionDeviceDataDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> DataOf(
         Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
