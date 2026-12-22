@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Interface.Messages;
 using VeloTime.Module.Statistics.Model;
@@ -204,6 +205,46 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
 
         factory.Visibility.Hidden.Add(Facility);
         Assert.Empty((await client.GetFromJsonAsync<RiderPowerBestsDTO>(route))!.Sessions);
+    }
+
+    [Fact]
+    public async Task Power_bests_read_the_latest_200_sessions_and_say_when_there_are_older_ones()
+    {
+        // The oldest session is the hardest: past the limit it is left out, from the best too.
+        List<RidingSession> sessions = [];
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            for (var day = 0; day <= RiderPowerBestEndpoints.MaxSessions; day++)
+            {
+                var (begin, id, watts) = (Start.AddDays(-day), Guid.NewGuid(), day == RiderPowerBestEndpoints.MaxSessions ? 900 : 300);
+                sessions.Add(new RidingSession
+                {
+                    Id = Guid.NewGuid(), TransponderId = Guid.NewGuid(), FacilityId = Facility, StartPassingId = Guid.NewGuid(),
+                    EndPassingId = Guid.NewGuid(), TimeStart = begin, TimeEnd = begin.AddMinutes(1), PassingCount = 2, SampleCount = 1,
+                    DistanceMetres = 250, MovingTime = TimeSpan.FromMinutes(1), MaxSpeed = 16, ValidEntryCount = 1, StatsProfileUserId = rider
+                });
+                storage.Add(new DeviceRecording
+                {
+                    Id = id, UserId = rider, TimeStart = begin, TimeEnd = begin.AddSeconds(4), UploadedAt = begin.AddHours(1), ContentHash = $"{id:N}{id:N}",
+                    Samples = Enumerable.Range(0, 5).Select(i => new DeviceSample { RecordingId = id, Time = begin.AddSeconds(i), Power = watts }).ToList()
+                });
+            }
+            storage.AddRange(sessions);
+            await storage.SaveChangesAsync();
+        }
+        using var client = Client(rider.ToString());
+
+        var all = (await client.GetFromJsonAsync<RiderPowerBestsDTO>("/api/statistics/me/power-bests"))!;
+        Assert.True(all.Truncated);
+        Assert.Equal(sessions.Take(RiderPowerBestEndpoints.MaxSessions).Select(s => s.Id), all.Sessions.Select(s => s.SessionId));
+        Assert.All(all.Bests, b => Assert.Equal(300, b.Power, 1e-6));
+
+        // Exactly the limit is not truncated.
+        var older = (await client.GetFromJsonAsync<RiderPowerBestsDTO>($"/api/statistics/me/power-bests?to={Start:yyyy-MM-ddTHH:mm:ssZ}"))!;
+        Assert.False(older.Truncated);
+        Assert.Equal(RiderPowerBestEndpoints.MaxSessions, older.Sessions.Count);
+        Assert.All(older.Bests, b => Assert.Equal(900, b.Power, 1e-6));
     }
 
     /// <summary>A stored recording with one record per second from <paramref name="from"/>.</summary>
