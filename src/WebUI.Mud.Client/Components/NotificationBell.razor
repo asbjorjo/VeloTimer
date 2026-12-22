@@ -1,5 +1,6 @@
 @using VeloTime.Module.Notifications.Interface
 @using VeloTime.Module.Notifications.Interface.Data
+@using Microsoft.AspNetCore.Components.Authorization
 @inject NotificationsState State
 @implements IDisposable
 
@@ -42,7 +43,7 @@
                         {
                             @foreach (var option in NotificationHideOptions.For(notice.Severity))
                             {
-                                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => Hide(notice, option)">@NotificationLabels.Option(option, L)</MudButton>
+                                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => Hide(notice, option)">@NotificationLabels.Option(option, _signedIn, L)</MudButton>
                             }
                         }
                     </div>
@@ -53,6 +54,12 @@
 </span>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
+    private bool _signedIn;
+
+    protected override async Task OnParametersSetAsync() =>
+        _signedIn = Authentication is { } state && (await state).User.Identity?.IsAuthenticated == true;
+
     private bool _open;
     private int _count;
     private IReadOnlyList<NotificationDTO> _current = [];

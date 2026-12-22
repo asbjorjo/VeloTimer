@@ -61,7 +61,7 @@ public sealed class NotificationsBffTests
         var browser = new Browser(app.GetTestClient());
         var stale = Guid.NewGuid();
         var hiddenAt = DateTimeOffset.UtcNow.AddMinutes(-5);
-        browser.Cookies[HiddenNoticeCookies.PersistentName] = HiddenNoticeCookies.Format(
+        browser.Cookies[HiddenNoticeCookies.Name] = HiddenNoticeCookies.Format(
             [new(First, NotificationHideOption.Good, hiddenAt), new(stale, NotificationHideOption.Good, hiddenAt)]);
 
         using var response = await browser.Send(HttpMethod.Get, "/api/notifications/active");
@@ -71,7 +71,7 @@ public sealed class NotificationsBffTests
         var list = (await response.Content.ReadFromJsonAsync<ActiveNotificationsDTO>(Json))!;
         Assert.Equal(NotificationHideOption.Good, list.Items.Single(n => n.Id == First).Hide!.Option);
         Assert.Null(list.Items.Single(n => n.Id == Second).Hide);
-        var kept = HiddenNoticeCookies.Parse(browser.Cookies[HiddenNoticeCookies.PersistentName]).ToList();
+        var kept = HiddenNoticeCookies.Parse(browser.Cookies[HiddenNoticeCookies.Name]).ToList();
         Assert.Equal(First, Assert.Single(kept).Id);
         var etag = response.Headers.ETag!.ToString();
 
@@ -124,26 +124,25 @@ public sealed class NotificationsBffTests
         using (var good = await browser.Send(HttpMethod.Put, $"/api/notifications/{First}/hide", new HideNotificationRequest(NotificationHideOption.Good)))
         {
             Assert.Equal(HttpStatusCode.NoContent, good.StatusCode);
-            var cookie = Assert.Single(good.Headers.GetValues("Set-Cookie"), value => value.StartsWith(HiddenNoticeCookies.PersistentName + "="));
-            Assert.Contains("max-age=2592000", cookie, StringComparison.OrdinalIgnoreCase);
+            var cookie = Assert.Single(good.Headers.GetValues("Set-Cookie"), value => value.StartsWith(HiddenNoticeCookies.Name + "="));
+            Assert.DoesNotContain("max-age", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("expires", cookie, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
         }
         using (var session = await browser.Send(HttpMethod.Put, $"/api/notifications/{Second}/hide", new HideNotificationRequest(NotificationHideOption.Session)))
         {
-            var cookie = Assert.Single(session.Headers.GetValues("Set-Cookie"), value => value.StartsWith(HiddenNoticeCookies.SessionName + "="));
+            var cookie = Assert.Single(session.Headers.GetValues("Set-Cookie"), value => value.StartsWith(HiddenNoticeCookies.Name + "="));
             Assert.DoesNotContain("max-age", cookie, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("expires", cookie, StringComparison.OrdinalIgnoreCase);
         }
-        Assert.Equal((First, NotificationHideOption.Good),
-            HiddenNoticeCookies.Parse(browser.Cookies[HiddenNoticeCookies.PersistentName]).Select(e => (e.Id, e.Option)).Single());
-        Assert.Equal((Second, NotificationHideOption.Session),
-            HiddenNoticeCookies.Parse(browser.Cookies[HiddenNoticeCookies.SessionName]).Select(e => (e.Id, e.Option)).Single());
+        Assert.Equivalent(new[] { (First, NotificationHideOption.Good), (Second, NotificationHideOption.Session) },
+            HiddenNoticeCookies.Parse(browser.Cookies[HiddenNoticeCookies.Name]).Select(e => (e.Id, e.Option)), strict: true);
 
         using (var shown = await browser.Send(HttpMethod.Delete, $"/api/notifications/{First}/hide"))
             Assert.Equal(HttpStatusCode.NoContent, shown.StatusCode);
-        Assert.False(browser.Cookies.ContainsKey(HiddenNoticeCookies.PersistentName));
+        Assert.Equal(Second, Assert.Single(HiddenNoticeCookies.Parse(browser.Cookies[HiddenNoticeCookies.Name])).Id);
     }
 
     [Fact]
@@ -170,8 +169,7 @@ public sealed class NotificationsBffTests
         using (await browser.Send(HttpMethod.Delete, $"/api/notifications/{Second}/hide")) { }
 
         Assert.Equal([$"hide {First} Day", $"unhide {Second}"], calls);
-        Assert.False(browser.Cookies.ContainsKey(HiddenNoticeCookies.PersistentName));
-        Assert.False(browser.Cookies.ContainsKey(HiddenNoticeCookies.SessionName));
+        Assert.False(browser.Cookies.ContainsKey(HiddenNoticeCookies.Name));
     }
 
     [Fact]

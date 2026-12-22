@@ -298,13 +298,14 @@ public sealed class NotificationsRenderingTests
     }
 
     [Theory]
-    [InlineData("en", NotificationSeverity.Warning, "Don&#x27;t show again")]
-    [InlineData("en", NotificationSeverity.Error, "Hide until I close the browser")]
-    [InlineData("nb-NO", NotificationSeverity.Warning, "Ikke vis igjen")]
-    public async Task BannerShowsTheMostSevereNoticeAsPlainTextWithItsHideOption(string culture, NotificationSeverity severity, string close)
+    [InlineData("en", NotificationSeverity.Warning, true, "Don&#x27;t show again")]
+    [InlineData("en", NotificationSeverity.Warning, false, "Hide until I close the browser")]
+    [InlineData("en", NotificationSeverity.Error, true, "Hide until I close the browser")]
+    [InlineData("nb-NO", NotificationSeverity.Warning, true, "Ikke vis igjen")]
+    public async Task BannerShowsTheMostSevereNoticeAsPlainTextWithItsHideOption(string culture, NotificationSeverity severity, bool signedIn, string close)
     {
         var top = Notice(severity, title: "Top <script>");
-        var html = await Render<NotificationBanner>(culture, List(Notice(NotificationSeverity.Info), top));
+        var html = await Render<NotificationBanner>(culture, List(Notice(NotificationSeverity.Info), top), signedIn: signedIn);
 
         Assert.Contains("Top &lt;script&gt;", html);
         Assert.DoesNotContain("<script>", html);
@@ -438,7 +439,7 @@ public sealed class NotificationsRenderingTests
     }
 
     private static async Task<string> Render<T>(string culture, ActiveNotificationsDTO? seed, FakeNotices? service = null,
-        IDictionary<string, object?>? parameters = null) where T : IComponent
+        IDictionary<string, object?>? parameters = null, bool signedIn = false) where T : IComponent
     {
         var services = new ServiceCollection();
         services.AddLogging(); services.AddMudServices(); services.AddTestAdminFacilityChoice();
@@ -450,6 +451,7 @@ public sealed class NotificationsRenderingTests
         services.AddSingleton(provider => new ComponentStatePersistenceManager(
             provider.GetRequiredService<ILogger<ComponentStatePersistenceManager>>()).State);
         services.AddSingleton<IJSRuntime, NoJs>();
+        if (signedIn) services.AddTestAuthenticationState(TestAccessRendering.PlatformAdministrator());
         await using var provider = services.BuildServiceProvider();
         if (seed is not null) provider.GetRequiredService<NotificationsState>().Seed(seed);
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());

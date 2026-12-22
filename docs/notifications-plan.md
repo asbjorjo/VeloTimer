@@ -68,11 +68,11 @@ the field.
 |---|---|---|
 | Signed-in, "don't show again" or "hide for a day" | Server table `account_dismissal` | Server table `notice_hide` |
 | Signed-in, "this browser session" | Server table keyed by Keycloak `sid` | Session cookie `vt_hidden_session` set by the BFF |
-| Anonymous | `sessionStorage`, per tab, via JS interop | Persistent cookie `vt_hidden`, about 30 days |
+| Anonymous | `sessionStorage`, per tab, via JS interop | Session cookie `vt_hidden_session` (until December 2026 a 30-day `vt_hidden`) |
 
-The cookies hold only notice ids, the option and when it was hidden, pruned to active notices. The BFF reads it when
+The cookie holds only notice ids, the option and when it was hidden, pruned to active notices. The BFF reads it when
 serving the active list, so the prerendered first paint is already correct. `SameSite=Lax`, `Secure`, `HttpOnly`.
-It stores a choice the visitor made, so it is strictly functional and needs no consent banner.
+It ends with the browser session, so it needs no consent banner (docs/cookie-consent-plan.md).
 
 ## UX rules
 

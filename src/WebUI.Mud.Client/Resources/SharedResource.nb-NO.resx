@@ -77,7 +77,7 @@
   <data name="LiveSquadDescription_Skating" xml:space="preserve"><value>Skøyteløperne du er trener for på én skjerm. Skøyteløpere på isen kommer først; åpne et kort for tidene og opplesningen.</value></data>
   <data name="PersonalBestsDescription_Skating" xml:space="preserve"><value>Din beste tid på hver distanse, og hvor mange runder du har gått. Åpne en distanse for å se topp 10 med når og hvor.</value></data>
   <data name="SportSwitcher" xml:space="preserve"><value>Idrett</value></data>
-  <data name="CookiePurposeSport" xml:space="preserve"><value>Husker idretten du valgte, sykling eller skøyter, på denne enheten.</value></data>
+  <data name="CookiePurposeSport" xml:space="preserve"><value>Husker idretten du valgte, sykling eller skøyter.</value></data>
   <data name="SportParticipant_TrackCycling" xml:space="preserve"><value>Rytter</value></data>
   <data name="SportParticipants_TrackCycling" xml:space="preserve"><value>Ryttere</value></data>
   <data name="SportParticipant_RoadCircuitCycling" xml:space="preserve"><value>Rytter</value></data>
@@ -1226,12 +1226,11 @@
   <data name="CookiePurposeSignInRoundTrip" xml:space="preserve"><value>Beskytter innloggingen mot innloggingssiden. Fjernes når innloggingen er ferdig.</value></data>
   <data name="CookiePurposeAntiforgery" xml:space="preserve"><value>Beskytter skjemaer og innstillinger mot forfalskede forespørsler fra andre nettsteder.</value></data>
   <data name="CookiePurposeIdentityProvider" xml:space="preserve"><value>Settes av innloggingstjenesten på dens egen adresse for å holde på innloggingen.</value></data>
-  <data name="CookiePurposeConsent" xml:space="preserve"><value>Husker om du tillot valgfrie informasjonskapsler. Settes bare når du velger.</value></data>
+  <data name="CookiePurposeConsent" xml:space="preserve"><value>Husker svaret ditt hvis VeloTime en gang spør om valgfrie informasjonskapsler. Ikke i bruk i dag.</value></data>
   <data name="CookiePurposeLanguage" xml:space="preserve"><value>Husker språket du valgte når du ikke er innlogget.</value></data>
   <data name="CookiePurposeTheme" xml:space="preserve"><value>Husker om du valgte lyst eller mørkt tema.</value></data>
   <data name="CookiePurposeDark" xml:space="preserve"><value>Kopierer nettleserens lyse eller mørke innstilling så sidene åpnes med riktige farger.</value></data>
-  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Husker meldinger du skjulte når du ikke er innlogget.</value></data>
-  <data name="CookiePurposeHiddenNoticesSession" xml:space="preserve"><value>Husker meldinger du skjulte for denne nettleserøkten.</value></data>
+  <data name="CookiePurposeHiddenNotices" xml:space="preserve"><value>Husker meldinger du skjulte. Når du er innlogget, lagres de fleste på kontoen din i stedet.</value></data>
   <data name="PrivacySubtitle" xml:space="preserve"><value>Hva VeloTime lagrer om deg, hvilke informasjonskapsler som brukes, og hvordan du når oss.</value></data>
   <data name="PrivacyStoredTitle" xml:space="preserve"><value>Hva vi lagrer</value></data>
   <data name="PrivacyStoredIntro" xml:space="preserve"><value>Når du oppretter en konto og sykler med en registrert transponder, lagrer VeloTime:</value></data>
@@ -1242,7 +1241,8 @@
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle. Resultater fra private profiler vises bare for deg.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Informasjonskapsler</value></data>
-  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime bruker bare informasjonskapsler som trengs for at tjenesten skal virke, eller for å huske valg du gjør. Ingen av dem sporer deg, og ingen kommer fra andre selskaper.</value></data>
+  <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime bruker bare informasjonskapsler som trengs for at tjenesten skal virke, eller for å huske visningsinnstillinger til du lukker nettleseren. Ingen av dem sporer deg, og ingen kommer fra andre selskaper.</value></data>
+  <data name="PrivacyDeviceSettings" xml:space="preserve"><value>To innstillinger lagres i denne nettleseren til du sletter nettleserdataene: innstillingene for opplest rundetid på direktesiden og grensen du setter for sprinttrender.</value></data>
   <data name="CookieName" xml:space="preserve"><value>Navn</value></data>
   <data name="CookiePurpose" xml:space="preserve"><value>Formål</value></data>
   <data name="CookieLifetime" xml:space="preserve"><value>Varighet</value></data>
@@ -1252,7 +1252,7 @@
   <data name="CookieLifetimeHours" xml:space="preserve"><value>{0} timer</value></data>
   <data name="CookieLifetimeMinutes" xml:space="preserve"><value>{0} minutter</value></data>
   <data name="CookieCategoryNecessary" xml:space="preserve"><value>Nødvendig</value></data>
-  <data name="CookieCategoryPreference" xml:space="preserve"><value>Ditt valg</value></data>
+  <data name="CookieCategoryPreference" xml:space="preserve"><value>Visningsinnstilling</value></data>
   <data name="CookieCategoryOptional" xml:space="preserve"><value>Valgfri</value></data>
   <data name="PrivacyRightsTitle" xml:space="preserve"><value>Dine rettigheter og kontakt</value></data>
   <data name="PrivacyRightsBody" xml:space="preserve"><value>Du kan be om å se opplysningene vi har om deg, få dem rettet eller slettet, eller få en kopi du kan ta med deg.</value></data>

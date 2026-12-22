@@ -37,6 +37,11 @@
           "audience": "riders",
           "en": "The session page now finds the stretches where your speed and power held steady and works out your CdA for each, from your power file, the timing and the air density. Enter your weight with bike and kit to see it; only you can see the weight. Laps with somebody just ahead are marked Drafting. Coaches you have invited see the CdA.",
           "nb": "Øktsiden finner nå strekkene der farten og effekten din holdt seg jevn, og regner ut CdA for hvert av dem fra effektfila, tidtakingen og lufttettheten. Legg inn vekten din med sykkel og utstyr for å se den; bare du kan se vekten. Runder med noen rett foran merkes På hjul. Trenere du har invitert, ser CdA."
+        },
+        {
+          "audience": "everyone",
+          "en": "When you are not signed in, VeloTime now remembers your language, theme and hidden notices only until you close the browser. Sign in to keep them. The choice between cycling and skating lasts until you close the browser for everyone. The Privacy page explains this more clearly.",
+          "nb": "Når du ikke er innlogget, husker VeloTime nå språk, tema og skjulte meldinger bare til du lukker nettleseren. Logg inn for å beholde dem. Valget mellom sykling og skøyter varer til du lukker nettleseren for alle. Personvernsiden forklarer dette tydeligere."
         }
       ]
     },

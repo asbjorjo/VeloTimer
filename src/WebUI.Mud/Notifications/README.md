@@ -23,12 +23,12 @@ Notifications API is described in [Module.Notifications.Api](../../Module.Notifi
 | Who and how long | Stored in |
 | --- | --- |
 | Signed in, for good or for a day | Notifications API (`notice_hide`) |
-| Anyone, until the browser closes | `vt_hidden_session` session cookie |
-| Anonymous, for good or for a day | `vt_hidden` cookie, 30 days |
+| Anyone, until the browser closes; every anonymous hide | `vt_hidden_session` session cookie |
 
-Both cookies are `HttpOnly`, `Secure`, `SameSite=Lax` and hold only notice ids, the option and when it was hidden
-(`HiddenNoticeCookies`). The BFF prunes them to active notices whenever it serves the list. They store a choice the
-visitor made, so they are strictly functional. No browser storage is used.
+The cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and holds only notice ids, the option and when it was hidden
+(`HiddenNoticeCookies`). The BFF prunes it to active notices whenever it serves the list. It ends
+with the browser session, so it needs no consent; anonymous readers therefore see "Hide until I close the browser"
+instead of "Don't show again". No browser storage is used.
 
 ## Loading and refresh
 

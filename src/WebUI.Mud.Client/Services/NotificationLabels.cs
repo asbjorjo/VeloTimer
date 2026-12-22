@@ -12,9 +12,10 @@ public static class NotificationLabels
     public static NotificationTextDTO Text(NotificationContentDTO content) =>
         CultureInfo.CurrentUICulture.Name == "nb-NO" ? content.NorwegianBokmal : content.English;
 
-    public static string Option(NotificationHideOption option, IStringLocalizer<SharedResource> strings) => option switch
+    /// <summary>Only an account remembers a hide for good; signed-out hides end with the browser session.</summary>
+    public static string Option(NotificationHideOption option, bool signedIn, IStringLocalizer<SharedResource> strings) => option switch
     {
-        NotificationHideOption.Good => strings["NotificationsHideForGood"],
+        NotificationHideOption.Good when signedIn => strings["NotificationsHideForGood"],
         NotificationHideOption.Day => strings["NotificationsHideForDay"],
         _ => strings["NotificationsHideForSession"]
     };
