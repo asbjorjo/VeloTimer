@@ -599,6 +599,8 @@ public sealed class AgentOutboxTests : IAsyncLifetime
 
         sender.Available = true;
         await WaitUntil(async () => await Scalar("SELECT count(*)::int FROM agent.smb_outbox WHERE delivery_complete") == 150);
+        // The sent counter is recorded after the batch is marked delivered, so wait for it too.
+        await WaitUntil(() => Task.FromResult(meters.Sum("velotime.messaging.outbox.sent") >= 150));
 
         Assert.Equal(loops.Select(l => l.LoopId), sender.Delivered.Select(m => JsonSerializer.Deserialize<LoopConfigEvent>(m.Body, JsonOptions)!.LoopId));
         // 150 messages in polls of at most 100; failed attempts while unavailable add a few more calls, never one per message.
