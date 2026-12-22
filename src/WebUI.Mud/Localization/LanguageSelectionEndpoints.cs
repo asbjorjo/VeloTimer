@@ -70,15 +70,7 @@ internal static class LanguageSelectionEndpoints
             }
             else
             {
-                http.Response.Cookies.Append(CultureResolver.AnonymousPreferenceCookie, selection.Language,
-                    new CookieOptions
-                    {
-                        HttpOnly = true,
-                        Secure = http.Request.IsHttps,
-                        SameSite = SameSiteMode.Lax,
-                        IsEssential = true,
-                        MaxAge = TimeSpan.FromDays(365)
-                    });
+                CultureResolver.WriteAnonymousPreference(http, selection.Language);
             }
 
             return Results.Ok(new { redirectUrl = selection.ReturnUrl });

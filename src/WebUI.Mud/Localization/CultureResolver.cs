@@ -32,6 +32,25 @@ internal static class CultureResolver
         });
     }
 
+    /// <summary>Remembers the visitor's language until the browser closes, so it needs no consent.</summary>
+    internal static void WriteAnonymousPreference(HttpContext http, string language) =>
+        http.Response.Cookies.Append(AnonymousPreferenceCookie, language, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = http.Request.IsHttps,
+            SameSite = SameSiteMode.Lax,
+            IsEssential = true
+        });
+
+    /// <summary>
+    /// Cookies from before December 2026 lasted a year: writing the choice again makes it end with the browser session.
+    /// </summary>
+    internal static void RenewAnonymousPreference(HttpContext http)
+    {
+        if (Normalize(http.Request.Cookies[AnonymousPreferenceCookie]) is { } language)
+            WriteAnonymousPreference(http, language);
+    }
+
     internal static async Task<LanguageSelectionState> ResolveAsync(HttpContext context)
     {
         string? selected = null;

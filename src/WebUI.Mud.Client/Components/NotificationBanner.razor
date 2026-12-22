@@ -1,5 +1,6 @@
 @using VeloTime.Module.Notifications.Interface
 @using VeloTime.Module.Notifications.Interface.Data
+@using Microsoft.AspNetCore.Components.Authorization
 @inject NotificationsState State
 @inject TimeProvider Time
 @implements IDisposable
@@ -28,7 +29,7 @@
                          AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
                     @foreach (var option in options.Skip(1))
                     {
-                        <MudMenuItem OnClick="() => Hide(notice, option)">@NotificationLabels.Option(option, L)</MudMenuItem>
+                        <MudMenuItem OnClick="() => Hide(notice, option)">@NotificationLabels.Option(option, _signedIn, L)</MudMenuItem>
                     }
                 </MudMenu>
             }
@@ -36,13 +37,19 @@
             {
                 <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Inherit"
                                OnClick="() => Hide(notice, options[0])"
-                               aria-label="@NotificationLabels.Option(options[0], L)" title="@NotificationLabels.Option(options[0], L)" />
+                               aria-label="@NotificationLabels.Option(options[0], _signedIn, L)" title="@NotificationLabels.Option(options[0], _signedIn, L)" />
             }
         </div>
     }
 </div>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
+    private bool _signedIn;
+
+    protected override async Task OnParametersSetAsync() =>
+        _signedIn = Authentication is { } state && (await state).User.Identity?.IsAuthenticated == true;
+
     private NotificationDTO? _top;
     private int _more;
 

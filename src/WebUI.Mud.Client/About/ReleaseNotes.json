@@ -32,6 +32,11 @@
           "audience": "riders",
           "en": "See your best power for 1, 5, 15 and 30 seconds and 1, 5 and 20 minutes, on each session with a power file and over time under Personal bests. The sprint breakdown now shows your peak power, the cadence you had there, the power in each part and how much it fades. With speed and cadence sensors, each set also shows the gear you rode, in metres and gear inches. Coaches you have invited see the same.",
           "nb": "Se den beste effekten din for 1, 5, 15 og 30 sekunder og 1, 5 og 20 minutter, på hver økt med effektfil og over tid under Personlige rekorder. Sprintanalysen viser nå toppeffekten din, tråkkfrekvensen du hadde da, effekten i hver del og hvor mye den faller. Med farts- og tråkkfrekvenssensor viser hvert drag også utvekslingen du syklet på, i meter og girtommer. Trenere du har invitert, ser det samme."
+        },
+        {
+          "audience": "everyone",
+          "en": "When you are not signed in, VeloTime now remembers your language, theme and hidden notices only until you close the browser. Sign in to keep them. The choice between cycling and skating lasts until you close the browser for everyone. The Privacy page explains this more clearly.",
+          "nb": "Når du ikke er innlogget, husker VeloTime nå språk, tema og skjulte meldinger bare til du lukker nettleseren. Logg inn for å beholde dem. Valget mellom sykling og skøyter varer til du lukker nettleseren for alle. Personvernsiden forklarer dette tydeligere."
         }
       ]
     },
