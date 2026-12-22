@@ -34,6 +34,8 @@ public sealed class ProfilesApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
+        // Any free port, for the tests that run on Kestrel; TestServer ignores it.
+        builder.UseUrls("http://127.0.0.1:0");
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
