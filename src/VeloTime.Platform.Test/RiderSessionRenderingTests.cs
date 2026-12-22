@@ -40,7 +40,7 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("±0.354 s (0:17.750)", html); // two valid laps: 17.5 s and 18 s
         Assert.Contains("Fastest flying 500 m", html);
         Assert.Contains("data-list=\"sets\"", html);
-        Assert.Contains("aria-expanded=\"true\"", html); // a single set opens by itself
+        Assert.Contains("class=\"vt-set-toggle\" aria-expanded=\"true\"", html); // a single set opens by itself
         Assert.Contains("data-entries=\"set-1\"", html);
         Assert.Contains("data-chart-switch=\"set-1\"", html);
         Assert.DoesNotContain("data-chart=\"speed-set-1\"", html); // time per attempt is the default
@@ -73,7 +73,7 @@ public sealed class RiderSessionRenderingTests
 
         Assert.Contains("data-set=\"2\"", html);
         Assert.Contains("aria-expanded=\"false\"", html);
-        Assert.DoesNotContain("aria-expanded=\"true\"", html);
+        Assert.DoesNotContain("class=\"vt-set-toggle\" aria-expanded=\"true\"", html);
         Assert.DoesNotContain("data-table=\"entries\"", html);
         Assert.DoesNotContain("data-chart=\"speed-set-", html);
         Assert.Contains("0:17.500", html); // set bests still show on the closed row
@@ -227,6 +227,9 @@ public sealed class RiderSessionRenderingTests
         Assert.Contains("data-testid=\"device-delete\"", html);
         Assert.Contains("Distance over the measuring line", html);
         Assert.Contains("+1.3 %", html);
+        // The speed and device cards collapse from their titles and start open.
+        Assert.Matches("aria-expanded=\"true\"[^>]*>(?:(?!</button>).)*<span>Speed over the session</span>", html.ReplaceLineEndings(""));
+        Assert.Matches("aria-expanded=\"true\"[^>]*>(?:(?!</button>).)*<span>Device data</span>", html.ReplaceLineEndings(""));
         Assert.DoesNotContain("No device data yet", html);
         Assert.Equal([(null, SessionId)], devices.Calls);
     }

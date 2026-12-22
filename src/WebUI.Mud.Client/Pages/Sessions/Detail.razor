@@ -98,7 +98,7 @@
         <SessionConditionsSection RiderId="_rider" SessionId="session.Id" />
 
         var speed = SpeedSeries();
-        <PageSection Title="@L["SessionSpeedChart"]" Subtitle="@L["SessionSpeedChartNote", Display.SpeedUnit]" TestId="speed">
+        <PageSection Title="@L["SessionSpeedChart"]" Subtitle="@L["SessionSpeedChartNote", Display.SpeedUnit]" TestId="speed" @bind-Expanded="_speedExpanded">
             @if (_setsError)
             {
                 <ErrorState Message="@L["SessionSamplesLoadFailed"]" OnRetry="LoadSetsAsync" />
@@ -560,6 +560,7 @@
     private IReadOnlyCollection<Guid> _lapPointsChosen = [];
     private IReadOnlyList<Guid> LapPoints => SessionLapPoints.Request(_lapPoints, _lapPointsChosen);
     private string? _error;
+    private bool _speedExpanded = true;
     private bool _notFound, _entriesError, _saveFailed, _setsError, _setsTruncated;
 
     protected override async Task OnParametersSetAsync()

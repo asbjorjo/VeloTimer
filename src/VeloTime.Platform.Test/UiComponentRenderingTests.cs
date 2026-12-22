@@ -44,6 +44,40 @@ public sealed class UiComponentRenderingTests
         Assert.Contains(">Online<", html);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PageSection_WithBoundExpandedCollapsesToItsHeader(bool expanded)
+    {
+        var html = await Render<PageSection>(new()
+        {
+            [nameof(PageSection.Title)] = "Conditions",
+            [nameof(PageSection.Subtitle)] = "The air",
+            [nameof(PageSection.Actions)] = (RenderFragment)(b => b.AddMarkupContent(0, "<button>Upload</button>")),
+            [nameof(PageSection.ChildContent)] = (RenderFragment)(b => b.AddMarkupContent(0, "<p>Body</p>")),
+            [nameof(PageSection.Expanded)] = expanded,
+            [nameof(PageSection.ExpandedChanged)] = EventCallback.Factory.Create<bool>(this, _ => { })
+        });
+        Assert.Contains($"aria-expanded=\"{(expanded ? "true" : "false")}\"", html);
+        Assert.Contains("<span>Conditions</span>", html);
+        Assert.Contains("<button>Upload</button>", html);
+        Assert.Equal(expanded, html.Contains("<p>Body</p>"));
+        Assert.Equal(expanded, html.Contains("The air"));
+        Assert.Equal(!expanded, html.Contains("vt-section collapsed"));
+    }
+
+    [Fact]
+    public async Task PageSection_WithoutBoundExpandedHasNoToggle()
+    {
+        var html = await Render<PageSection>(new()
+        {
+            [nameof(PageSection.Title)] = "Sets",
+            [nameof(PageSection.ChildContent)] = (RenderFragment)(b => b.AddMarkupContent(0, "<p>Body</p>"))
+        });
+        Assert.DoesNotContain("aria-expanded", html);
+        Assert.Contains("<p>Body</p>", html);
+    }
+
     [Fact]
     public async Task StatTile_ShowsValueUnitCaptionAndSparkline()
     {

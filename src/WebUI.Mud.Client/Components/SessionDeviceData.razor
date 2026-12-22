@@ -14,7 +14,7 @@
 
 @if (Display.IsReady && (Own || _failed || _data is { Recordings.Count: > 0 }))
 {
-    <PageSection Title="@L["DeviceDataTitle"]" Subtitle="@L[Own ? "DeviceDataSubtitle" : "DeviceDataSubtitleCoach"]" TestId="device-data">
+    <PageSection Title="@L["DeviceDataTitle"]" Subtitle="@L[Own ? "DeviceDataSubtitle" : "DeviceDataSubtitleCoach"]" TestId="device-data" @bind-Expanded="_expanded">
         <Actions>
             @if (Own)
             {
@@ -127,6 +127,7 @@
     private readonly CancellationTokenSource _lifetime = new();
     private (Guid?, Guid)? _loaded;
     private SessionDeviceDataDTO? _data;
+    private bool _expanded = true;
     private bool _failed, _uploading, _deleteFailed, _showCadence;
     private readonly HashSet<Guid> _deleting = [];
     /// <summary>Resource keys of the last upload's outcome.</summary>
@@ -188,6 +189,7 @@
     {
         if (file is null || _uploading || !Own) return;
         _uploadError = _notice = null;
+        _expanded = true; // the progress and the outcome show inside the card
         if (file.Size > DeviceRecordingRoutes.MaxFileBytes) { _uploadError = "DeviceUploadTooLarge"; return; }
         if (file.Size == 0) { _uploadError = "DeviceUploadUnreadable"; return; }
         _uploading = true;
