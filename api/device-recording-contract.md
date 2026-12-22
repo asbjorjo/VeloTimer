@@ -119,3 +119,20 @@ to Statistics, and the picker offers `.fit` and `.zip`. Refusals keep the proble
 upload started, else 201. The session page shows the recordings, device speed (or the timing speed when none lined
 up), heart rate, power and cadence as stacked charts on the session's time axis, and the distance over the measuring
 line per set; coaches see it read-only and nothing when there is no recording.
+
+## Export (Garmin plan phase 2)
+
+### Service read
+
+`GET /api/statistics/export/riders/{riderId}/riding-sessions/{id}/device-data` (`GetRidingSessionDeviceDataForExport`)
+on the existing export group (`AccessPolicies.SessionsExport`, service accounts with `statistics.sessions.export`
+only; facility gate as for the other export reads). Returns the same `SessionDeviceDataDTO` as the rider's own read;
+404 when the session is not the rider's. `no-store`.
+
+### Change events
+
+An upload that stores samples in a session, a re-upload that adds samples to one, and a delete enqueue
+`RidingSessionChangedV1` with `Change = Updated` through the Statistics outbox, in the same transaction, for every
+affected session of the rider whose `ClosesAt` has passed (an open session is read again when it closes anyway).
+No new enum value or topic, so the release before reads these events unchanged. Consumers re-read the session and its
+device data.

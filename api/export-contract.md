@@ -71,6 +71,33 @@ worker reads the current state, so a late `Removed` for a session that came back
 A refused grant on a connection with auto-export on stores a reconnect notice id; the worker sends it as a warning
 notice to the rider (`PUT /api/system/notifications/{id}`, 14 days), retrying 8 times.
 
+## Device data (Garmin plan phase 2)
+
+When the session has device recordings ([device-recording-contract.md](device-recording-contract.md)), every file
+VeloTime writes (FIT and TCX downloads, manual Strava send, automatic Strava upload) is the merged activity:
+
+- **Timing stays the source of truth** for laps, distance, moving time and pauses. Laps are unchanged.
+- **Records**: every passing as today (exact time), plus one record per device second inside the session
+  (`DeviceSampleDTO.Time`, shifted by the clock offset), in time order. The 1 Hz interpolated position points are
+  not added for seconds a device sample already covers. Distance at a device second is the pinned
+  `DistanceMetres` when the recording's speed was accepted, else interpolated between passings as today; speed
+  likewise. Positions follow the distance along the layout as today.
+- **Heart rate, power, cadence** on each device record; a passing record takes the nearest device second within 2 s.
+  Pause seconds keep heart rate (timer stopped) but no speed.
+- **FIT**: record `heart_rate`, `power`, `cadence`; lap and session average and maximum heart rate and power, average
+  cadence (over records with a value). Record timestamps are whole seconds by format; a passing's record goes on its
+  whole second (as today) and lap times keep milliseconds. Two records on one second: the passing wins.
+- **TCX**: trackpoint `HeartRateBpm`, `Cadence`, and power as the `ns3:TPX/ns3:Watts` extension
+  (`http://www.garmin.com/xmlschemas/ActivityExtension/v2`); lap `AverageHeartRateBpm` and `MaximumHeartRateBpm`.
+  Times keep milliseconds.
+- **Description**: one line naming the device, e.g. "Heart rate and power: Garmin Fenix 8" (localized; "Heart rate" /
+  "Power" / "Cadence" only for channels present). No calibration figures.
+- **Fingerprint**: when recordings exist, the content hash adds each recording's id, `UploadedAt` and
+  `SpeedAvailable`; with no recordings it is unchanged, so existing exports are not flagged. A recording uploaded or
+  deleted after a send therefore flags the export out of date and the session page offers **Send again**.
+- **Auto-export** keeps its schedule (`closesAt` + settle delay) and reads device data when it sends. A device-data read
+  failure retries like a session read failure; 404 means no device data is read (the session read decides).
+
 ## Configuration
 
 `Export:Strava`: `ClientId`, `ClientSecret`, `RedirectUri` (all three needed to offer Strava), `WebhookVerifyToken`,
