@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.10.0-alpha.3"></a>
+## [2.10.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.3) (2026-12-23)
+
+### Features
+
+* **agent:** set the atmospheric sensor interval from Admin ([#557](https://www.github.com/asbjorjo/VeloTimer/issues/557)) ([fef8e0e](https://www.github.com/asbjorjo/VeloTimer/commit/fef8e0eebb6b88267ac49d0986a8ee7f19e7d1e9))
+* **timing:** add an agent type for atmospheric sensors ([#558](https://www.github.com/asbjorjo/VeloTimer/issues/558)) ([578eb70](https://www.github.com/asbjorjo/VeloTimer/commit/578eb702a32def0c21c07d8bacc26616f1e45986))
+
 <a name="2.10.0-alpha.2"></a>
 ## [2.10.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.2) (2026-12-20)
 
