@@ -390,6 +390,27 @@ version-specific releases rather than updating the rolling `alpha` prerelease.
 The GitHub Release workflow's compatibility changes must also be present on the
 default branch, where GitHub evaluates its `workflow_run` trigger.
 
+### Code reference site
+
+The [Code Reference workflow](.github/workflows/code-reference.yml) turns the C# doc comments into a
+website with [docfx](https://dotnet.github.io/docfx/) and publishes it to GitHub Pages at
+<https://asbjorjo.github.io/VeloTimer/> on every push to `master`, so it describes the latest stable
+release. It covers public types only; [docs/reference/](docs/reference/) holds the project list, the
+exclusions (migrations, generated clients) and the front page. Pull requests that change that setup
+build the site without publishing it.
+
+One-time setup: **Settings > Pages > Source: GitHub Actions**. Until then the deploy job fails; no
+release depends on it.
+
+Preview it locally at <http://localhost:8080>. docfx needs the clients that a Release build generates,
+and leaves out the "view source" links when run from a Git worktree:
+
+```shell
+dotnet tool restore
+OIDC_AUDIENCE=https://build.invalid dotnet build VeloTimer.sln --configuration Release
+dotnet tool run docfx -- docs/reference/docfx.json --serve
+```
+
 ## WebUI Backend for Frontend
 
 The independent Profiles service stores signed-in language preferences in its
