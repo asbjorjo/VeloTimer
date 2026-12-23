@@ -37,12 +37,18 @@ its own kind stored:
 
 - What an old pod stores after the first copy (a new file, or records added to a copied recording) shows on new pods
   after the second copy, or once the file is uploaded again.
+- The second copy must be followed by `UPDATE statistics.session_power SET computed_at = '1970-01-01Z'`, so the sweep works
+  the [power bests](#power-bests) out again with the records it brought.
 - A file uploaded to a new pod shows no data on old pods, until the rollout ends.
 - The second copy replaces a recording when `device_sample` has more records of it. Should old and new pods both have
   added different records to the same recording, the smaller addition needs the file uploaded again.
 
-Nothing is derived and stored: calibration and pinning run on read against the session's current samples, so a
-recompute never leaves a recording stale.
+- `statistics.session_power`: the [power bests](#power-bests) of one riding session: `session_id` (primary key, no FK),
+  `user_id`, `time_start`, `time_end` (the session's window they were worked out for), `computed_at`, and the arrays
+  `durations` (seconds), `watts` and `starts`, empty when no power falls inside the session.
+
+Calibration and pinning are not stored: they run on read against the session's current samples, so a recompute never
+leaves a recording stale. Only the power bests per session are stored, and kept up to date as described there.
 
 ## Calibration (on read)
 
@@ -141,8 +147,14 @@ to personal access tokens. Optional `from` and `to` (400 unless `from` is before
   (`DevicePowerBestDTO[]`: `Duration`, `Power`, `Start`), for the trend per duration.
 - `Truncated`: only the latest 200 sessions with power are read, and there are older ones.
 
-Worked out on every read from the stored records inside each session's window, one value per second, on the device's own
-clock (so `Start` can be a second or two from the session's clock); nothing is stored. Coasting counts. Gaps of up to 5 s
+Read from `statistics.session_power`, one row per session, without the device records. Each row is worked out from the
+stored records inside the session's window, one value per second, on the device's own clock (so `Start` can be a second or
+two from the session's clock). An upload, a re-upload adding records and a delete work the overlapping sessions out again in
+the same transaction; a recompute that adds, removes, moves or reassigns sessions does so right after it commits. The live
+Statistics processor looks for missing or outdated rows shortly after start and every hour, which also fills the table
+for recordings uploaded before it existed: until then those sessions are missing here. Deleting rows is safe, for
+example after a change to the method; the next sweep works them out again. The session page still works its own bests out
+from the records it reads anyway, by the same method. Coasting counts. Gaps of up to 5 s
 are interpolated and longer ones count as 0 W, so missing data never raises a best. Where recordings overlap, the latest upload
 with power wins for its seconds. Sessions at facilities hidden from the caller are left out. No figure per kilogram: the
 rider's weight is only used for the [drag area](#steady-efforts).
@@ -187,7 +199,7 @@ no other response, export or event.
 
 `DELETE /api/statistics/me/device-recordings/{recordingId}` (`DeleteOwnDeviceRecording`): the caller's recording
 (else 404); 204. Coaches can't upload or delete. Deleting the rider's statistics profile (`DeleteStatsProfile`) deletes
-all their device recordings and samples in the same transaction.
+all their device recordings, samples and stored power bests in the same transaction.
 
 ## Facility gate
 

@@ -356,6 +356,8 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
             var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
             storage.Add(new StatsProfile { UserId = rider, ProfileName = "Rider" });
             storage.AddRange(Recording(rider), kept);
+            storage.AddRange(new[] { rider, other }.Select(owner => new SessionPower
+                { SessionId = Guid.NewGuid(), UserId = owner, TimeStart = time, TimeEnd = time.AddSeconds(2), ComputedAt = time }));
             await storage.SaveChangesAsync();
         }
 
@@ -370,6 +372,7 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
         var data = Assert.Single(stored.Set<DeviceRecordingData>());
         Assert.Equal(kept.Id, data.RecordingId);
         Assert.Equal(3, data.Records().Count);
+        Assert.Equal(other, Assert.Single(stored.Set<SessionPower>()).UserId);
     }
 
     [Theory]

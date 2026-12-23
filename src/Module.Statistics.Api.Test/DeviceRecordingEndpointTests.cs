@@ -245,6 +245,9 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             }
             storage.AddRange(sessions);
             await storage.SaveChangesAsync();
+            await SessionPowerBests.RefreshCommittedAsync(storage, [new(rider, sessions[^1].TimeStart, sessions[0].TimeEnd)], TimeProvider.System, default);
+            // Read from the stored rows alone.
+            await storage.Set<DeviceRecordingData>().ExecuteDeleteAsync();
         }
         using var client = Client(rider.ToString());
 
@@ -260,6 +263,36 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         Assert.All(older.Bests, b => Assert.Equal(900, b.Power, 1e-6));
     }
 
+    [Fact]
+    public async Task Power_bests_follow_uploads_additions_and_deletes()
+    {
+        const string route = "/api/statistics/me/power-bests";
+        var (session, laps) = await SeedAsync(rider);
+        using var client = Client(rider.ToString());
+        var fit = Fit(Start.AddMinutes(-1), Start.AddMinutes(40), laps);
+        async Task<DeviceRecordingDTO> UploadAsync(RidingSession to, byte[] file) =>
+            (await (await client.PostAsync($"/api/statistics/me/sessions/{to.Id}/device-recordings", Form(file))).Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+
+        var recording = await UploadAsync(session, fit);
+        var uploaded = Assert.Single((await client.GetFromJsonAsync<RiderPowerBestsDTO>(route))!.Sessions);
+        Assert.Equal(session.Id, uploaded.SessionId);
+        Assert.All(uploaded.Bests, b => Assert.Equal(300, b.Power, 1e-6));
+
+        // A session found later gets its bests when the same file adds its records.
+        var (later, _) = await SeedAsync(rider, Start.AddMinutes(25));
+        Assert.Equal(recording.Id, (await UploadAsync(later, fit)).Id);
+        Assert.Equal([later.Id, session.Id], (await client.GetFromJsonAsync<RiderPowerBestsDTO>(route))!.Sessions.Select(s => s.SessionId));
+
+        // Another recording stays when the first is deleted, and only its session has bests.
+        var second = await UploadAsync(later, Fit(later.TimeStart, later.TimeEnd, laps, heartRate: 140));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/statistics/me/device-recordings/{recording.Id}")).StatusCode);
+        Assert.Equal(later.Id, Assert.Single((await client.GetFromJsonAsync<RiderPowerBestsDTO>(route))!.Sessions).SessionId);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/statistics/me/device-recordings/{second.Id}")).StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<RiderPowerBestsDTO>(route))!.Sessions);
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<SessionPower>().AnyAsync());
+    }
+
     /// <summary>A stored recording with one record per second from <paramref name="from"/>.</summary>
     private async Task RecordAsync(Guid owner, DateTime from, int seconds, Func<int, int?> watts, int uploaded = 0)
     {
@@ -273,6 +306,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             Data = DeviceRecordingData.From(id, Enumerable.Range(0, seconds).Select(i => new DeviceRecord(from.AddSeconds(i), null, null, null, watts(i), null)).ToList())
         });
         await storage.SaveChangesAsync();
+        await SessionPowerBests.RefreshCommittedAsync(storage, [new(owner, from, from.AddSeconds(seconds))], TimeProvider.System, default);
     }
 
     [Fact]

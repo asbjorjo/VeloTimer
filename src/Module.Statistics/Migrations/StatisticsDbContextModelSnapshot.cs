@@ -726,6 +726,52 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("sample", "statistics");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.SessionPower", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTime>("ComputedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("computed_at");
+
+                    b.PrimitiveCollection<int[]>("Durations")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("durations");
+
+                    b.PrimitiveCollection<DateTime[]>("Starts")
+                        .IsRequired()
+                        .HasColumnType("timestamp with time zone[]")
+                        .HasColumnName("starts");
+
+                    b.Property<DateTime>("TimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_end");
+
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.PrimitiveCollection<double[]>("Watts")
+                        .IsRequired()
+                        .HasColumnType("double precision[]")
+                        .HasColumnName("watts");
+
+                    b.HasKey("SessionId")
+                        .HasName("pk_session_power");
+
+                    b.HasIndex("UserId", "TimeStart")
+                        .HasDatabaseName("ix_session_power_user_time");
+
+                    b.ToTable("session_power", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsConfigVersion", b =>
                 {
                     b.Property<Guid>("Id")
