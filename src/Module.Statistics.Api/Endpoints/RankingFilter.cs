@@ -80,6 +80,27 @@ internal sealed record RankingFilter(string? Gender, AgeGroup? Age)
         return profiles.Select(window);
     }
 
+    /// <summary>
+    /// Runs a query of per-rider LIMIT 1 probes. For an age group on PostgreSQL it runs with sorting (and JIT) off,
+    /// because the planner must not get to choose there: it does not know the window of <see cref="RidersInGroup"/>
+    /// when it plans, guesses that it holds 0.5% of the entries, and prices the ordered index as one descent per
+    /// distinct duration or speed (skip scan, PostgreSQL 18). On production's data it then read and sorted each
+    /// rider's whole history instead (over 10 seconds). Without sorting, the best-time index, which already has the
+    /// probe's order, is the only plan left that isn't penalized, whatever the statistics say. The inflated estimate
+    /// would also start a pointless JIT compilation. The settings end with the transaction, so they never reach
+    /// another request on a pooled connection.
+    /// </summary>
+    internal async Task<List<T>> ProbeAsync<T>(StatisticsDbContext storage, IQueryable<T> probes, CancellationToken cancellationToken)
+    {
+        if (Age is null || !storage.Database.IsNpgsql()) return await probes.ToListAsync(cancellationToken);
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        await storage.Database.ExecuteSqlRawAsync(
+            "SET LOCAL enable_sort = off; SET LOCAL enable_incremental_sort = off; SET LOCAL jit = off", cancellationToken);
+        var results = await probes.ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return results;
+    }
+
     /// <summary>A rider and the UTC time [From, Until) in which their results count in the age group.</summary>
     internal sealed class RiderInGroup
     {
