@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.0-alpha.0"></a>
+## [2.16.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.0) (2026-12-23)
+
+### Features
+
+* **agent:** set the atmospheric sensor interval from Admin ([#557](https://www.github.com/asbjorjo/VeloTimer/issues/557)) ([fef8e0e](https://www.github.com/asbjorjo/VeloTimer/commit/fef8e0eebb6b88267ac49d0986a8ee7f19e7d1e9))
+* **timing:** add an agent type for atmospheric sensors ([#558](https://www.github.com/asbjorjo/VeloTimer/issues/558)) ([578eb70](https://www.github.com/asbjorjo/VeloTimer/commit/578eb702a32def0c21c07d8bacc26616f1e45986))
+
+### Bug Fixes
+
+* **timing:** count atmospheric readings as agent activity ([#556](https://www.github.com/asbjorjo/VeloTimer/issues/556)) ([a8ebe3e](https://www.github.com/asbjorjo/VeloTimer/commit/a8ebe3e5f74c7c1c47d2020e78cdb28e351c221e))
+
 <a name="2.15.0"></a>
 ## [2.15.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.15.0) (2026-12-23)
 
