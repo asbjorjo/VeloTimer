@@ -11,6 +11,7 @@ using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
 using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.DeviceData;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
 
@@ -277,6 +278,10 @@ internal static class StatsProfileEndpoints
             await storage.Set<DeviceSample>().Where(s => storage.Set<DeviceRecording>().Any(r => r.Id == s.RecordingId && r.UserId == userId))
                 .ExecuteDeleteAsync();
             await storage.Set<DeviceRecording>().Where(r => r.UserId == userId).ExecuteDeleteAsync();
+            // After the recordings, as an upload and a delete do. A power bests refresh running now has stored its rows once the
+            // lock is free, and a later one finds no recordings.
+            await SessionPowerBests.LockAsync(storage, userId, CancellationToken.None);
+            await storage.Set<SessionPower>().Where(p => p.UserId == userId).ExecuteDeleteAsync();
             await storage.Set<RiderTotalMass>().Where(m => m.UserId == userId).ExecuteDeleteAsync();
             storage.Set<StatsProfile>().Remove(profile);
             await storage.SaveChangesAsync();

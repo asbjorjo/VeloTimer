@@ -167,6 +167,7 @@ internal static class StartupExtensions
             services.AddConditionsClient();
             services.AddScoped<FacilityConditionsCopy>();
             services.AddHostedService<ConditionsSyncWorker>();
+            services.AddHostedService<SessionPowerSweepWorker>();
         }
 
         services.AddFacilitiesClient()

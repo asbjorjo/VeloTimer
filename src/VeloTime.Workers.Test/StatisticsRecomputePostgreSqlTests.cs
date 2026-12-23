@@ -10,6 +10,7 @@ using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Handlers;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.DeviceData;
 using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
@@ -509,6 +510,140 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         await RecordAsync(rider, 60);
         await StepAsync();
         Assert.Empty(hints.Published);
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task PowerBestsFollowASessionThatGrowsMergesAndChangesOwner()
+    {
+        await DefineLapAsync();
+        var (rider, owner, next) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        // 200 W up to 40 s, then 500 W: the harder part comes into the session as it grows.
+        await RecordPowerAsync(owner, 0, 5000, second => second <= 40 ? 200 : 500);
+
+        await RecordAsync(rider, 0, 20, 40);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        var first = Assert.Single(await PowerAsync());
+        Assert.Equal((owner, 15, 200d), (first.UserId, first.Durations[2], first.Watts[2]));
+
+        await RecordAsync(rider, 60, 80);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        var grown = Assert.Single(await PowerAsync());
+        Assert.Equal((first.SessionId, 500d, Stored(T0.AddSeconds(80))), (grown.SessionId, grown.Watts[2], grown.TimeEnd));
+
+        // A second session over an hour later, then a passing between them makes them one.
+        await RecordAsync(rider, 4800, 4820);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        Assert.Equal(2, (await PowerAsync()).Count);
+        await RecordAsync(rider, 2400);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        var merged = Assert.Single(await PowerAsync());
+        Assert.Equal((Stored(T0), Stored(T0.AddSeconds(4820))), (merged.TimeStart, merged.TimeEnd));
+        Assert.Equal(1200, merged.Durations[^1]);
+
+        // The new owner has no recording: the earlier rider's power does not follow the session.
+        owners.Periods.Clear();
+        owners.Periods.Add(new(Guid.NewGuid(), rider, next, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await RecordAsync(rider, 4840);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        Assert.Empty(await PowerAsync());
+        await using var db = Db();
+        Assert.Empty(await SessionPowerBests.StaleAsync(db, CancellationToken.None));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task TheSweepFillsMissingPowerBestsAndDropsOrphans()
+    {
+        await DefineLapAsync();
+        var (rider, owner) = (Guid.NewGuid(), Guid.NewGuid());
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await RecordAsync(rider, 0, 20, 40);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        // Stored without its bests, as by the release before.
+        var recording = await RecordPowerAsync(owner, 0, 60, _ => 250);
+        await using var provider = new ServiceCollection().AddScoped(_ => Db()).BuildServiceProvider();
+        var sweep = new SessionPowerSweepWorker(provider.GetRequiredService<IServiceScopeFactory>(), time, NullLogger<SessionPowerSweepWorker>.Instance);
+
+        Assert.Equal(1, await sweep.RunAsync(CancellationToken.None));
+        Assert.All(Assert.Single(await PowerAsync()).Watts, watts => Assert.Equal(250, watts, 1e-9));
+        Assert.Equal(0, await sweep.RunAsync(CancellationToken.None));
+
+        // A later upload without power leaves the bests; the row is worked out again once, then current.
+        time.Advance(TimeSpan.FromHours(1));
+        await RecordPowerAsync(owner, 0, 60, _ => null);
+        Assert.Equal(1, await sweep.RunAsync(CancellationToken.None));
+        Assert.NotEmpty(Assert.Single(await PowerAsync()).Durations);
+        Assert.Equal(0, await sweep.RunAsync(CancellationToken.None));
+
+        // Only the recording without power is left: a row that says there is nothing to show, not work for every round.
+        await using (var db = Db())
+        {
+            await db.Set<DeviceRecording>().Where(r => r.Id == recording).ExecuteDeleteAsync();
+            await db.Set<SessionPower>().ExecuteDeleteAsync();
+        }
+        Assert.Equal(1, await sweep.RunAsync(CancellationToken.None));
+        Assert.Empty(Assert.Single(await PowerAsync()).Durations);
+        Assert.Equal(0, await sweep.RunAsync(CancellationToken.None));
+
+        await using (var db = Db()) await db.Set<DeviceRecording>().ExecuteDeleteAsync();
+        Assert.Equal(1, await sweep.RunAsync(CancellationToken.None));
+        Assert.Empty(await PowerAsync());
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task ARecomputeDuringAnUploadStillGetsItsPowerIntoTheNewWindow()
+    {
+        await DefineLapAsync();
+        var (rider, owner) = (Guid.NewGuid(), Guid.NewGuid());
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await RecordAsync(rider, 0, 20, 40);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+
+        // An upload that has stored its records and worked out the bests of the session as it was, not yet committed.
+        await using var upload = Db();
+        await using var transaction = await upload.Database.BeginTransactionAsync();
+        await RecordPowerAsync(owner, 0, 120, _ => 300, upload);
+        await SessionPowerBests.RefreshAsync(upload, owner, [new(owner, T0, T0.AddSeconds(120))], time.GetUtcNow().UtcDateTime, CancellationToken.None);
+        await RecordAsync(rider, 60, 80);
+        var step = StepAsync();
+        // The recompute commits the longer session, then waits for the upload before it works out the bests.
+        await using (var db = Db())
+        {
+            var end = Stored(T0.AddSeconds(80));
+            for (var i = 0; i < 200 && !await db.Set<RidingSession>().AnyAsync(s => s.TimeEnd == end); i++) await Task.Delay(50);
+            Assert.True(await db.Set<RidingSession>().AnyAsync(s => s.TimeEnd == end));
+        }
+        Assert.False(step.IsCompleted);
+        await transaction.CommitAsync();
+        await step;
+
+        var power = Assert.Single(await PowerAsync());
+        Assert.Equal(Stored(T0.AddSeconds(80)), power.TimeEnd);
+        Assert.Equal([1, 5, 15, 30, 60], power.Durations);
+    }
+
+    /// <summary>A stored recording with one record per second from T0, without working out its power bests.</summary>
+    private async Task<Guid> RecordPowerAsync(Guid owner, int from, int seconds, Func<int, int?> watts, StatisticsDbContext? storage = null)
+    {
+        await using var own = storage is null ? Db() : null;
+        var db = storage ?? own!;
+        var id = Guid.NewGuid();
+        var start = T0.AddTicks(-T0.Ticks % TimeSpan.TicksPerSecond).AddSeconds(from);
+        db.Add(new DeviceRecording
+        {
+            Id = id, UserId = owner, TimeStart = start, TimeEnd = start.AddSeconds(seconds - 1), UploadedAt = time.GetUtcNow().UtcDateTime,
+            ContentHash = $"{id:N}{id:N}",
+            Samples = Enumerable.Range(0, seconds).Select(i => new DeviceSample { RecordingId = id, Time = start.AddSeconds(i), Power = watts(i) }).ToList()
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        return id;
+    }
+
+    private async Task<List<SessionPower>> PowerAsync()
+    {
+        await using var db = Db();
+        return await db.Set<SessionPower>().AsNoTracking().ToListAsync();
     }
 
     [PostgreSqlStatisticsFact]

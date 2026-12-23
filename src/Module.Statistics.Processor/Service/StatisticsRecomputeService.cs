@@ -7,6 +7,7 @@ using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Messaging;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.DeviceData;
 using VeloTime.Module.Statistics.Service.Live;
 using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
@@ -145,6 +146,7 @@ public sealed class StatisticsRecomputeService(
             await transaction.CommitAsync(cancellationToken);
             // After the commit, so a stream that re-reads on the hint sees the new rows.
             await liveHints.PublishAsync(hints, CancellationToken.None);
+            await RefreshPowerBestsAsync(lastRun?.Moved ?? [], cancellationToken);
             await LogProgressAsync(transponder, reason, requests.Count, started.Elapsed, min, max, cancellationToken);
             return new(RecomputeStepOutcome.Recomputed, transponder);
         }
@@ -358,7 +360,7 @@ public sealed class StatisticsRecomputeService(
         // chunks share the caller's transaction and transponder lock. Stored rows are swept over contiguous ranges,
         // so a row between two clusters is still removed.
         var hints = new List<RiderLiveHint>();
-        var totals = new ChunkResult(default, 0, 0, 0, 0, 0, 0, []);
+        var totals = new ChunkResult(default, 0, 0, 0, 0, 0, 0, [], []);
         var (anchorFrom, rowFrom) = (start.Value, start.Value);
         while (true)
         {
@@ -396,11 +398,11 @@ public sealed class StatisticsRecomputeService(
     }
 
     private sealed record ChunkResult(DateTime ClusterEnd, int Chunks, int Passings, int Unresolved, int Rejected, int Changed,
-        int Reviews, IReadOnlyList<RiderLiveHint> Hints)
+        int Reviews, IReadOnlyList<RiderLiveHint> Hints, IReadOnlyList<RiderTimeRange> Moved)
     {
         public ChunkResult Add(ChunkResult chunk) => new(chunk.ClusterEnd, Chunks + 1, Passings + chunk.Passings,
             Unresolved + chunk.Unresolved, Rejected + chunk.Rejected, Changed + chunk.Changed, Reviews + chunk.Reviews,
-            [.. Hints, .. chunk.Hints]);
+            [.. Hints, .. chunk.Hints], [.. Moved, .. chunk.Moved]);
     }
 
     /// <summary>
@@ -590,7 +592,35 @@ public sealed class StatisticsRecomputeService(
         logger.LogDebug("Recomputed transponder {TransponderId} over {Start:o}..{End:o}: {Passings} passings ({Unresolved} unresolved), " +
             "{Sessions} sessions, {Samples} samples, {Entries} entries, {Changed} rows changed, {Rejected} rejected candidates",
             transponderId, clusterStart, clusterEnd, loaded.Count, unresolved, sessions.Count, samples.Count, entries.Count, changed, rejections.Count);
-        return new(clusterEnd, 1, loaded.Count, unresolved, rejections.Count, changed, reviews.Count, [.. hints]);
+        return new(clusterEnd, 1, loaded.Count, unresolved, rejections.Count, changed, reviews.Count, [.. hints], Moved(sessionPlan));
+    }
+
+    /// <summary>The time of every rider whose sessions were added, removed or given another window or owner, before and after.</summary>
+    private static List<RiderTimeRange> Moved(RecomputeDiff.Plan<RidingSession> plan) =>
+        plan.Inserts.Concat(plan.Deletes)
+            .Concat(plan.Changes
+                .Where(c => c.Before.TimeStart != c.After.TimeStart || c.Before.TimeEnd != c.After.TimeEnd
+                    || c.Before.StatsProfileUserId != c.After.StatsProfileUserId)
+                .SelectMany(c => new[] { c.Before, c.After }))
+            .Where(s => s.StatsProfileUserId is not null)
+            .Select(s => new RiderTimeRange(s.StatsProfileUserId!.Value, s.TimeStart, s.TimeEnd))
+            .ToList();
+
+    /// <summary>
+    /// Works out the power bests of the moved sessions again, after the recompute committed. The recompute stands whatever
+    /// happens here: a failure is logged and <see cref="SessionPowerSweepWorker"/> makes up for it.
+    /// </summary>
+    private async Task RefreshPowerBestsAsync(IReadOnlyList<RiderTimeRange> moved, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SessionPowerBests.RefreshCommittedAsync(storage, moved, time, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            storage.ChangeTracker.Clear();
+            logger.LogWarning(exception, "Working out power bests after a recompute failed; the next sweep tries again.");
+        }
     }
 
     /// <summary>Loads the transponder's facts in [start, end] and resolves each to its facility and course point at its time.</summary>

@@ -4,7 +4,8 @@ namespace VeloTime.Module.Statistics.Model;
 /// A rider's own device recording (a FIT file from a head unit or watch, api/device-recording-contract.md). It belongs
 /// to the rider, not to a riding session: session IDs change when a recompute merges or splits sessions, so a recording
 /// is found by time overlap. Only the part of the file overlapping the rider's sessions (±10 minutes) is stored, as
-/// <see cref="DeviceSample"/> rows; the file itself is not kept. Nothing derived is stored: calibration runs on read.
+/// <see cref="DeviceSample"/> rows; the file itself is not kept. Calibration runs on read; only
+/// the power bests per session are stored (<see cref="SessionPower"/>).
 /// </summary>
 public class DeviceRecording
 {

@@ -106,6 +106,14 @@ public class StatisticsDbContext : BaseDbContext
         {
             e.HasKey(s => new { s.RecordingId, s.Time });
         });
+        modelBuilder.Entity<SessionPower>(e =>
+        {
+            // No foreign key to the session: the recompute replaces sessions while an upload may be writing this.
+            e.HasKey(p => p.SessionId);
+            e.Property(p => p.SessionId).ValueGeneratedNever();
+            // A rider's rows, by time.
+            e.HasIndex(p => new { p.UserId, p.TimeStart }).HasDatabaseName("ix_session_power_user_time");
+        });
         modelBuilder.Entity<RiderTotalMass>(e =>
         {
             e.HasKey(m => new { m.UserId, m.ValidFrom });

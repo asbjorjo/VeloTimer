@@ -19,7 +19,8 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 /// leaves a recording stale. The rider uploads and deletes; the rider or a coach with <c>rider.view</c> reads. Device
 /// data is kept out of the MCP server: no route here accepts personal access tokens. An upload that stores records in a
 /// session, a re-upload adding records to one and a delete enqueue <c>RidingSessionChangedV1</c> (Updated) in the same
-/// transaction for each affected closed session of the rider, so Export can tell a sent file is out of date.
+/// transaction for each affected closed session of the rider, so Export can tell a sent file is out of date, and
+/// work out the power bests of the sessions again (<see cref="SessionPowerBests"/>).
 /// </summary>
 internal static class DeviceRecordingEndpoints
 {
@@ -214,6 +215,9 @@ internal static class DeviceRecordingEndpoints
                 throw;
             }
             await EnqueueChangedAsync(storage, events, rider, kept, recording.UploadedAt, cancellationToken);
+            storage.ChangeTracker.Clear();
+            await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, recording.TimeStart, recording.TimeEnd)],
+                clock.GetUtcNow().UtcDateTime, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         storage.ChangeTracker.Clear();
@@ -249,6 +253,8 @@ internal static class DeviceRecordingEndpoints
             {
                 await storage.SaveChangesAsync(cancellationToken);
                 await EnqueueChangedAsync(storage, events, rider, missing, clock.GetUtcNow().UtcDateTime, cancellationToken);
+                storage.ChangeTracker.Clear();
+                await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, start, end)], clock.GetUtcNow().UtcDateTime, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException exception) when (IsUniqueViolation(exception))
@@ -349,7 +355,8 @@ internal static class DeviceRecordingEndpoints
     {
         if (RiderSessionEndpoints.Rider(user) is not { } rider) return TypedResults.Forbid();
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-        if (!await storage.Set<DeviceRecording>().AnyAsync(r => r.Id == recordingId && r.UserId == rider, cancellationToken))
+        if (await storage.Set<DeviceRecording>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == recordingId && r.UserId == rider, cancellationToken)
+            is not { } recording)
             return TypedResults.NotFound();
         // The sessions the recording was on: those with any of its records inside them, found before the records go.
         var affected = await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
@@ -359,6 +366,8 @@ internal static class DeviceRecordingEndpoints
         // The foreign key cascades too; deleting the samples first does not rely on it.
         await storage.Set<DeviceSample>().Where(s => s.RecordingId == recordingId).ExecuteDeleteAsync(cancellationToken);
         await storage.Set<DeviceRecording>().Where(r => r.Id == recordingId && r.UserId == rider).ExecuteDeleteAsync(cancellationToken);
+        await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, recording.TimeStart, recording.TimeEnd)],
+            clock.GetUtcNow().UtcDateTime, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
