@@ -174,7 +174,7 @@ internal static class HallOfFameEndpoints
         {
             var probe = await SpeedProbeAsync(storage, item.Key, facilities, official, ranking, cancellationToken);
             if (probe is null) return new HallOfFameSnapshot { IsAvailable = true, Times = [] };
-            times = await storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => probe.Contains(entry.Id))
+            var fastest = storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => probe.Contains(entry.Id))
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Take(HallOfFameQuery.Limit)
                 .Select(entry => new HallOfFameTimeRow
@@ -183,8 +183,8 @@ internal static class HallOfFameEndpoints
                     Duration = entry.Duration,
                     SpeedMetresPerSecond = entry.Speed,
                     FacilityId = entry.Facility.Id
-                })
-                .ToListAsync(cancellationToken);
+                });
+            times = await ranking.ProbeAsync(storage, fastest, cancellationToken);
         }
         else
         {

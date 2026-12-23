@@ -33,6 +33,16 @@ All notable changes to this project will be documented in this file. See [versio
 
 * **timing:** count atmospheric readings as agent activity ([#556](https://www.github.com/asbjorjo/VeloTimer/issues/556)) ([a8ebe3e](https://www.github.com/asbjorjo/VeloTimer/commit/a8ebe3e5f74c7c1c47d2020e78cdb28e351c221e))
 
+<a name="2.15.1"></a>
+## [2.15.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.15.1) (2026-12-23)
+
+### Bug Fixes
+
+* **statistics:** keep age-group Hall of Fame on the best-time indexes ([0beb755](https://www.github.com/asbjorjo/VeloTimer/commit/0beb755db483febe4849cabe6e50606a230b33bb))
+* **statistics:** keep age-group Hall of Fame on the best-time indexes ([#560](https://www.github.com/asbjorjo/VeloTimer/issues/560)) ([f58b956](https://www.github.com/asbjorjo/VeloTimer/commit/f58b95642b1dac344a670fed187cd62e5d12a51d))
+* **statistics:** look up age-group bests by primary key in Hall of Fame ([bcbbdf0](https://www.github.com/asbjorjo/VeloTimer/commit/bcbbdf0b391b3bae75ada35f07b543025fbbc2d6))
+* **statistics:** look up age-group bests by primary key in Hall of Fame ([#561](https://www.github.com/asbjorjo/VeloTimer/issues/561)) ([8160662](https://www.github.com/asbjorjo/VeloTimer/commit/8160662353bded538912a28bbe8e2c1862931239))
+
 <a name="2.15.0"></a>
 ## [2.15.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.15.0) (2026-12-23)
 
