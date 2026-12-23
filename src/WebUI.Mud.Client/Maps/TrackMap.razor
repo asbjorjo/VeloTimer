@@ -124,12 +124,13 @@
                 _sent = Overlay; _fitted = FitVersion;
                 await _map.InvokeVoidAsync("setOverlay", Overlay, fit);
             }
+            if (_pendingShow is { } pending) { _pendingShow = null; await _map.InvokeVoidAsync("show", pending); }
+            // Last: it loads two more scripts, and riders are extra, so a failure must not cost the rest.
             if (!ReferenceEquals(_live, Live))
             {
                 _live = Live;
                 await _map.InvokeVoidAsync("setLive", Live);
             }
-            if (_pendingShow is { } pending) { _pendingShow = null; await _map.InvokeVoidAsync("show", pending); }
         }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException or TaskCanceledException) { }
     }

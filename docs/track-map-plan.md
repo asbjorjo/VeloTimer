@@ -190,7 +190,8 @@ Built 2026-12-23 as an info screen panel (kind `trackMap`), the first consumer o
   shown, longest on track first.
 - **Relay**: `FacilityLiveRelay` in WebUI holds one stream per facility and replica to the Statistics API, however many
   screens watch, and gives each new browser a snapshot. It is anonymous and ends when the last browser leaves. At most
-  1000 browsers per replica (429 above that). Known limit: one client can take all of them, as there is no limit per
+  1000 streams per replica (429 above that), shared by info screens and visitors to the Facilities map, where one
+  browser can hold several. Known limit: one client can take all of them, as there is no limit per
   client. The gateway may see one address for everyone, and a whole arena can share one. The gateway has no request timeout on `/bff/facilities`.
 - **When there is nothing to show** the panel says why: connecting, connection lost, live timing off or unavailable at
   the facility (asked again each minute), or nobody on track. The basic (no JavaScript) screen shows the empty track.
