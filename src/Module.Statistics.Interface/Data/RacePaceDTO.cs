@@ -32,6 +32,13 @@ public sealed record RacePaceSplitDTO(double DistanceMetres, TimeSpan Time, Time
 public sealed record RacePaceEffortDTO(Guid EntryId, Guid SessionId, Guid FacilityId, DateTimeOffset TimeEnd, TimeSpan Duration,
     double? AirDensity, TimeSpan? MovedDuration, string? Start, bool Race, bool Used, string? Reason);
 
+/// <summary>A rider's best result of each session of the last year, newest first, to mark races in.</summary>
+public sealed record RaceEffortsDTO(IReadOnlyList<RaceEffortDTO> Efforts);
+
+/// <summary>A result that may have been a race.</summary>
+/// <param name="Race">Marked as raced by the rider or a coach. A session with a marked result lists that one.</param>
+public sealed record RaceEffortDTO(Guid EntryId, Guid SessionId, Guid FacilityId, DateTimeOffset TimeEnd, TimeSpan Duration, bool Race);
+
 /// <summary>How a race starts.</summary>
 public static class RaceStarts
 {

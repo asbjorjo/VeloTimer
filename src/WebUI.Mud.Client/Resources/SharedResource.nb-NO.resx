@@ -2710,6 +2710,10 @@
   <data name="RacePaceNoneFlying" xml:space="preserve"><value>Det er ingen brukbare drag med flygende start de siste 90 dagene. Velg stående start for å se dem.</value></data>
   <data name="RacePaceNoneEfforts" xml:space="preserve"><value>Det er ingen brukbare drag over denne distansen de siste 90 dagene.</value></data>
   <data name="RacePaceThinAir" xml:space="preserve"><value>Lufta er mye tynnere enn i dragene, slik den er i høyden. Der har kroppen også mindre kraft, og det er ikke regnet med, så vent deg en tregere tid enn dette.</value></data>
+  <data name="RacePaceRaces" xml:space="preserve"><value>Merk løp</value></data>
+  <data name="RacePaceRacesNote" xml:space="preserve"><value>Det beste resultatet i hver økt det siste året. Sett flagget på dem som var løp.</value></data>
+  <data name="RacePaceRacesFailed" xml:space="preserve"><value>Resultatene kunne ikke lastes.</value></data>
+  <data name="RacePaceNoRaces" xml:space="preserve"><value>Ingen resultater over denne distansen det siste året.</value></data>
   <data name="RacePaceCaveat" xml:space="preserve"><value>Et anslag ut fra tidligere drag og lufttetthet. Underlag, svinger, form og motstandere er ikke regnet med.</value></data>
   <data name="RiderConditionsTitle" xml:space="preserve"><value>Resultater og forhold</value></data>
   <data name="CoachRiderConditions" xml:space="preserve"><value>{0}: resultater og forhold</value></data>

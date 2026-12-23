@@ -5124,6 +5124,52 @@
         ]
       }
     },
+    "/api/statistics/me/items/{statisticsItemId}/race-efforts": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "List the signed-in rider's best result of each session of the last year, to mark races in",
+        "operationId": "ListOwnRaceEfforts",
+        "parameters": [
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceEffortsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/statistics/me/items/{statisticsItemId}/race-efforts/{entryId}": {
       "put": {
         "tags": [
@@ -5399,6 +5445,61 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/statistics/riders/{riderId}/items/{statisticsItemId}/race-efforts": {
+      "get": {
+        "tags": [
+          "RiderSessions"
+        ],
+        "summary": "List a rider's best result of each session of the last year, to mark races in (the rider themself or their coach)",
+        "operationId": "ListRiderRaceEfforts",
+        "parameters": [
+          {
+            "name": "riderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "statisticsItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceEffortsDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
           },
           "403": {
             "description": "Forbidden"
@@ -8794,6 +8895,56 @@
                 "$ref": "#/components/schemas/PublicStatisticsCursorDTO"
               }
             ]
+          }
+        }
+      },
+      "RaceEffortDTO": {
+        "required": [
+          "entryId",
+          "sessionId",
+          "facilityId",
+          "timeEnd",
+          "duration",
+          "race"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string"
+          },
+          "race": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RaceEffortsDTO": {
+        "required": [
+          "efforts"
+        ],
+        "type": "object",
+        "properties": {
+          "efforts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RaceEffortDTO"
+            }
           }
         }
       },

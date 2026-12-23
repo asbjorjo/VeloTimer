@@ -41,9 +41,9 @@ public sealed class FakeRacePaceService(Guid facility) : IRacePaceService
         var rows = efforts.Select(e => new RacePaceEffortDTO(e.Effort.Id, Guid.NewGuid(), facility, DateTimeOffset.UtcNow.AddDays(-e.Effort.DaysAgo),
             TimeSpan.FromSeconds(e.Effort.Seconds), e.Effort.Density, e.Effort.Density is null ? null : TimeSpan.FromSeconds(Moved(e.Effort)),
             e.Effort.Standing ? RaceStarts.Standing : RaceStarts.Flying, Raced.Contains(e.Effort.Id), e.Reason is null, e.Reason)).ToList();
-        var answer = new RacePaceDTO(request.StatisticsItemId, metres, standing ? RaceStarts.Standing : RaceStarts.Flying, lap, request.TrackId,
-            NoneReason ?? (used.Count == 0 ? NoRacePaceReasons.NoEfforts : null), Efforts.Count(e => e.Standing != standing), reference, null, null, null,
-            null, null, false, [], rows);
+        var answer = new RacePaceDTO(request.StatisticsItemId, metres, standing && (request.Start is not null || NoneReason is not NoRacePaceReasons.AirDensity) ? RaceStarts.Standing : RaceStarts.Flying, lap, request.TrackId,
+            NoneReason ?? (used.Count == 0 ? NoRacePaceReasons.NoEfforts : null), NoneReason is NoRacePaceReasons.AirDensity or NoRacePaceReasons.Outdoor ? 0 : Efforts.Count(e => e.Standing != standing), reference, null, null, null,
+            null, null, false, [], NoneReason is NoRacePaceReasons.AirDensity or NoRacePaceReasons.Outdoor ? [] : rows);
         if (answer.NoneReason is not null) return Task.FromResult(answer);
         var pace = RacePace.Predict(used.Select(Moved).ToList());
         var before = 0d;
@@ -61,6 +61,12 @@ public sealed class FakeRacePaceService(Guid facility) : IRacePaceService
             }).ToList(),
         });
     }
+
+    public Task<RaceEffortsDTO> GetRaceEffortsAsync(Guid? riderId, Guid statisticsItemId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new RaceEffortsDTO(Efforts.Select(e => (e.Id, e.DaysAgo, e.Seconds))
+            .Concat(Enumerable.Range(1, 12).Select(i => (Id: new Guid(i, 0, 0, new byte[8]), DaysAgo: 90 + i * 20, Seconds: 297.1 + i * 3 % 11)))
+            .OrderBy(e => e.DaysAgo).Select(e => new RaceEffortDTO(e.Id, Guid.NewGuid(), facility, DateTimeOffset.UtcNow.AddDays(-e.DaysAgo),
+                TimeSpan.FromSeconds(e.Seconds), Raced.Contains(e.Id))).ToList()));
 
     public Task SetRaceEffortAsync(Guid? riderId, Guid statisticsItemId, Guid entryId, bool raced, CancellationToken cancellationToken = default)
     {

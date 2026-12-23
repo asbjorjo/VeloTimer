@@ -158,6 +158,99 @@ public sealed class RacePaceEndpointTests(StatisticsApiFactory factory) : IClass
     }
 
     [Fact]
+    public async Task Many_fast_drafted_efforts_do_not_hide_the_clear_ones()
+    {
+        for (var day = 1; day <= 25; day++) await SeedAsync(day, 222 + day * 0.01, ahead: 12);
+        Guid[] clear = [await SeedAsync(30, 240), await SeedAsync(31, 241), await SeedAsync(32, 242)];
+        using var client = Client(rider.ToString());
+
+        var pace = await ReadAsync(client, "referenceAirDensity=1.2&start=Flying");
+
+        Assert.Equal(clear, pace.Efforts.Where(e => e.Used).Select(e => e.EntryId));
+        Assert.Equal(20, pace.Efforts.Count(e => e.Reason == RaceEffortReasons.Drafting)); // the list stays short
+    }
+
+    [Fact]
+    public async Task Many_flying_efforts_do_not_hide_a_standing_one()
+    {
+        for (var day = 1; day <= 25; day++) await SeedAsync(day, 240 + day * 0.1);
+        var standing = await SeedAsync(30, 249, standing: true);
+        using var client = Client(rider.ToString());
+        foreach (var query in new[] { "referenceAirDensity=1.2", "referenceAirDensity=1.2&start=Standing" })
+        {
+            var pace = await ReadAsync(client, query);
+            Assert.Equal((RaceStarts.Standing, standing), (pace.Start, Assert.Single(pace.Efforts, e => e.Used).EntryId));
+        }
+    }
+
+    [Fact]
+    public async Task An_added_effort_comes_on_top_of_the_three()
+    {
+        Guid[] three = [await SeedAsync(3, 240), await SeedAsync(5, 241), await SeedAsync(7, 242)];
+        var fourth = await SeedAsync(120, 250); // too old for the rules
+        using var client = Client(rider.ToString());
+
+        var pace = await ReadAsync(client, $"referenceAirDensity=1.2&include={fourth}");
+        Assert.Equal([.. three, fourth], pace.Efforts.Where(e => e.Used).Select(e => e.EntryId));
+
+        // Including one the rules pick anyway changes nothing, and leaving one out keeps it in the list.
+        Assert.Equal(three, (await ReadAsync(client, $"referenceAirDensity=1.2&include={three[1]}")).Efforts.Select(e => e.EntryId));
+        var without = await ReadAsync(client, $"referenceAirDensity=1.2&include={fourth}&exclude={three[0]}");
+        Assert.Equal([three[1], three[2], fourth], without.Efforts.Where(e => e.Used).Select(e => e.EntryId));
+        Assert.Equal(RaceEffortReasons.Excluded, without.Efforts.Single(e => e.EntryId == three[0]).Reason);
+    }
+
+    [ApiPostgreSqlFact]
+    public async Task The_same_mark_made_many_times_at_once_is_one_mark()
+    {
+        var race = await SeedAsync(3, 240);
+        using var client = Client(rider.ToString());
+        for (var round = 0; round < 5; round++)
+        {
+            var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => client.PutAsync(MarkUrl(race), null)));
+            Assert.All(answers, answer => Assert.Equal(HttpStatusCode.NoContent, answer.StatusCode));
+        }
+        await UseAsync(async storage => Assert.Equal(1, await storage.Set<RaceEffortMark>().CountAsync()));
+    }
+
+    [Fact]
+    public async Task Results_of_the_last_year_are_listed_to_mark_races_in()
+    {
+        var recent = await SeedAsync(3, 240);
+        // The same session has a slower result a lap later, which is not listed until it is the one marked.
+        var later = Guid.NewGuid();
+        var old = await SeedAsync(200, 260, later: later);
+        await SeedAsync(400, 230);
+        using var client = Client(rider.ToString());
+        using var coach = Client(Coach, $"rider.view|rider|{rider:D}");
+        using var stranger = Client(Guid.NewGuid().ToString());
+        async Task<IReadOnlyList<RaceEffortDTO>> List(HttpClient by, bool coached = false) =>
+            (await by.GetFromJsonAsync<RaceEffortsDTO>(ListUrl(coached)))!.Efforts;
+
+        Assert.Equal([(recent, false), (old, false)], (await List(client)).Select(e => (e.EntryId, e.Race)));
+        Assert.Equal(HttpStatusCode.NoContent, (await coach.PutAsync(MarkUrl(later, coached: true), null)).StatusCode);
+        Assert.Equal([(recent, false), (later, true)], (await List(coach, coached: true)).Select(e => (e.EntryId, e.Race)));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.GetAsync(ListUrl(coached: true))).StatusCode);
+        Assert.Empty(await List(stranger));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/statistics/me/items/{Guid.NewGuid()}/race-efforts")).StatusCode);
+        factory.Visibility.Hide(facility);
+        Assert.Empty(await List(client));
+    }
+
+    [Fact]
+    public async Task The_lap_of_another_track_is_not_taken_for_this_one()
+    {
+        await SeedAsync(3, 240, lap: 200);
+        factory.Courses.Failure = new HttpRequestException("down");
+        var other = Guid.NewGuid();
+        factory.Visibility.WebsiteUntil[other] = DateTimeOffset.UtcNow.AddDays(1);
+        using var client = Client(rider.ToString());
+        Assert.Equal(200, (await ReadAsync(client, $"trackId={facility}&referenceAirDensity=1.2")).LapMetres);
+        Assert.Equal(250, (await ReadAsync(client, $"trackId={other}&referenceAirDensity=1.2")).LapMetres);
+    }
+
+    [Fact]
     public async Task Marked_races_come_first_and_count_for_a_year()
     {
         var training = await SeedAsync(3, 240);
@@ -278,6 +371,7 @@ public sealed class RacePaceEndpointTests(StatisticsApiFactory factory) : IClass
 
     private string Url(string query, bool coached = false) => $"/api/statistics/{Root(coached)}/items/{pursuit.Id}/race-pace?{query}";
     private string MarkUrl(Guid entry, bool coached = false) => $"/api/statistics/{Root(coached)}/items/{pursuit.Id}/race-efforts/{entry}";
+    private string ListUrl(bool coached = false) => $"/api/statistics/{Root(coached)}/items/{pursuit.Id}/race-efforts";
     private string Root(bool coached) => coached ? $"riders/{rider}" : "me";
 
     private async Task<RacePaceDTO> ReadAsync(HttpClient client, string query) => (await client.GetFromJsonAsync<RacePaceDTO>(Url(query)))!;
@@ -292,7 +386,7 @@ public sealed class RacePaceEndpointTests(StatisticsApiFactory factory) : IClass
     /// <param name="ahead">Laps with somebody 2 s ahead.</param>
     /// <param name="standing">9 s of the time go to the first lap.</param>
     private async Task<Guid> SeedAsync(int daysAgo, double seconds, double? density = 1.2, int ahead = 0, bool derny = false, bool standing = false,
-        bool samples = true, string environment = "Indoor")
+        bool samples = true, string environment = "Indoor", double lap = 250, Guid? later = null)
     {
         var start = DateTime.SpecifyKind(Now.Date.AddDays(-daysAgo).AddHours(12), DateTimeKind.Utc);
         var transponder = Guid.NewGuid();
@@ -322,22 +416,25 @@ public sealed class RacePaceEndpointTests(StatisticsApiFactory factory) : IClass
                     Id = Guid.NewGuid(), StartPassingId = p.First.PassingId, EndPassingId = p.Second.PassingId, SessionId = session.Id,
                     TransponderId = transponder, CoursePointStartId = points[i % 2], CoursePointEndId = points[(i + 1) % 2],
                     TimeStart = p.First.Time, TimeEnd = p.Second.Time, Duration = p.Second.Time - p.First.Time, Distance = 125,
-                    Speed = 125 / (p.Second.Time - p.First.Time).TotalSeconds, ClosedLoopDistanceMetres = 250
+                    Speed = 125 / (p.Second.Time - p.First.Time).TotalSeconds, ClosedLoopDistanceMetres = lap
                 }));
             var other = Guid.NewGuid();
             storage.AddRange(passings.Take(ahead * 2).Select(p => new PassingFact
             {
                 PassingId = Guid.NewGuid(), TransponderId = other, TimingPointId = p.TimingPointId, Time = p.Time.AddSeconds(-2)
             }));
-            storage.Add(new StatisticsEntry
+            var item = await storage.Set<StatisticsItem>().SingleAsync(i => i.Id == pursuit.Id);
+            var itemConfig = await storage.Set<SimpleStatisticsItemConfig>().SingleAsync(c => c.Id == config);
+            var profile = await storage.Set<StatsProfile>().SingleAsync(p => p.UserId == rider);
+            var place = await storage.Set<StatisticsFacility>().SingleOrDefaultAsync(f => f.Id == facility) ?? new() { Id = facility };
+            StatisticsEntry Result(Guid id, DateTime from, DateTime to) => new()
             {
-                Id = entry, StatisticsItem = await storage.Set<StatisticsItem>().SingleAsync(i => i.Id == pursuit.Id),
-                StatisticsItemConfig = await storage.Set<SimpleStatisticsItemConfig>().SingleAsync(c => c.Id == config),
-                StatsProfile = await storage.Set<StatsProfile>().SingleAsync(p => p.UserId == rider), TransponderId = transponder,
-                Facility = await storage.Set<StatisticsFacility>().SingleOrDefaultAsync(f => f.Id == facility) ?? new() { Id = facility },
-                SessionId = session.Id, TimeStart = start, TimeEnd = end, Duration = end - start, Speed = 3000 / seconds, DistanceMetres = 3000,
-                IsValid = true, DernyPaced = derny
-            });
+                Id = id, StatisticsItem = item, StatisticsItemConfig = itemConfig, StatsProfile = profile, TransponderId = transponder,
+                Facility = place, SessionId = session.Id, TimeStart = from, TimeEnd = to, Duration = to - from, Speed = 3000 / seconds,
+                DistanceMetres = 3000, IsValid = true, DernyPaced = derny
+            };
+            storage.Add(Result(entry, start, end));
+            if (later is { } id) storage.Add(Result(id, start.AddSeconds(20), end.AddSeconds(21)));
             if (density is not null) storage.Add(Hour(start, density, environment));
             await storage.SaveChangesAsync();
         });

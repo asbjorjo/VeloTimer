@@ -60,6 +60,7 @@ public sealed class RacePaceTests
             RacePaceRoutes.Url(Rider, new(Pursuit, RaceStarts.Standing, null, 333.33, 293.8, [Track], [Rider],
                 new RiderConditionsReference(Elevation: 1887, Temperature: 297.15))));
         Assert.Equal($"api/me/items/{Pursuit:D}/race-pace?referenceConditions=Current", RacePaceRoutes.Url(null, new(Pursuit, Air: new(Current: true))));
+        Assert.Equal($"api/riders/{Rider:D}/items/{Pursuit:D}/race-efforts/{Track:D}", RacePaceRoutes.MarkUrl(Rider, Pursuit, Track));
         Assert.Equal("me/race-pace", RacePaceRoutes.Page(null));
         Assert.Equal($"coach/riders/{Rider:D}/race-pace", RacePaceRoutes.Page(Rider));
     }
@@ -121,7 +122,55 @@ public sealed class RacePaceTests
         Assert.Contains("No results to build on yet", await RenderAsync(new FakeRacePaceService(Track), pursuit: false));
     }
 
+    [Fact]
+    public async Task A_start_nobody_chose_is_left_to_the_efforts_again_when_the_air_changes()
+    {
+        var pace = new FakeRacePaceService(Track) { NoneReason = NoRacePaceReasons.AirDensity }; // answers Flying, with nothing to go by
+        await using var provider = Services(pace);
+        await using var renderer = new PageRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            pace.NoneReason = null;
+            await renderer.Select("race-pace-air").ValueChanged.InvokeAsync("current");
+            Assert.Null(pace.Calls[^1].Request.Start);
+            Assert.Equal(RaceStarts.Standing, renderer.Select("race-pace-start").Value);
+
+            await renderer.Select("race-pace-start").ValueChanged.InvokeAsync(RaceStarts.Flying);
+            await renderer.Select("race-pace-air").ValueChanged.InvokeAsync("average");
+            Assert.Equal(RaceStarts.Flying, pace.Calls[^1].Request.Start);
+        });
+    }
+
+    [Fact]
+    public async Task Older_results_can_be_marked_as_races()
+    {
+        var pace = new FakeRacePaceService(Track);
+        await using var provider = Services(pace);
+        await using var renderer = new PageRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.StartAsync();
+            var section = renderer.Components<VeloTime.WebUI.Mud.Client.Components.Ui.PageSection>().Single(s => s.TestId == "race-pace-races");
+            Assert.False(section.Expanded);
+            await section.ExpandedChanged.InvokeAsync(true);
+            Assert.Equal(10, renderer.Rows("data-race").Count); // the rest behind Show more
+            var old = renderer.Rows("data-race")[^1];
+            Assert.DoesNotContain(old, pace.Raced);
+            await renderer.Components<MudToggleIconButton>().Last().ToggledChanged.InvokeAsync(true);
+            Assert.Contains(old, pace.Raced);
+        });
+    }
+
     private static async Task<string> RenderAsync(FakeRacePaceService pace, FacilityView[]? facilities = null, bool pursuit = true)
+    {
+        await using var provider = Services(pace, facilities, pursuit);
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        return WebUtility.HtmlDecode(await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<RacePacePage>())).ToHtmlString()));
+    }
+
+    private static ServiceProvider Services(FakeRacePaceService pace, FacilityView[]? facilities = null, bool pursuit = true)
     {
         var best = new RiderPersonalResultDTO(Guid.NewGuid(), Guid.NewGuid(), Track, DateTimeOffset.UtcNow, TimeSpan.FromSeconds(290), 13.8, 4000);
         List<RiderPersonalBestDTO> items = [new(Guid.NewGuid(), "200 m", 200, false, 9, best)];
@@ -147,10 +196,43 @@ public sealed class RacePaceTests
                 (IEnumerable<FacilityView>)(facilities ?? [new FacilityView { Id = Track, Name = "Arena", TimeZone = "Europe/Oslo" }]),
             _ => throw new NotSupportedException(method.Name)
         }));
-        await using var provider = services.BuildServiceProvider();
-        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
-        return WebUtility.HtmlDecode(await renderer.Dispatcher.InvokeAsync(async () =>
-            (await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(DisplayTestRendering.Parameters<RacePacePage>())).ToHtmlString()));
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>Renders the page so that its components' own callbacks can be called.</summary>
+    private sealed class PageRenderer(IServiceProvider services, ILoggerFactory logger) : Microsoft.AspNetCore.Components.RenderTree.Renderer(services, logger)
+    {
+        private int root;
+        public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
+        protected override Task UpdateDisplayAsync(in Microsoft.AspNetCore.Components.RenderTree.RenderBatch batch) => Task.CompletedTask;
+        protected override void HandleException(Exception exception) => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(exception);
+
+        public Task StartAsync()
+        {
+            root = AssignRootComponentId(new CascadingValue<EffectiveDisplaySettings>());
+            return RenderRootComponentAsync(root, DisplayTestRendering.Parameters<RacePacePage>());
+        }
+
+        private IEnumerable<Microsoft.AspNetCore.Components.RenderTree.RenderTreeFrame> Frames(int id)
+        {
+            var frames = GetCurrentRenderTreeFrames(id);
+            for (var i = 0; i < frames.Count; i++)
+            {
+                var frame = frames.Array[i];
+                yield return frame;
+                if (frame.FrameType == Microsoft.AspNetCore.Components.RenderTree.RenderTreeFrameType.Component)
+                    foreach (var child in Frames(frame.ComponentId)) yield return child;
+            }
+        }
+
+        public IEnumerable<T> Components<T>() => Frames(root)
+            .Where(frame => frame.FrameType == Microsoft.AspNetCore.Components.RenderTree.RenderTreeFrameType.Component).Select(frame => frame.Component).OfType<T>();
+
+        public MudSelect<string> Select(string testId) => Components<MudSelect<string>>().Single(s => s.UserAttributes["data-testid"] as string == testId);
+
+        public List<Guid> Rows(string attribute) => Frames(root)
+            .Where(frame => frame.FrameType == Microsoft.AspNetCore.Components.RenderTree.RenderTreeFrameType.Attribute && frame.AttributeName == attribute)
+            .Select(frame => Guid.Parse(frame.AttributeValue.ToString()!)).ToList();
     }
 
     private sealed class NoJavaScript : IJSRuntime

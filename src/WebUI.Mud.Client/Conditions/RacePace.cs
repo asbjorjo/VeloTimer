@@ -19,6 +19,8 @@ public sealed record RacePaceRequest(Guid StatisticsItemId, string? Start = null
 public interface IRacePaceService
 {
     Task<RacePaceDTO> GetAsync(Guid? riderId, RacePaceRequest request, CancellationToken cancellationToken = default);
+    /// <summary>The best result of each session of the last year, newest first, to mark races in.</summary>
+    Task<RaceEffortsDTO> GetRaceEffortsAsync(Guid? riderId, Guid statisticsItemId, CancellationToken cancellationToken = default);
     /// <summary>Marks a result as raced, or removes the mark.</summary>
     Task SetRaceEffortAsync(Guid? riderId, Guid statisticsItemId, Guid entryId, bool raced, CancellationToken cancellationToken = default);
 }
@@ -43,8 +45,10 @@ public static class RacePaceRoutes
             + (query.Length == 0 ? "" : "?" + query.TrimStart('&'));
     }
 
-    public static string MarkUrl(Guid? riderId, Guid statisticsItemId, Guid entryId) =>
-        $"{RiderSessionRoutes.Root(riderId)}/items/{statisticsItemId:D}/race-efforts/{entryId:D}";
+    public static string ListUrl(Guid? riderId, Guid statisticsItemId) =>
+        $"{RiderSessionRoutes.Root(riderId)}/items/{statisticsItemId:D}/race-efforts";
+
+    public static string MarkUrl(Guid? riderId, Guid statisticsItemId, Guid entryId) => $"{ListUrl(riderId, statisticsItemId)}/{entryId:D}";
 
     /// <summary>The Race pace page, for the signed-in rider or, under <c>/coach/riders/{id}</c>, a coached rider.</summary>
     public static string Page(Guid? riderId) => riderId is { } rider ? $"{RiderRoutes.CoachRider(rider)}/race-pace" : RiderRoutes.RacePace;
@@ -56,6 +60,10 @@ public sealed class RacePaceHttpService(HttpClient httpClient) : IRacePaceServic
     public async Task<RacePaceDTO> GetAsync(Guid? riderId, RacePaceRequest request, CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<RacePaceDTO>(RacePaceRoutes.Url(riderId, request), cancellationToken)
             ?? throw new HttpRequestException("No race pace.", null, HttpStatusCode.BadGateway);
+
+    public async Task<RaceEffortsDTO> GetRaceEffortsAsync(Guid? riderId, Guid statisticsItemId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<RaceEffortsDTO>(RacePaceRoutes.ListUrl(riderId, statisticsItemId), cancellationToken)
+            ?? throw new HttpRequestException("No race efforts.", null, HttpStatusCode.BadGateway);
 
     public async Task SetRaceEffortAsync(Guid? riderId, Guid statisticsItemId, Guid entryId, bool raced, CancellationToken cancellationToken = default)
     {

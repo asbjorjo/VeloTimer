@@ -3,8 +3,8 @@
 ## Status
 
 Plan, 2026-12-23. The owner chose **times first, watts later** the same day, and asked that riders can enter their own
-conditions for tracks that are not in VeloTime. Phase 1 is built that way ([contract](../api/race-pace-contract.md)); the
-backtest of phase 0 is not done and must come before a stable release. Builds on the hourly air density of
+conditions for tracks that are not in VeloTime. Phase 1 is built that way ([contract](../api/race-pace-contract.md)); no race
+dates are known, so phase 0 waits for riders to mark their races. Builds on the hourly air density of
 [atmospheric-conditions-plan.md](atmospheric-conditions-plan.md), the "Pacing target" idea and CdA of
 [power-analysis-plan.md](power-analysis-plan.md), and riders' results.
 
@@ -132,7 +132,8 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
 
 - **Owner: Module.Statistics**, which has the results, passings, derny periods, recordings and the hourly air density.
   The prediction is a pure class next to `SteadyEfforts`; both use the same physics, moved to one shared place.
-- **Read, not stored.** Up to 20 candidate efforts per distance are checked for clear air on request. Only race effort
+- **Read, not stored.** Efforts are checked on request, best first, until three pass. Samples are read for ten sessions at
+  a time, and clear air is checked once per session. Only race effort
   marks are stored: a small table keyed by rider, transponder, item and time, so marks survive a recompute.
 - **Contract** (`api/race-pace-contract.md`, first step of phase 1): `GET /me/items/{id}/race-pace` and
   `GET /riders/{riderId}/items/{id}/race-pace` with the conditions reference parameters of the conditions analysis plus
@@ -149,8 +150,8 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
 ## Phases
 
 0. **Backtest on production, read-only.** For known races, predict from only what was known the day before, and compare.
-   Reports totals only: average error, share inside the range, with and without the clear-air and air corrections. Needs a
-   list of race dates.
+   Reports totals only: average error, share inside the range, with and without the clear-air and air corrections. The
+   owner has no list of race dates (2026-12-23), so it uses the races riders mark once phase 1 is out.
 1. **Race pace from times**: contract, reference efforts, air correction, range, lap schedule and race effort marks; page
    for riders and coaches, using the 48-hour forecast that exists. Works for all riders.
 2. **Race day further ahead**: forecast up to 10 days, track average beyond it, and a saved race whose prediction
@@ -174,13 +175,14 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
   left out.
 - The lap schedule adds up to the time shown.
 - With no usable effort, unknown air or an outdoor track there is a reason and no number.
-- The backtest's share of races inside the range is near 80 %, or the range is widened before release.
+- Once enough races are marked, the backtest's share inside the range is near 80 %, or the range is widened. Until then
+  the page calls the time an estimate.
 
 ## Owner questions
 
 1. **Times first, watts later?** Decided 2026-12-23: yes. CdA adds almost nothing to moving a known time to other air, and only
    riders with a power meter have it.
-2. **Which days were real races at Sola?** A handful of dates with the distance ridden is enough for the backtest.
+2. **Which days were real races at Sola?** Answered 2026-12-23: not known.
 3. **May coaches mark race efforts for their riders,** or only the riders themselves? *Recommended: both,* and built that way; not yet answered.
 
 ## Sources

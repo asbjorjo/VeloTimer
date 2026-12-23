@@ -2710,10 +2710,14 @@
   <data name="RacePaceNoneFlying" xml:space="preserve"><value>There are no usable efforts with a flying start in the last 90 days. Choose a standing start to see those.</value></data>
   <data name="RacePaceNoneEfforts" xml:space="preserve"><value>There are no usable efforts over this distance in the last 90 days.</value></data>
   <data name="RacePaceThinAir" xml:space="preserve"><value>The air is much thinner than in the efforts, as it is at altitude. The body also has less power there, which is not counted, so expect to be slower than this.</value></data>
+  <data name="RacePaceRaces" xml:space="preserve"><value>Mark races</value></data>
+  <data name="RacePaceRacesNote" xml:space="preserve"><value>The best result in each session of the last year. Set the flag on the ones that were races.</value></data>
+  <data name="RacePaceRacesFailed" xml:space="preserve"><value>The results could not be loaded.</value></data>
+  <data name="RacePaceNoRaces" xml:space="preserve"><value>No results over this distance in the last year.</value></data>
   <data name="RacePaceCaveat" xml:space="preserve"><value>An estimate from earlier efforts and air density. The track surface, the bends, form and opponents are not counted.</value></data>
   <data name="RiderConditionsTitle" xml:space="preserve"><value>Results and conditions</value></data>
   <data name="CoachRiderConditions" xml:space="preserve"><value>{0}: results and conditions</value></data>
-  <data name="RiderConditionsDescription" xml:space="preserve"><value>Your best result in each session against the air density it was set in.</value></data>
+  <data name="RiderConditionsDescription" xml:space="preserve"><value>The best result in each session against the air density it was set in.</value></data>
   <data name="RiderConditionsNoResults" xml:space="preserve"><value>No results yet</value></data>
   <data name="RiderConditionsItem" xml:space="preserve"><value>Distance</value></data>
   <data name="RiderConditionsRange" xml:space="preserve"><value>Period</value></data>

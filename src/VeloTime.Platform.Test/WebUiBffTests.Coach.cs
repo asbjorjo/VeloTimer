@@ -104,6 +104,10 @@ public sealed partial class WebUiBffTests
                 Efforts = [new() { EntryId = CoachSession, SessionId = CoachSession, TimeEnd = CoachStart, Duration = "00:03:42", Start = "Standing", Used = true, Race = true }]
             },
             nameof(Wire.IStatisticsClient.GetOwnRacePaceAsync) => throw new Wire.ApiException("bad", 400, "{\"detail\":\"Use start Standing or Flying.\"}", new Dictionary<string, IEnumerable<string>>(), null),
+            nameof(Wire.IStatisticsClient.ListRiderRaceEffortsAsync) => new Wire.RaceEffortsDTO
+            {
+                Efforts = [new() { EntryId = CoachSession, SessionId = CoachSession, TimeEnd = CoachStart, Duration = "00:03:42", Race = true }]
+            },
             nameof(Wire.IStatisticsClient.MarkRiderRaceEffortAsync) or nameof(Wire.IStatisticsClient.UnmarkRiderRaceEffortAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         });
@@ -124,6 +128,8 @@ public sealed partial class WebUiBffTests
 
         var bad = await Assert.ThrowsAsync<HttpRequestException>(() => service.GetAsync(null, new(item, "Rolling")));
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var listed = Assert.Single((await service.GetRaceEffortsAsync(CoachRider, item)).Efforts);
+        Assert.Equal((CoachSession, TimeSpan.FromSeconds(222), true), (listed.EntryId, listed.Duration, listed.Race));
         await service.SetRaceEffortAsync(CoachRider, item, CoachSession, true);
         await service.SetRaceEffortAsync(CoachRider, item, CoachSession, false);
         Assert.Equal([nameof(Wire.IStatisticsClient.MarkRiderRaceEffortAsync), nameof(Wire.IStatisticsClient.UnmarkRiderRaceEffortAsync)],

@@ -35,6 +35,16 @@ public sealed class RacePaceService(IStatisticsClient statistics) : IRacePaceSer
             static TimeSpan? Time(string? value) => value is null ? null : RiderSessionService.Duration(value);
         });
 
+    public Task<Contracts.RaceEffortsDTO> GetRaceEffortsAsync(Guid? riderId, Guid statisticsItemId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            var list = riderId is { } rider
+                ? await statistics.ListRiderRaceEffortsAsync(rider, statisticsItemId, cancellationToken)
+                : await statistics.ListOwnRaceEffortsAsync(statisticsItemId, cancellationToken);
+            return new Contracts.RaceEffortsDTO(list.Efforts.Select(e => new Contracts.RaceEffortDTO(e.EntryId, e.SessionId, e.FacilityId,
+                e.TimeEnd, RiderSessionService.Duration(e.Duration), e.Race)).ToList());
+        });
+
     public Task SetRaceEffortAsync(Guid? riderId, Guid statisticsItemId, Guid entryId, bool raced, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(async () =>
         {

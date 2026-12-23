@@ -183,6 +183,12 @@ internal static class RiderSessionEndpoints
             }
         });
         const string mark = "/items/{statisticsItemId:guid}/race-efforts/{entryId:guid}";
+        group.MapGet("/items/{statisticsItemId:guid}/race-efforts", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService pace, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await pace.GetRaceEffortsAsync(Rider(http), statisticsItemId, cancellationToken));
+        });
         group.MapPut(mark, (Guid statisticsItemId, Guid entryId, HttpContext http,
             [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService pace, CancellationToken cancellationToken) =>
             SetAsync(http, pace, statisticsItemId, entryId, true, cancellationToken));
