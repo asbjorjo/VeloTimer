@@ -81,7 +81,9 @@ public enum DisplayPanelKind
     [JsonStringEnumMemberName("text")] Text = 5,
     [JsonStringEnumMemberName("image")] Image = 6,
     /// <summary>The facility's atmospheric conditions now (docs/atmospheric-conditions-plan.md, phase 2).</summary>
-    [JsonStringEnumMemberName("conditions")] Conditions = 7
+    [JsonStringEnumMemberName("conditions")] Conditions = 7,
+    /// <summary>The riders on track, live on the outline of the facility's layouts (docs/track-map-plan.md, "Live track map").</summary>
+    [JsonStringEnumMemberName("trackMap")] TrackMap = 8
 }
 
 /// <summary>Resolved to UTC bounds on the server at request time, in the display's time zone.</summary>
@@ -160,7 +162,9 @@ public enum DisplayPanelStatusReason
     /// <summary>notConfigured: activity over more than 31 days (or all time), which Statistics does not summarise.</summary>
     [JsonStringEnumMemberName("periodTooLong")] PeriodTooLong = 4,
     /// <summary>notConfigured: conditions, but the facility shows none (switched off, no map pin, or nothing fetched yet).</summary>
-    [JsonStringEnumMemberName("noConditions")] NoConditions = 5
+    [JsonStringEnumMemberName("noConditions")] NoConditions = 5,
+    /// <summary>notConfigured: a track map, but no layout the facility runs now has an outline on the map.</summary>
+    [JsonStringEnumMemberName("noTrackOutline")] NoTrackOutline = 6
 }
 
 /// <summary>Which result columns a panel kind may show.</summary>

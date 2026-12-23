@@ -122,6 +122,7 @@ public sealed class DisplayFormat
         (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoDefaultLapItem) => this["ScreenPanelNoDefaultLapItem"],
         (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.PeriodTooLong) => this["ScreenPanelPeriodTooLong"],
         (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions) => this["ScreenPanelNoConditions"],
+        (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoTrackOutline) => this["ScreenPanelNoTrackOutline"],
         (DisplayPanelStatus.NotConfigured, _) => this["ScreenPanelNotConfigured"],
         _ => this["ScreenPanelUnavailable"]
     };

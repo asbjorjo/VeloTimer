@@ -1513,6 +1513,7 @@
               "noDefaultLapItem",
               "periodTooLong",
               "noConditions",
+              "noTrackOutline",
               null
             ],
             "type": [
@@ -1603,6 +1604,16 @@
               },
               {
                 "$ref": "#/components/schemas/DisplayConditionsDTO"
+              }
+            ]
+          },
+          "trackMap": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DisplayTrackMapDTO"
               }
             ]
           }
@@ -2199,7 +2210,8 @@
           "activity",
           "text",
           "image",
-          "conditions"
+          "conditions",
+          "trackMap"
         ],
         "type": "string"
       },
@@ -2549,6 +2561,96 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "DisplayTrackDTO": {
+        "required": [
+          "layoutId",
+          "closed",
+          "lapLengthMetres",
+          "outline",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "layoutId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "lapLengthMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "outline": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "format": "double"
+              }
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayTrackPointDTO"
+            }
+          }
+        }
+      },
+      "DisplayTrackMapDTO": {
+        "required": [
+          "tracks"
+        ],
+        "type": "object",
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisplayTrackDTO"
+            }
+          }
+        }
+      },
+      "DisplayTrackPointDTO": {
+        "required": [
+          "id",
+          "name",
+          "offsetMetres",
+          "timed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offsetMetres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "timed": {
+            "type": "boolean"
           }
         }
       },

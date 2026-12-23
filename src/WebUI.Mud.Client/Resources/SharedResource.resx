@@ -2634,6 +2634,16 @@
   <data name="ConditionsRange" xml:space="preserve"><value>Conditions period</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Conditions now</value></data>
   <data name="ScreenPanelNoConditions" xml:space="preserve"><value>This facility shows no conditions yet: it needs a map pin, the conditions switch on and an active Website subscription.</value></data>
+  <data name="DisplaysKindTrackMap" xml:space="preserve"><value>Live track map</value></data>
+  <data name="DisplaysTrackMapHelp" xml:space="preserve"><value>Shows public riders on the track as they ride, placed between the timing loops by their speed. Needs a track outline on the layout in use and live timing switched on. The preview shows the track only; riders appear on the screen.</value></data>
+  <data name="ScreenTrackMap" xml:space="preserve"><value>Live on track</value></data>
+  <data name="ScreenPanelNoTrackOutline" xml:space="preserve"><value>The track layout in use has no outline on the map yet. Draw it under Facilities.</value></data>
+  <data name="ScreenTrackLiveOnly" xml:space="preserve"><value>Riders show here on the live screen</value></data>
+  <data name="ScreenTrackWaiting" xml:space="preserve"><value>Connecting to live timing</value></data>
+  <data name="ScreenTrackLost" xml:space="preserve"><value>Live timing is interrupted, trying again</value></data>
+  <data name="ScreenTrackOff" xml:space="preserve"><value>Live timing is switched off here</value></data>
+  <data name="ScreenTrackNobody" xml:space="preserve"><value>Nobody on track right now</value></data>
+  <data name="ScreenTrackCount" xml:space="preserve"><value>{0} on track</value></data>
   <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>MET Norway station observations</value></data>
   <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km away</value></data>
   <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Fetched up to {0}</value></data>

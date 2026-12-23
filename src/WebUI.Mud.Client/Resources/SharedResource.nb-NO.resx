@@ -2634,6 +2634,16 @@
   <data name="ConditionsRange" xml:space="preserve"><value>Periode for forholdene</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Forhold nå</value></data>
   <data name="ScreenPanelNoConditions" xml:space="preserve"><value>Anlegget viser ingen forhold ennå: det trenger kartnål, bryteren for forhold slått på og et aktivt Nettsted-abonnement.</value></data>
+  <data name="DisplaysKindTrackMap" xml:space="preserve"><value>Direkte banekart</value></data>
+  <data name="DisplaysTrackMapHelp" xml:space="preserve"><value>Viser offentlige ryttere på banen mens de sykler, plassert mellom tidtakersløyfene ut fra farten. Krever at layouten som er i bruk har en bane tegnet på kartet, og at direkte tider er slått på. Forhåndsvisningen viser bare banen; rytterne vises på skjermen.</value></data>
+  <data name="ScreenTrackMap" xml:space="preserve"><value>Direkte på banen</value></data>
+  <data name="ScreenPanelNoTrackOutline" xml:space="preserve"><value>Layouten som er i bruk er ikke tegnet på kartet ennå. Tegn den under Anlegg.</value></data>
+  <data name="ScreenTrackLiveOnly" xml:space="preserve"><value>Rytterne vises her på den direkte skjermen</value></data>
+  <data name="ScreenTrackWaiting" xml:space="preserve"><value>Kobler til direkte tider</value></data>
+  <data name="ScreenTrackLost" xml:space="preserve"><value>Direkte tider er avbrutt, prøver igjen</value></data>
+  <data name="ScreenTrackOff" xml:space="preserve"><value>Direkte tider er slått av her</value></data>
+  <data name="ScreenTrackNobody" xml:space="preserve"><value>Ingen på banen akkurat nå</value></data>
+  <data name="ScreenTrackCount" xml:space="preserve"><value>{0} på banen</value></data>
   <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>Målinger fra Meteorologisk institutt</value></data>
   <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km unna</value></data>
   <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Hentet til {0}</value></data>
