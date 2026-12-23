@@ -183,7 +183,7 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
 1. **Times first, watts later?** Decided 2026-12-23: yes. CdA adds almost nothing to moving a known time to other air, and only
    riders with a power meter have it.
 2. **Which days were real races at Sola?** Answered 2026-12-23: not known.
-3. **May coaches mark race efforts for their riders,** or only the riders themselves? *Recommended: both,* and built that way; not yet answered.
+3. **May coaches mark race efforts for their riders,** or only the riders themselves? Decided 2026-12-23: both.
 
 ## Sources
 
