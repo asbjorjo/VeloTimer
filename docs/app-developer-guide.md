@@ -156,6 +156,10 @@ Resource Metadata; enter the client id **`velotime-mcp`** (no secret) where they
   and under Advanced settings OAuth Client ID `velotime-mcp`.
 - **GitHub Copilot** in VS Code: add the server (`MCP: Add Server`, HTTP) with the endpoint; when VS Code asks for a
   client id, enter `velotime-mcp` and leave the secret empty.
+- **Mistral** (Vibe, formerly Le Chat): Connectors → Add connector → Custom MCP Connector, the endpoint above as the
+  server URL, and under OAuth2 Advanced Settings Client ID `velotime-mcp` with the secret empty. Mistral registers itself
+  as a new client when the client id is missing, which VeloTime does not offer, so the sign-in then fails.
+- **Mistral Vibe CLI**: an `[mcp_servers.auth]` table with `type = "oauth"` and `client_id = "velotime-mcp"`.
 
 Keycloak asks once whether the assistant may read your lap times and the tracks. **Account → Security → Connected
 assistants** shows that approval and the server address; **Remove access** withdraws it and signs every assistant out,
