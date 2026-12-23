@@ -84,12 +84,34 @@ public static class SessionPowerBests
                 Starts = [.. computed.Select(b => b.Start)],
             });
         }
-        storage.AddRange(rows);
-        await storage.SaveChangesAsync(cancellationToken);
-        foreach (var row in rows) storage.Entry(row).State = EntityState.Detached;
+        await StoreAsync(storage, rows, cancellationToken);
         return true;
 
         bool InRange(DateTime start, DateTime end) => ranges.Any(r => start <= r.End && end >= r.Start);
+    }
+
+    /// <summary>
+    /// Stores the rows, replacing one present for the session. The lock is per rider, so while a session changes owner the
+    /// refresh of the other rider may have stored its row since the delete above. Should the earlier owner's row win, no
+    /// one is shown it (reads require the session's rider) and <see cref="StaleAsync"/> finds it.
+    /// </summary>
+    private static async Task StoreAsync(StatisticsDbContext storage, List<SessionPower> rows, CancellationToken cancellationToken)
+    {
+        if (!storage.Database.IsNpgsql())
+        {
+            storage.AddRange(rows);
+            await storage.SaveChangesAsync(cancellationToken);
+            foreach (var row in rows) storage.Entry(row).State = EntityState.Detached;
+            return;
+        }
+        foreach (var row in rows.OrderBy(r => r.SessionId))
+            await storage.Database.ExecuteSqlAsync($"""
+                INSERT INTO statistics.session_power (session_id, user_id, time_start, time_end, computed_at, durations, watts, starts)
+                VALUES ({row.SessionId}, {row.UserId}, {row.TimeStart}, {row.TimeEnd}, {row.ComputedAt}, {row.Durations}, {row.Watts}, {row.Starts})
+                ON CONFLICT (session_id) DO UPDATE SET user_id = excluded.user_id, time_start = excluded.time_start,
+                    time_end = excluded.time_end, computed_at = excluded.computed_at, durations = excluded.durations,
+                    watts = excluded.watts, starts = excluded.starts
+                """, cancellationToken);
     }
 
     /// <summary>
@@ -110,7 +132,7 @@ public static class SessionPowerBests
 
     /// <summary>
     /// Where stored bests are missing or out of date: a session overlapping a recording without a row for its current rider
-    /// and window or with an upload since, and a row whose session or recordings are gone.
+    /// and window or with an upload since, and a row whose session (as it was worked out) or recordings are gone.
     /// </summary>
     public static async Task<List<RiderTimeRange>> StaleAsync(StatisticsDbContext storage, CancellationToken cancellationToken)
     {
@@ -124,7 +146,8 @@ public static class SessionPowerBests
                     && p.TimeEnd == session.TimeEnd && p.ComputedAt >= recording.UploadedAt)
             select new { recording.UserId, session.TimeStart, session.TimeEnd }).Distinct().ToListAsync(cancellationToken);
         var orphaned = await stored
-            .Where(p => !sessions.Any(s => s.Id == p.SessionId && s.StatsProfileUserId == p.UserId)
+            .Where(p => !sessions.Any(s => s.Id == p.SessionId && s.StatsProfileUserId == p.UserId
+                    && s.TimeStart == p.TimeStart && s.TimeEnd == p.TimeEnd)
                 || !recordings.Any(r => r.UserId == p.UserId && r.TimeStart <= p.TimeEnd && r.TimeEnd >= p.TimeStart))
             .Select(p => new { p.UserId, p.TimeStart, p.TimeEnd }).ToListAsync(cancellationToken);
         return missing.Concat(orphaned).Select(r => new RiderTimeRange(r.UserId, r.TimeStart, r.TimeEnd)).Distinct().ToList();

@@ -249,18 +249,23 @@ internal static class DeviceRecordingEndpoints
             existing.TimeEnd = end;
             storage.AddRange(missing.Select(r => Sample(existing.Id, r)));
             await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+            var added = false;
             try
             {
                 await storage.SaveChangesAsync(cancellationToken);
-                await EnqueueChangedAsync(storage, events, rider, missing, clock.GetUtcNow().UtcDateTime, cancellationToken);
-                storage.ChangeTracker.Clear();
-                await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, start, end)], clock.GetUtcNow().UtcDateTime, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
+                added = true;
             }
             catch (DbUpdateException exception) when (IsUniqueViolation(exception))
             {
                 // The same file uploaded again concurrently: the other request added the records (and announced them).
                 await transaction.RollbackAsync(cancellationToken);
+            }
+            if (added)
+            {
+                await EnqueueChangedAsync(storage, events, rider, missing, clock.GetUtcNow().UtcDateTime, cancellationToken);
+                storage.ChangeTracker.Clear();
+                await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, start, end)], clock.GetUtcNow().UtcDateTime, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
         }
         storage.ChangeTracker.Clear();
@@ -355,9 +360,11 @@ internal static class DeviceRecordingEndpoints
     {
         if (RiderSessionEndpoints.Rider(user) is not { } rider) return TypedResults.Forbid();
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-        if (await storage.Set<DeviceRecording>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == recordingId && r.UserId == rider, cancellationToken)
-            is not { } recording)
+        // Changes nothing but locks the recording: a re-upload widening it commits first, and the range read next has its records.
+        var own = storage.Set<DeviceRecording>().Where(r => r.Id == recordingId && r.UserId == rider);
+        if (await own.ExecuteUpdateAsync(r => r.SetProperty(x => x.TimeEnd, x => x.TimeEnd), cancellationToken) == 0)
             return TypedResults.NotFound();
+        var recording = await own.AsNoTracking().SingleAsync(cancellationToken);
         // The sessions the recording was on: those with any of its records inside them, found before the records go.
         var affected = await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
             .Where(s => storage.Set<DeviceSample>().Any(d => d.RecordingId == recordingId && d.Time >= s.TimeStart && d.Time <= s.TimeEnd))

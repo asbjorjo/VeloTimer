@@ -622,6 +622,67 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         Assert.Equal([1, 5, 15, 30, 60], power.Durations);
     }
 
+    [PostgreSqlStatisticsFact]
+    public async Task TheSweepDropsPowerFromOutsideASessionThatShrank()
+    {
+        await DefineLapAsync();
+        var (rider, owner) = (Guid.NewGuid(), Guid.NewGuid());
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await RecordAsync(rider, 0, 20, 40, 60, 80);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        // The recording lies only in the part the session has lost since, so the two no longer overlap.
+        await RecordPowerAsync(owner, 2000, 1000, _ => 400);
+        await using var db = Db();
+        var session = await db.Set<RidingSession>().AsNoTracking().SingleAsync();
+        db.Add(new SessionPower
+        {
+            SessionId = session.Id, UserId = owner, TimeStart = session.TimeStart, TimeEnd = T0.AddSeconds(4820),
+            ComputedAt = time.GetUtcNow().UtcDateTime, Durations = [1], Watts = [400], Starts = [T0.AddSeconds(2000)]
+        });
+        await db.SaveChangesAsync();
+
+        var stale = Assert.Single(await SessionPowerBests.StaleAsync(db, CancellationToken.None));
+        await SessionPowerBests.RefreshCommittedAsync(db, [stale], time, CancellationToken.None);
+
+        Assert.Empty(await PowerAsync());
+        Assert.Empty(await SessionPowerBests.StaleAsync(db, CancellationToken.None));
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task TwoRidersRefreshingASessionThatChangesOwnerDoNotFail()
+    {
+        await DefineLapAsync();
+        var (rider, before, after) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        owners.Periods.Add(new(Guid.NewGuid(), rider, before, new DateTimeOffset(T0.AddMinutes(-1)), null));
+        await RecordAsync(rider, 0, 20, 40);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) ;
+        await RecordPowerAsync(before, 0, 60, _ => 200);
+        await RecordPowerAsync(after, 0, 60, _ => 300);
+        var now = time.GetUtcNow().UtcDateTime;
+
+        // The earlier owner's refresh has read the session as theirs and stored its row, but not committed.
+        await using var first = Db();
+        await using var transaction = await first.Database.BeginTransactionAsync();
+        await SessionPowerBests.RefreshAsync(first, before, [new(before, T0, T0.AddSeconds(60))], now, CancellationToken.None);
+        await using (var db = Db())
+            await db.Set<RidingSession>().ExecuteUpdateAsync(s => s.SetProperty(x => x.StatsProfileUserId, after));
+        await using var second = Db();
+        await second.Database.OpenConnectionAsync();
+        var process = ((NpgsqlConnection)second.Database.GetDbConnection()).ProcessID;
+        var refresh = SessionPowerBests.RefreshCommittedAsync(second, [new(after, T0, T0.AddSeconds(60))], time, CancellationToken.None);
+        await using (var db = Db())
+        {
+            Task<bool> WaitingAsync() => db.Database.SqlQuery<bool>(
+                $"SELECT cardinality(pg_blocking_pids({process})) > 0 AS \"Value\"").SingleAsync();
+            for (var i = 0; i < 200 && !await WaitingAsync(); i++) await Task.Delay(50);
+            Assert.True(await WaitingAsync());
+        }
+        await transaction.CommitAsync();
+        await refresh;
+
+        Assert.Equal((after, 300d), (Assert.Single(await PowerAsync()).UserId, Assert.Single(await PowerAsync()).Watts[0]));
+    }
+
     /// <summary>A stored recording with one record per second from T0, without working out its power bests.</summary>
     private async Task<Guid> RecordPowerAsync(Guid owner, int from, int seconds, Func<int, int?> watts, StatisticsDbContext? storage = null)
     {
