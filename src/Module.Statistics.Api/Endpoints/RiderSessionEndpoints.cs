@@ -356,9 +356,9 @@ internal static class RiderSessionEndpoints
         http.Response.Headers.CacheControl = "no-store";
         var since = (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddDays(-RecentFacilityDays);
         var facilities = await Owned(storage, rider, await gate.ScopeAsync(cancellationToken))
-            .Where(s => s.TimeEnd >= since)
+            .Where(s => s.TimeEnd >= since && (s.OwnedUntil == null || s.OwnedUntil >= since))
             .GroupBy(s => s.FacilityId)
-            .Select(g => new { FacilityId = g.Key, Last = g.Max(s => s.TimeEnd) })
+            .Select(g => new { FacilityId = g.Key, Last = g.Max(s => s.OwnedUntil ?? s.TimeEnd) })
             .OrderByDescending(f => f.Last).ThenBy(f => f.FacilityId)
             .Take(MaxRecentFacilities)
             .Select(f => f.FacilityId)
@@ -384,12 +384,13 @@ internal static class RiderSessionEndpoints
         http.Response.Headers.CacheControl = "no-store";
 
         if (facilityId is { } requested && !scope.Allows(requested)) return FacilityInactive.Problem();
-        var query = Owned(storage, rider, scope).Where(s => s.ValidEntryCount > 0);
+        var query = Owned(storage, rider, scope).WithOwnResult(storage);
         if (facilityId is { } facility) query = query.Where(s => s.FacilityId == facility);
         query = query.Overlapping(from, to);
         var page = await query.OrderByDescending(s => s.TimeStart).Skip(offset).Take(pageSize + 1).ToListAsync(cancellationToken);
         var more = page.Count > pageSize;
         if (more) page.RemoveAt(pageSize);
+        await OwnedSessions.ClipAsync(storage, page, cancellationToken);
 
         var items = await ItemsAsync(storage, rider, page.Select(s => s.Id).ToList(), cancellationToken);
         return TypedResults.Ok(new RiderSessionsPageDTO(
@@ -407,6 +408,7 @@ internal static class RiderSessionEndpoints
         if (await Owned(storage, rider, FacilityScope.All).SingleOrDefaultAsync(s => s.Id == id, cancellationToken) is not { } session)
             return TypedResults.NotFound();
         if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
+        await OwnedSessions.ClipAsync(storage, [session], cancellationToken);
 
         var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(e => e.SessionId == id && e.StatsProfileUserId == rider)
@@ -453,8 +455,8 @@ internal static class RiderSessionEndpoints
         Guid? statisticsItemId)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
-        if (!scope.Allows(facility)) return FacilityInactive.Problem();
+        if (await FindAsync(storage, rider, id, cancellationToken) is not { } session) return TypedResults.NotFound();
+        if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
         var query = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == id && e.StatsProfileUserId == rider);
         if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItem.Id == item);
         var entries = await query
@@ -487,8 +489,8 @@ internal static class RiderSessionEndpoints
         Guid rider, FacilityScope scope, Guid id, Guid entryId, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
-        if (!scope.Allows(facility)) return FacilityInactive.Problem();
+        if (await FindAsync(storage, rider, id, cancellationToken) is not { } session) return TypedResults.NotFound();
+        if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
         var multi = await (
                 from entry in storage.Set<StatisticsEntry>().AsNoTracking()
                 where entry.Id == entryId && entry.SessionId == id && entry.StatsProfileUserId == rider
@@ -537,9 +539,9 @@ internal static class RiderSessionEndpoints
         if (from > to)
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Use from at or before to.");
         http.Response.Headers.CacheControl = "no-store";
-        if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
-        if (!scope.Allows(facility)) return FacilityInactive.Problem();
-        var query = storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id);
+        if (await FindAsync(storage, rider, id, cancellationToken) is not { } session) return TypedResults.NotFound();
+        if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
+        var query = storage.OwnSamples(session);
         if (from is { } start)
         {
             var utc = start.UtcDateTime;
@@ -567,9 +569,9 @@ internal static class RiderSessionEndpoints
         Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (await SessionFacilityAsync(storage, rider, id, cancellationToken) is not { } facility) return TypedResults.NotFound();
-        if (!scope.Allows(facility)) return FacilityInactive.Problem();
-        var samples = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == id)
+        if (await FindAsync(storage, rider, id, cancellationToken) is not { } session) return TypedResults.NotFound();
+        if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
+        var samples = await storage.OwnSamples(session)
             .OrderBy(s => s.TimeStart).ThenBy(s => s.Id).Take(RiderSessionSets.MaxSamples + 1)
             .Select(s => new RiderSessionSets.SampleRow(s.TimeStart, s.TimeEnd, s.Duration, s.Distance, s.Speed))
             .ToListAsync(cancellationToken);
@@ -710,9 +712,9 @@ internal static class RiderSessionEndpoints
         return sorted.Length % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
     }
 
-    /// <summary>The facility of one of the rider's sessions, or null when the rider has no such session.</summary>
-    private static async Task<Guid?> SessionFacilityAsync(StatisticsDbContext storage, Guid rider, Guid id, CancellationToken cancellationToken) =>
-        await Owned(storage, rider, FacilityScope.All).Where(s => s.Id == id).Select(s => (Guid?)s.FacilityId).SingleOrDefaultAsync(cancellationToken);
+    /// <summary>One of the rider's sessions, or null when the rider has no such session.</summary>
+    private static Task<RidingSession?> FindAsync(StatisticsDbContext storage, Guid rider, Guid id, CancellationToken cancellationToken) =>
+        Owned(storage, rider, FacilityScope.All).SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
 
     /// <summary>The rider's sessions at facilities in <paramref name="scope"/>; lists and trends leave the others out.</summary>
     internal static IQueryable<RidingSession> Owned(StatisticsDbContext storage, Guid rider, FacilityScope scope) =>
