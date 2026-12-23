@@ -176,11 +176,11 @@ public sealed class HallOfFameTests
                 Assert.DoesNotMatch(@"date_part\('year', \w+\.time_end", probe);
                 Assert.DoesNotContain("ROW_NUMBER()", probe, StringComparison.OrdinalIgnoreCase);
             });
-            // Sorting is off right before every age-group probe, so PostgreSQL walks the ordered index instead of
-            // sorting a rider's history, and only for that transaction.
+            // Sorting and hash joins are off right before every age-group probe, so PostgreSQL walks the ordered index
+            // instead of sorting a rider's history or hashing every entry, and only for that transaction.
             var commands = host.Sql.Commands.Select(command => command.Text).ToList();
             Assert.All(probes, probe => Assert.Equal(
-                "SET LOCAL enable_sort = off; SET LOCAL enable_incremental_sort = off; SET LOCAL jit = off",
+                "SET LOCAL enable_sort = off; SET LOCAL enable_incremental_sort = off; SET LOCAL enable_hashjoin = off; SET LOCAL jit = off",
                 commands[commands.IndexOf(probe) - 1]));
             Assert.Equal(probes.Count, commands.Count(text => text.StartsWith("SET ", StringComparison.Ordinal)));
         }
