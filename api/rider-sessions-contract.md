@@ -319,7 +319,7 @@ riders on track at one facility ([docs/live-rider-feed-plan.md](../docs/live-rid
 | 200 | The stream |
 | 402 `facility.subscription_inactive` | The facility has no Website in effect, or is unknown |
 | 403 `facility.live_timing_off` | A facility admin switched live timing off |
-| 429, `Retry-After: 30` | `Statistics:Live:MaxFacilityStreams` (500) open on the replica. `MaxFacilityStreamsPerAddress` can limit one client address further; by default it does not |
+| 429, `Retry-After: 30` | `Statistics:Live:MaxFacilityStreams` (500) open on the replica. Or `MaxFacilityStreamsPerAddress` open from one client address: 50 where the cluster's gateway sees client addresses, otherwise no limit of its own |
 
 Platform admins skip the 402 and 403. An open stream checks both again every `FacilityRefreshInterval` (15 s) and ends when the
 facility no longer shows live times.

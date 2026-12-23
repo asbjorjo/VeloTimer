@@ -8,5 +8,8 @@ data:
   services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
   # OpenAPI document and Swagger UI under /api/statistics (openapi/v1.json, swagger/). Off unless openApi.enabled.
   OpenApi__Enabled: {{ .Values.openApi.enabled | default false | quote }}
+  {{- with .Values.live.maxFacilityStreamsPerAddress }}
+  Statistics__Live__MaxFacilityStreamsPerAddress: {{ . | int | quote }}
+  {{- end }}
   OIDC_AUDIENCE: {{ .Values.oidcAudience | default .Values.global.oidcAudience | quote }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

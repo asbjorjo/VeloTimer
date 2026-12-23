@@ -23,6 +23,17 @@
         }
       }
     },
+    "live": {
+      "type": "object",
+      "properties": {
+        "maxFacilityStreamsPerAddress": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 100000,
+          "description": "Public facility live streams one client address may hold open on one replica. Set it only where clients' own addresses reach the gateway."
+        }
+      }
+    },
     "azureIdentity": {
       "type": "object",
       "properties": {
