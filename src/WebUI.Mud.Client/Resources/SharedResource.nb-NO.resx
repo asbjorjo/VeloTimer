@@ -2700,6 +2700,7 @@
   <data name="RacePaceReasonDrafting" xml:space="preserve"><value>Utelatt: bak noen</value></data>
   <data name="RacePaceReasonDerny" xml:space="preserve"><value>Utelatt: bak derny</value></data>
   <data name="RacePaceReasonOtherStart" xml:space="preserve"><value>Utelatt: annen type start</value></data>
+  <data name="RacePaceReasonSlow" xml:space="preserve"><value>Utelatt: mye tregere enn de flygende dragene</value></data>
   <data name="RacePaceReasonAirDensity" xml:space="preserve"><value>Utelatt: ukjent luft</value></data>
   <data name="RacePaceReasonOutdoor" xml:space="preserve"><value>Utelatt: utendørs</value></data>
   <data name="RacePaceReasonIncomplete" xml:space="preserve"><value>Utelatt: runder mangler</value></data>

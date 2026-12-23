@@ -24,8 +24,17 @@ public static class RacePace
     /// <summary>A rider slower than this share of the effort's speed just before it came to a start rather than a flying one.</summary>
     public const double StandingApproach = 0.6;
 
+    /// <summary>
+    /// How far a standing effort, less the start's cost, may be off the rider's best flying one: more is a slow start to
+    /// ordinary riding, not a standing start ridden hard.
+    /// </summary>
+    public const double StandingWithin = 1.05;
+
     /// <summary>What a standing start costs over even laps by a distance, from the simulation; used without own standing efforts.</summary>
     private static readonly PaceMark[] ModelOpening = [new(0, 0), new(250, 4.2), new(500, 4.7)];
+
+    /// <summary>Seconds a standing start costs in the simulation.</summary>
+    public static double ModelStartCost => ModelOpening[^1].Seconds;
 
     /// <summary>Exponents k of t₂ = t₁ · (ρ₂ / ρ₁)^k by distance, from docs/research/race-pace/pace_simulation.py.</summary>
     private static readonly (double Metres, double Flying, double Standing)[] Exponents =

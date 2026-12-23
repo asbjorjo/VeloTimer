@@ -60,6 +60,8 @@ public static class RaceEffortReasons
     public const string Drafting = "Drafting";
     public const string Derny = "Derny";
     public const string OtherStart = "OtherStart";
+    /// <summary>Starts slowly like a standing start, but far slower than the rider's flying efforts, as a warm-up is.</summary>
+    public const string Slow = "Slow";
     public const string AirDensity = "AirDensity";
     public const string Outdoor = "Outdoor";
     public const string Incomplete = "Incomplete";

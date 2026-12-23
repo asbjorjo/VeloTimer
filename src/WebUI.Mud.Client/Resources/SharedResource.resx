@@ -2700,6 +2700,7 @@
   <data name="RacePaceReasonDrafting" xml:space="preserve"><value>Left out: behind someone</value></data>
   <data name="RacePaceReasonDerny" xml:space="preserve"><value>Left out: paced by a derny</value></data>
   <data name="RacePaceReasonOtherStart" xml:space="preserve"><value>Left out: other kind of start</value></data>
+  <data name="RacePaceReasonSlow" xml:space="preserve"><value>Left out: much slower than the flying efforts</value></data>
   <data name="RacePaceReasonAirDensity" xml:space="preserve"><value>Left out: air unknown</value></data>
   <data name="RacePaceReasonOutdoor" xml:space="preserve"><value>Left out: outdoors</value></data>
   <data name="RacePaceReasonIncomplete" xml:space="preserve"><value>Left out: laps missing</value></data>

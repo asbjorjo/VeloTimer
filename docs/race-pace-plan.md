@@ -54,7 +54,8 @@ Left out:
 - Results without air density.
 - For a standing start, flying efforts, and the other way round. A standing start costs about 9 to 10 s over a flying one
   with the same legs (simulated), so mixing them would ruin the prediction. An effort counts as standing when the rider
-  was still just before it and its first lap is clearly slower than the rest.
+  was still just before it and its first lap is clearly slower than the rest. Rolling onto the track and winding up looks the
+  same, so a standing effort must also be within 5 % of the rider's best flying one, less the start's cost.
 
 A rider or coach can also mark a result as a **race effort**. Marked efforts come first and count for 12 months. Fewer
 than two efforts gives a prediction marked "based on one effort"; none gives an explanation of what is missing, not a
@@ -166,6 +167,8 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
   window is then a flying one that starts later.
 - **Altitude**: only the air is moved. At altitude the body also has less power, so the real gain is smaller. The page
   warns when race day's air is more than 8 % thinner than the efforts' air, which is more than one hall varies in a year.
+- "Mark races" lists the best result of each session, so a race that was slower than another effort that day, such as a
+  final after a faster qualifying ride, cannot be marked there.
 - The forecast reaches 48 hours. The page passes the chosen hour's density on as an own value.
 
 ### Acceptance (phase 1)

@@ -290,15 +290,16 @@ internal static class RacePaceEndpoints
         if (reference?.AirDensity is not { } density)
             return TypedResults.Ok(Answer(NoRacePaceReasons.AirDensity, query.Start == RaceStarts.Standing, []));
 
+        var flying = await ChooseAsync(candidates, marks, query, examiner, density, item.Distance, false, null, now, cancellationToken);
         var standingStart = query.Start != RaceStarts.Flying;
-        var picked = await ChooseAsync(candidates, marks, query, examiner, density, item.Distance, standingStart, now, cancellationToken);
+        // Riding onto the track and winding up looks like a standing start, but is far off what the rider does flying.
+        var best = flying.Where(c => c is { Reason: null, Added: false })
+            .Select(c => (double?)RacePace.Move(c.Effort.Duration.TotalSeconds, c.Density!.Value, density, item.Distance, false)).Min();
+        var picked = !standingStart ? flying : await ChooseAsync(candidates, marks, query, examiner, density, item.Distance, true,
+            best * RacePace.StandingWithin + RacePace.ModelStartCost, now, cancellationToken);
         // An effort the caller added counts whatever its start, so it says nothing about which one to show.
         if (query.Start is null && !picked.Any(c => c is { Reason: null, Added: false }))
-        {
-            var flying = await ChooseAsync(candidates, marks, query, examiner, density, item.Distance, false, now, cancellationToken);
-            // With neither, the answer is about the flying start, the more common one.
-            (standingStart, picked) = (false, flying);
-        }
+            (standingStart, picked) = (false, flying); // With neither, the answer is about the more common one.
         double Pace(Chosen c) => c.Density is { } own
             ? RacePace.Move(c.Effort.Duration.TotalSeconds, own, density, item.Distance, standingStart) : c.Effort.Duration.TotalSeconds;
         var used = picked.Where(c => c.Reason is null).OrderByDescending(c => c.Race).ThenBy(Pace).ToList();
@@ -367,8 +368,9 @@ internal static class RacePaceEndpoints
     /// The efforts to use, and those passed over on the way: marked races, then the fastest in the race's air, one per session,
     /// until there are enough. Efforts the caller includes come on top of those.
     /// </summary>
+    /// <param name="slowest">The slowest time in the race's air the rules take, besides marked races; null for any.</param>
     private static async Task<List<Chosen>> ChooseAsync(IReadOnlyList<Candidate> candidates, IReadOnlyList<RaceEffortMark> marks,
-        RacePaceQuery query, Examiner examiner, double density, double metres, bool standing, DateTime now, CancellationToken cancellationToken)
+        RacePaceQuery query, Examiner examiner, double density, double metres, bool standing, double? slowest, DateTime now, CancellationToken cancellationToken)
     {
         var include = (query.Include ?? []).Except(query.Exclude ?? []).ToHashSet();
         var exclude = (query.Exclude ?? []).ToHashSet();
@@ -402,6 +404,8 @@ internal static class RacePaceEndpoints
                 look = await examiner.LookAsync(effort, ordered.Skip(i), cancellationToken);
                 reason = look.Marks is null ? RaceEffortReasons.Incomplete
                     : look.Standing != standing ? RaceEffortReasons.OtherStart
+                    : !race && slowest is { } limit && RacePace.Move(effort.Duration.TotalSeconds, examiner.DensityOf(effort)!.Value, density,
+                        metres, standing) > limit ? RaceEffortReasons.Slow
                     : !race && await examiner.ShelteredAsync(effort, look, cancellationToken) ? RaceEffortReasons.Drafting : null;
             }
             (reason is null ? used : passed).Add(Judged(effort, reason, look));
@@ -550,8 +554,9 @@ internal static class RacePaceEndpoints
                 var others = facts.Where(o => o.Time >= earliest && o.Time <= to && !own.Contains(o.TransponderId));
                 sheltered[effort.SessionId] = behind = (await facts
                     .Where(p => p.TransponderId == effort.TransponderId && p.Time >= from && p.Time <= to)
-                    .Where(p => others.Any(o => o.TimingPointId == p.TimingPointId && o.Time < p.Time
-                        && o.Time >= p.Time.AddSeconds(-SteadyEfforts.ShelterSeconds)))
+                    // The latest one before each passing: a plain Any becomes a hash join over everybody on track.
+                    .Where(p => others.Where(o => o.TimingPointId == p.TimingPointId && o.Time < p.Time
+                        && o.Time >= p.Time.AddSeconds(-SteadyEfforts.ShelterSeconds)).Max(o => (DateTime?)o.Time) != null)
                     .Select(p => p.PassingId).ToListAsync(cancellationToken)).ToHashSet();
             }
             return look.Passings.Count(behind.Contains) > MaxSheltered * look.Passings.Count;

@@ -184,6 +184,24 @@ public sealed class RacePaceEndpointTests(StatisticsApiFactory factory) : IClass
     }
 
     [Fact]
+    public async Task A_slow_warm_up_is_not_a_standing_start()
+    {
+        for (var day = 1; day <= 3; day++) await SeedAsync(day, 240 + day);
+        var warmUp = await SeedAsync(5, 330, standing: true);
+        using var client = Client(rider.ToString());
+
+        var free = await ReadAsync(client, "referenceAirDensity=1.2");
+        Assert.Equal((RaceStarts.Flying, 3), (free.Start, free.Efforts.Count(e => e.Used)));
+        var asked = await ReadAsync(client, "referenceAirDensity=1.2&start=Standing");
+        Assert.Equal((NoRacePaceReasons.NoEfforts, 3), (asked.NoneReason, asked.OtherStartEfforts));
+        Assert.Equal(RaceEffortReasons.Slow, asked.Efforts.Single(e => e.EntryId == warmUp).Reason);
+
+        // Unless it was a race after all.
+        await client.PutAsync(MarkUrl(warmUp), null);
+        Assert.Equal((RaceStarts.Standing, 330d), (await ReadAsync(client, "referenceAirDensity=1.2") is var raced ? raced.Start : "", raced.Expected!.Value.TotalSeconds));
+    }
+
+    [Fact]
     public async Task An_added_effort_comes_on_top_of_the_three()
     {
         Guid[] three = [await SeedAsync(3, 240), await SeedAsync(5, 241), await SeedAsync(7, 242)];

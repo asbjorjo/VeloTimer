@@ -39,13 +39,15 @@ The item must be a fixed distance of 1,000 to 5,000 m in track cycling, else 400
   distance is not a whole number of laps the last split is the part lap.
 - `TargetOutsideRange`: the target is faster than `RangeFrom` or slower than `RangeTo`.
 - `Efforts`: the efforts used and those passed over on the way to them. `Reason` says why one was not used: `Drafting`
-  (more than 10 % of its passings within 4 s behind another transponder), `Derny`, `OtherStart`, `AirDensity`,
+  (more than 10 % of its passings within 4 s behind another transponder), `Derny`, `OtherStart`,
+  `Slow` (starts like a standing effort, but less the start's cost it is more than 5 % slower than the rider's best flying
+  effort, as a warm-up is), `AirDensity`,
   `Outdoor`, `Incomplete` (passings missing) or `Excluded`. Nothing says who was ahead. Of those passed over, a session
   gives only its fastest and at most 20 are listed; left-out, included and raced ones always are.
 
 Efforts are the rider's valid results for the item in the last 90 days, one per session, the best three once moved to the
 race's air. All of them are considered, however many faster ones are passed over. Marked race efforts come first and count
-for 12 months; the drafting rule does not apply to them.
+for 12 months; the drafting and slowness rules do not apply to them.
 
 ## Race efforts
 
