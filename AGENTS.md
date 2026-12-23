@@ -35,6 +35,7 @@ These files change together; keep them in one commit.
 | A message published on Azure Service Bus (new event, subscription, or filter) | Add the subscription rule to [topology.json](src/MessageBus.Topology/topology.json) **and** `messageBusTopology` in [values.yaml](charts/velotime/values.yaml); a chart test keeps them identical. |
 | An EF entity or `DbContext` | Add a migration in `src/Module.{Domain}/Migrations/` with `dotnet ef migrations add` and commit the updated model snapshot. |
 | User-visible strings in `WebUI.Mud.Client` | Add the key to both [SharedResource.resx](src/WebUI.Mud.Client/Resources/SharedResource.resx) and [SharedResource.nb-NO.resx](src/WebUI.Mud.Client/Resources/SharedResource.nb-NO.resx). |
+| The projects in `VeloTimer.sln` | List every non-test project in [VeloTimer.Release.slnf](VeloTimer.Release.slnf) too; the release builds that filter, and `ReleaseSolutionFilterTests` keeps it complete. |
 | Helm charts or `topology.json` | Run the chart checks below. |
 
 ### Local validation

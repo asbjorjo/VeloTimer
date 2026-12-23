@@ -407,7 +407,7 @@ and leaves out the "view source" links when run from a Git worktree:
 
 ```shell
 dotnet tool restore
-OIDC_AUDIENCE=https://build.invalid dotnet build VeloTimer.sln --configuration Release
+OIDC_AUDIENCE=https://build.invalid dotnet build VeloTimer.Release.slnf --configuration Release
 dotnet tool run docfx -- docs/reference/docfx.json --serve
 ```
 
