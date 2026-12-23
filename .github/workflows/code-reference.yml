@@ -49,8 +49,9 @@ jobs:
         run: dotnet tool restore
 
       # docfx reads the projects with the NSwag clients the build generates, in Release like here.
+      # The test projects are not part of the reference.
       - name: Build
-        run: dotnet build VeloTimer.sln --configuration Release
+        run: dotnet build VeloTimer.Release.slnf --configuration Release
 
       - name: Generate the site
         run: dotnet tool run docfx -- docs/reference/docfx.json
