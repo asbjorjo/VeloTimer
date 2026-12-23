@@ -167,6 +167,8 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
   window is then a flying one that starts later.
 - **Altitude**: only the air is moved. At altitude the body also has less power, so the real gain is smaller. The page
   warns when race day's air is more than 8 % thinner than the efforts' air, which is more than one hall varies in a year.
+- Without a usable flying effort to compare with, a slow start to ordinary riding still counts as a standing start. Check
+  this against marked races.
 - "Mark races" lists the best result of each session, so a race that was slower than another effort that day, such as a
   final after a faster qualifying ride, cannot be marked there.
 - The forecast reaches 48 hours. The page passes the chosen hour's density on as an own value.
