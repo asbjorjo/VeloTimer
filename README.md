@@ -1049,7 +1049,7 @@ nullable `strength` and `hits`, and a changed strength or hit count for a known
 passing is a conflict like any other payload change. Installation `LastSeen`
 advances only in steps of at least `Timing:LastSeenResolution` (default
 `00:00:30`), so frequent status samples do not rewrite the installation row or
-churn its cache entry.
+churn its cache entry. Passings, loop status and valid atmospheric readings advance it.
 
 The `velotime-web` client scope is a default scope in the checked-in realm import. It
 adds the application URL audience and user subject required by the domain APIs, as
