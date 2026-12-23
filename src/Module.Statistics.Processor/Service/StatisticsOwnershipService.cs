@@ -33,7 +33,23 @@ public sealed class StatisticsOwnershipService(StatisticsDbContext storage, ITra
                 .Select(owner => owner.OwnerId).Distinct().ToList();
             if (matches.Count > 1) throw new InvalidOperationException($"Conflicting owners for riding session {session.Id}.");
             session.StatsProfileUserId = matches.Count == 0 ? null : matches[0];
+            session.OwnedUntil = matches.Count == 0 ? null : OwnedUntil(session, matches[0], owners);
         }
+    }
+
+    /// <summary>When the owner at the session's start lost the transponder, if before its end; adjoining periods of the same
+    /// owner count as one.</summary>
+    private static DateTime? OwnedUntil(RidingSession session, Guid ownerId, IReadOnlyList<TransponderOwnershipDTO> owners)
+    {
+        var until = session.TimeStart;
+        foreach (var period in owners.Where(owner => owner.OwnerId == ownerId).OrderBy(owner => owner.OwnedFrom))
+        {
+            if (period.OwnedFrom.UtcDateTime > until) break;
+            if (period.OwnedTo is not { } end) return null;
+            if (end.UtcDateTime > until) until = end.UtcDateTime;
+        }
+        // As stored, so that a later recompute does not see a change.
+        return until < session.TimeEnd ? StatisticsStoragePrecision.Timestamp(until) : null;
     }
 
     /// <summary>

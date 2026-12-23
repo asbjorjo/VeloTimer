@@ -11,7 +11,8 @@ namespace VeloTime.Module.Statistics.Api.Live;
 /// <summary>
 /// The facility live feeds of this replica (docs/live-rider-feed-plan.md "Facility stream"). A facility has one feed
 /// while anyone watches it: the feed reads the database and every viewer gets the same events, so the cost follows
-/// the number of facilities watched, not the number of viewers. The feed knows nothing about its viewers' access; each
+/// the number of facilities watched, not the number of viewers. A feed without viewers stops reading, but stays for one
+/// refresh interval, so that opening and closing streams cannot make it read more often. The feed knows nothing about its viewers' access; each
 /// stream checks the facility's subscription and live timing switch for its own caller.
 /// </summary>
 public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<RiderLiveOptions> options, IOptions<JsonOptions> json,
@@ -26,6 +27,18 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
     private readonly Lock gate = new();
     private readonly Dictionary<Guid, Feed> feeds = [];
     private readonly HashSet<FacilityLiveViewer> open = [];
+
+    /// <summary>Open streams on this replica.</summary>
+    internal int OpenStreams
+    {
+        get { lock (gate) return open.Count; }
+    }
+
+    /// <summary>Feeds kept on this replica, including any without viewers that have not been dropped yet.</summary>
+    internal int RunningFeeds
+    {
+        get { lock (gate) return feeds.Count; }
+    }
 
     /// <summary>
     /// Opens one viewer's stream, or returns null when <paramref name="address"/> or the whole replica has its maximum
@@ -53,10 +66,18 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
     {
         lock (gate)
         {
-            if (!open.Remove(viewer) || !feeds.TryGetValue(viewer.FacilityId, out var feed)) return;
-            if (feed.Leave(viewer) > 0) return;
-            feeds.Remove(viewer.FacilityId);
-            feed.Stop();
+            if (open.Remove(viewer) && feeds.TryGetValue(viewer.FacilityId, out var feed)) feed.Leave(viewer);
+        }
+    }
+
+    /// <summary>Drops a feed that has been without viewers for a while; false when someone joined meanwhile.</summary>
+    private bool Retire(Feed feed)
+    {
+        lock (gate)
+        {
+            if (feed.HasViewers) return false;
+            feeds.Remove(feed.FacilityId);
+            return true;
         }
     }
 
@@ -73,23 +94,35 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
 
     public void Dispose()
     {
+        Feed[] running;
         lock (gate)
         {
-            foreach (var feed in feeds.Values) feed.Stop();
+            running = [.. feeds.Values];
             feeds.Clear();
         }
+        // Outside the lock: cancelling a running query calls the database.
+        foreach (var feed in running) feed.Stop();
     }
 
     private sealed class Feed(Guid facilityId, FacilityLiveFeeds owner)
     {
         private readonly Lock sync = new();
-        private readonly HashSet<FacilityLiveViewer> viewers = [];
+        // Each viewer, and whether it has its snapshot.
+        private readonly Dictionary<FacilityLiveViewer, bool> viewers = [];
+        private DateTimeOffset emptySince;
         private readonly FacilityLiveState state = new(owner.json.Value.SerializerOptions);
         private readonly CancellationTokenSource stop = new();
         private readonly Channel<bool> wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
         {
             FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true
         });
+
+        public Guid FacilityId { get; } = facilityId;
+
+        public bool HasViewers
+        {
+            get { lock (sync) return viewers.Count > 0; }
+        }
 
         public void Start()
         {
@@ -105,19 +138,19 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
         {
             lock (sync)
             {
-                viewers.Add(viewer);
-                // Before the first read there is no snapshot yet; that read sends it.
-                if (state.Snapshot() is { } snapshot) viewer.Send([snapshot]);
+                // The state is current only while someone watches; otherwise the next read sends the snapshot.
+                var snapshot = viewers.Count > 0 ? state.Snapshot() : null;
+                viewers[viewer] = snapshot is not null;
+                if (snapshot is { } current) viewer.Send([current]);
+                else Wake();
             }
         }
 
-        /// <summary>Returns the number of viewers left.</summary>
-        public int Leave(FacilityLiveViewer viewer)
+        public void Leave(FacilityLiveViewer viewer)
         {
             lock (sync)
             {
-                viewers.Remove(viewer);
-                return viewers.Count;
+                if (viewers.Remove(viewer) && viewers.Count == 0) emptySince = owner.time.GetUtcNow();
             }
         }
 
@@ -139,16 +172,25 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
                     }
                     // At most one read per delay, however many riders pass.
                     await Task.Delay(settings.FacilityReadDelay, owner.time, stop.Token);
-                    await WaitAsync(settings.FacilityRefreshInterval);
+                    do
+                    {
+                        await WaitAsync(settings.FacilityRefreshInterval);
+                        if (IdleFor(settings.FacilityRefreshInterval) && owner.Retire(this)) return;
+                    } while (!HasViewers);
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
-                // The last viewer left, or the API is stopping.
+                // The API is stopping.
             }
         }
 
-        /// <summary>Waits for a hint, or until the periodic refresh, which also notices riders who left the track.</summary>
+        private bool IdleFor(TimeSpan interval)
+        {
+            lock (sync) return viewers.Count == 0 && owner.time.GetUtcNow() - emptySince >= interval;
+        }
+
+        /// <summary>Waits for a hint or a new viewer, or until the periodic refresh, which also notices riders who left the track.</summary>
         private async Task WaitAsync(TimeSpan timeout)
         {
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -161,15 +203,22 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
         {
             await using var scope = owner.scopes.CreateAsyncScope();
             var official = await scope.ServiceProvider.GetRequiredService<OfficialStartGate>().AtAsync(facilityId, cancellationToken);
-            var read = await FacilityLiveReader.ReadAsync(scope.ServiceProvider.GetRequiredService<StatisticsDbContext>(), facilityId,
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var key = await scope.ServiceProvider.GetRequiredService<StatisticsKeyCache>().FacilityKeyAsync(storage, facilityId, cancellationToken);
+            var read = await FacilityLiveReader.ReadAsync(storage, facilityId, key,
                 owner.time.GetUtcNow().UtcDateTime, official, cancellationToken);
             lock (sync)
             {
-                var first = state.Snapshot() is null;
                 var events = state.Apply(read);
-                if (first) events = [state.Snapshot()!.Value];
-                if (events.Count == 0) return;
-                foreach (var viewer in viewers) viewer.Send(events);
+                foreach (var viewer in viewers.Where(v => v.Value && events.Count > 0)) viewer.Key.Send(events);
+                var waiting = viewers.Where(v => !v.Value).Select(v => v.Key).ToList();
+                if (waiting.Count == 0) return;
+                IReadOnlyList<SseItem<string>> snapshot = [state.Snapshot()!.Value];
+                foreach (var viewer in waiting)
+                {
+                    viewer.Send(snapshot);
+                    viewers[viewer] = true;
+                }
             }
         }
     }

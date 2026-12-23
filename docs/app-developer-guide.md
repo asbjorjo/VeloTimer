@@ -131,7 +131,7 @@ facility. It needs no sign-in. Only riders with a public VeloTime profile are on
   the next sample. Events arrive a second or two after the passing.
 - **Reconnecting:** there is no `Last-Event-ID`; a new connection starts with a new `snapshot`.
 - **Refusals:** `402` when the track has no active subscription, `403` with code `facility.live_timing_off` when the track
-  has switched live timing off, and `429` when too many streams are open (50 per network address). Wait for `Retry-After`.
+  has switched live timing off, and `429` when too many streams are open. Wait for `Retry-After`.
   An open stream ends when the track switches live timing off.
 
 ## Tracks and timing points

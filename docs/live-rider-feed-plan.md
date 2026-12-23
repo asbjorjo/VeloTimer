@@ -96,18 +96,23 @@ anonymous stream, for a track map, screens and third-party apps
 - **Who is on it:** riders with a public statistics profile whose last passing is at most 2 minutes old, the same rule
   as "on track now" on Today. Private riders and transponders without an owner are never sent, not even as a count. A
   profile made private leaves within 15 s. Riders are known by riding session, not by account id.
+  When a transponder changes hands mid-session, the session stays with the earlier owner but its later splits are left
+  out (`riding_session.owned_until`), and the new owner shows from their next session.
 - **Facility rules:** 402 without Website in effect and 403 with the Live timing switch off, platform admins excepted,
   as for rider streams. Being a public read, it also leaves out times before the facility's opening date.
 - **Cost:** each API replica keeps one feed per watched facility and sends its events to every viewer, so the
   database cost follows facilities, not viewers. A feed reads on a hint for its facility, at most every 500 ms, and
-  every 15 s. The first viewer starts it and the last one stops it.
-- **Limits:** per replica 500 facility streams, and 50 per client address (tracks share one address). A client that
-  falls 64 batches behind is cut off and gets a fresh snapshot when it reconnects.
+  every 15 s. The first viewer starts it. Without viewers it stops reading, and is dropped after 15 s, so reopening
+  streams cannot make it read more often.
+- **Limits:** 500 facility streams per replica. There is a limit per client address too, but it is off (as high as the
+  total) until the gateway sees client addresses: the load balancer runs in TCP mode without proxy protocol, so every
+  client appears to share its address. A client that falls 64 batches behind is cut off and gets a fresh snapshot when
+  it reconnects.
 
 Next, and not:
 
 - **Track map on an info screen** is the first consumer (owner, 2026-12-23), built separately. It brings the WebUI relay with it. The
-  relay should hold one upstream stream per facility and fan out, or all browsers count as one client address.
+  relay should hold one upstream stream per facility and fan out, so browsers do not use up the stream limit.
 - **Existing info screen panels keep polling.** Displays composes them from boards that refresh every 15-60 s, so a
   stream would not make them simpler or cheaper.
 

@@ -56,10 +56,14 @@ public sealed class RiderLiveOptions
     [Range(1, 100_000)]
     public int MaxFacilityStreams { get; set; } = 500;
 
-    /// <summary>Concurrent facility streams per client address on one API replica; more are refused with 429. A track's
-    /// screens and visitors often share one address.</summary>
+    /// <summary>
+    /// Concurrent facility streams per client address on one API replica; more are refused with 429. As high as
+    /// <see cref="MaxFacilityStreams"/> by default, so without effect: behind a TCP load balancer without proxy protocol the
+    /// gateway sees one address for every client, and a lower limit would be shared by all of them. Lower it (a track's
+    /// screens and visitors often share one address, so not below about 50) once client addresses reach the gateway.
+    /// </summary>
     [Range(1, 100_000)]
-    public int MaxFacilityStreamsPerAddress { get; set; } = 50;
+    public int MaxFacilityStreamsPerAddress { get; set; } = 500;
 
     /// <summary>Riders one squad stream may follow.</summary>
     public const int MaxSquadRiders = 20;

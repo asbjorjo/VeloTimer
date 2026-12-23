@@ -16,6 +16,8 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Guid Facility = Guid.Parse("10000000-0000-0000-0000-000000000001");
     private static readonly Guid Elsewhere = Guid.Parse("10000000-0000-0000-0000-000000000002");
+    private const short FacilityKey = 1;
+    private const short ElsewhereKey = 2;
     private const string Route = "/api/statistics/public/facilities/10000000-0000-0000-0000-000000000001/live";
 
     private readonly DateTime now = DateTime.UtcNow;
@@ -26,6 +28,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     // Long unless a test needs the periodic read, so reads follow the test's own hints.
     private TimeSpan refresh = TimeSpan.FromMinutes(1);
     private int maxPerAddress = 10;
+    private TimeSpan readDelay = TimeSpan.Zero;
     private readonly StatisticsApiFactory factory;
     private readonly CancellationTokenSource cancel = new(TimeSpan.FromSeconds(30));
     private RidingSession riding = null!;
@@ -39,7 +42,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
             ConfigureAdditionalServices = services => services.Configure<RiderLiveOptions>(options =>
             {
                 options.HeartbeatInterval = TimeSpan.FromSeconds(1);
-                options.FacilityReadDelay = TimeSpan.Zero;
+                options.FacilityReadDelay = readDelay;
                 options.FacilityRefreshInterval = refresh;
                 options.MaxFacilityStreamsPerAddress = maxPerAddress;
             })
@@ -58,6 +61,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     private async Task SeedAsync()
     {
         await factory.InitializeDatabaseAsync();
+        await SaveAsync(new StatisticsFacility { Key = FacilityKey, Id = Facility }, new StatisticsFacility { Key = ElsewhereKey, Id = Elsewhere });
         riding = Session(anna, now.AddMinutes(-20), now.AddSeconds(-10));
         var hidden = Session(secret, now.AddMinutes(-20), now.AddSeconds(-10));
         var unowned = Session(null, now.AddMinutes(-20), now.AddSeconds(-10));
@@ -158,6 +162,60 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot));
         Assert.Equal(spare.Id, Assert.Single(snapshot.Riders).SessionId);
         Assert.Equal(spare.Id, Assert.Single(snapshot.Samples).SessionId);
+    }
+
+    [Fact]
+    public async Task SplitsAfterTheTransponderChangedHandsAreNotShownUnderThePreviousOwner()
+    {
+        await SeedAsync();
+        // Anna gave the transponder away 30 s ago; the session stays hers, but the last splits are someone else's.
+        var lent = Session(anna, now.AddMinutes(-3), now.AddSeconds(-5));
+        lent.OwnedUntil = now.AddSeconds(-30);
+        var hers = Sample(lent, now.AddSeconds(-30), 5);
+        await SaveAsync(lent, hers, Sample(lent, now.AddSeconds(-25), 5), Sample(lent, now.AddSeconds(-5), 20));
+        await using (var stream = await OpenAsync())
+        {
+            var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot));
+            Assert.Equal(lent.Id, Assert.Single(snapshot.Riders).SessionId);
+            Assert.Equal(hers.Id, Assert.Single(snapshot.Samples).Id);
+        }
+
+        // Once her own last passing is outside the window she is off the track, however long the new owner rides.
+        await ChangeAsync(storage => storage.Set<RidingSession>().Single(s => s.Id == lent.Id).OwnedUntil = now.AddMinutes(-3));
+        await using var later = await OpenAsync();
+        Assert.Equal(riding.Id, Assert.Single(Parse<FacilityLiveSnapshotDTO>(
+            await later.NextDataAsync(FacilityLiveEvents.Snapshot)).Riders).SessionId);
+    }
+
+    [Fact]
+    public async Task ReopeningAStreamWaitsForTheReadDelayAndGetsAFreshSnapshot()
+    {
+        readDelay = TimeSpan.FromSeconds(1);
+        await SeedAsync();
+        await using (var first = await OpenAsync()) await first.NextAsync(FacilityLiveEvents.Snapshot);
+        var feeds = factory.Services.GetRequiredService<FacilityLiveFeeds>();
+        while (feeds.OpenStreams > 0) await Task.Delay(5, cancel.Token);
+        var next = Sample(riding, DateTime.UtcNow, 5);
+        await SaveAsync(next);
+
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        await using var second = await OpenAsync();
+        var snapshot = Parse<FacilityLiveSnapshotDTO>(await second.NextDataAsync(FacilityLiveEvents.Snapshot));
+        Assert.Contains(next.Id, snapshot.Samples.Select(s => s.Id));
+        Assert.True(started.Elapsed > TimeSpan.FromMilliseconds(300), $"The feed read again after {started.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task AFeedWithoutViewersIsDroppedAfterARefreshInterval()
+    {
+        refresh = TimeSpan.FromSeconds(1);
+        await SeedAsync();
+        var feeds = factory.Services.GetRequiredService<FacilityLiveFeeds>();
+        await using (var stream = await OpenAsync()) await stream.NextAsync(FacilityLiveEvents.Snapshot);
+        Assert.Equal(1, feeds.RunningFeeds);
+        while (feeds.RunningFeeds > 0) await Task.Delay(50, cancel.Token);
+        await using var again = await OpenAsync();
+        await again.NextAsync(FacilityLiveEvents.Snapshot);
     }
 
     [Fact]
@@ -298,6 +356,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     private static Sample Sample(RidingSession session, DateTime end, double seconds) => new()
     {
         Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
+        FacilityKey = session.FacilityId == Facility ? FacilityKey : ElsewhereKey,
         TransponderId = session.TransponderId, CoursePointStartId = Guid.NewGuid(), CoursePointEndId = Guid.NewGuid(),
         CourseLayoutId = Guid.NewGuid(), TimeStart = end.AddSeconds(-seconds), TimeEnd = end,
         Duration = TimeSpan.FromSeconds(seconds), Distance = 62.5, Speed = 62.5 / seconds, ClosedLoopDistanceMetres = 250

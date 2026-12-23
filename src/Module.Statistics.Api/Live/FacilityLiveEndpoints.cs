@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -94,8 +95,10 @@ internal static class FacilityLiveEndpoints
 
     /// <summary>The address the shared gateway saw: the last <c>X-Forwarded-For</c> entry (the one it appended), else the
     /// connection's.</summary>
-    private static string ClientAddress(HttpContext http) =>
-        http.Request.Headers["X-Forwarded-For"].ToString()
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault()
-        ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    private static string ClientAddress(HttpContext http)
+    {
+        var last = http.Request.Headers["X-Forwarded-For"].ToString()
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
+        return IPAddress.TryParse(last, out var address) ? address.ToString() : http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
 }

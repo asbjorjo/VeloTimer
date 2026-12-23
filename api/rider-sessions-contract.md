@@ -312,7 +312,7 @@ riders on track at one facility ([docs/live-rider-feed-plan.md](../docs/live-rid
 | 200 | The stream |
 | 402 `facility.subscription_inactive` | The facility has no Website in effect, or is unknown |
 | 403 `facility.live_timing_off` | A facility admin switched live timing off |
-| 429, `Retry-After: 30` | `Statistics:Live:MaxFacilityStreams` (500) open on the replica, or `MaxFacilityStreamsPerAddress` (50) from the client's address |
+| 429, `Retry-After: 30` | `Statistics:Live:MaxFacilityStreams` (500) open on the replica. `MaxFacilityStreamsPerAddress` can limit one client address further; by default it does not |
 
 Platform admins skip the 402 and 403. An open stream checks both again every `FacilityRefreshInterval` (15 s) and ends when the
 facility no longer shows live times.
@@ -330,7 +330,8 @@ facility no longer shows live times.
 - A rider is on track while their last passing is at most `window` (2 minutes) old. The snapshot holds samples and
   entries that ended within it. Rows older than that are never revised, and clients may drop them.
 - Only public statistics profiles are sent. `sessionId` identifies the rider on the stream; the account id is not sent.
-  A rider with two transponders shows once, by the session that started last.
+  A rider with two transponders shows once, by the session that started last. Splits after the transponder changed hands
+  mid-session are left out.
 - Times that ended before the facility's opening date are left out, for platform admins too.
 - Events have no ids: every connection starts with a snapshot, so `Last-Event-ID` is ignored.
 - A new passing shows on a live hint for the facility, with at most one read per `FacilityReadDelay` (500 ms), and

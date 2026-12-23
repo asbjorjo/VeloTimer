@@ -15,16 +15,18 @@ internal static class FacilityLiveReader
 {
     internal static readonly TimeSpan Window = ActivityEndpoints.ActiveWindow;
 
+    /// <param name="facilityKey">Statistics' key of the facility, null before it has any samples there.</param>
     /// <param name="officialFromUtc">The facility's official start: what ended before it is left out, as on every public read.</param>
-    internal static async Task<FacilityLiveSnapshotDTO> ReadAsync(StatisticsDbContext storage, Guid facilityId, DateTime nowUtc,
+    internal static async Task<FacilityLiveSnapshotDTO> ReadAsync(StatisticsDbContext storage, Guid facilityId, short? facilityKey, DateTime nowUtc,
         DateTime? officialFromUtc, CancellationToken cancellationToken)
     {
         var since = nowUtc - Window;
         if (officialFromUtc > since) since = officialFromUtc.Value;
         var open = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(s => s.FacilityId == facilityId && s.TimeEnd >= since)
+            // An owner who gave the transponder away mid-session is not the one riding any more.
+            .Where(s => s.FacilityId == facilityId && s.TimeEnd >= since && (s.OwnedUntil == null || s.OwnedUntil >= since))
             .Join(storage.Set<StatsProfile>().Where(p => p.IsPublic), s => s.StatsProfileUserId, p => (Guid?)p.UserId,
-                (s, p) => new { s.Id, p.UserId, p.ProfileName, s.TimeStart })
+                (s, p) => new { s.Id, s.TransponderId, s.OwnedUntil, p.UserId, p.ProfileName, s.TimeStart })
             .ToListAsync(cancellationToken);
         // A rider with two transponders shows once. The session that started last wins, not the one with the last
         // passing: with both on the bike that would alternate at every loop.
@@ -35,8 +37,11 @@ internal static class FacilityLiveReader
         if (sessions.Count == 0) return new(facilityId, asOf, Window, [], [], []);
 
         var ids = sessions.Select(s => s.Id).ToArray();
-        var samples = await storage.Set<Sample>().AsNoTracking()
-            .Where(s => ids.Contains(s.SessionId) && s.TimeEnd >= since)
+        // Transponder and facility key are implied by the session; they let PostgreSQL read just the window from
+        // ix_sample_transponder_facility_attempt instead of every sample of each session.
+        var transponders = sessions.Select(s => s.TransponderId).ToArray();
+        var samples = facilityKey is not { } key ? [] : await storage.Set<Sample>().AsNoTracking()
+            .Where(s => transponders.Contains(s.TransponderId) && s.FacilityKey == key && s.TimeEnd >= since && ids.Contains(s.SessionId))
             .ToListAsync(cancellationToken);
         var entries = await storage.Set<StatisticsEntry>().AsNoTracking()
             .Where(e => ids.Contains(e.SessionId) && e.TimeEnd >= since && e.IsValid)
@@ -46,16 +51,17 @@ internal static class FacilityLiveReader
                 ItemDistance = e.StatisticsItem.Distance, e.TimeStart, e.TimeEnd, e.Duration, e.Speed, e.DistanceMetres, e.DernyPaced
             })
             .ToListAsync(cancellationToken);
-        var owners = sessions.ToDictionary(s => s.Id, s => s.UserId);
+        var owners = sessions.ToDictionary(s => s.Id);
         return new(facilityId, asOf, Window,
             sessions.Select(s => new FacilityLiveRiderDTO(s.Id, s.ProfileName, RiderSessionEndpoints.Utc(s.TimeStart))).ToList(),
-            samples.OrderBy(s => s.TimeEnd).ThenBy(s => s.Id)
+            // After a handover mid-session the rows belong to another rider, who may be private.
+            samples.Where(s => owners[s.SessionId].OwnedUntil is not { } until || s.TimeEnd <= until)
+                .OrderBy(s => s.TimeEnd).ThenBy(s => s.Id)
                 .Select(s => new FacilityLiveSampleDTO(s.Id, s.SessionId, s.CoursePointStartId, s.CoursePointEndId,
                     RiderSessionEndpoints.Utc(s.TimeStart), RiderSessionEndpoints.Utc(s.TimeEnd), s.Duration, s.Distance, s.Speed,
                     s.CourseLayoutId, s.ClosedLoopDistanceMetres))
                 .ToList(),
-            // A transponder that changed hands mid-session has results of another rider, who may be private.
-            entries.Where(e => e.StatsProfileUserId == owners[e.SessionId])
+            entries.Where(e => e.StatsProfileUserId == owners[e.SessionId].UserId)
                 .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
                 .Select(e => new FacilityLiveEntryDTO(e.Id, e.SessionId, e.StatisticsItemId, e.Name, e.ItemDistance,
                     RiderSessionEndpoints.Utc(e.TimeStart), RiderSessionEndpoints.Utc(e.TimeEnd), e.Duration, e.Speed, e.DistanceMetres,
