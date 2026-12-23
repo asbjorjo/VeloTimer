@@ -7,9 +7,8 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using VeloTime.WebUI.Mud.Client.Services;
 
-namespace VeloTime.Platform.Test;
+namespace VeloTime.WebUI.Publish.Test;
 
 // Exercise the RELEASE PUBLISH manifest over real HTTP, not Development's
 // source-file provider or a mocked static route. No Redis/OIDC/broker is needed:
@@ -122,7 +121,7 @@ public sealed class NotificationsPublishFixture : IAsyncLifetime
 
 /// <summary>
 /// Opt-in for the Release publish test. CI sets <c>VELOTIME_TEST_RELEASE_PUBLISH=true</c> only in the
-/// master integration job, because the publish keeps the Platform tests waiting for over ten minutes.
+/// release-publish job, because the publish takes minutes.
 /// </summary>
 public sealed class ReleasePublishTheoryAttribute : TheoryAttribute
 {

@@ -59,7 +59,7 @@ Jobs:
 | `unit` | always | `dotnet test VeloTimer.sln` with no database variables, plus the Node tests. Uploads TRX and writes the job summary. | ~5 min |
 | `charts` | `charts/**` or `topology.json` changed (paths filter inside the job, not on the trigger) | Today's `charts-ci.yml` steps, for `develop` PRs too | ~1 min |
 | `integration` | base or ref is `develop`/`master`, PR not draft; or `workflow_call`/dispatch | PostgreSQL 18 (the UpCloud version, `terraform/database` in velotime-infra) + Valkey service containers, every test variable set, `VELOTIME_TEST_REQUIRE_INTEGRATION=true`, full `dotnet test` minus the publish test. Skip audit (below). | ~6-8 min |
-| `release-publish` | same as `integration` | `NotificationsPublishedAssetTests` alone (`VELOTIME_TEST_RELEASE_PUBLISH=true`), in parallel so it doesn't stretch the integration job | ~3 min (was ~17 min until its publish stopped waiting on idle MSBuild nodes) |
+| `release-publish` | same as `integration` | `src/WebUI.Publish.Test` alone (`VELOTIME_TEST_RELEASE_PUBLISH=true`), which publishes WebUI in Release without building the Platform tests, in parallel so it doesn't stretch the integration job | ~3 min (was ~17 min until its publish stopped waiting on idle MSBuild nodes) |
 | `ci-ok` | always (`if: always()`) | Fails unless every needed job succeeded or was skipped on purpose. **This is the only required check.** | seconds |
 
 A single aggregating check avoids the usual trap where a path- or branch-filtered job never reports and blocks a PR forever, and lets jobs change without editing branch rules.
