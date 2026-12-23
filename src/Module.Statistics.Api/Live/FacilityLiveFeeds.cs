@@ -138,8 +138,9 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
         {
             lock (sync)
             {
-                // The state is current only while someone watches; otherwise the next read sends the snapshot.
-                var snapshot = viewers.Count > 0 ? state.Snapshot() : null;
+                // The state is current only while a viewer who has it watches; otherwise the next read sends the snapshot,
+                // also to those who join before that read is done.
+                var snapshot = viewers.ContainsValue(true) ? state.Snapshot() : null;
                 viewers[viewer] = snapshot is not null;
                 if (snapshot is { } current) viewer.Send([current]);
                 else Wake();

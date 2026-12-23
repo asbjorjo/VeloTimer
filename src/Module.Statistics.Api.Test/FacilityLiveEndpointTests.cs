@@ -180,6 +180,8 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
             Assert.Equal(hers.Id, Assert.Single(snapshot.Samples).Id);
         }
 
+        await AllClosedAsync();
+
         // Once her own last passing is outside the window she is off the track, however long the new owner rides.
         await ChangeAsync(storage => storage.Set<RidingSession>().Single(s => s.Id == lent.Id).OwnedUntil = now.AddMinutes(-3));
         await using var later = await OpenAsync();
@@ -192,17 +194,38 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     {
         readDelay = TimeSpan.FromSeconds(1);
         await SeedAsync();
+        // From before the first read, so a slow run can only make the time longer.
+        var started = System.Diagnostics.Stopwatch.StartNew();
         await using (var first = await OpenAsync()) await first.NextAsync(FacilityLiveEvents.Snapshot);
-        var feeds = factory.Services.GetRequiredService<FacilityLiveFeeds>();
-        while (feeds.OpenStreams > 0) await Task.Delay(5, cancel.Token);
+        await AllClosedAsync();
         var next = Sample(riding, DateTime.UtcNow, 5);
         await SaveAsync(next);
 
-        var started = System.Diagnostics.Stopwatch.StartNew();
         await using var second = await OpenAsync();
         var snapshot = Parse<FacilityLiveSnapshotDTO>(await second.NextDataAsync(FacilityLiveEvents.Snapshot));
         Assert.Contains(next.Id, snapshot.Samples.Select(s => s.Id));
-        Assert.True(started.Elapsed > TimeSpan.FromMilliseconds(300), $"The feed read again after {started.Elapsed}.");
+        Assert.True(started.Elapsed > TimeSpan.FromMilliseconds(950), $"The feed read again after {started.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task EveryoneJoiningAnIdleFeedWaitsForItsNextRead()
+    {
+        readDelay = TimeSpan.FromSeconds(1);
+        await SeedAsync();
+        await using (var before = await OpenAsync()) await before.NextAsync(FacilityLiveEvents.Snapshot);
+        await AllClosedAsync();
+        await ChangeAsync(storage => storage.Set<StatsProfile>().Single(p => p.UserId == anna.UserId).IsPublic = false);
+
+        // The second joins before the read the first one waits for: neither may see the riders from before.
+        var feeds = factory.Services.GetRequiredService<FacilityLiveFeeds>();
+        using var first = feeds.TryOpen(Facility, "first")!;
+        using var second = feeds.TryOpen(Facility, "second")!;
+        foreach (var viewer in new[] { first, second })
+        {
+            var item = Assert.Single((await viewer.NextAsync(TimeSpan.FromSeconds(10), cancel.Token))!);
+            Assert.Equal(FacilityLiveEvents.Snapshot, item.EventType);
+            Assert.Empty(Parse<FacilityLiveSnapshotDTO>(item).Riders);
+        }
     }
 
     [Fact]
@@ -289,6 +312,13 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         for (var i = 0; i < FacilityLiveViewer.MaxPending; i++)
             Assert.Single((await viewer.NextAsync(TimeSpan.FromSeconds(1), cancel.Token))!);
         Assert.Null(await viewer.NextAsync(TimeSpan.FromSeconds(1), cancel.Token));
+    }
+
+    /// <summary>Waits until the server has noticed that the test closed its streams.</summary>
+    private async Task AllClosedAsync()
+    {
+        var feeds = factory.Services.GetRequiredService<FacilityLiveFeeds>();
+        while (feeds.OpenStreams > 0) await Task.Delay(5, cancel.Token);
     }
 
     private async Task AssertRefused(HttpStatusCode status, string code)
