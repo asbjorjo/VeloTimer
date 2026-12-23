@@ -12,7 +12,8 @@ public class TimingOptions
     public TimeSpan LastSeenResolution { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// An agent counts as online on the loop health overview while its last passing or loop status is at most this old.
+    /// An agent counts as online on the loop health overview while its last passing, loop status or atmospheric reading is
+    /// at most this old.
     /// Default 5 min.
     /// </summary>
     public TimeSpan AgentOnlineWindow { get; set; } = TimeSpan.FromMinutes(5);

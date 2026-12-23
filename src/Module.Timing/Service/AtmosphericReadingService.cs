@@ -27,7 +27,8 @@ public enum AtmosphericReadingOutcome
 /// Forwards agents' atmospheric sensor readings to Conditions (docs/atmospheric-conditions-plan.md, phase 4). Timing
 /// knows the agent and which facility its installation served when, so it checks the agent is registered, resolves
 /// the facility at the reading's time and enqueues <see cref="FacilityAtmosphericReadingV1"/> through its outbox. Values
-/// outside physical ranges are dropped one by one; Timing stores nothing else.
+/// outside physical ranges are dropped one by one. A valid reading advances the installation's LastSeen, with or without
+/// a facility, so an agent that sends only readings shows as online; Timing stores nothing else.
 /// </summary>
 public sealed class AtmosphericReadingService(InstallationService installations, TimingDbContext storage, IMessageBus messageBus,
     TimeProvider? timeProvider = null, ILogger<AtmosphericReadingService>? logger = null)
@@ -74,13 +75,18 @@ public sealed class AtmosphericReadingService(InstallationService installations,
                 && (assignment.ValidToUtc == null || time < assignment.ValidToUtc))
             .Select(assignment => (Guid?)assignment.FacilityId)
             .FirstOrDefaultAsync(cancellationToken);
-        if (facility is not { } facilityId || facilityId == Guid.Empty) return AtmosphericReadingOutcome.NoFacility;
+        if (facility is not { } facilityId || facilityId == Guid.Empty)
+        {
+            await installations.UpdateLastSeenAsync(installation, time, cancellationToken);
+            return AtmosphericReadingOutcome.NoFacility;
+        }
 
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         await messageBus.Publish(new FacilityAtmosphericReadingV1(facilityId, installation.Id, observation.SensorId.Trim(),
             observation.Placement, time, temperature, humidity, pressure), cancellationToken: cancellationToken);
         await storage.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await installations.UpdateLastSeenAsync(installation, time, cancellationToken);
         return AtmosphericReadingOutcome.Forwarded;
     }
 

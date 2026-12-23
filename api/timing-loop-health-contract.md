@@ -48,7 +48,7 @@ code), and the derived `health`:
 | `health` | Rule |
 | --- | --- |
 | `Pending`, `Revoked` | the agent status |
-| `Online` | `lastSeen` (moved by passings and loop status, in `Timing:LastSeenResolution` steps) within `Timing:AgentOnlineWindow` (default 5 min) |
+| `Online` | `lastSeen` (moved by passings, loop status and valid atmospheric readings, in `Timing:LastSeenResolution` steps) within `Timing:AgentOnlineWindow` (default 5 min) |
 | `Idle` | not online, but a token fetched within `Timing:AgentIdleWindow` (default 1 h; tokens last an hour): the agent runs, the decoder is quiet |
 | `Offline` | otherwise. Agents in static mode (development) never fetch tokens, so they are offline when quiet |
 
