@@ -39,6 +39,9 @@ httpRoute:
     - path:
         type: PathPrefix
         value: /api/riders
+    - path:
+        type: PathPrefix
+        value: /bff/facilities
     timeouts:
       request: 0s
 # Hosts that open on another sport than WebUI:DefaultSport (track cycling), e.g.
