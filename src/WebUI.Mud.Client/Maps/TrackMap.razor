@@ -26,6 +26,8 @@
 
 @code {
     [Parameter] public TrackMapOverlay Overlay { get; set; } = TrackMapOverlay.Empty;
+    /// <summary>Facilities whose live riders show as unnamed dots once their track is zoomed in.</summary>
+    [Parameter] public IReadOnlyList<TrackMapLive> Live { get; set; } = [];
     /// <summary>Where to look when the overlay is empty, as [longitude, latitude].</summary>
     [Parameter] public double[]? Centre { get; set; }
     [Parameter] public double Zoom { get; set; } = 16;
@@ -57,6 +59,7 @@
     private bool _basemapChosen, _unsupported, _dark, _clickable;
     private MapBasemap? _applied;
     private TrackMapOverlay? _sent;
+    private IReadOnlyList<TrackMapLive> _live = [];
     private int _fitted = -1;
     // Renders that land while the map is being created must not create a second map in the same container.
     private bool _creating, _disposed;
@@ -120,6 +123,11 @@
                 var fit = _fitted != FitVersion;
                 _sent = Overlay; _fitted = FitVersion;
                 await _map.InvokeVoidAsync("setOverlay", Overlay, fit);
+            }
+            if (!ReferenceEquals(_live, Live))
+            {
+                _live = Live;
+                await _map.InvokeVoidAsync("setLive", Live);
             }
             if (_pendingShow is { } pending) { _pendingShow = null; await _map.InvokeVoidAsync("show", pending); }
         }

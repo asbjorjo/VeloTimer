@@ -34,6 +34,13 @@ public sealed record TrackMapHandle(string Id, double Longitude, double Latitude
 /// <summary>A labelled pin; a click on it comes back as <see cref="TrackMap.OnPlaceClicked"/> with its <see cref="Id"/>.</summary>
 public sealed record TrackMapPlace(string Id, double Longitude, double Latitude, string Label);
 
+/// <summary>A facility whose live riders <see cref="TrackMap"/> shows, with the tracks they can be on.</summary>
+public sealed record TrackMapLive(Guid Id, IReadOnlyList<TrackMapLiveTrack> Tracks);
+/// <summary>A track to place riders on. <see cref="Lap"/> is its length in metres.</summary>
+public sealed record TrackMapLiveTrack(Guid Id, bool Closed, double Lap, IReadOnlyList<double[]> Outline, IReadOnlyList<TrackMapLivePoint> Points);
+/// <summary>A course point <see cref="At"/> metres from the lap line.</summary>
+public sealed record TrackMapLivePoint(Guid Id, double At, bool Timed);
+
 /// <summary>
 /// A layout segment as the map needs it. Course points are told apart by <see cref="StartId"/>/<see cref="EndId"/> (names
 /// may repeat); without ids, by label.

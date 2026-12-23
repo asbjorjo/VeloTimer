@@ -30,7 +30,7 @@
         <div class="vt-facility-map" data-testid="facility-map">
             @if (_facilities.Any(facility => facility.Position is not null))
             {
-                <TrackMap @ref="_map" Overlay="_overlay" FitVersion="_fit" Height="460px" Zoom="5"
+                <TrackMap @ref="_map" Overlay="_overlay" Live="_live" FitVersion="_fit" Height="460px" Zoom="5"
                            Label="@L["FacilitiesMapLabel"]" OnPlaceClicked="PlaceClicked" BasemapFocus="BasemapFocus()" Class="vt-facility-map-canvas" />
             }
             <ul class="vt-facility-cards" aria-label="@L["Facilities"]">
@@ -80,6 +80,7 @@
     private IReadOnlyList<FacilityMapView>? _facilities;
     private TrackMap? _map;
     private TrackMapOverlay _overlay = TrackMapOverlay.Empty;
+    private IReadOnlyList<TrackMapLive> _live = [];
     private Guid? _selected;
     private int _fit;
     private bool _error;
@@ -98,6 +99,7 @@
                 .ThenBy(facility => facility.Name, StringComparer.CurrentCulture)
                 .ToList();
             _overlay = Overlay();
+            _live = _facilities.Select(facility => facility.Live()).OfType<TrackMapLive>().ToList();
             _fit++;
             await LoadConditionsAsync();
         }
