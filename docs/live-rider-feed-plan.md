@@ -111,8 +111,10 @@ anonymous stream, for a track map, screens and third-party apps
 
 Next, and not:
 
-- **Track map on an info screen** is the first consumer (owner, 2026-12-23), built separately. It brings the WebUI relay with it. The
-  relay should hold one upstream stream per facility and fan out, so browsers do not use up the stream limit.
+- **Track map on an info screen** is the first consumer (owner, 2026-12-23), built the same day
+  ([track-map-plan.md](track-map-plan.md#live-track-map-on-an-info-screen)). It brought the WebUI relay with it:
+  `GET /bff/facilities/{facilityId}/live` holds one upstream stream per facility and replica and fans out, so browsers
+  do not use up the stream limit.
 - **Existing info screen panels keep polling.** Displays composes them from boards that refresh every 15-60 s, so a
   stream would not make them simpler or cheaper.
 

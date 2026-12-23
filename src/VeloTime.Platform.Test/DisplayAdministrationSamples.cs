@@ -302,6 +302,7 @@ internal sealed class FakeDisplaysAdministration : IDisplaysAdministrationServic
                         DisplayPanelKind.Activity when panel.Settings.Period?.Kind is DisplayPeriodKind.AllTime or DisplayPeriodKind.Season or DisplayPeriodKind.PreviousSeason =>
                             basis with { Status = DisplayPanelStatus.NotConfigured, Reason = DisplayPanelStatusReason.PeriodTooLong },
                         DisplayPanelKind.Activity => basis with { Activity = panels[DisplayPanelKind.Activity].Activity },
+                        DisplayPanelKind.TrackMap => basis with { TrackMap = new([FacilityLiveSamples.Track]) },
                         DisplayPanelKind.Text => basis with { Text = new(panel.Settings.Text ?? "") },
                         DisplayPanelKind.Image => basis with { Image = new(panel.Settings.AssetId!.Value, panel.Settings.Fit ?? DisplayImageFit.Fit) },
                         _ => basis

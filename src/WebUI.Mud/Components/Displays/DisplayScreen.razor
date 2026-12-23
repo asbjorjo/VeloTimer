@@ -1,4 +1,5 @@
 @using System.Text.Json
+@using VeloTime.Module.Displays.Interface
 @using VeloTime.Module.Displays.Interface.Data
 @using VeloTime.WebUI.Mud.Client.Components.Displays
 @using VeloTime.WebUI.Mud.Displays
@@ -35,10 +36,14 @@
     {
         <div id="vt-display-screen" class="vt-display-screen" data-slug="@Content.Slug" data-version="@Content.Version"
              data-refresh-seconds="@Content.RefreshSeconds" data-time-zone="@Format.TimeZone.Id" data-language="@Format.LanguageTag"
-             data-pages="@Durations" data-frame-etag="@FrameETag">
+             data-pages="@Durations" data-frame-etag="@FrameETag" data-live-facility="@LiveFacility">
             <DisplayFrame Content="Content" PageIndex="0" />
         </div>
         <script type="module" src="@Asset("_content/VeloTime.Ui.Tokens/display.js")"></script>
+        @if (LiveFacility is not null)
+        {
+            <script type="module" src="@Asset("_content/VeloTime.Ui.Tokens/display-track.js")"></script>
+        }
     }
 </body>
 </html>
@@ -59,6 +64,10 @@
 
     private DisplayFormat Format = default!;
     protected override void OnParametersSet() => Format = DisplayFormat.For(Content);
+
+    /// <summary>The facility whose live stream the screen follows; null (no attribute, no script) without a track map panel.</summary>
+    private Guid? LiveFacility => (Content.Pages ?? []).Any(page => page.Panels.Any(panel => panel.Kind == DisplayPanelKind.TrackMap))
+        ? Content.Facility.Id : null;
 
     /// <summary>Page durations in seconds, in rotation order.</summary>
     private string Durations => JsonSerializer.Serialize((Content.Pages ?? []).OrderBy(p => p.Order).Select(p => p.DurationSeconds));

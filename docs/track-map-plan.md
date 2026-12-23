@@ -171,6 +171,32 @@ WebUI needs Node.js. It is loaded only on pages with a map, through a small JS i
 - **Rider session page**: the outline with the session's laps is a natural later addition (for example coloured by
   speed); not in this plan unless the owner wants it.
 
+## Live track map on an info screen
+
+Built 2026-12-23 as an info screen panel (kind `trackMap`), the first consumer of the facility live stream
+([live-rider-feed-plan.md](live-rider-feed-plan.md#facility-stream)).
+
+- **Drawing**: the panel draws the outline as a flat SVG on the server (`TrackSketch`), turned so the track's long side
+  is level, with the lap line and the timed points marked. There is no background map: a screen may run for weeks on a
+  TV without WebGL2, the screen's content security policy stays closed, and nothing depends on a tile service. The
+  outline must have been drawn in the layout editor; every layout in use that has one is shown.
+- **Riders**: `display-track.js` follows `GET /bff/facilities/{facilityId}/live` and moves a dot with initials and a
+  name per rider. Only riders the public stream shows appear (public profiles, live timing on).
+- **Where a rider is between loops is an estimate.** Each sample says when the rider passed a loop and how fast they
+  rode there; the dot moves on from that loop at that speed. When the next passing arrives the difference fades out over
+  a moment, without the dot rolling backwards. A rider who is not seen at the next timed loop stops 4 s past it, fades,
+  and is hidden 30 s after they were due. Times are the server's, so the TV's clock does not matter.
+- **Names** keep beside their dot, outside the track if they fit, else inside. In a bunch only those that fit are
+  shown, longest on track first.
+- **Relay**: `FacilityLiveRelay` in WebUI holds one stream per facility and replica to the Statistics API, however many
+  screens watch, and gives each new browser a snapshot. It is anonymous and ends when the last browser leaves. At most
+  1000 browsers per replica (429 above that). Known limit: one client can take all of them, as there is no limit per
+  client. The gateway may see one address for everyone, and a whole arena can share one. The gateway has no request timeout on `/bff/facilities`.
+- **When there is nothing to show** the panel says why: connecting, connection lost, live timing off or unavailable at
+  the facility (asked again each minute), or nobody on track. The basic (no JavaScript) screen shows the empty track.
+
+Later, not built: the same map on a page in WebUI, a background map, choosing one layout per panel.
+
 ## Export with positions (Module.Export)
 
 - `RiderSessionSampleDTO` gains `coursePointStartId`, `coursePointEndId` and `courseLayoutId` (Statistics already stores

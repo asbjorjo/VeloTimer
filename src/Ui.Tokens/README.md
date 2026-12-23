@@ -10,6 +10,7 @@ WebUI today, and later a separate display host or a Tizen screen app.
 | `theme.js` | Light/dark/system switcher (`window.velotimeTheme`); keeps the `velotime-theme` and `velotime-dark` cookies and sets `data-vt-theme` on `<html>`. |
 | `velotime-display.css` | Info-screen styles (`.vt-display-*`): container-unit layout with viewport fallbacks, display light and dark themes. |
 | `display.js` | Info-screen poll, rotation and reload loop for `/d/{slug}`. |
+| `display-track.js` | Live riders on the track map panel of `/d/{slug}`; loaded only by screens that have one. |
 
 `VeloTimePalette` (C#) holds the same scheme colours for hosts that theme a component library (WebUI builds its
 MudBlazor theme from it). A test in `VeloTime.Platform.Test` fails when the C# values and `velotime-tokens.css` differ.

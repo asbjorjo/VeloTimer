@@ -226,7 +226,17 @@ builder.Services
     })
     .RemoveAllResilienceHandlers()
     .AddSignedInUserAccessTokenHandler();
+// The public facility stream, one per facility for all browsers; anonymous, so no token handler.
+builder.Services
+    .AddHttpClient(FacilityLiveRelay.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-statistics-api");
+        client.Timeout = Timeout.InfiniteTimeSpan;
+    })
+    .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
+builder.Services.AddSingleton(services => new FacilityLiveRelay(services.GetRequiredService<IHttpClientFactory>(),
+    services.GetService<TimeProvider>() ?? TimeProvider.System, services.GetRequiredService<ILogger<FacilityLiveRelay>>()));
 builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 #pragma warning disable EXTEXP0001 // See AgentRegistryTimingClient: registry calls outlast the standard handler's timeouts.
 builder.Services
@@ -303,6 +313,7 @@ app.MapBffEndpoints();
 app.MapExportRedirectEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapDisplayScreenEndpoints();
+app.MapFacilityLiveEndpoints();
 app.MapDisplayAdministrationBffEndpoints();
 app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();

@@ -23,7 +23,7 @@ public sealed class FakeDependencies : HttpMessageHandler
     public static readonly Guid ItemLap = Guid.Parse("0f000000-0000-4000-8000-0000000001a9");
 
     public ConcurrentQueue<Uri> Requests { get; } = new();
-    /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility, current (conditions).</summary>
+    /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility, layouts, current (conditions).</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new();
     public string? FacilityName { get; set; } = "Sola Arena";
     public string FacilitySport { get; set; } = "TrackCycling";
@@ -42,6 +42,27 @@ public sealed class FakeDependencies : HttpMessageHandler
         airDensity = 1.172, airDensityEstimated = true, airDensityMean = 1.181,
         attribution = new { text = "MET Norway", url = "https://www.met.no/en", licenseUrl = "https://creativecommons.org/licenses/by/4.0/" },
     };
+    /// <summary>The Facilities API's layouts (route "layouts"), as it serializes CourseLayoutDTO.</summary>
+    public List<object> Layouts { get; } = [];
+    /// <summary>A layout of three segments (Finish, Pursuit, 200 m), closed unless <paramref name="open"/>; Finish and 200 m are timed.</summary>
+    public static object Layout(Guid id, bool inUse = true, bool outline = true, bool open = false)
+    {
+        object Point(string point, string name, bool timed) => new { id = point, name, timingPointId = timed ? Guid.NewGuid() : (Guid?)null };
+        object finish = Point(PointFinish, "Finish", true), pursuit = Point(PointPursuit, "Pursuit", false), sprint = Point(PointSprint, "200 m", true);
+        var segments = new List<object>
+        {
+            new { id = Guid.NewGuid(), order = 2, length = 75.0, start = pursuit, end = sprint },
+            new { id = Guid.NewGuid(), order = 1, length = 125.0, start = finish, end = pursuit },
+        };
+        if (!open) segments.Add(new { id = Guid.NewGuid(), order = 3, length = 50.0, start = sprint, end = finish });
+        return new
+        {
+            id, facilityId = FacilityId, inUse, segments,
+            outline = outline ? new[] { new[] { 10.76, 59.917 }, [10.761, 59.917], [10.761, 59.9175], [10.76, 59.9175] } : null
+        };
+    }
+    public const string PointFinish = "0a000000-0000-4000-8000-000000000001", PointPursuit = "0a000000-0000-4000-8000-000000000002",
+        PointSprint = "0a000000-0000-4000-8000-000000000003";
     /// <summary>The status the Conditions API answers instead of <see cref="Conditions"/> (402 for a facility without Website).</summary>
     public HttpStatusCode? ConditionsStatus { get; set; }
 
@@ -61,6 +82,7 @@ public sealed class FakeDependencies : HttpMessageHandler
     public static string Route(Uri uri)
     {
         var path = uri.AbsolutePath;
+        if (path.StartsWith("/api/facilities/facility/", StringComparison.Ordinal) && path.EndsWith("/layouts", StringComparison.Ordinal)) return "layouts";
         if (path.StartsWith("/api/facilities/facility/", StringComparison.Ordinal)) return "facility";
         if (path == "/api/statistics/public/discovery") return "discovery";
         if (path == "/api/statistics/activity") return "activity";
@@ -128,6 +150,7 @@ public sealed class FakeDependencies : HttpMessageHandler
                 : new { isAvailable = false, statisticsItemId = (Guid?)null, rows = Array.Empty<object>() },
             "active" => new { serverNowUtc = DateTimeOffset.UtcNow, nextChangeAtUtc = (DateTimeOffset?)null, items = Notices },
             "current" => Conditions,
+            "layouts" => Layouts,
             "activity" => new { sessions = 7, riders = 5, activeNow = 2, distanceMetres = 123_456.5, activeWindow = "00:02:00", asOfUtc = DateTimeOffset.UtcNow },
             _ => null
         };

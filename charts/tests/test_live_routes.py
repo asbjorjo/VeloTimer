@@ -8,7 +8,7 @@ from test_messagebus_topology import render
 LIVE_PATHS = {
     "module-statistics-api": {"/api/statistics/me/live", "/api/statistics/coach/live", "/api/statistics/riders",
                               "/api/statistics/public/facilities"},
-    "webui": {"/api/me/live", "/api/coach/live", "/api/riders"},
+    "webui": {"/api/me/live", "/api/coach/live", "/api/riders", "/bff/facilities"},
 }
 
 

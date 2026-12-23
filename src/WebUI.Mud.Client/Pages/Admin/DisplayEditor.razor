@@ -436,6 +436,10 @@
                                              Min="DisplayLimits.MinimumColumnCount" Max="DisplayLimits.MaximumColumnCount"
                                              Error="@PanelHas("settings.columnCount")" ErrorText="@PanelErr("settings.columnCount")" />
                         }
+                        @if (panel.Kind == DisplayPanelKind.TrackMap)
+                        {
+                            <MudText Typo="Typo.caption" Class="vt-muted" data-testid="display-track-map-help">@L["DisplaysTrackMapHelp"]</MudText>
+                        }
                         @if (panel.Kind == DisplayPanelKind.Text)
                         {
                             <MudTextField T="string" @bind-Value="panel.Text" Immediate="true" Label="@L["DisplaysText"]" Variant="Variant.Outlined" Lines="6"

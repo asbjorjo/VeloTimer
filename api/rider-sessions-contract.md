@@ -347,6 +347,11 @@ facility no longer shows live times.
 
 Contracts are in `VeloTime.Module.Statistics.Interface.Data/FacilityLiveDTO.cs`.
 
+Browsers on VeloTime's own pages use `GET /bff/facilities/{facilityId}/live` on the WebUI host instead: the same events
+and statuses, anonymous, fanned out from one stream per facility and WebUI replica. It also answers 503 with
+`Retry-After: 30` when no snapshot arrives within 10 s. Its `snapshot` can be one the relay composed for a browser that
+joined later.
+
 ## Summary fields
 
 | Field | Meaning |
