@@ -5,6 +5,7 @@ using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service;
+using VeloTime.Module.Statistics.Service.DeviceData;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Test;
@@ -345,8 +346,8 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
                 Id = Guid.NewGuid(), UserId = owner, TimeStart = time, TimeEnd = time.AddSeconds(2), UploadedAt = time,
                 ContentHash = new string('a', 64)
             };
-            recording.Samples.AddRange(Enumerable.Range(0, 3).Select(i => new DeviceSample
-                { RecordingId = recording.Id, Time = time.AddSeconds(i), HeartRate = 150 }));
+            recording.Data = DeviceRecordingData.From(recording.Id, Enumerable.Range(0, 3)
+                .Select(i => new DeviceRecord(time.AddSeconds(i), null, null, 150, null, null)).ToList());
             return recording;
         }
         var kept = Recording(other);
@@ -366,8 +367,9 @@ public sealed class StatisticsEndpointTests(StatisticsApiFactory factory) : ICla
         var stored = verification.ServiceProvider.GetRequiredService<StatisticsDbContext>();
         Assert.Empty(stored.Set<StatsProfile>().Where(p => p.UserId == rider));
         Assert.Equal(kept.Id, Assert.Single(stored.Set<DeviceRecording>()).Id);
-        Assert.Equal(3, stored.Set<DeviceSample>().Count());
-        Assert.All(stored.Set<DeviceSample>(), s => Assert.Equal(kept.Id, s.RecordingId));
+        var data = Assert.Single(stored.Set<DeviceRecordingData>());
+        Assert.Equal(kept.Id, data.RecordingId);
+        Assert.Equal(3, data.Records().Count);
     }
 
     [Theory]

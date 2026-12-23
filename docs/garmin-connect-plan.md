@@ -89,7 +89,7 @@ Edge/watch ─sync─▶ Garmin Connect ─push─▶ Export API /webhooks/garmi
 ### Merging (calibration from PR #488)
 
 Statistics owns the device recording, so the FIT upload of #488 option 1, the Garmin import and the coach view share
-one model (`statistics.device_recording`, `statistics.device_sample`, 1 Hz). Same steps as #488: match, find the clock
+one model (`statistics.device_recording`, `statistics.device_recording_data`, 1 Hz). Same steps as #488: match, find the clock
 offset, scale wheel distance to the measured line, pin it to every passing, carry heart rate, cadence and power over
 on the session timeline. Without a speed sensor (watch only, indoors) there is no wheel distance: timing gives
 distance and speed, the device gives heart rate, power and cadence after aligning clocks on the activity start and
@@ -166,7 +166,7 @@ approves the Strava upload.
 0. **Check and prototype.** Read the portal docs (done 2026-12-21; details in private notes). Ask Garmin for written approval of the Strava upload. Run the calibration offline on
    FIT files from Sola sessions (#488 phase 0) and test Strava's duplicate check with a merged file.
 1. **Device file upload and recording (generic).** FIT upload on the session page (and My sessions, matching several),
-   Statistics `device_recording`/`device_sample` and calibration, session chart (speed with passing marks, heart rate
+   Statistics `device_recording`/`device_recording_data` and calibration, session chart (speed with passing marks, heart rate
    and power), coach view with `rider.view`, delete by the rider. Source recorded per recording (`upload`, later
    `garmin`).
    Deferred, not in PR #523: upload from My sessions matching several sessions, and passing/lap marks on the charts.

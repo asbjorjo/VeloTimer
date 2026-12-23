@@ -18,6 +18,8 @@ internal static class RiderPowerBestEndpoints
 {
     /// <summary>The most sessions read, newest first: about a million recorded seconds.</summary>
     internal const int MaxSessions = 200;
+    /// <summary>Sessions whose recordings are held in memory at once.</summary>
+    private const int SessionBatch = 20;
 
     internal static void MapRiderPowerBestEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -57,43 +59,52 @@ internal static class RiderPowerBestEndpoints
         http.Response.Headers.CacheControl = "no-store";
         if (from >= to) return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Use from before to.");
 
-        var recordings = storage.Set<DeviceRecording>().AsNoTracking().Where(r => r.UserId == rider);
         // Uploads in order: where recordings overlap, the latest upload with power wins (as on the session page).
-        var order = (await recordings.OrderBy(r => r.UploadedAt).ThenBy(r => r.Id).Select(r => r.Id).ToListAsync(cancellationToken))
-            .Select((id, index) => (id, index)).ToDictionary(r => r.id, r => r.index);
-        if (order.Count == 0) return TypedResults.Ok(new RiderPowerBestsDTO([], [], false));
+        var recordings = await storage.Set<DeviceRecording>().AsNoTracking()
+            .Where(r => r.UserId == rider && r.Data!.Power != null)
+            .OrderBy(r => r.UploadedAt).ThenBy(r => r.Id)
+            .Select(r => new { r.Id, r.TimeStart, r.TimeEnd }).ToListAsync(cancellationToken);
+        if (recordings.Count == 0) return TypedResults.Ok(new RiderPowerBestsDTO([], [], false));
 
-        var samples = storage.Set<DeviceSample>().AsNoTracking().Where(d => d.Power != null);
-        var sessions = await RiderSessionEndpoints.Owned(storage, rider, scope).Overlapping(from, to)
-            .Where(s => recordings.Any(r => r.TimeStart <= s.TimeEnd && r.TimeEnd >= s.TimeStart
-                && samples.Any(d => d.RecordingId == r.Id && d.Time >= s.TimeStart && d.Time <= s.TimeEnd)))
-            .OrderByDescending(s => s.TimeStart).ThenBy(s => s.Id)
-            .Take(MaxSessions + 1)
-            .Select(s => new { s.Id, s.FacilityId, s.TimeStart })
-            .ToListAsync(cancellationToken);
-        var truncated = sessions.Count > MaxSessions;
-        if (truncated) sessions.RemoveAt(MaxSessions);
+        var candidates = (await RiderSessionEndpoints.Owned(storage, rider, scope).Overlapping(from, to)
+                .Where(s => storage.Set<DeviceRecording>().Any(r => r.UserId == rider && r.Data!.Power != null
+                    && r.TimeStart <= s.TimeEnd && r.TimeEnd >= s.TimeStart))
+                .OrderByDescending(s => s.TimeStart).ThenBy(s => s.Id)
+                .Select(s => new { s.Id, s.FacilityId, s.TimeStart, s.TimeEnd })
+                .ToListAsync(cancellationToken))
+            .Select(s => (Session: s, Recordings: recordings.Index()
+                .Where(r => r.Item.TimeStart <= s.TimeEnd && r.Item.TimeEnd >= s.TimeStart).ToList()));
 
-        var ids = sessions.Select(s => s.Id).ToList();
-        var power = ids.ToDictionary(id => id, _ => new PowerBests());
-        var rows = from session in storage.Set<RidingSession>().AsNoTracking()
-                   where ids.Contains(session.Id)
-                   from recording in recordings
-                   where recording.TimeStart <= session.TimeEnd && recording.TimeEnd >= session.TimeStart
-                   from sample in samples
-                   where sample.RecordingId == recording.Id && sample.Time >= session.TimeStart && sample.Time <= session.TimeEnd
-                   select new { SessionId = session.Id, sample.RecordingId, sample.Time, sample.Power };
-        // Streamed: only the watts per second of each session are kept.
-        await foreach (var row in rows.AsAsyncEnumerable().WithCancellation(cancellationToken))
-            if (order.TryGetValue(row.RecordingId, out var upload)) power[row.SessionId].Add(row.Time, row.Power!.Value, upload);
-
-        var perSession = sessions
-            .Select(s => new RiderSessionPowerDTO(s.Id, s.FacilityId, RiderSessionEndpoints.Utc(s.TimeStart), Dtos(power[s.Id])))
-            .Where(s => s.Bests.Count > 0).ToList();
+        // A recording spanning a session may have no power in it, so sessions are read, newest first and a few at a time,
+        // until there are enough. Only the watts per second of each session are kept.
+        var perSession = new List<RiderSessionPowerDTO>();
+        var read = 0;
+        foreach (var batch in candidates.Chunk(SessionBatch))
+        {
+            if (read > MaxSessions) break;
+            var ids = batch.SelectMany(c => c.Recordings.Select(r => r.Item.Id)).Distinct().ToList();
+            var records = (await storage.Set<DeviceRecordingData>().AsNoTracking().Where(d => ids.Contains(d.RecordingId))
+                .ToListAsync(cancellationToken)).ToDictionary(d => d.RecordingId, d => d.Records());
+            foreach (var (session, uploads) in batch)
+            {
+                var power = new PowerBests();
+                var any = false;
+                foreach (var (upload, recording) in uploads)
+                    foreach (var record in records.GetValueOrDefault(recording.Id) ?? [])
+                        if (record.Power is { } watts && record.Time >= session.TimeStart && record.Time <= session.TimeEnd)
+                        {
+                            any = true;
+                            power.Add(record.Time, watts, upload);
+                        }
+                if (!any || ++read > MaxSessions) continue;
+                if (Dtos(power) is { Count: > 0 } best)
+                    perSession.Add(new(session.Id, session.FacilityId, RiderSessionEndpoints.Utc(session.TimeStart), best));
+            }
+        }
         var bests = perSession.SelectMany(s => s.Bests.Select(b => new RiderPowerBestDTO(b.Duration, b.Power, b.Start, s.SessionId, s.FacilityId)))
             .GroupBy(b => b.Duration).OrderBy(g => g.Key)
             .Select(g => g.OrderByDescending(b => b.Power).ThenBy(b => b.Start).First()).ToList();
-        return TypedResults.Ok(new RiderPowerBestsDTO(bests, perSession, truncated));
+        return TypedResults.Ok(new RiderPowerBestsDTO(bests, perSession, read > MaxSessions));
     }
 
     internal static IReadOnlyList<DevicePowerBestDTO> Dtos(PowerBests power) =>

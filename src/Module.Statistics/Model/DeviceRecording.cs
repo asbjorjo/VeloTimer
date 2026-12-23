@@ -3,8 +3,8 @@ namespace VeloTime.Module.Statistics.Model;
 /// <summary>
 /// A rider's own device recording (a FIT file from a head unit or watch, api/device-recording-contract.md). It belongs
 /// to the rider, not to a riding session: session IDs change when a recompute merges or splits sessions, so a recording
-/// is found by time overlap. Only the part of the file overlapping the rider's sessions (±10 minutes) is stored, as
-/// <see cref="DeviceSample"/> rows; the file itself is not kept. Nothing derived is stored: calibration runs on read.
+/// is found by time overlap. Only the part of the file overlapping the rider's sessions (±10 minutes) is stored, in one
+/// <see cref="DeviceRecordingData"/> row; the file itself is not kept. Nothing derived is stored: calibration runs on read.
 /// </summary>
 public class DeviceRecording
 {
@@ -22,23 +22,6 @@ public class DeviceRecording
     public DateTime UploadedAt { get; init; }
     /// <summary>Lowercase hex SHA-256 of the uploaded file; one recording per rider and file.</summary>
     public string ContentHash { get; init; } = "";
-    public List<DeviceSample> Samples { get; init; } = [];
-}
-
-/// <summary>One recorded second of a <see cref="DeviceRecording"/>, on the device's clock. Quantities in SI units.</summary>
-public class DeviceSample
-{
-    public Guid RecordingId { get; init; }
-    /// <summary>The device timestamp (UTC, whole seconds as recorded).</summary>
-    public DateTime Time { get; init; }
-    /// <summary>The device's cumulative (wheel) distance in metres.</summary>
-    public double? DistanceMetres { get; init; }
-    /// <summary>The device's speed in metres per second.</summary>
-    public double? Speed { get; init; }
-    /// <summary>Beats per minute.</summary>
-    public short? HeartRate { get; init; }
-    /// <summary>Watts.</summary>
-    public int? Power { get; init; }
-    /// <summary>Revolutions per minute.</summary>
-    public short? Cadence { get; init; }
+    /// <summary>The recorded seconds; null when not loaded.</summary>
+    public DeviceRecordingData? Data { get; set; }
 }

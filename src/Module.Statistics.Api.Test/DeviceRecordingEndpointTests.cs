@@ -11,6 +11,7 @@ using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Interface.Messages;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.DeviceData;
 using VeloTime.Module.Statistics.Storage;
 using DateTime = System.DateTime;
 using FitDateTime = Dynastream.Fit.DateTime;
@@ -56,7 +57,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
-            var stored = await storage.Set<DeviceSample>().Where(s => s.RecordingId == recording.Id).OrderBy(s => s.Time).ToListAsync();
+            var stored = (await storage.Set<DeviceRecordingData>().SingleAsync(d => d.RecordingId == recording.Id)).Records();
             Assert.Equal(Start.AddMinutes(-10), stored[0].Time);
             Assert.Equal((int)(recording.TimeEnd - recording.TimeStart).TotalSeconds + 1, stored.Count);
             Assert.Equal(64, (await storage.Set<DeviceRecording>().SingleAsync(r => r.Id == recording.Id)).ContentHash.Length);
@@ -227,7 +228,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
                 storage.Add(new DeviceRecording
                 {
                     Id = id, UserId = rider, TimeStart = begin, TimeEnd = begin.AddSeconds(4), UploadedAt = begin.AddHours(1), ContentHash = $"{id:N}{id:N}",
-                    Samples = Enumerable.Range(0, 5).Select(i => new DeviceSample { RecordingId = id, Time = begin.AddSeconds(i), Power = watts }).ToList()
+                    Data = DeviceRecordingData.From(id, Enumerable.Range(0, 5).Select(i => new DeviceRecord(begin.AddSeconds(i), null, null, null, watts, null)).ToList())
                 });
             }
             storage.AddRange(sessions);
@@ -257,7 +258,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         {
             Id = id, UserId = owner, TimeStart = from, TimeEnd = from.AddSeconds(seconds - 1), UploadedAt = Start.AddDays(1).AddMinutes(uploaded),
             ContentHash = $"{id:N}{id:N}",
-            Samples = Enumerable.Range(0, seconds).Select(i => new DeviceSample { RecordingId = id, Time = from.AddSeconds(i), Power = watts(i) }).ToList()
+            Data = DeviceRecordingData.From(id, Enumerable.Range(0, seconds).Select(i => new DeviceRecord(from.AddSeconds(i), null, null, null, watts(i), null)).ToList())
         });
         await storage.SaveChangesAsync();
     }
@@ -409,7 +410,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         Assert.Empty(data.Recordings);
         Assert.Empty(data.Samples);
         await using var scope = factory.Services.CreateAsyncScope();
-        Assert.False(await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<DeviceSample>().AnyAsync());
+        Assert.False(await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<DeviceRecordingData>().AnyAsync());
         // Deleted, the same file can be uploaded again.
         Assert.Equal(HttpStatusCode.Created,
             (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit))).StatusCode);
@@ -472,7 +473,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         {
             var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
             // Contiguous now: the minutes between the sessions are within 10 minutes of one of them.
-            Assert.Equal(41 * 60 + 1, await storage.Set<DeviceSample>().CountAsync(s => s.RecordingId == created.Id));
+            Assert.Equal(41 * 60 + 1, (await storage.Set<DeviceRecordingData>().SingleAsync(d => d.RecordingId == created.Id)).Records().Count);
         }
 
         // Nothing new: 200 with the same recording.
@@ -541,7 +542,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             Assert.Equal(HttpStatusCode.Created,
                 (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit))).StatusCode);
         var (later, _) = await SeedAsync(rider, Start.AddMinutes(25));
-        var failing = new FailingSampleSave();
+        var failing = new FailingDataSave();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.ConfigureDbContext<StatisticsDbContext>(options => options.AddInterceptors(failing))));
         factory.Visibility.WebsiteUntil[Facility] = DateTimeOffset.UtcNow.AddDays(1);
@@ -574,12 +575,16 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             created = (await (await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit)))
                 .Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
         var (later, _) = await SeedAsync(rider, Start.AddMinutes(25));
-        // The other request stores one of the new records just before this one saves: a primary key violation.
-        var racing = new FailingSampleSave(async (context, sample) =>
+        // The other request stores one of the new records just before this one saves, so this one saves over a newer revision.
+        DeviceRecord? theirs = null;
+        var racing = new FailingDataSave(async data =>
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var other = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
-            other.Add(new DeviceSample { RecordingId = sample.RecordingId, Time = sample.Time, DistanceMetres = sample.DistanceMetres });
+            var stored = await other.Set<DeviceRecordingData>().SingleAsync(d => d.RecordingId == data.RecordingId);
+            var records = stored.Records();
+            theirs = data.Records()[^1] with { HeartRate = 99 };
+            stored.Set([.. records, theirs.Value]);
             await other.SaveChangesAsync();
         });
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -592,12 +597,20 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
 
         Assert.True(racing.Fired);
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
-        Assert.Equal(created.Id, (await again.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!.Id);
+        var widened = (await again.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        Assert.Equal(created.Id, widened.Id);
+        Assert.Equal(Start.AddMinutes(40), widened.TimeEnd.UtcDateTime);
+        await using var check = factory.Services.CreateAsyncScope();
+        var kept = (await check.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<DeviceRecordingData>()
+            .SingleAsync(d => d.RecordingId == created.Id)).Records();
+        // Theirs is kept and the rest added: neither request overwrote the other.
+        Assert.Equal(41 * 60 + 1, kept.Count);
+        Assert.Equal(theirs, kept[^1]);
     }
 
     /// <summary>Intercepts the save that adds records to an existing recording: by default fails it with an error that is
-    /// not a unique violation, or runs <paramref name="before"/> with one of the added records first.</summary>
-    private sealed class FailingSampleSave(Func<DbContext, DeviceSample, Task>? before = null) : SaveChangesInterceptor
+    /// neither a conflict nor a unique violation, or runs <paramref name="before"/> with the data being saved first.</summary>
+    private sealed class FailingDataSave(Func<DeviceRecordingData, Task>? before = null) : SaveChangesInterceptor
     {
         public bool Fired { get; private set; }
 
@@ -605,13 +618,13 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             CancellationToken cancellationToken = default)
         {
             var entries = eventData.Context!.ChangeTracker.Entries().ToList();
-            if (!Fired && entries.Any(e => e is { Entity: DeviceRecording, State: EntityState.Modified }) &&
-                entries.FirstOrDefault(e => e is { Entity: DeviceSample, State: EntityState.Added })?.Entity is DeviceSample added)
+            if (!Fired && entries.FirstOrDefault(e => e is { Entity: DeviceRecordingData, State: EntityState.Modified })?.Entity
+                    is DeviceRecordingData changed)
             {
                 Fired = true;
                 if (before is null)
                     throw new DbUpdateException("injected save failure", new InvalidOperationException("not a unique violation"));
-                await before(eventData.Context, added);
+                await before(changed);
             }
             return result;
         }
