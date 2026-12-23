@@ -41,6 +41,26 @@ public sealed class RiderLiveOptions
     [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
     public TimeSpan GrantRecheckInterval { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>The shortest time between two database reads of one facility's live feed, however many riders pass.</summary>
+    [Range(typeof(TimeSpan), "00:00:00", "00:00:10")]
+    public TimeSpan FacilityReadDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// A facility feed reads at least this often, to notice riders who left the track or made their profile private,
+    /// and its streams check as often that the facility still shows live times.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:01", "00:05:00")]
+    public TimeSpan FacilityRefreshInterval { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>Concurrent anonymous facility streams on one API replica; more are refused with 429.</summary>
+    [Range(1, 100_000)]
+    public int MaxFacilityStreams { get; set; } = 500;
+
+    /// <summary>Concurrent facility streams per client address on one API replica; more are refused with 429. A track's
+    /// screens and visitors often share one address.</summary>
+    [Range(1, 100_000)]
+    public int MaxFacilityStreamsPerAddress { get; set; } = 50;
+
     /// <summary>Riders one squad stream may follow.</summary>
     public const int MaxSquadRiders = 20;
 }

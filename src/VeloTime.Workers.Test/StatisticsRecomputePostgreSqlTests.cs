@@ -499,7 +499,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         await StepAsync();
         await StepAsync();
         var hint = Assert.Single(hints.Published);
-        Assert.Equal(owner, hint.RiderId);
+        Assert.Equal((owner, Facility), (hint.RiderId, hint.FacilityId));
         Assert.Equal(DateTimeKind.Utc, hint.LatestPassingUtc.Kind);
         await using (var db = Db())
             Assert.Equal((await db.Set<PassingFact>().Where(f => f.TransponderId == rider).MaxAsync(f => f.Time)), hint.LatestPassingUtc);

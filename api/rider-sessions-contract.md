@@ -302,6 +302,43 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
   lost hint delays an update but never drops it. It ends after `MaxStreamDuration` (4 h); clients reconnect.
 - With two transponders ridden at once, only the session with the latest passing is live.
 
+## Facility live stream
+
+`GET /public/facilities/{facilityId}/live` (`StreamPublicFacilityLive`), anonymous, `text/event-stream`: the public
+riders on track at one facility ([docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md#facility-stream)).
+
+| Status | When |
+| --- | --- |
+| 200 | The stream |
+| 402 `facility.subscription_inactive` | The facility has no Website in effect, or is unknown |
+| 403 `facility.live_timing_off` | A facility admin switched live timing off |
+| 429, `Retry-After: 30` | `Statistics:Live:MaxFacilityStreams` (500) open on the replica, or `MaxFacilityStreamsPerAddress` (50) from the client's address |
+
+Platform admins skip the 402 and 403. An open stream checks both again every `FacilityRefreshInterval` (15 s) and ends when the
+facility no longer shows live times.
+
+| Event | Data | When |
+| --- | --- | --- |
+| `snapshot` | `FacilityLiveSnapshotDTO` (`facilityId`, `asOfUtc`, `window`, `riders`, `samples`, `entries`) | First, once. Replaces everything the client holds |
+| `rider` | `FacilityLiveRiderDTO` (`sessionId`, `profileName`, `timeStart`) | A rider came on track, or their name changed |
+| `left` | `FacilityLiveRiderLeftDTO` (`sessionId`) | No passing for `window`, or no longer public. Drop the rider and their rows |
+| `sample` | `FacilityLiveSampleDTO` (id, session, course points, times, duration, metres, m/s, layout id, lap length) | A sample is new or changed; changed rows reuse their id |
+| `entry` | `FacilityLiveEntryDTO` (id, session, item id, name and distance, times, duration, m/s, `dernyPaced`) | A valid result is new or changed |
+| `revised` | `FacilityLiveRevisedDTO` (`removedSampleIds`, `removedEntryIds`) | Rows sent earlier no longer exist or are no longer valid |
+| `heartbeat` | `{}` | Every `HeartbeatInterval` (15 s) without other events |
+
+- A rider is on track while their last passing is at most `window` (2 minutes) old. The snapshot holds samples and
+  entries that ended within it. Rows older than that are never revised, and clients may drop them.
+- Only public statistics profiles are sent. `sessionId` identifies the rider on the stream; the account id is not sent.
+  A rider with two transponders shows once, by the session that started last.
+- Times that ended before the facility's opening date are left out, for platform admins too.
+- Events have no ids: every connection starts with a snapshot, so `Last-Event-ID` is ignored.
+- A new passing shows on a live hint for the facility, with at most one read per `FacilityReadDelay` (500 ms), and
+  otherwise within `FacilityRefreshInterval`. The stream ends after `MaxStreamDuration` (4 h), and also when the client
+  reads too slowly to keep up; reconnect.
+
+Contracts are in `VeloTime.Module.Statistics.Interface.Data/FacilityLiveDTO.cs`.
+
 ## Summary fields
 
 | Field | Meaning |

@@ -29,6 +29,8 @@ public sealed class EndpointAuthorizationTests
         // Busy hours and air density at published facilities, counts only (api/statistics-public-patterns-contract.md).
         "GET /api/statistics/public/facilities/{facilityId:guid}/busy-hours",
         "GET /api/statistics/public/facilities/{facilityId:guid}/conditions-profile",
+        // Public riders on track, live (docs/live-rider-feed-plan.md "Facility stream").
+        "GET /api/statistics/public/facilities/{facilityId:guid}/live",
     ];
 
     [Fact]

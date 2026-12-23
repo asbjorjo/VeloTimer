@@ -6,7 +6,8 @@ from test_messagebus_topology import render
 # Live lap time streams (docs/live-rider-feed-plan.md) are Server-Sent Events that stay open for hours, so their
 # routes on the shared gateway must not have a request timeout; everything else keeps the gateway default.
 LIVE_PATHS = {
-    "module-statistics-api": {"/api/statistics/me/live", "/api/statistics/coach/live", "/api/statistics/riders"},
+    "module-statistics-api": {"/api/statistics/me/live", "/api/statistics/coach/live", "/api/statistics/riders",
+                              "/api/statistics/public/facilities"},
     "webui": {"/api/me/live", "/api/coach/live", "/api/riders"},
 }
 

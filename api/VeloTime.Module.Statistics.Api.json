@@ -699,6 +699,62 @@
         ]
       }
     },
+    "/api/statistics/public/facilities/{facilityId}/live": {
+      "get": {
+        "tags": [
+          "FacilityLive"
+        ],
+        "summary": "Stream the public riders on track at a facility as Server-Sent Events (snapshot, rider, left, sample, entry, revised, heartbeat)",
+        "description": "Each event's data is JSON: snapshot a FacilityLiveSnapshotDTO, rider a FacilityLiveRiderDTO, left a FacilityLiveRiderLeftDTO, sample a FacilityLiveSampleDTO, entry a FacilityLiveEntryDTO, revised a FacilityLiveRevisedDTO. The first event is a snapshot that replaces anything the client holds, so a reconnect needs no Last-Event-ID. Only public profiles are included. The stream ends after a few hours; reconnect.",
+        "operationId": "StreamPublicFacilityLive",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/statistics/admin/facilities/{facilityId}/attention": {
       "get": {
         "tags": [
@@ -11850,6 +11906,9 @@
     },
     {
       "name": "RiderLive"
+    },
+    {
+      "name": "FacilityLive"
     },
     {
       "name": "FacilityActivity"

@@ -46,7 +46,7 @@ public class Metrics
         _revalidationInconsistentLineage = meter.CreateCounter<long>("velotime.module.statistics.revalidation.inconsistent_lineage", description: "Multi entries classified InvalidContributor because recorded lineage was inconsistent");
         _liveHints = meter.CreateCounter<long>("velotime.module.statistics.live.hints", description: "Live rider hints published by the recompute worker, by whether the publish succeeded");
         _liveHintLatency = meter.CreateHistogram<double>("velotime.module.statistics.live.hint_latency", unit: "s", description: "Time from the latest passing in a recompute to its live hint being published");
-        _liveStreams = meter.CreateUpDownCounter<long>("velotime.module.statistics.live.streams", unit: "{stream}", description: "Open live rider streams");
+        _liveStreams = meter.CreateUpDownCounter<long>("velotime.module.statistics.live.streams", unit: "{stream}", description: "Open live streams, by kind (rider or facility)");
         _revalidationFailures = meter.CreateCounter<long>("velotime.module.statistics.revalidation.failures", description: "Failed (rolled back) revalidation attempts, by transient flag");
 
         // Backlog gauges (plan Phase 5) report the processor's latest sample (see ObserveBacklog); nothing before the first.
@@ -115,7 +115,12 @@ public class Metrics
         if (latencySeconds is { } latency) _liveHintLatency.Record(Math.Max(0, latency));
     }
 
-    public void LiveStreamOpened() => _liveStreams.Add(1);
+    /// <summary>The <c>kind</c> tag of rider, coach and squad streams.</summary>
+    public const string RiderStream = "rider";
+    /// <summary>The <c>kind</c> tag of public facility streams.</summary>
+    public const string FacilityStream = "facility";
 
-    public void LiveStreamClosed() => _liveStreams.Add(-1);
+    public void LiveStreamOpened(string kind = RiderStream) => _liveStreams.Add(1, new KeyValuePair<string, object?>("kind", kind));
+
+    public void LiveStreamClosed(string kind = RiderStream) => _liveStreams.Add(-1, new KeyValuePair<string, object?>("kind", kind));
 }

@@ -339,7 +339,7 @@ public sealed class StatisticsRecomputeService(
     /// <summary>
     /// Recomputes every riding session of the transponder that overlaps [from, to] (null bounds are
     /// unbounded). Must run in the caller's transaction, holding the transponder lock. Returns the live hints to
-    /// publish once the transaction commits: one per rider owning a changed session that ended within
+    /// publish once the transaction commits: one per rider and facility with a changed session that ended within
     /// <see cref="RiderLiveOptions.HintWindow"/>.
     /// </summary>
     public async Task<IReadOnlyCollection<RiderLiveHint>> RecomputeAsync(Guid transponderId, DateTime? from, DateTime? to,
@@ -374,7 +374,7 @@ public sealed class StatisticsRecomputeService(
             anchorFrom = await facts.Where(f => f.Time > clusterEnd && f.Time <= end.Value)
                 .MinAsync(f => (DateTime?)f.Time, cancellationToken) ?? end.Value;
         }
-        hints.AddRange(totals.Hints.GroupBy(h => h.RiderId)
+        hints.AddRange(totals.Hints.GroupBy(h => (h.RiderId, h.FacilityId))
             .Select(g => g.MaxBy(h => h.LatestPassingUtc)!));
         lastRun = totals;
         metrics.RecomputeCommitted(stopwatch.Elapsed.TotalMilliseconds, totals.Unresolved, totals.Rejected, totals.Changed,
@@ -655,7 +655,7 @@ public sealed class StatisticsRecomputeService(
     }
 
     /// <summary>
-    /// One hint per owner of the recomputed sessions that ended within the hint window. Entries carry the owner at
+    /// One hint per owner and facility of the recomputed sessions that ended within the hint window. Entries carry the owner at
     /// their own time, but an ownership change inside a live session is rare enough that session owners suffice;
     /// the stream re-reads by owner anyway.
     /// </summary>
@@ -664,8 +664,8 @@ public sealed class StatisticsRecomputeService(
         var since = now - liveOptions.Value.HintWindow;
         return sessions
             .Where(s => s.StatsProfileUserId is not null && s.TimeEnd >= since)
-            .GroupBy(s => s.StatsProfileUserId!.Value)
-            .Select(g => new RiderLiveHint(g.Key, DateTime.SpecifyKind(g.Max(s => s.TimeEnd), DateTimeKind.Utc)))
+            .GroupBy(s => (Rider: s.StatsProfileUserId!.Value, s.FacilityId))
+            .Select(g => new RiderLiveHint(g.Key.Rider, DateTime.SpecifyKind(g.Max(s => s.TimeEnd), DateTimeKind.Utc), g.Key.FacilityId))
             .ToList();
     }
 

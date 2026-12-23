@@ -112,6 +112,28 @@ A coach's account holds a coach grant for each rider who invited them on VeloTim
 Coach streams check the grants again every 5 minutes. They end when a rider removes the coach, and also when the
 access token they were opened with expires, so reconnect with a fresh token. A coach can have 10 coach streams open.
 
+## Everyone on track
+
+`GET /public/facilities/{facilityId}/live` with `Accept: text/event-stream` streams every rider on track at one
+facility. It needs no sign-in. Only riders with a public VeloTime profile are on it, by profile name.
+
+| Event | Data | Meaning |
+| --- | --- | --- |
+| `snapshot` | `{ facilityId, asOfUtc, window, riders, samples, entries }` | Always first: everything from the last 2 minutes. Replace what you hold |
+| `rider` | `{ sessionId, profileName, timeStart }` | A rider came on track, or changed name |
+| `left` | `{ sessionId }` | The rider is off the track, or no longer public. Drop them |
+| `sample` | `{ id, sessionId, coursePointStartId, coursePointEndId, timeStart, timeEnd, duration, distanceMetres, speed, courseLayoutId, closedLoopDistanceMetres }` | A new or changed split or lap. At `timeEnd` the rider was at `coursePointEndId` |
+| `entry` | `{ id, sessionId, statisticsItemId, itemName, itemDistanceMetres, timeStart, timeEnd, duration, speed, distanceMetres, dernyPaced }` | A new or changed result |
+| `revised` | `{ removedSampleIds, removedEntryIds }` | Rows sent earlier are gone |
+| `heartbeat` | `{}` | Nothing new for 15 seconds |
+
+- **Positions between timing points** are yours to estimate: move the rider on from `coursePointEndId` at `speed` until
+  the next sample. Events arrive a second or two after the passing.
+- **Reconnecting:** there is no `Last-Event-ID`; a new connection starts with a new `snapshot`.
+- **Refusals:** `402` when the track has no active subscription, `403` with code `facility.live_timing_off` when the track
+  has switched live timing off, and `429` when too many streams are open (50 per network address). Wait for `Retry-After`.
+  An open stream ends when the track switches live timing off.
+
 ## Tracks and timing points
 
 The Facilities API names the tracks and the timing points that samples refer to. These reads need no token.
@@ -131,7 +153,8 @@ the track. Cache names and layouts for a session; they change rarely. Unknown id
 - Keep one stream per screen.
 - Don't poll faster than every 2 seconds.
 - Back off on `429` and `5xx`.
-- Show riders only their own data, or data of riders who invited the signed-in coach.
+- Show riders only their own data, data of riders who invited the signed-in coach, or what the public endpoints return.
+- Remove a rider from the screen on `left`: they may have made their profile private.
 
 ## AI assistants (MCP)
 
