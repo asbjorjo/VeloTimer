@@ -12,6 +12,8 @@ using VeloTime.Mcp;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
+using VeloTime.Module.Conditions.Client;
+using VeloTime.Module.Conditions.Interface;
 
 namespace VeloTime.Mcp.Test;
 
@@ -183,6 +185,49 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
     }
 
     [Fact]
+    public async Task TheDensityForecastIsReadAsTheConditionsApiSendsIt()
+    {
+        await using var client = await ConnectAsync(null, McpServer.PublicPath);
+        var result = await client.CallToolAsync("get_density_forecast", new Dictionary<string, object?> { ["facilityId"] = Guid.NewGuid() },
+            cancellationToken: CancellationToken.None);
+        Assert.True(result.IsError != true, Text(result));
+        using var json = JsonDocument.Parse(Text(result));
+        var forecast = json.RootElement.GetProperty("forecast");
+        Assert.Equal("Indoor", forecast.GetProperty("environment").GetString());
+        Assert.Equal(1.19, forecast.GetProperty("airDensityMean").GetDouble());
+        Assert.Contains("MET Norway", forecast.GetProperty("attribution").GetProperty("text").GetString());
+        Assert.Collection(forecast.GetProperty("hours").EnumerateArray(),
+            hour =>
+            {
+                Assert.Equal("Typical", hour.GetProperty("temperatureSource").GetString());
+                Assert.Equal(1.17, hour.GetProperty("airDensity").GetDouble());
+                Assert.True(hour.GetProperty("airDensityEstimated").GetBoolean());
+            },
+            // A hall without typical values: no temperature, so no source and no density.
+            hour => Assert.Equal(98_000, hour.GetProperty("pressure").GetDouble()));
+    }
+
+    [Fact]
+    public async Task EnumsAreWrittenByNameAsTheApisSendThem()
+    {
+        await using var client = await ConnectAsync(null, McpServer.PublicPath);
+        var result = await client.CallToolAsync("list_facilities", new Dictionary<string, object?>(), cancellationToken: CancellationToken.None);
+        Assert.True(result.IsError != true, Text(result));
+        using var json = JsonDocument.Parse(Text(result));
+        var facility = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal("RoadCircuitCycling", facility.GetProperty("currentSport").GetString());
+        Assert.Equal("Outdoor", facility.GetProperty("environment").GetString());
+    }
+
+    [Fact]
+    public void TheConditionsClientUsesTheSharedContractTypes()
+    {
+        // A contract type missing from ExcludedTypeNames is generated again, without the contract's enum converters.
+        var shared = typeof(FacilityConditionsDTO).Assembly.GetExportedTypes().Select(type => type.Name).ToHashSet();
+        Assert.DoesNotContain(typeof(ConditionsClient).Assembly.GetExportedTypes(), type => shared.Contains(type.Name));
+    }
+
+    [Fact]
     public async Task ThePublicEndpointNeedsNoSignInAndHasOnlyTheTrackTools()
     {
         await using var client = await ConnectAsync(null, McpServer.PublicPath);
@@ -249,6 +294,7 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
                 services.AddHttpClient(VeloTimeApis.StatisticsRider).ConfigurePrimaryHttpMessageHandler(() => Statistics);
                 services.AddHttpClient(VeloTimeApis.StatisticsPublic).ConfigurePrimaryHttpMessageHandler(() => Statistics);
                 services.AddHttpClient(VeloTimeApis.Facilities).ConfigurePrimaryHttpMessageHandler(() => new FakeFacilities());
+                services.AddHttpClient(VeloTimeApis.Conditions).ConfigurePrimaryHttpMessageHandler(() => new FakeConditions());
             });
         }
     }
@@ -283,15 +329,43 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
             throw new PersonalTokenUnavailableException("Access unreachable.");
     }
 
-    /// <summary>Facilities: every facility is in Stockholm's time zone.</summary>
+    /// <summary>Facilities: every facility is an outdoor road circuit in Stockholm's time zone.</summary>
     private sealed class FakeFacilities : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var facility = new { id = Guid.NewGuid(), name = "Track", timeZone = "Europe/Stockholm", currentSport = "RoadCircuitCycling", environment = "Outdoor" };
+            object body = request.RequestUri!.AbsolutePath.EndsWith("/facility", StringComparison.Ordinal) ? new[] { facility } : facility;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(JsonSerializer.Serialize(new { id = Guid.NewGuid(), name = "Track", timeZone = "Europe/Stockholm" }),
-                    System.Text.Encoding.UTF8, "application/json")
+                Content = new StringContent(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json")
             });
+        }
+    }
+
+    /// <summary>Conditions: a forecast for an indoor track, serialized from the contract as the API does.</summary>
+    private sealed class FakeConditions : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var hour = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new FacilityConditionsForecastDTO
+                {
+                    FacilityId = Guid.NewGuid(),
+                    Environment = ConditionsEnvironment.Indoor,
+                    UpdatedAt = hour,
+                    AirDensityMean = 1.19,
+                    Hours =
+                    [
+                        new() { Time = hour, Pressure = 99_000, Temperature = 294.15, RelativeHumidity = 0.33,
+                            TemperatureSource = ConditionsSourceKind.Typical, AirDensity = 1.17, AirDensityEstimated = true },
+                        new() { Time = hour.AddHours(1), Pressure = 98_000 },
+                    ],
+                })
+            });
+        }
     }
 
     /// <summary>Statistics: records every call; answers 403 for riders who did not invite the caller.</summary>

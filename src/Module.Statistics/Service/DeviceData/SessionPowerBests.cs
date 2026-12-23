@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -62,8 +61,11 @@ public static class SessionPowerBests
         await stored.Where(p => replaced.Contains(p.SessionId)).ExecuteDeleteAsync(cancellationToken);
 
         var rows = new List<SessionPower>();
-        foreach (var session in sessions)
+        // One recording can cover several sessions: its power is kept until the sessions, in time order, are past it.
+        var power = new Dictionary<Guid, List<(DateTime Time, int Watts)>>();
+        foreach (var session in sessions.OrderBy(s => s.TimeStart))
         {
+            foreach (var past in recordings.Where(r => r.TimeEnd < session.TimeStart)) power.Remove(past.Id);
             var bests = new PowerBests();
             var overlapping = false;
             for (var order = 0; order < recordings.Count; order++)
@@ -71,8 +73,10 @@ public static class SessionPowerBests
                 var recording = recordings[order];
                 if (recording.TimeStart > session.TimeEnd || recording.TimeEnd < session.TimeStart) continue;
                 overlapping = true;
-                await foreach (var (time, watts) in PowerAsync(storage, recording.Id, session.TimeStart, session.TimeEnd, cancellationToken))
-                    bests.Add(time, watts, order);
+                if (!power.TryGetValue(recording.Id, out var records))
+                    power[recording.Id] = records = await PowerAsync(storage, recording.Id, cancellationToken);
+                foreach (var (time, watts) in records)
+                    if (time >= session.TimeStart && time <= session.TimeEnd) bests.Add(time, watts, order);
             }
             if (!overlapping) continue;
             var computed = bests.Compute();
@@ -153,14 +157,19 @@ public static class SessionPowerBests
         return missing.Concat(orphaned).Select(r => new RiderTimeRange(r.UserId, r.TimeStart, r.TimeEnd)).Distinct().ToList();
     }
 
-    /// <summary>The recorded seconds with power of one recording inside [<paramref name="from"/>, <paramref name="to"/>].</summary>
-    private static async IAsyncEnumerable<(DateTime Time, int Watts)> PowerAsync(StatisticsDbContext storage, Guid recordingId, DateTime from,
-        DateTime to, [EnumeratorCancellation] CancellationToken cancellationToken)
+    /// <summary>The recorded seconds with power of one recording, in time order.</summary>
+    private static async Task<List<(DateTime Time, int Watts)>> PowerAsync(StatisticsDbContext storage, Guid recordingId,
+        CancellationToken cancellationToken)
     {
-        var samples = storage.Set<DeviceSample>().AsNoTracking()
-            .Where(s => s.RecordingId == recordingId && s.Time >= from && s.Time <= to && s.Power != null)
-            .Select(s => new { s.Time, s.Power });
-        await foreach (var sample in samples.AsAsyncEnumerable().WithCancellation(cancellationToken))
-            yield return (sample.Time, sample.Power!.Value);
+        var data = await storage.Set<DeviceRecordingData>().AsNoTracking()
+            .Where(d => d.RecordingId == recordingId && d.Power != null)
+            .Select(d => new { d.TimeStart, d.TimeDeltas, d.Power })
+            .SingleOrDefaultAsync(cancellationToken);
+        var power = new List<(DateTime, int)>();
+        if (data is null) return power;
+        var times = DeviceRecordingData.Times(data.TimeStart, data.TimeDeltas);
+        for (var i = 0; i < times.Length; i++)
+            if (data.Power![i] is { } watts) power.Add((times[i], watts));
+        return power;
     }
 }

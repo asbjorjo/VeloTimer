@@ -31,6 +31,8 @@ internal static class DeviceRecordingEndpoints
     internal const long MaxRequestBytes = MaxFileBytes + 64 * 1024;
     /// <summary>The most recordings with records inside one session: each is calibrated on every read of the session.</summary>
     internal const int MaxRecordingsPerSession = 10;
+    /// <summary>Tries at adding records to a recording that other requests are changing too.</summary>
+    private const int MaxSaveAttempts = 5;
     /// <summary>Records this close to one of the rider's sessions are stored; the rest of the file is discarded.</summary>
     internal static readonly TimeSpan SessionMargin = TimeSpan.FromMinutes(10);
     /// <summary>Device records read around a session on top of its window, for the clock offset search.</summary>
@@ -180,9 +182,8 @@ internal static class DeviceRecordingEndpoints
             return Problem(StatusCodes.Status422UnprocessableEntity, DeviceRecordingProblems.NoOverlap, "Device file does not overlap the session",
                 "The file has no records during the session.");
 
-        if (await storage.Set<DeviceRecording>().SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken)
-            is { } existing)
-            return await AddMissingAsync(storage, events, clock, rider, existing, kept, windows, session, cancellationToken);
+        if (await storage.Set<DeviceRecording>().AnyAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken))
+            return await AddMissingAsync(storage, events, clock, rider, hash, kept, windows, session, cancellationToken);
 
         if (await TooManyAsync(storage, rider, null, kept, windows, cancellationToken))
             return TooMany();
@@ -197,7 +198,7 @@ internal static class DeviceRecordingEndpoints
             UploadedAt = clock.GetUtcNow().UtcDateTime,
             ContentHash = hash,
         };
-        recording.Samples.AddRange(kept.Select(r => Sample(recording.Id, r)));
+        recording.Data = DeviceRecordingData.From(recording.Id, kept);
         await using (var transaction = await storage.Database.BeginTransactionAsync(cancellationToken))
         {
             storage.Add(recording);
@@ -209,10 +210,7 @@ internal static class DeviceRecordingEndpoints
             {
                 // The same file uploaded concurrently: the other request stored it (and announced its sessions).
                 await transaction.RollbackAsync(cancellationToken);
-                storage.ChangeTracker.Clear();
-                if (await ExistingAsync(storage, rider, hash, cancellationToken) is { } stored)
-                    return TypedResults.Ok(await DtoAsync(storage, stored, session, cancellationToken));
-                throw;
+                return await AddMissingAsync(storage, events, clock, rider, hash, kept, windows, session, cancellationToken);
             }
             await EnqueueChangedAsync(storage, events, rider, kept, recording.UploadedAt, cancellationToken);
             storage.ChangeTracker.Clear();
@@ -228,50 +226,48 @@ internal static class DeviceRecordingEndpoints
     /// <summary>
     /// The same file again: adds the records now near one of the rider's sessions that are not stored yet (a session that
     /// was not there at the first upload, after late passings or a recompute) and widens the recording; 200 either way.
+    /// When another request changed the recording meanwhile, what is missing is worked out again from what it stored.
     /// </summary>
     private static async Task<Results<Created<DeviceRecordingDTO>, Ok<DeviceRecordingDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> AddMissingAsync(
-        StatisticsDbContext storage, IStatisticsEventPublisher events, TimeProvider clock, Guid rider, DeviceRecording existing,
+        StatisticsDbContext storage, IStatisticsEventPublisher events, TimeProvider clock, Guid rider, string hash,
         List<DeviceRecord> kept, List<(DateTime Start, DateTime End)> windows, RidingSession session, CancellationToken cancellationToken)
     {
-        var (first, last) = (kept[0].Time, kept[^1].Time);
-        var stored = (await storage.Set<DeviceSample>().AsNoTracking()
-                .Where(s => s.RecordingId == existing.Id && s.Time >= first && s.Time <= last)
-                .Select(s => s.Time)
-                .ToListAsync(cancellationToken))
-            .ToHashSet();
-        var missing = kept.Where(r => !stored.Contains(r.Time)).ToList();
-        if (missing.Count > 0)
+        for (var attempt = 1; ; attempt++)
         {
-            var (start, end) = (first < existing.TimeStart ? first : existing.TimeStart, last > existing.TimeEnd ? last : existing.TimeEnd);
-            if (await TooManyAsync(storage, rider, existing.Id, missing, windows, cancellationToken))
+            storage.ChangeTracker.Clear();
+            var recording = await storage.Set<DeviceRecording>().Include(r => r.Data)
+                                .SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken)
+                            ?? throw new InvalidOperationException("The device recording was deleted during the upload.");
+            var stored = recording.Data?.Records() ?? [];
+            var times = stored.Select(r => r.Time).ToHashSet();
+            var missing = kept.Where(r => !times.Contains(r.Time)).ToList();
+            if (missing.Count == 0) return TypedResults.Ok(await DtoAsync(storage, recording, session, cancellationToken));
+            if (await TooManyAsync(storage, rider, recording.Id, missing, windows, cancellationToken))
                 return TooMany();
-            existing.TimeStart = start;
-            existing.TimeEnd = end;
-            storage.AddRange(missing.Select(r => Sample(existing.Id, r)));
+
+            var records = stored.Concat(missing).OrderBy(r => r.Time).ToList();
+            if (recording.Data is { } data) data.Set(records);
+            else recording.Data = DeviceRecordingData.From(recording.Id, records);
+            recording.TimeStart = records[0].Time;
+            recording.TimeEnd = records[^1].Time;
             await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
-            var added = false;
             try
             {
                 await storage.SaveChangesAsync(cancellationToken);
-                added = true;
             }
-            catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+            catch (DbUpdateException exception) when (attempt < MaxSaveAttempts
+                && (exception is DbUpdateConcurrencyException || IsUniqueViolation(exception)))
             {
-                // The same file uploaded again concurrently: the other request added the records (and announced them).
                 await transaction.RollbackAsync(cancellationToken);
+                continue;
             }
-            if (added)
-            {
-                await EnqueueChangedAsync(storage, events, rider, missing, clock.GetUtcNow().UtcDateTime, cancellationToken);
-                storage.ChangeTracker.Clear();
-                await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, start, end)], clock.GetUtcNow().UtcDateTime, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
+            await EnqueueChangedAsync(storage, events, rider, missing, clock.GetUtcNow().UtcDateTime, cancellationToken);
+            storage.ChangeTracker.Clear();
+            await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, recording.TimeStart, recording.TimeEnd)],
+                clock.GetUtcNow().UtcDateTime, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(await DtoAsync(storage, recording, session, cancellationToken));
         }
-        storage.ChangeTracker.Clear();
-        var recording = await ExistingAsync(storage, rider, existing.ContentHash, cancellationToken)
-                        ?? throw new InvalidOperationException("The device recording was deleted during the upload.");
-        return TypedResults.Ok(await DtoAsync(storage, recording, session, cancellationToken));
     }
 
     /// <summary>
@@ -282,13 +278,16 @@ internal static class DeviceRecordingEndpoints
     private static async Task<bool> TooManyAsync(StatisticsDbContext storage, Guid rider, Guid? self, List<DeviceRecord> records,
         List<(DateTime Start, DateTime End)> windows, CancellationToken cancellationToken)
     {
-        foreach (var (start, end) in windows.Where(w => records.Any(r => r.Time >= w.Start && r.Time <= w.End)))
-            if (await storage.Set<DeviceRecording>().AsNoTracking()
-                    .Where(r => r.UserId == rider && r.Id != self && r.TimeStart <= end && r.TimeEnd >= start)
-                    .Where(r => storage.Set<DeviceSample>().Any(s => s.RecordingId == r.Id && s.Time >= start && s.Time <= end))
-                    .CountAsync(cancellationToken) >= MaxRecordingsPerSession)
-                return true;
-        return false;
+        var added = windows.Where(w => records.Any(r => r.Time >= w.Start && r.Time <= w.End)).ToList();
+        if (added.Count == 0) return false;
+        var (first, last) = (added.Min(w => w.Start), added.Max(w => w.End));
+        var others = (await storage.Set<DeviceRecording>().AsNoTracking()
+                .Where(r => r.UserId == rider && r.Id != self && r.TimeStart <= last && r.TimeEnd >= first && r.Data != null)
+                .Select(r => new { r.Data!.TimeStart, r.Data.TimeDeltas })
+                .ToListAsync(cancellationToken))
+            .Select(d => DeviceRecordingData.Times(d.TimeStart, d.TimeDeltas))
+            .ToList();
+        return added.Any(w => others.Count(times => AnyInside(times, w.Start, w.End)) >= MaxRecordingsPerSession);
     }
 
     /// <summary>A unique or primary key violation (PostgreSQL 23505; SQLite constraint codes 2067 and 1555 in the test
@@ -301,16 +300,13 @@ internal static class DeviceRecordingEndpoints
         _ => false,
     };
 
-    private static DeviceSample Sample(Guid recordingId, DeviceRecord record) => new()
+    /// <summary>Whether any of the ascending <paramref name="times"/> is from <paramref name="start"/> to <paramref name="end"/>.</summary>
+    private static bool AnyInside(DateTime[] times, DateTime start, DateTime end)
     {
-        RecordingId = recordingId,
-        Time = record.Time,
-        DistanceMetres = record.DistanceMetres,
-        Speed = record.Speed,
-        HeartRate = (short?)record.HeartRate,
-        Power = record.Power,
-        Cadence = (short?)record.Cadence,
-    };
+        var at = Array.BinarySearch(times, start);
+        if (at < 0) at = ~at;
+        return at < times.Length && times[at] <= end;
+    }
 
     /// <summary>
     /// Enqueues <c>RidingSessionChangedV1</c> (Updated) for the rider's closed sessions with any of <paramref name="records"/>
@@ -319,20 +315,20 @@ internal static class DeviceRecordingEndpoints
     private static async Task EnqueueChangedAsync(StatisticsDbContext storage, IStatisticsEventPublisher events, Guid rider,
         List<DeviceRecord> records, DateTime now, CancellationToken cancellationToken)
     {
-        if (records.Count == 0) return;
-        var times = records.Select(r => r.Time).Order().ToList();
+        var affected = await SessionsWithAsync(storage, rider, records.Select(r => r.Time).Order().ToArray(), cancellationToken);
+        await events.EnqueueAsync(RidingSessionChanges.DeviceDataChanged(affected, now), cancellationToken);
+    }
+
+    /// <summary>The rider's sessions with any of the ascending <paramref name="times"/> inside them.</summary>
+    private static async Task<List<RidingSession>> SessionsWithAsync(StatisticsDbContext storage, Guid rider, DateTime[] times,
+        CancellationToken cancellationToken)
+    {
+        if (times.Length == 0) return [];
         var (first, last) = (times[0], times[^1]);
         var sessions = await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
             .Where(s => s.TimeStart <= last && s.TimeEnd >= first)
             .ToListAsync(cancellationToken);
-        var affected = sessions.Where(s =>
-        {
-            // The first stored second at or after the session's start, if any, inside it.
-            var at = times.BinarySearch(s.TimeStart);
-            if (at < 0) at = ~at;
-            return at < times.Count && times[at] <= s.TimeEnd;
-        });
-        await events.EnqueueAsync(RidingSessionChanges.DeviceDataChanged(affected, now), cancellationToken);
+        return sessions.Where(s => AnyInside(times, s.TimeStart, s.TimeEnd)).ToList();
     }
 
     private static ProblemHttpResult TooLarge() => Problem(StatusCodes.Status413PayloadTooLarge, DeviceRecordingProblems.TooLarge,
@@ -364,14 +360,12 @@ internal static class DeviceRecordingEndpoints
         var own = storage.Set<DeviceRecording>().Where(r => r.Id == recordingId && r.UserId == rider);
         if (await own.ExecuteUpdateAsync(r => r.SetProperty(x => x.TimeEnd, x => x.TimeEnd), cancellationToken) == 0)
             return TypedResults.NotFound();
-        var recording = await own.AsNoTracking().SingleAsync(cancellationToken);
+        var recording = await own.AsNoTracking().Include(r => r.Data).SingleAsync(cancellationToken);
         // The sessions the recording was on: those with any of its records inside them, found before the records go.
-        var affected = await RiderSessionEndpoints.Owned(storage, rider, FacilityScope.All)
-            .Where(s => storage.Set<DeviceSample>().Any(d => d.RecordingId == recordingId && d.Time >= s.TimeStart && d.Time <= s.TimeEnd))
-            .ToListAsync(cancellationToken);
+        var affected = await SessionsWithAsync(storage, rider, recording.Data?.Times() ?? [], cancellationToken);
         await events.EnqueueAsync(RidingSessionChanges.DeviceDataChanged(affected, clock.GetUtcNow().UtcDateTime), cancellationToken);
-        // The foreign key cascades too; deleting the samples first does not rely on it.
-        await storage.Set<DeviceSample>().Where(s => s.RecordingId == recordingId).ExecuteDeleteAsync(cancellationToken);
+        // The foreign key cascades too; deleting the data first does not rely on it.
+        await storage.Set<DeviceRecordingData>().Where(d => d.RecordingId == recordingId).ExecuteDeleteAsync(cancellationToken);
         await storage.Set<DeviceRecording>().Where(r => r.Id == recordingId && r.UserId == rider).ExecuteDeleteAsync(cancellationToken);
         await SessionPowerBests.RefreshAsync(storage, rider, [new(rider, recording.TimeStart, recording.TimeEnd)],
             clock.GetUtcNow().UtcDateTime, cancellationToken);
@@ -410,26 +404,25 @@ internal static class DeviceRecordingEndpoints
     }
 
     /// <summary>The rider's latest <see cref="MaxRecordingsPerSession"/> recordings with stored records inside the session (the upload keeps
-    /// to the cap; concurrent uploads could pass it), oldest upload first.</summary>
+    /// to the cap; concurrent uploads could pass it) and their <see cref="DeviceRecording.Data"/>, oldest upload first.</summary>
     internal static async Task<List<DeviceRecording>> OverlappingAsync(StatisticsDbContext storage, Guid rider, RidingSession session,
         CancellationToken cancellationToken)
     {
-        var latest = await storage.Set<DeviceRecording>().AsNoTracking()
+        var overlapping = await storage.Set<DeviceRecording>().AsNoTracking().Include(r => r.Data)
             .Where(r => r.UserId == rider && r.TimeStart <= session.TimeEnd && r.TimeEnd >= session.TimeStart)
-            // Spanning the session is not enough: a file covering the sessions before and after it, stopped during it,
-            // is stored as one recording with no records here.
-            .Where(r => storage.Set<DeviceSample>().Any(s => s.RecordingId == r.Id && s.Time >= session.TimeStart && s.Time <= session.TimeEnd))
-            .OrderByDescending(r => r.UploadedAt).ThenByDescending(r => r.Id)
-            .Take(MaxRecordingsPerSession)
+            .OrderBy(r => r.UploadedAt).ThenBy(r => r.Id)
             .ToListAsync(cancellationToken);
-        latest.Reverse();
-        return latest;
+        // Spanning the session is not enough: a file covering the sessions before and after it, stopped during it,
+        // is stored as one recording with no records here.
+        return overlapping.Where(r => r.Data is { } data && AnyInside(data.Times(), session.TimeStart, session.TimeEnd))
+            .TakeLast(MaxRecordingsPerSession).ToList();
     }
 
     /// <summary>
     /// Calibrates each recording against the session's current samples: the sets as <c>/sets</c> splits them, and the lap as
     /// the session's most common closed-loop length. The power inside the session is gathered from the same records, on the
-    /// devices' own clock as <see cref="RiderPowerBestEndpoints"/> reads it, so both show the same bests.
+    /// devices' own clock as <see cref="RiderPowerBestEndpoints"/> reads it, so both show the same bests. The recordings
+    /// have their <see cref="DeviceRecording.Data"/> loaded.
     /// </summary>
     internal static async Task<CalibratedSession> CalibrateAsync(
         StatisticsDbContext storage, RidingSession session, IReadOnlyList<DeviceRecording> recordings, CancellationToken cancellationToken)
@@ -447,14 +440,9 @@ internal static class DeviceRecordingEndpoints
         var intervals = rows.Select(s => new TimingInterval(Utc(s.TimeStart), Utc(s.TimeEnd), s.Distance)).ToList();
 
         var (from, to) = (session.TimeStart - OffsetMargin, session.TimeEnd + OffsetMargin);
-        var ids = recordings.Select(r => r.Id).ToArray();
-        var records = (await storage.Set<DeviceSample>().AsNoTracking()
-                .Where(s => ids.Contains(s.RecordingId) && s.Time >= from && s.Time <= to)
-                .ToListAsync(cancellationToken))
-            .ToLookup(s => s.RecordingId);
-        var calibrated = recordings.Select(recording => (recording, DeviceCalibration.Calibrate(intervals,
-                records[recording.Id].Select(Record).ToList(),
-                sets, lap)))
+        var records = recordings.ToDictionary(r => r.Id,
+            r => (r.Data?.Records() ?? []).Where(s => s.Time >= from && s.Time <= to).ToList());
+        var calibrated = recordings.Select(recording => (recording, DeviceCalibration.Calibrate(intervals, records[recording.Id], sets, lap)))
             .ToList();
         var power = new PowerBests();
         for (var order = 0; order < recordings.Count; order++)
@@ -466,12 +454,7 @@ internal static class DeviceRecordingEndpoints
 
     /// <summary>A session's recordings (oldest upload first) calibrated against it, with their stored records and the length of its lap.</summary>
     internal sealed record CalibratedSession(List<SessionSet> Sets, List<(DeviceRecording Recording, DeviceCalibrationResult Result)> Recordings,
-        PowerBests Power, ILookup<Guid, DeviceSample> Records, double? LapMetres);
-
-    internal static DeviceRecord Record(DeviceSample s) => new(Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence);
-
-    private static async Task<DeviceRecording?> ExistingAsync(StatisticsDbContext storage, Guid rider, string hash, CancellationToken cancellationToken) =>
-        await storage.Set<DeviceRecording>().AsNoTracking().SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken);
+        PowerBests Power, IReadOnlyDictionary<Guid, List<DeviceRecord>> Records, double? LapMetres);
 
     /// <summary>The recording with <see cref="DeviceRecordingDTO.SpeedAvailable"/> against <paramref name="session"/>.</summary>
     private static async Task<DeviceRecordingDTO> DtoAsync(StatisticsDbContext storage, DeviceRecording recording, RidingSession session,

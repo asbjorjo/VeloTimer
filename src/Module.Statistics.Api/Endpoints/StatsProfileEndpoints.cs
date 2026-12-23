@@ -275,7 +275,10 @@ internal static class StatsProfileEndpoints
         // foreign key to it, and without the profile there is no page left to delete them from.
         await using (var transaction = await storage.Database.BeginTransactionAsync())
         {
-            await storage.Set<DeviceSample>().Where(s => storage.Set<DeviceRecording>().Any(r => r.Id == s.RecordingId && r.UserId == userId))
+            // The recordings first, as deleting one does: a rider's delete running now is waited for, not deadlocked with.
+            await storage.Set<DeviceRecording>().Where(r => r.UserId == userId)
+                .ExecuteUpdateAsync(r => r.SetProperty(x => x.TimeEnd, x => x.TimeEnd));
+            await storage.Set<DeviceRecordingData>().Where(d => storage.Set<DeviceRecording>().Any(r => r.Id == d.RecordingId && r.UserId == userId))
                 .ExecuteDeleteAsync();
             await storage.Set<DeviceRecording>().Where(r => r.UserId == userId).ExecuteDeleteAsync();
             // After the recordings, as an upload and a delete do. A power bests refresh running now has stored its rows once the

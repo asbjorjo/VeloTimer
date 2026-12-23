@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.DeviceData;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Test;
@@ -261,10 +262,8 @@ public sealed class SteadyEffortEndpointTests(StatisticsApiFactory factory) : IC
                 ContentHash = Guid.NewGuid().ToString("N")
             };
             // Any clock offset fits laps this even, so the recording covers the whole offset search either side.
-            device.Samples.AddRange(Enumerable.Range(-90, (int)(end - begin).TotalSeconds + 180).Select(s => new DeviceSample
-            {
-                RecordingId = device.Id, Time = begin.AddSeconds(s), DistanceMetres = 1000 + s * 12.5, Power = power, Cadence = 95
-            }));
+            device.Data = DeviceRecordingData.From(device.Id, Enumerable.Range(-90, (int)(end - begin).TotalSeconds + 180)
+                .Select(s => new DeviceRecord(begin.AddSeconds(s), 1200 + s * 12.5, null, null, power, 95)).ToList());
             storage.Add(device);
         }
         await storage.SaveChangesAsync();

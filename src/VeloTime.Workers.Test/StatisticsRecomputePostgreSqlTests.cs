@@ -694,7 +694,8 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         {
             Id = id, UserId = owner, TimeStart = start, TimeEnd = start.AddSeconds(seconds - 1), UploadedAt = time.GetUtcNow().UtcDateTime,
             ContentHash = $"{id:N}{id:N}",
-            Samples = Enumerable.Range(0, seconds).Select(i => new DeviceSample { RecordingId = id, Time = start.AddSeconds(i), Power = watts(i) }).ToList()
+            Data = DeviceRecordingData.From(id, Enumerable.Range(0, seconds)
+                .Select(i => new DeviceRecord(start.AddSeconds(i), null, null, null, watts(i), null)).ToList())
         });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();

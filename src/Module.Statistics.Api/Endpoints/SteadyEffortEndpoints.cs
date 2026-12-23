@@ -107,7 +107,7 @@ internal static class SteadyEffortEndpoints
         var recordings = await DeviceRecordingEndpoints.OverlappingAsync(storage, rider, session, cancellationToken);
         if (recordings.Count == 0) return TypedResults.Ok(Answer([], null, null));
         var data = await DeviceRecordingEndpoints.CalibrateAsync(storage, session, recordings, cancellationToken);
-        if (!data.Records.Any(r => r.Any(s => s.Power is not null))) return TypedResults.Ok(Answer([], null, null));
+        if (!data.Records.Values.Any(r => r.Any(s => s.Power is not null))) return TypedResults.Ok(Answer([], null, null));
 
         var hours = await HoursAsync(storage, session, cancellationToken);
         var outdoor = hours.Values.Any(h => h.Environment == "Outdoor");
@@ -118,7 +118,7 @@ internal static class SteadyEffortEndpoints
 
         var (efforts, none) = SteadyEfforts.Find(intervals,
             data.Recordings.Select(r => new SteadyRecording(
-                data.Records[r.Recording.Id].Select(DeviceRecordingEndpoints.Record).OrderBy(s => s.Time).ToList(),
+                data.Records[r.Recording.Id],
                 r.Result.OffsetSeconds)).ToList(),
             data.LapMetres ?? DeviceCalibration.DefaultLapMetres, mass, time => outdoor ? null : Density(hours, time),
             dernies.Select(p => (p.TimeStart, p.TimeEnd)).ToList());
