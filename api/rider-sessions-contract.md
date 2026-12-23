@@ -132,7 +132,9 @@ An empty item ID, a bad limit or `from >= to` returns 400.
 
 The `reference*` parameters choose what the adjusted times are normalised to; `Reference`
 (`RiderConditionsReferenceDTO`) says what was used (`Kind` `Own`, `Facility` or `Custom`; `AirDensity` when every point
-shares one reference):
+shares one reference; `Facilities`, except for `Custom`, the values used at each facility, the one with the most points
+first: density, whether it is estimated, pressure, temperature, relative humidity, `Average` or `Current`, and the hour
+`Current` is from. Only the density enters the adjustment):
 
 - `referenceFacilityId`: another facility instead of each result's own (402 when it is hidden). With
   `referenceConditions=Average` (default) its mean over the analysed period, at least 24 hours of it; with

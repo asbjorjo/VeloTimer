@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
@@ -109,6 +110,7 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
         // One hour of conditions is under the 24 hours a facility reference needs: the points' own mean stands in.
         Assert.Equal(1.19, point.ReferenceAirDensity, 9);
         Assert.Equal(point.Duration, point.AdjustedDuration);
+        AssertUsed(Assert.Single(analysis.Reference!.Facilities!), Facility, "Average", 1.19, null);
         Assert.Equal(0, analysis.SessionsWithoutConditions);
     }
 
@@ -161,13 +163,16 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
             $"/api/statistics/me/items/{flying.Id}/conditions?referenceFacilityId={Other}"))!;
         Assert.All(analysis.Points, p => Assert.Equal(1.10, p.ReferenceAirDensity, 9));
         Assert.All(analysis.Points, p => Assert.Equal(RiderConditionsEndpoints.Adjusted(p.Duration, p.AirDensity, 1.10), p.AdjustedDuration));
-        Assert.Equal(new RiderConditionsReferenceDTO("Facility", "Average", Other, analysis.Reference!.AirDensity, null, false), analysis.Reference);
+        Assert.Equal(new RiderConditionsReferenceDTO("Facility", "Average", Other, analysis.Reference!.AirDensity, null, false),
+            analysis.Reference with { Facilities = null });
         Assert.Equal(1.10, analysis.Reference.AirDensity!.Value, 9);
+        AssertUsed(Assert.Single(analysis.Reference.Facilities!), Other, "Average", 1.10, null);
 
         // The default stays each result's own facility, described as such.
         var own = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions"))!;
         Assert.Equal(("Own", "Average", (Guid?)null), (own.Reference!.Kind, own.Reference.Conditions, own.Reference.FacilityId));
         Assert.InRange(own.Reference.AirDensity!.Value, 1.19, 1.21);
+        AssertUsed(Assert.Single(own.Reference.Facilities!), Facility, "Average", own.Points[0].ReferenceAirDensity, null);
     }
 
     [Fact]
@@ -191,6 +196,7 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
         Assert.All(other.Points, p => Assert.Equal(1.15, p.ReferenceAirDensity, 9));
         Assert.Equal("Current", other.Reference!.Conditions);
         Assert.Equal(new DateTimeOffset(recent), other.Reference.Time);
+        AssertUsed(Assert.Single(other.Reference.Facilities!), Other, "Current", 1.15, new DateTimeOffset(recent));
 
         // Without an hour in the last day, the rider's own facility's average stands in, and the answer says so.
         var own = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>(
@@ -205,6 +211,7 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
         {
             Assert.True(own.Reference!.AverageFallback);
             Assert.All(own.Points, p => Assert.InRange(p.ReferenceAirDensity, 1.19, 1.21));
+            Assert.Equal("Average", Assert.Single(own.Reference.Facilities!).Conditions);
         }
     }
 
@@ -242,6 +249,7 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
         var analysis = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions?{query}"))!;
         Assert.Equal("Custom", analysis.Reference!.Kind);
         Assert.Equal(density, analysis.Reference.AirDensity!.Value, 3);
+        Assert.Null(analysis.Reference.Facilities);
         Assert.All(analysis.Points, p => Assert.Equal(analysis.Reference.AirDensity!.Value, p.ReferenceAirDensity, 9));
     }
 
@@ -260,6 +268,46 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
     {
         using var client = RiderClient();
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/api/statistics/me/items/{flying.Id}/conditions?{query}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Analysis_lists_the_conditions_used_at_each_own_facility()
+    {
+        await SeedAsync();
+        await SeedOtherAsync();
+        var elsewhere = Session(Now.Date.AddDays(-2).AddHours(10).AddMinutes(20), Other);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var item = await storage.Set<StatisticsItem>().SingleAsync(i => i.Id == flying.Id);
+            var profile = await storage.Set<StatsProfile>().SingleAsync(p => p.UserId == rider);
+            var config = new SimpleStatisticsItemConfig
+            {
+                Id = Guid.NewGuid(), StatisticsItem = item, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
+            };
+            storage.Add(elsewhere);
+            storage.Add(Entry(elsewhere, config, profile, 11.7, item: item));
+            await storage.SaveChangesAsync();
+        }
+        using var client = RiderClient();
+
+        var analysis = (await client.GetFromJsonAsync<RiderConditionsAnalysisDTO>($"/api/statistics/me/items/{flying.Id}/conditions"))!;
+        Assert.Null(analysis.Reference!.AirDensity); // no single density
+        // The facility with the most points first, each with the density its points were adjusted to.
+        Assert.Equal([Facility, Other], analysis.Reference.Facilities!.Select(f => f.FacilityId));
+        Assert.All(analysis.Points, p => Assert.Equal(p.ReferenceAirDensity,
+            analysis.Reference.Facilities!.Single(f => f.FacilityId == p.FacilityId).AirDensity, 9));
+        AssertUsed(analysis.Reference.Facilities![1], Other, "Average", 1.10, null);
+    }
+
+    private static void AssertUsed(RiderConditionsReferenceFacilityDTO used, Guid facility, string conditions, double density,
+        DateTimeOffset? time)
+    {
+        Assert.Equal((facility, conditions, time, true), (used.FacilityId, used.Conditions, used.Time, used.AirDensityEstimated));
+        Assert.Equal(density, used.AirDensity, 9);
+        Assert.Equal(100_000, used.Pressure!.Value, 6);
+        Assert.Equal(291.15, used.Temperature!.Value, 6);
+        Assert.Equal(0.5, used.RelativeHumidity!.Value, 6);
     }
 
     private async Task SeedOtherAsync()
@@ -313,21 +361,21 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
         return (thin, dense, bare);
     }
 
-    private RidingSession Session(DateTime start) => new()
+    private RidingSession Session(DateTime start, Guid? facility = null) => new()
     {
-        Id = Guid.NewGuid(), TransponderId = Guid.NewGuid(), FacilityId = Facility, StartPassingId = Guid.NewGuid(),
+        Id = Guid.NewGuid(), TransponderId = Guid.NewGuid(), FacilityId = facility ?? Facility, StartPassingId = Guid.NewGuid(),
         EndPassingId = Guid.NewGuid(), TimeStart = start, TimeEnd = start.AddMinutes(40), PassingCount = 10, SampleCount = 9,
         DistanceMetres = 1000, MovingTime = TimeSpan.FromMinutes(2), MaxSpeed = 16.5, ValidEntryCount = 1,
         StatsProfileUserId = rider
     };
 
     private StatisticsEntry Entry(RidingSession session, StatisticsItemConfig config, StatsProfile profile, double seconds,
-        int minutes = 5)
+        int minutes = 5, StatisticsItem? item = null)
     {
         var end = session.TimeStart.AddMinutes(minutes);
         return new()
         {
-            Id = Guid.NewGuid(), StatisticsItem = flying, StatisticsItemConfig = config, StatsProfile = profile,
+            Id = Guid.NewGuid(), StatisticsItem = item ?? flying, StatisticsItemConfig = config, StatsProfile = profile,
             TransponderId = session.TransponderId, Facility = new() { Id = session.FacilityId }, SessionId = session.Id,
             TimeStart = end.AddSeconds(-seconds), TimeEnd = end, Duration = TimeSpan.FromSeconds(seconds),
             Speed = 200 / seconds, DistanceMetres = 200, IsValid = true

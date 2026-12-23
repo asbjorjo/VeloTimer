@@ -1177,6 +1177,8 @@ public sealed class DisplaySettingsBrowserHostTests
             CancellationToken cancellationToken = default)
         {
             const double metres = 200, own = 1.180;
+            static Stats.RiderConditionsReferenceFacilityDTO At(Guid facility, double density, DateTimeOffset? time) =>
+                new(facility, time is null ? "Average" : "Current", density, facility == FacilityId, 99_000 + (density - 1.17) * 85_000, 295.15, 0.45, time);
             var now = DateTimeOffset.UtcNow;
             // The harness's own hall averages 1.180 and reads 1.172 now; any other track averages 1.105 and reads 1.098 now.
             var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
@@ -1191,12 +1193,14 @@ public sealed class DisplaySettingsBrowserHostTests
                             ? VeloTime.Module.Conditions.Interface.AirDensity.StandardTemperature(t) : null),
                         custom.AirDensity is null ? custom.RelativeHumidity ?? 0 : null)),
                 { FacilityId: { } other } when other != FacilityId => chosen.Current
-                    ? (1.098, new Stats.RiderConditionsReferenceDTO("Facility", "Current", other, 1.098, hour.AddHours(-1), false))
-                    : (1.105, new Stats.RiderConditionsReferenceDTO("Facility", "Average", other, 1.105, null, false)),
+                    ? (1.098, new Stats.RiderConditionsReferenceDTO("Facility", "Current", other, 1.098, hour.AddHours(-1), false,
+                        Facilities: [At(other, 1.098, hour.AddHours(-1))]))
+                    : (1.105, new Stats.RiderConditionsReferenceDTO("Facility", "Average", other, 1.105, null, false,
+                        Facilities: [At(other, 1.105, null)])),
                 { Current: true } => (1.172, new Stats.RiderConditionsReferenceDTO(chosen.FacilityId is null ? "Own" : "Facility", "Current",
-                    chosen.FacilityId, 1.172, hour.AddHours(-1), false)),
+                    chosen.FacilityId, 1.172, hour.AddHours(-1), false, Facilities: [At(FacilityId, 1.172, hour.AddHours(-1))])),
                 _ => (own, new Stats.RiderConditionsReferenceDTO(chosen?.FacilityId is null ? "Own" : "Facility", "Average", chosen?.FacilityId, own,
-                    null, false)),
+                    null, false, Facilities: [At(FacilityId, own, null)])),
             };
             var points = Enumerable.Range(0, 48).Select(i =>
             {

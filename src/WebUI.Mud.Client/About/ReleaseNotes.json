@@ -20,6 +20,11 @@
         },
         {
           "audience": "riders",
+          "en": "When you adjust your times under Results and conditions, you now see the values they are adjusted to for each track: air density, pressure, temperature and humidity.",
+          "nb": "Når du justerer tidene dine under Resultater og forhold, ser du nå verdiene de justeres til for hver bane: lufttetthet, lufttrykk, temperatur og luftfuktighet."
+        },
+        {
+          "audience": "riders",
           "en": "Mistral can now sign in with your VeloTime account, like Claude and GitHub Copilot: add VeloTime as a custom connector with client id velotime-mcp, leave the secret empty, and approve the assistant once.",
           "nb": "Mistral kan nå logge inn med VeloTime-kontoen din, slik som Claude og GitHub Copilot: legg til VeloTime som egen kobling med klient-ID velotime-mcp, la hemmeligheten stå tom, og godkjenn assistenten én gang."
         }

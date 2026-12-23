@@ -9719,6 +9719,72 @@
               "number"
             ],
             "format": "double"
+          },
+          "facilities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RiderConditionsReferenceFacilityDTO"
+            }
+          }
+        }
+      },
+      "RiderConditionsReferenceFacilityDTO": {
+        "required": [
+          "facilityId",
+          "conditions",
+          "airDensity",
+          "airDensityEstimated",
+          "pressure",
+          "temperature",
+          "relativeHumidity",
+          "time"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conditions": {
+            "type": "string"
+          },
+          "airDensity": {
+            "type": "number",
+            "format": "double"
+          },
+          "airDensityEstimated": {
+            "type": "boolean"
+          },
+          "pressure": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "temperature": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "relativeHumidity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

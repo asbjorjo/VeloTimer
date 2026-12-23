@@ -172,7 +172,7 @@ internal static class RiderConditionsEndpoints
 
         // Each facility's reference: its mean over the analysed period (at least the last 30 days of it), so the adjusted
         // times compare sessions at one facility by default, not facilities at different elevations; or its latest hour.
-        Dictionary<Guid, double> averages = [];
+        Dictionary<Guid, RiderConditionsReferenceFacilityDTO> averages = [];
         Dictionary<Guid, FacilityConditionsHour> latest = [];
         if (custom is null && referenceFacilities.Count > 0)
         {
@@ -180,10 +180,16 @@ internal static class RiderConditionsEndpoints
                     .Where(h => referenceFacilities.Contains(h.FacilityId) && h.HourStart >= periodStart && h.HourStart <= periodEnd
                         && h.AirDensity != null)
                     .GroupBy(h => h.FacilityId)
-                    .Select(g => new { FacilityId = g.Key, Count = g.Count(), Mean = g.Average(h => h.AirDensity!.Value) })
+                    .Select(g => new
+                    {
+                        FacilityId = g.Key, Count = g.Count(), Mean = g.Average(h => h.AirDensity!.Value),
+                        Estimated = g.Count(h => h.AirDensityEstimated), Pressure = g.Average(h => h.Pressure),
+                        Temperature = g.Average(h => h.Temperature), RelativeHumidity = g.Average(h => h.RelativeHumidity)
+                    })
                     .ToListAsync(cancellationToken))
                 .Where(r => r.Count >= ReferenceMinimumHours)
-                .ToDictionary(r => r.FacilityId, r => r.Mean);
+                .ToDictionary(r => r.FacilityId, r => new RiderConditionsReferenceFacilityDTO(r.FacilityId,
+                    RiderConditionsReferenceQuery.Average, r.Mean, r.Estimated > 0, r.Pressure, r.Temperature, r.RelativeHumidity, null));
             if (current)
             {
                 var since = now - CurrentWindow;
@@ -216,17 +222,20 @@ internal static class RiderConditionsEndpoints
         var matched = bests.Select(b => (Best: b, Hour: candidates[b.SessionId]
                 .Select(start => hours.GetValueOrDefault((b.FacilityId, start))).FirstOrDefault(h => h is not null)))
             .Where(m => m.Hour is not null).ToList();
-        var pointMeans = matched.GroupBy(m => m.Best.FacilityId)
-            .ToDictionary(g => g.Key, g => g.Average(m => m.Hour!.AirDensity!.Value));
         var fallback = false;
-        double ReferenceFor(Guid pointFacility)
-        {
-            if (custom is not null) return custom.AirDensity;
-            var source = referenceQuery.FacilityId ?? pointFacility;
-            if (current && latest.TryGetValue(source, out var hour)) return hour.AirDensity!.Value;
-            if (current) fallback = true; // Own facility without a recent hour: its average stands in.
-            return averages.TryGetValue(source, out var mean) ? mean : pointMeans[pointFacility];
-        }
+        // The conditions used at each reference facility, the one with the most points first.
+        var used = custom is not null ? [] : matched.GroupBy(m => referenceQuery.FacilityId ?? m.Best.FacilityId)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+            .Select(g =>
+            {
+                if (current && latest.TryGetValue(g.Key, out var hour)) return OfHour(hour);
+                if (current) fallback = true; // Own facility without a recent hour: its average stands in.
+                return averages.TryGetValue(g.Key, out var mean) ? mean : MeanOf(g.Key, g.Select(m => m.Hour!).ToList());
+            })
+            .ToList();
+        var densities = used.ToDictionary(u => u.FacilityId, u => u.AirDensity);
+        double ReferenceFor(Guid pointFacility) =>
+            custom?.AirDensity ?? densities[referenceQuery.FacilityId ?? pointFacility];
         var points = matched
             .Select(m =>
             {
@@ -247,6 +256,7 @@ internal static class RiderConditionsEndpoints
             .OrderByDescending(b => b.AirDensityFrom)
             .ToList();
         var described = Describe(kind, conditionsName, referenceQuery.FacilityId, custom, averages, latest, fallback);
+        if (used.Count > 0) described = described with { Facilities = used };
         if (described.AirDensity is null && points.Select(p => p.ReferenceAirDensity).Distinct().Count() == 1)
             described = described with { AirDensity = points[0].ReferenceAirDensity };
         return TypedResults.Ok(new RiderConditionsAnalysisDTO(statisticsItemId, bests.Count, bests.Count - points.Count, points, bands,
@@ -257,7 +267,7 @@ internal static class RiderConditionsEndpoints
     internal static readonly TimeSpan CurrentWindow = TimeSpan.FromDays(1);
 
     private static RiderConditionsReferenceDTO Describe(string kind, string? conditions, Guid? facility, CustomReference? custom,
-        IReadOnlyDictionary<Guid, double> averages, IReadOnlyDictionary<Guid, FacilityConditionsHour> latest, bool fallback)
+        IReadOnlyDictionary<Guid, RiderConditionsReferenceFacilityDTO> averages, IReadOnlyDictionary<Guid, FacilityConditionsHour> latest, bool fallback)
     {
         if (custom is not null)
             return new RiderConditionsReferenceDTO(kind, null, null, custom.AirDensity, null, false, custom.Elevation, custom.Pressure,
@@ -265,10 +275,19 @@ internal static class RiderConditionsEndpoints
         if (facility is not { } chosen)
             return new RiderConditionsReferenceDTO(kind, conditions, null, null,
                 latest.Count == 1 && !fallback ? Utc(latest.Values.Single().HourStart) : null, fallback);
-        return conditions == RiderConditionsReferenceQuery.Current
-            ? new RiderConditionsReferenceDTO(kind, conditions, chosen, latest[chosen].AirDensity, Utc(latest[chosen].HourStart), false)
-            : new RiderConditionsReferenceDTO(kind, conditions, chosen, averages[chosen], null, false);
+        var used = conditions == RiderConditionsReferenceQuery.Current ? OfHour(latest[chosen]) : averages[chosen];
+        return new RiderConditionsReferenceDTO(kind, conditions, chosen, used.AirDensity, used.Time, false, Facilities: [used]);
     }
+
+    private static RiderConditionsReferenceFacilityDTO OfHour(FacilityConditionsHour hour) =>
+        new(hour.FacilityId, RiderConditionsReferenceQuery.Current, hour.AirDensity!.Value, hour.AirDensityEstimated,
+            hour.Pressure, hour.Temperature, hour.RelativeHumidity, Utc(hour.HourStart));
+
+    /// <summary>The mean of the results' own hours, for a facility with too few hours in the period.</summary>
+    private static RiderConditionsReferenceFacilityDTO MeanOf(Guid facility, IReadOnlyList<FacilityConditionsHour> hours) =>
+        new(facility, RiderConditionsReferenceQuery.Average, hours.Average(h => h.AirDensity!.Value),
+            hours.Any(h => h.AirDensityEstimated), Mean(hours, h => h.Pressure), Mean(hours, h => h.Temperature),
+            Mean(hours, h => h.RelativeHumidity), null);
 
     private static DateTimeOffset Utc(DateTime time) => new(DateTime.SpecifyKind(time, DateTimeKind.Utc));
 

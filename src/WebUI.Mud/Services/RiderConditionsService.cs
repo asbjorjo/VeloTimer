@@ -53,7 +53,9 @@ public sealed class RiderConditionsService(IStatisticsClient statistics) : IRide
                 a.BandWidth,
                 a.Reference is { } d
                     ? new Contracts.RiderConditionsReferenceDTO(d.Kind, d.Conditions, d.FacilityId, d.AirDensity, d.Time, d.AverageFallback,
-                        d.Elevation, d.Pressure, d.Temperature, d.RelativeHumidity)
+                        d.Elevation, d.Pressure, d.Temperature, d.RelativeHumidity,
+                        d.Facilities?.Select(f => new Contracts.RiderConditionsReferenceFacilityDTO(f.FacilityId, f.Conditions, f.AirDensity,
+                            f.AirDensityEstimated, f.Pressure, f.Temperature, f.RelativeHumidity, f.Time)).ToList())
                     : null);
         });
 }

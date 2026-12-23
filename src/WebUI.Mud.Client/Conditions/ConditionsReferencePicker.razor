@@ -30,11 +30,17 @@
 {
     <CustomConditionsFields Value="Value" ValueChanged="ValueChanged" Culture="Culture" />
 }
+else
+{
+    @ChildContent
+}
 
 @code {
     private const string Own = "own";
     private const string Custom = "custom";
 
+    /// <summary>Shown under the choice of a track; hidden while custom values are typed, which it would not match.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     /// <summary>Tracks the user can normalise to.</summary>
     [Parameter] public IReadOnlyList<FacilityView> Facilities { get; set; } = [];
     /// <summary>The applied reference; null is each result's own track's average.</summary>

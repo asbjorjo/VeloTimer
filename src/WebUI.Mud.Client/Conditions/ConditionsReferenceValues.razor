@@ -1,0 +1,48 @@
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+
+@* The condition values adjusted times are normalised to, per track (RiderConditionsReferenceDTO.Facilities): which
+   average or hour they are, then air density (the only one in the adjustment), pressure, temperature and humidity.
+   Custom values are not shown here; the picker shows them as they are typed. *@
+@if (Reference.Facilities is { Count: > 0 } used)
+{
+    <div class="d-flex flex-wrap gap-4 mt-3" data-testid="conditions-reference-used">
+        @foreach (var track in used)
+        {
+            <div @key="track.FacilityId">
+                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@Heading(track)</MudText>
+                <MudText Typo="Typo.body1">@Values(track)</MudText>
+                @if (track.AirDensityEstimated)
+                {
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@L["ConditionsDensityEstimated"]</MudText>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RiderConditionsReferenceDTO Reference { get; set; } = default!;
+    /// <summary>Tracks to name the facilities from.</summary>
+    [Parameter] public IReadOnlyList<FacilityView> Facilities { get; set; } = [];
+    /// <summary>Formats an hour at a facility in that facility's time zone.</summary>
+    [Parameter, EditorRequired] public Func<Guid, DateTimeOffset, string> When { get; set; } = default!;
+    [Parameter] public System.Globalization.CultureInfo Culture { get; set; } = System.Globalization.CultureInfo.InvariantCulture;
+
+    private string Heading(RiderConditionsReferenceFacilityDTO track)
+    {
+        var name = Facilities.FirstOrDefault(f => f.Id == track.FacilityId)?.Name ?? "-";
+        return track.Time is { } time
+            ? L["RiderConditionsReferenceUsedCurrent", name, When(track.FacilityId, time)]
+            : L["RiderConditionsReferenceUsedAverage", name];
+    }
+
+    private string Values(RiderConditionsReferenceFacilityDTO track)
+    {
+        var parts = new List<string> { $"{ConditionsFormat.Density(track.AirDensity, Culture)} kg/m³" };
+        if (track.Pressure is { } pressure) parts.Add($"{ConditionsFormat.Pressure(pressure, Culture)} hPa");
+        if (track.Temperature is { } temperature) parts.Add($"{ConditionsFormat.Temperature(temperature, Culture)} °C");
+        if (track.RelativeHumidity is { } humidity) parts.Add(L["ConditionsHumidityCaption", ConditionsFormat.Humidity(humidity, Culture)]);
+        return string.Join(" · ", parts);
+    }
+}
