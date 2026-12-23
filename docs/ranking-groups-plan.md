@@ -44,9 +44,15 @@ for gendered and age grouped rankings."
 
 ## Implementation notes
 
-- `RankingFilter` (Statistics.Api) narrows profiles (public, gender, date of birth present) and applies race age as a
-  residual filter on each rider's LIMIT 1 probe (`RiderBest`, the Hall of Fame speed probe). The probe keeps its
-  index order: the birth year (of `birth_date`) comes from the outer (rider, facility) row, never from a join inside the probe.
+- `RankingFilter` (Statistics.Api) narrows profiles (public, gender, date of birth present). For an age group,
+  `RankingFilter.RidersInGroup` turns each rider's year of birth into the UTC time they spend in the group, and the
+  LIMIT 1 probes (`RiderBest`, the Hall of Fame speed probe) compare `time_end` with that window. The probe keeps its
+  index order: the window comes from the outer row, never from a join inside the probe.
+- The window must stay a range on `time_end` (changed 2026-12-23). The first version compared the entry's year with the
+  birth year, which PostgreSQL cannot check in the speed index: it fetched the row of every lap it walked past, and the
+  whole history of every rider who was never in the group. That took over 10 seconds in production. Riders who were
+  never in the group since the item's first result (`statistics_entry_hour`) are now left out before the probes. On
+  6 million synthetic results the lap board went from about 3 seconds to 2-4 ms.
 - Age-grouped lap totals sum `statistics_entry_hour` rows (one per rider-hour) whose UTC year puts the rider in the
   group, instead of every lap. Gender-only lap totals keep the all-time `statistics_entry_total` rows.
 - Cached boards carry the filter in their key; saving ranking details evicts public leaderboards like a profile
