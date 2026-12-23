@@ -365,6 +365,45 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("passing_fact", "statistics");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RaceEffortMark", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("StatisticsItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statistics_item_id");
+
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<DateTime>("TimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_end");
+
+                    b.Property<DateTime>("MarkedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marked_at_utc");
+
+                    b.Property<Guid>("MarkedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("marked_by_user_id");
+
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.HasKey("UserId", "StatisticsItemId", "TransponderId", "TimeEnd")
+                        .HasName("pk_race_effort_mark");
+
+                    b.HasIndex("StatisticsItemId")
+                        .HasDatabaseName("ix_race_effort_mark_statistics_item_id");
+
+                    b.ToTable("race_effort_mark", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.RecomputeJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1543,6 +1582,16 @@ namespace VeloTime.Module.Statistics.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_device_recording_data_device_recording_recording_id");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RaceEffortMark", b =>
+                {
+                    b.HasOne("VeloTime.Module.Statistics.Model.StatisticsItem", null)
+                        .WithMany()
+                        .HasForeignKey("StatisticsItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_race_effort_mark_statistics_item_statistics_item_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.RiderSessionItemPreference", b =>

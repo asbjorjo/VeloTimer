@@ -91,6 +91,52 @@ public sealed partial class WebUiBffTests
     }
 
     [Fact]
+    public async Task RacePace_AndItsMarksReachStatisticsForACoachedRider()
+    {
+        var item = Guid.NewGuid();
+        var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, args) => method.Name switch
+        {
+            nameof(Wire.IStatisticsClient.GetRiderRacePaceAsync) => new Wire.RacePaceDTO
+            {
+                StatisticsItemId = item, DistanceMetres = 3000, Start = "Standing", LapMetres = 250, OtherStartEfforts = 1, Expected = "00:03:40.5000000",
+                RangeFrom = "00:03:37", RangeTo = "00:03:44", AirEffectSeconds = -1.8, Splits = [new() { DistanceMetres = 3000, Time = "00:03:40.5000000", Lap = "00:03:40.5000000" }],
+                Reference = new() { Kind = "Custom", AirDensity = 1.1 },
+                Efforts = [new() { EntryId = CoachSession, SessionId = CoachSession, TimeEnd = CoachStart, Duration = "00:03:42", Start = "Standing", Used = true, Race = true }]
+            },
+            nameof(Wire.IStatisticsClient.GetOwnRacePaceAsync) => throw new Wire.ApiException("bad", 400, "{\"detail\":\"Use start Standing or Flying.\"}", new Dictionary<string, IEnumerable<string>>(), null),
+            nameof(Wire.IStatisticsClient.ListRiderRaceEffortsAsync) => new Wire.RaceEffortsDTO
+            {
+                Efforts = [new() { EntryId = CoachSession, SessionId = CoachSession, TimeEnd = CoachStart, Duration = "00:03:42", Race = true }]
+            },
+            nameof(Wire.IStatisticsClient.MarkRiderRaceEffortAsync) or nameof(Wire.IStatisticsClient.UnmarkRiderRaceEffortAsync) => null,
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var app = await CreateCoachAppAsync(statistics: statistics, configure: services =>
+            services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService, VeloTime.WebUI.Mud.Services.RacePaceService>());
+        using var client = CreateClient(app);
+        await client.GetAsync("signin");
+        var service = new VeloTime.WebUI.Mud.Client.Conditions.RacePaceHttpService(client);
+
+        var pace = await service.GetAsync(CoachRider, new(item, "Standing", null, 200, 219.5, [CoachSession], [CoachStranger], new(Pressure: 81000, Temperature: 297.15)));
+        Assert.Equal((TimeSpan.FromSeconds(220.5), -1.8, 1.1), (pace.Expected, pace.AirEffectSeconds, pace.Reference!.AirDensity));
+        Assert.True(Assert.Single(pace.Efforts) is { Used: true, Race: true, MovedDuration: null });
+        var call = ((PlatformServiceTests.TestProxy)(object)statistics).Calls.Single().Arguments;
+        Assert.Equal([CoachRider, item, "Standing", null, 200d, 219.5], call.Take(6));
+        Assert.Equal([CoachSession], (IEnumerable<Guid>)call[6]!);
+        Assert.Equal([CoachStranger], (IEnumerable<Guid>)call[7]!);
+        Assert.Equal([null, null, null, null, 81000d, null, 297.15, null], call.Skip(8).Take(8));
+
+        var bad = await Assert.ThrowsAsync<HttpRequestException>(() => service.GetAsync(null, new(item, "Rolling")));
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var listed = Assert.Single((await service.GetRaceEffortsAsync(CoachRider, item)).Efforts);
+        Assert.Equal((CoachSession, TimeSpan.FromSeconds(222), true), (listed.EntryId, listed.Duration, listed.Race));
+        await service.SetRaceEffortAsync(CoachRider, item, CoachSession, true);
+        await service.SetRaceEffortAsync(CoachRider, item, CoachSession, false);
+        Assert.Equal([nameof(Wire.IStatisticsClient.MarkRiderRaceEffortAsync), nameof(Wire.IStatisticsClient.UnmarkRiderRaceEffortAsync)],
+            ((PlatformServiceTests.TestProxy)(object)statistics).Calls.TakeLast(2).Select(made => made.Method.Name));
+    }
+
+    [Fact]
     public async Task RiderRoutes_ForwardToTheRiderScopedStatisticsReads()
     {
         var statistics = PlatformServiceTests.TestProxy.Create<Wire.IStatisticsClient>((method, args) =>

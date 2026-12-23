@@ -49,7 +49,7 @@ public class ConditionsReferenceTests
     [Fact]
     public void The_picker_sends_minus_fifty_celsius_inside_the_analysis_range()
     {
-        var reference = ConditionsReferencePicker.BuildFor(CustomInput.ElevationTemperature, 0, -50, null, null, null, null)!;
+        var reference = CustomConditionsFields.BuildFor(CustomInput.ElevationTemperature, 0, -50, null, null, null, null)!;
         Assert.Equal(223.15, reference.Temperature);
         Assert.Contains("referenceTemperature=223.15&", reference.Query() + "&");
     }
@@ -57,7 +57,7 @@ public class ConditionsReferenceTests
     [Fact]
     public void The_picker_refuses_values_that_give_an_implausible_density()
     {
-        Assert.Null(ConditionsReferencePicker.BuildFor(CustomInput.PressureTemperature, null, 60, 400, null, null, null));
-        Assert.NotNull(ConditionsReferencePicker.BuildFor(CustomInput.PressureTemperature, null, 20, 1000, null, null, null));
+        Assert.Null(CustomConditionsFields.BuildFor(CustomInput.PressureTemperature, null, 60, 400, null, null, null));
+        Assert.NotNull(CustomConditionsFields.BuildFor(CustomInput.PressureTemperature, null, 20, 1000, null, null, null));
     }
 }

@@ -1,0 +1,568 @@
+@page "/me/race-pace"
+@page "/coach/riders/{RiderId:guid}/race-pace"
+@attribute [Authorize]
+@inherits PresentationComponentBase
+@using VeloTime.Module.Conditions.Interface
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Conditions
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject IRiderSessionService Sessions
+@inject IRacePaceService Pace
+@inject IFacilityService Facilities
+@inject IFacilityConditionsService Conditions
+@inject IHomeFacilityService HomeFacility
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* What to expect on race day from the rider's own efforts and the air (docs/race-pace-plan.md, phase 1). *@
+<PageTitle>@Title</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@Title" Subtitle="@L[_rider is null ? "RacePaceDescription" : "CoachRacePaceDescription"]">
+        <Actions>
+            <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
+        </Actions>
+    </PageHeader>
+    @if (_forbidden)
+    {
+        <div data-testid="coach-forbidden">
+            <EmptyState Title="@L["CoachNoAccess"]" Message="@L["CoachNoAccessHelp"]" Icon="@Icons.Material.Outlined.Lock">
+                <Action><MudButton Href="@RiderRoutes.RacePace" Variant="Variant.Outlined">@L["RacePaceTitle"]</MudButton></Action>
+            </EmptyState>
+        </div>
+    }
+    else if (_error is not null)
+    {
+        <ErrorState Message="@L[_error]" OnRetry="LoadAsync" />
+    }
+    else if (!Display.IsReady || _items is null)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" />
+    }
+    else if (_items.Count == 0)
+    {
+        <EmptyState Title="@L["RacePaceNoDistances"]" Message="@L["RacePaceNoDistancesHelp"]" Icon="@Icons.Material.Outlined.Speed" />
+    }
+    else
+    {
+        <PageSection Title="@L["RacePaceRace"]" TestId="race-pace-race">
+            <div class="d-flex flex-wrap gap-3 align-center">
+                <MudSelect T="Guid" Value="_item" ValueChanged="ItemChanged" Label="@L["RacePaceDistance"]" Variant="Variant.Outlined" Dense="true"
+                           ToStringFunc="@(id => _items.FirstOrDefault(i => i.StatisticsItemId == id)?.Name ?? "")" Style="min-width: 10rem; max-width: 16rem"
+                           UserAttributes="@TestId("race-pace-distance")">
+                    @foreach (var item in _items)
+                    {
+                        <MudSelectItem T="Guid" Value="item.StatisticsItemId">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="string" Value="Start" ValueChanged="StartChanged" Label="@L["RacePaceStart"]" Variant="Variant.Outlined" Dense="true"
+                           ToStringFunc="StartName" Style="min-width: 10rem; max-width: 14rem" UserAttributes="@TestId("race-pace-start")">
+                    <MudSelectItem T="string" Value="@RaceStarts.Standing">@StartName(RaceStarts.Standing)</MudSelectItem>
+                    <MudSelectItem T="string" Value="@RaceStarts.Flying">@StartName(RaceStarts.Flying)</MudSelectItem>
+                </MudSelect>
+                <MudSelect T="Guid?" Value="_track" ValueChanged="TrackChanged" Label="@L["RacePaceTrack"]" Variant="Variant.Outlined" Dense="true"
+                           ToStringFunc="TrackName" Style="min-width: 12rem; max-width: 16rem" UserAttributes="@TestId("race-pace-track")">
+                    @foreach (var facility in _facilities)
+                    {
+                        <MudSelectItem T="Guid?" Value="facility.Id">@facility.Name</MudSelectItem>
+                    }
+                    <MudSelectItem T="Guid?" Value="null">@L["RacePaceOtherTrack"]</MudSelectItem>
+                </MudSelect>
+                @if (_track is not null)
+                {
+                    <MudSelect T="string" Value="_air" ValueChanged="AirChanged" Label="@L["RacePaceAir"]" Variant="Variant.Outlined" Dense="true"
+                               ToStringFunc="AirName" Style="min-width: 16rem; max-width: 26rem" UserAttributes="@TestId("race-pace-air")">
+                        <MudSelectItem T="string" Value="@Average">@AirName(Average)</MudSelectItem>
+                        <MudSelectItem T="string" Value="@Current">@AirName(Current)</MudSelectItem>
+                        <MudSelectItem T="string" Value="@Custom">@AirName(Custom)</MudSelectItem>
+                        @foreach (var hour in _forecast)
+                        {
+                            <MudSelectItem T="string" Value="@Key(hour)">@AirName(Key(hour))</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudNumericField T="double?" Value="_lap" ValueChanged="LapChanged" Label="@L["RacePaceLapLength"]" Min="100" Max="1000" Step="1"
+                                     Format="0.###" Culture="Display.NumberCulture" Adornment="Adornment.End" AdornmentText="m" Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" Style="max-width: 10rem" data-testid="race-pace-lap" />
+                }
+            </div>
+            @if (_track is null || _air == Custom)
+            {
+                <MudText Typo="Typo.body2" Class="vt-muted mt-3">@L[_track is null ? "RacePaceOtherTrackHelp" : "RacePaceOwnAirHelp"]</MudText>
+                <CustomConditionsFields Value="_custom" ValueChanged="CustomChanged" Culture="Display.NumberCulture" />
+            }
+        </PageSection>
+
+        @if (_paceError)
+        {
+            <ErrorState Message="@L["RacePaceLoadFailed"]" OnRetry="PredictAsync" />
+        }
+        else if (WaitsForAir)
+        {
+            <EmptyState Title="@L["RacePaceEnterAir"]" Icon="@Icons.Material.Outlined.Air" />
+        }
+        else if (_pace is null)
+        {
+            <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" />
+        }
+        else
+        {
+            var pace = _pace;
+            var culture = Display.NumberCulture;
+            @if (pace.Expected is { } expected)
+            {
+                <div class="vt-tiles" data-testid="race-pace-tiles">
+                    <StatTile Label="@L["RacePaceExpected"]" Value="@RacePaceFormat.Time(expected)" Tone="StatusTone.Info" TestId="race-pace-expected"
+                              Caption="@Based(pace)" />
+                    <StatTile Label="@L["RacePaceRange"]" Value="@($"{RacePaceFormat.Time(pace.RangeFrom!.Value)}–{RacePaceFormat.Time(pace.RangeTo!.Value)}")"
+                              Caption="@L["RacePaceRangeNote"]" Class="vt-tile-wide" TestId="race-pace-range" />
+                    <StatTile Label="@L["RacePaceAirEffect"]" Value="@AirEffect(pace)" Caption="@AirNote(pace)" TestId="race-pace-air-effect" />
+                </div>
+                @if (MuchThinner(pace))
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mb-4" data-testid="race-pace-thin-air">@L["RacePaceThinAir"]</MudAlert>
+                }
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-4" data-testid="race-pace-none">@None(pace)</MudAlert>
+            }
+            <div class="vt-race-pace">
+                @if (pace.Splits.Count > 0)
+                {
+                    <PageSection Title="@L["RacePaceSchedule"]" TestId="race-pace-schedule"
+                                 Subtitle="@L["RacePaceScheduleNote", RacePaceFormat.Time(pace.Splits[^1].Time), pace.LapMetres.ToString("0.#", culture)]">
+                        <div class="d-flex flex-wrap gap-3 align-center mb-3">
+                            <MudTextField T="string" Value="_targetText" ValueChanged="TargetChanged" Label="@L["RacePaceTarget"]" Placeholder="@RacePaceFormat.Time(pace.Expected!.Value)"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Error="@_targetInvalid" ErrorText="@L["RacePaceTargetInvalid"]"
+                                          Style="max-width: 12rem" data-testid="race-pace-target" />
+                        </div>
+                        @if (pace.TargetOutsideRange)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3" data-testid="race-pace-outside">
+                                @L[pace.Target < pace.RangeFrom ? "RacePaceTargetFast" : "RacePaceTargetSlow"]
+                            </MudAlert>
+                        }
+                        <MudSimpleTable Dense="true" Hover="true">
+                            <thead><tr><th>@L["RacePaceLap"]</th><th class="vt-num">@L["RacePaceLapTime"]</th><th class="vt-num">@L["RacePaceRunning"]</th></tr></thead>
+                            <tbody>
+                                @for (var i = 0; i < pace.Splits.Count; i++)
+                                {
+                                    var split = pace.Splits[i];
+                                    var part = split.DistanceMetres - (i == 0 ? 0 : pace.Splits[i - 1].DistanceMetres);
+                                    <tr>
+                                        <td>@(i + 1)@(part < pace.LapMetres - 1 ? $" ({part.ToString("0", culture)} m)" : "")</td>
+                                        <td class="vt-num">@RacePaceFormat.Lap(split.Lap)</td>
+                                        <td class="vt-num">@RacePaceFormat.Time(split.Time)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </PageSection>
+                }
+                @if (pace.Efforts.Count > 0)
+                {
+                    <PageSection Title="@L["RacePaceEfforts"]" Subtitle="@L["RacePaceEffortsNote"]" TestId="race-pace-efforts" Class="vt-race-efforts">
+                        <MudSimpleTable Dense="true" Hover="true">
+                            <thead>
+                                <tr>
+                                    <th>@L["RacePaceUse"]</th><th>@L["Date"]</th><th class="vt-num">@L["Time"]</th><th class="vt-num vt-race-air">@L["RacePaceAir"]</th>
+                                    <th class="vt-num">@L["RacePaceMoved"]</th><th>@L["RacePaceRaced"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var effort in pace.Efforts)
+                                {
+                                    <tr @key="effort.EntryId" class="@(effort.Used ? null : "vt-muted")" data-effort="@effort.EntryId" data-used="@(effort.Used ? "true" : "false")">
+                                        <td>
+                                            <MudCheckBox T="bool" Value="effort.Used" ValueChanged="@(use => UseChanged(effort, use))" Dense="true" Size="Size.Small"
+                                                         Disabled="@(!effort.Used && effort.AirDensity is null)"
+                                                         UserAttributes="@(new Dictionary<string, object> { ["aria-label"] = L["RacePaceUseEffort", When(effort)].Value })" />
+                                        </td>
+                                        <td>
+                                            <MudLink Href="@RiderSessionRoutes.DetailPage(effort.SessionId, _rider)">@When(effort)</MudLink>
+                                            <div class="vt-muted">@FacilityName(effort.FacilityId)@(effort.Reason is { } reason ? $" · {L[$"RacePaceReason{reason}"]}" : "")</div>
+                                        </td>
+                                        <td class="vt-num">@RacePaceFormat.Time(effort.Duration)</td>
+                                        <td class="vt-num vt-race-air">@(effort.AirDensity is { } density ? ConditionsFormat.Density(density, culture) : "-")</td>
+                                        <td class="vt-num">@(effort.MovedDuration is { } moved ? RacePaceFormat.Time(moved) : "-")</td>
+                                        <td>
+                                            <MudToggleIconButton Toggled="effort.Race" ToggledChanged="@(raced => RaceChanged(effort.EntryId, raced))" Size="Size.Small" Disabled="_marking"
+                                                                 Icon="@Icons.Material.Outlined.Flag" ToggledIcon="@Icons.Material.Filled.Flag" ToggledColor="Color.Primary"
+                                                                 UserAttributes="@(new Dictionary<string, object> { ["aria-label"] = L[effort.Race ? "RacePaceUnmark" : "RacePaceMark", When(effort)].Value, ["aria-pressed"] = effort.Race ? "true" : "false" })" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                        <MudText Typo="Typo.caption" Class="d-block vt-muted mt-2">@L["RacePaceRacedNote"]</MudText>
+                    </PageSection>
+                }
+            </div>
+            <PageSection Title="@L["RacePaceRaces"]" Subtitle="@L["RacePaceRacesNote"]" TestId="race-pace-races" Class="vt-race-efforts"
+                         Expanded="_racesOpen" ExpandedChanged="RacesOpened">
+                @if (_racesError)
+                {
+                    <ErrorState Message="@L["RacePaceRacesFailed"]" OnRetry="LoadRacesAsync" />
+                }
+                else if (_races is null)
+                {
+                    <LoadState Loading="true" />
+                }
+                else if (_races.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="vt-muted">@L["RacePaceNoRaces"]</MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Hover="true">
+                        <thead><tr><th>@L["Date"]</th><th>@L["RacePaceTrack"]</th><th class="vt-num">@L["Time"]</th><th>@L["RacePaceRaced"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var race in _races.Take(_racesShown))
+                            {
+                                <tr @key="race.EntryId" data-race="@race.EntryId">
+                                    <td><MudLink Href="@RiderSessionRoutes.DetailPage(race.SessionId, _rider)">@When(race)</MudLink></td>
+                                    <td>@FacilityName(race.FacilityId)</td>
+                                    <td class="vt-num">@RacePaceFormat.Time(race.Duration)</td>
+                                    <td>
+                                        <MudToggleIconButton Toggled="race.Race" ToggledChanged="@(raced => RaceChanged(race.EntryId, raced))" Size="Size.Small" Disabled="_marking"
+                                                             Icon="@Icons.Material.Outlined.Flag" ToggledIcon="@Icons.Material.Filled.Flag" ToggledColor="Color.Primary"
+                                                             UserAttributes="@(new Dictionary<string, object> { ["aria-label"] = L[race.Race ? "RacePaceUnmark" : "RacePaceMark", When(race)].Value, ["aria-pressed"] = race.Race ? "true" : "false" })" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    @if (_races.Count > _racesShown)
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Class="mt-2" OnClick="@(() => _racesShown += RacesPage)">@L["ShowMore"]</MudButton>
+                    }
+                }
+            </PageSection>
+            @if (_markError) { <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">@L["RacePaceMarkFailed"]</MudAlert> }
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" data-testid="race-pace-credit">
+                @L["RacePaceCaveat"]
+                @L["ConditionsCreditPrefix"] <MudLink Href="https://www.met.no/en" Target="_blank" rel="noopener" Typo="Typo.caption">MET Norway</MudLink>
+                (<MudLink Href="https://creativecommons.org/licenses/by/4.0/" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink>)
+            </MudText>
+        }
+    }
+</MudContainer>
+
+@code {
+    private const string Average = "average";
+    private const string Current = "current";
+    private const string Custom = "custom";
+    private const int RacesPage = 10;
+
+    /// <summary>The coached rider under <c>/coach/riders/{RiderId}/...</c>, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly HashSet<Guid> _include = [], _exclude = [];
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<CoachedRider> _coached = [];
+    private IReadOnlyList<RiderPersonalBestDTO>? _items;
+    private IReadOnlyList<FacilityConditionsForecastHourDTO> _forecast = [];
+    private RacePaceDTO? _pace;
+    private RiderConditionsReference? _custom;
+    private Guid _item;
+    private Guid? _rider, _track;
+    /// <summary>The user's choice; null lets the rider's efforts decide each time.</summary>
+    private string? _start;
+    private IReadOnlyList<RaceEffortDTO>? _races;
+    private bool _racesOpen, _racesError;
+    private int _racesShown = RacesPage;
+    /// <summary><see cref="Average"/>, <see cref="Current"/>, <see cref="Custom"/> or a forecast hour's key.</summary>
+    private string _air = Average;
+    private double? _lap = 250;
+    private double? _target;
+    private string? _targetText;
+    private bool _loaded, _forbidden, _paceError, _targetInvalid, _marking, _markError;
+    private string? _error;
+    private int _request;
+
+    private string Title => _rider is null ? L["RacePaceTitle"] : L["CoachRacePace", RiderName];
+    private string RiderName => _coached.FirstOrDefault(r => r.Id == _rider)?.Name ?? L["CoachRiderUnnamed"];
+    /// <summary>The start shown: the user's choice, else the one the efforts gave. Without efforts nothing has decided it.</summary>
+    private string? Start => _start ?? (_pace is { Efforts.Count: > 0 } pace ? pace.Start : null);
+    private bool WaitsForAir => (_track is null || _air == Custom) && _custom is null;
+
+    private static Dictionary<string, object> TestId(string id) => new() { ["data-testid"] = id };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var rider = RiderId;
+        if (_loaded && rider == _rider) return;
+        _rider = rider;
+        if (!_loaded)
+        {
+            _loaded = true;
+            try
+            {
+                _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token))
+                    .Where(f => f.Sport == VeloTime.Module.Facilities.Interface.Sports.SportType.TrackCycling).ToList();
+            }
+            catch (HttpRequestException) { _facilities = []; } // Another track can still be described.
+            Guid? home = null;
+            try { home = await HomeFacility.GetAsync(_lifetime.Token); }
+            catch (HttpRequestException) { } // Only the first choice of track.
+            _track = (_facilities.FirstOrDefault(f => f.Id == home) ?? _facilities.FirstOrDefault())?.Id;
+            var coached = CoachedRiders.Ids(AuthenticationState is null ? null : (await AuthenticationState).User);
+            if (coached.Count > 0 || _rider is not null)
+                _coached = await CoachedRiders.LoadAsync(coached, _rider, Sessions, _lifetime.Token);
+            await LoadForecastAsync();
+        }
+        else if (_rider is { } selected && _coached.All(r => r.Id != selected))
+        {
+            _coached = await CoachedRiders.LoadAsync(_coached.Select(r => r.Id).ToList(), selected, Sessions, _lifetime.Token);
+        }
+        await LoadAsync();
+    }
+
+    private void RiderChanged(Guid? rider) => Navigation.NavigateTo(RacePaceRoutes.Page(rider));
+
+    /// <summary>The distances the rider has results for, the longest first selected.</summary>
+    private async Task LoadAsync()
+    {
+        (_items, _pace, _error, _forbidden) = (null, null, null, false);
+        ResetRider();
+        var rider = _rider;
+        ++_request; // A prediction still under way belongs to the rider before.
+        try
+        {
+            var bests = (await Sessions.GetPersonalBestsAsync(rider, _lifetime.Token)).Bests;
+            if (rider != _rider) return;
+            _items = bests.Where(RacePaceRoutes.Covers).OrderBy(i => i.ItemDistanceMetres).ToList();
+        }
+        catch (HttpRequestException exception) when (_rider is not null && exception.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            _forbidden = true;
+            return;
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode == System.Net.HttpStatusCode.Unauthorized ? "SignInRequired" : "RacePaceLoadFailed";
+            return;
+        }
+        if (_items.Count == 0) return;
+        _item = _items[^1].StatisticsItemId;
+        await PredictAsync();
+    }
+
+    /// <summary>What was chosen for one rider and distance does not carry over to another.</summary>
+    private void ResetRider()
+    {
+        _include.Clear();
+        _exclude.Clear();
+        (_start, _target, _targetText, _targetInvalid) = (null, null, null, false);
+        (_races, _racesOpen, _racesError, _racesShown) = (null, false, false, RacesPage);
+    }
+
+    private Task RacesOpened(bool open)
+    {
+        _racesOpen = open;
+        return open && _races is null ? LoadRacesAsync() : Task.CompletedTask;
+    }
+
+    private async Task LoadRacesAsync()
+    {
+        var (rider, item) = (_rider, _item);
+        _racesError = false;
+        try
+        {
+            var races = (await Pace.GetRaceEffortsAsync(rider, item, _lifetime.Token)).Efforts;
+            if ((rider, item) == (_rider, _item)) _races = races;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException)
+        {
+            if ((rider, item) == (_rider, _item)) _racesError = true;
+        }
+    }
+
+    private async Task PredictAsync()
+    {
+        var request = ++_request;
+        (_paceError, _markError) = (false, false);
+        if (WaitsForAir)
+        {
+            _pace = null;
+            return;
+        }
+        try
+        {
+            var pace = await Pace.GetAsync(_rider, new RacePaceRequest(_item, _start, _track, _track is null ? _lap : null, _target,
+                [.. _include], [.. _exclude], Air()), _lifetime.Token);
+            if (request != _request) return;
+            _pace = pace;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException)
+        {
+            if (request == _request) (_pace, _paceError) = (null, true);
+        }
+    }
+
+    private RiderConditionsReference? Air() =>
+        _track is null || _air == Custom ? _custom
+        : _air is Average or Current ? new RiderConditionsReference(_track, _air == Current)
+        : new RiderConditionsReference(AirDensity: _forecast.FirstOrDefault(h => Key(h) == _air)?.AirDensity);
+
+    private async Task LoadForecastAsync()
+    {
+        _forecast = [];
+        if (_track is not { } track) return;
+        try
+        {
+            var forecast = await Conditions.GetForecastAsync(track, _lifetime.Token);
+            if (track == _track) _forecast = forecast?.Hours.Where(h => h.AirDensity is not null).ToList() ?? [];
+        }
+        catch (HttpRequestException) { } // The average and own values remain.
+    }
+
+    private Task ItemChanged(Guid item)
+    {
+        _item = item;
+        _pace = null;
+        ResetRider();
+        return PredictAsync();
+    }
+
+    private Task StartChanged(string? start)
+    {
+        _start = start;
+        // Efforts added for one start would mislead for the other.
+        _include.Clear();
+        return PredictAsync();
+    }
+
+    private async Task TrackChanged(Guid? track)
+    {
+        _track = track;
+        if (_air != Custom) _air = Average; // A forecast hour belongs to its track.
+        await LoadForecastAsync();
+        await PredictAsync();
+    }
+
+    private Task AirChanged(string? air)
+    {
+        _air = air ?? Average;
+        return PredictAsync();
+    }
+
+    private Task LapChanged(double? lap)
+    {
+        _lap = lap is >= 100 and <= 1000 ? lap : 250;
+        return PredictAsync();
+    }
+
+    private Task CustomChanged(RiderConditionsReference? custom)
+    {
+        _custom = custom;
+        return PredictAsync();
+    }
+
+    private Task TargetChanged(string? text)
+    {
+        _targetText = text;
+        var target = RacePaceFormat.Parse(text);
+        _targetInvalid = !string.IsNullOrWhiteSpace(text) && target is not (>= 20 and <= 3600);
+        if (_targetInvalid) return Task.CompletedTask;
+        _target = target;
+        return PredictAsync();
+    }
+
+    private Task UseChanged(RacePaceEffortDTO effort, bool use)
+    {
+        _start ??= Start; // Leaving out the last effort of one start must not turn the page to the other.
+        // Taking back an earlier choice is enough when the rules agree; adding one they pass over needs to be asked for.
+        if (use && !_exclude.Remove(effort.EntryId)) _include.Add(effort.EntryId);
+        if (!use && !_include.Remove(effort.EntryId)) _exclude.Add(effort.EntryId);
+        return PredictAsync();
+    }
+
+    private async Task RaceChanged(Guid entry, bool raced)
+    {
+        _marking = true;
+        try
+        {
+            await Pace.SetRaceEffortAsync(_rider, _item, entry, raced, _lifetime.Token);
+            await Task.WhenAll(PredictAsync(), _races is null ? Task.CompletedTask : LoadRacesAsync());
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { _markError = true; }
+        finally { _marking = false; }
+    }
+
+    private string StartName(string? start) => start switch
+    {
+        RaceStarts.Standing => L["RacePaceStanding"],
+        RaceStarts.Flying => L["RacePaceFlying"],
+        _ => "",
+    };
+
+    private string TrackName(Guid? track) => track is null ? L["RacePaceOtherTrack"] : FacilityName(track.Value);
+
+    private static string Key(FacilityConditionsForecastHourDTO hour) => hour.Time.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private string AirName(string? air) => air switch
+    {
+        null or Average => L["RacePaceAirAverage"],
+        Current => L["RacePaceAirCurrent"],
+        Custom => L["RacePaceAirCustom"],
+        _ => _forecast.FirstOrDefault(h => Key(h) == air) is { } hour
+            ? L["RacePaceAirForecast", Day(_track, hour.Time, "ddd"), ConditionsFormat.Density(hour.AirDensity!.Value, Display.NumberCulture)] : "",
+    };
+
+    private string Based(RacePaceDTO pace)
+    {
+        var used = pace.Efforts.Count(e => e.Used);
+        return used == 1 ? L["RacePaceFromOne"] : L["RacePaceFrom", used];
+    }
+
+    private string AirEffect(RacePaceDTO pace)
+    {
+        var seconds = Math.Round(pace.AirEffectSeconds ?? 0, 1, MidpointRounding.AwayFromZero);
+        var text = Math.Abs(seconds).ToString("0.0", Display.NumberCulture);
+        return seconds == 0 ? L["RacePaceAirSame"] : L[seconds < 0 ? "RacePaceAirFaster" : "RacePaceAirSlower", text];
+    }
+
+    private string AirNote(RacePaceDTO pace) => L["RacePaceAirNote", ConditionsFormat.Density(pace.Reference!.AirDensity!.Value, Display.NumberCulture),
+        ConditionsFormat.Density(EffortDensity(pace), Display.NumberCulture)];
+
+    private static double EffortDensity(RacePaceDTO pace) => pace.Efforts.Where(e => e.Used).Average(e => e.AirDensity!.Value);
+
+    /// <summary>More than the weather does in one hall over a year: the race is at another altitude, where the rider also has less power.</summary>
+    private static bool MuchThinner(RacePaceDTO pace) => pace.Reference!.AirDensity!.Value < 0.92 * EffortDensity(pace);
+
+    private string None(RacePaceDTO pace) => pace.NoneReason switch
+    {
+        NoRacePaceReasons.Outdoor => L["RacePaceNoneOutdoor"],
+        NoRacePaceReasons.AirDensity => L["RacePaceNoneAir"],
+        _ when pace.OtherStartEfforts > 0 => L[pace.Start == RaceStarts.Standing ? "RacePaceNoneStanding" : "RacePaceNoneFlying"],
+        _ => L["RacePaceNoneEfforts"],
+    };
+
+    private string When(RacePaceEffortDTO effort) => Day(effort.FacilityId, effort.TimeEnd, null);
+    private string When(RaceEffortDTO effort) => Day(effort.FacilityId, effort.TimeEnd, null);
+
+    /// <summary>A time at the track: "ddd 18:00" for the hours ahead, else the date.</summary>
+    private string Day(Guid? facility, DateTimeOffset time, string? day)
+    {
+        var zone = IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == facility)?.TimeZone) ?? Display.Zone ?? TimeZoneInfo.Utc;
+        var local = TimeZoneInfo.ConvertTime(time, zone);
+        return day is null ? local.ToString("d", Display.DateTimeCulture)
+            : $"{local.ToString(day, Display.DateTimeCulture)} {local.ToString("t", Display.DateTimeCulture)}";
+    }
+
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? "-";
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

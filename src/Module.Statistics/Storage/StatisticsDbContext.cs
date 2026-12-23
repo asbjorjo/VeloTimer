@@ -119,6 +119,11 @@ public class StatisticsDbContext : BaseDbContext
         {
             e.HasKey(m => new { m.UserId, m.ValidFrom });
         });
+        modelBuilder.Entity<RaceEffortMark>(e =>
+        {
+            e.HasKey(m => new { m.UserId, m.StatisticsItemId, m.TransponderId, m.TimeEnd });
+            e.HasOne<StatisticsItem>().WithMany().HasForeignKey(m => m.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<TransponderBatteryWarning>(e =>
         {
             e.Property(w => w.LastError).HasMaxLength(2000);

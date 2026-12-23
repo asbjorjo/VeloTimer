@@ -192,7 +192,7 @@ In the order suggested; each is small once the first two phases exist.
 | **Gear** | Built: development in metres and gear inches per set, from speed and cadence on a fixed gear. Later: best gear per item | Cadence |
 | Same power, more speed? | Speed at a given power over time, corrected for air density | Recording, conditions |
 | Personal conditions adjustment | Adjusted times from the rider's own CdA and power instead of the general cube-root rule | CdA |
-| Pacing target | Power needed for a 4,000 m time with this CdA and today's air | CdA, conditions |
+| Pacing target | Power needed for a 4,000 m time with this CdA and today's air. Planned in [race-pace-plan.md](race-pace-plan.md) | CdA, conditions |
 | What drafting saves | Power in front against power on a wheel at the same speed | Clear-air flags |
 | Critical power, heart rate drift | Endurance markers | Several hard efforts |
 

@@ -13,6 +13,7 @@
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
     <PageHeader Title="@Title" Subtitle="@(_rider is null ? L[Site.Key("PersonalBestsDescription")] : L["CoachPersonalBestsDescription"])">
         <Actions>
+            @if (!_forbidden) { <MudButton Href="@VeloTime.WebUI.Mud.Client.Conditions.RacePaceRoutes.Page(_rider)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Speed" data-testid="race-pace-link">@L["RacePaceTitle"]</MudButton> }
             <CoachRiderSwitcher Riders="_coached" Selected="_rider" SelectedChanged="RiderChanged" />
         </Actions>
     </PageHeader>
