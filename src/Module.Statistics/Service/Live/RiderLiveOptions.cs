@@ -59,8 +59,9 @@ public sealed class RiderLiveOptions
     /// <summary>
     /// Concurrent facility streams per client address on one API replica; more are refused with 429. As high as
     /// <see cref="MaxFacilityStreams"/> by default, so without effect: behind a TCP load balancer without proxy protocol the
-    /// gateway sees one address for every client, and a lower limit would be shared by all of them. Lower it (a track's
-    /// screens and visitors often share one address, so not below about 50) once client addresses reach the gateway.
+    /// gateway sees one address for every client, and a lower limit would be shared by all of them. Clusters whose gateway
+    /// sees client addresses lower it with the chart value <c>module-statistics-api.live.maxFacilityStreamsPerAddress</c>
+    /// (a track's screens and visitors often share one address, so not below about 50).
     /// </summary>
     [Range(1, 100_000)]
     public int MaxFacilityStreamsPerAddress { get; set; } = 500;

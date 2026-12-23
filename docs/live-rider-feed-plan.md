@@ -104,10 +104,12 @@ anonymous stream, for a track map, screens and third-party apps
   database cost follows facilities, not viewers. A feed reads on a hint for its facility, at most every 500 ms, and
   every 15 s. The first viewer starts it. Without viewers it stops reading, and is dropped after 15 s, so reopening
   streams cannot make it read more often.
-- **Limits:** 500 facility streams per replica. There is a limit per client address too, but it is off (as high as the
-  total) until the gateway sees client addresses: the load balancer runs in TCP mode without proxy protocol, so every
-  client appears to share its address. A client that falls 64 batches behind is cut off and gets a fresh snapshot when
-  it reconnects.
+- **Limits:** 500 facility streams per replica. There is a limit per client address too, off by default (as high as
+  the total). It only works where the load balancer sends client addresses to the gateway (PROXY protocol, in the
+  infrastructure repository); without that, every client appears to share one address. Such a cluster sets it with the
+  chart value `module-statistics-api.live.maxFacilityStreamsPerAddress` (50, since a track's screens and visitors often
+  share one address). Services inside the cluster do not pass the gateway, so each pod counts as its own address. A
+  client that falls 64 batches behind is cut off and gets a fresh snapshot when it reconnects.
 
 Next, and not:
 
