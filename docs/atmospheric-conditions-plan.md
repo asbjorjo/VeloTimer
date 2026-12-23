@@ -96,7 +96,7 @@ Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/co
   readings), otherwise the MET and typical-value rules of phase 1.
 - The **device-token ingestion endpoint** for stations without an agent is left for later; nothing asked for it yet.
 - Agents register `IAtmosphericSensor` implementations (read every `Agent:AtmosphericSensor:Interval`, default one
-  minute) and advertise the `atmospheric-sensor` capability; the dummy agent has a pretend hall sensor.
+  minute, set on the installation's Configuration tab) and advertise the `atmospheric-sensor` capability; the dummy agent has a pretend hall sensor.
 
 **Frost backfill implemented** (2026-12-20, ahead of phase 3 so the analysis has measured history): a facility admin
 picks a start date on the admin facility page; the Conditions API then fetches hourly observations from the nearest MET

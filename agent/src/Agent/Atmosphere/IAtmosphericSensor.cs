@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using VeloTime.Agent.Model;
 
 namespace VeloTime.Agent.Atmosphere;
@@ -19,11 +20,19 @@ public interface IAtmosphericSensor
     Task<AtmosphericReading?> ReadAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Settings of the <c>Agent:AtmosphericSensor</c> section.</summary>
+/// <summary>
+/// The <c>atmosphericSensor</c> group of the <c>agent</c> section (bound from <c>Agent:AtmosphericSensor</c>), reported
+/// by agents that register an <see cref="IAtmosphericSensor"/>.
+/// </summary>
 public sealed class AtmosphericSensorOptions
 {
     public const string Section = "Agent:AtmosphericSensor";
 
-    /// <summary>How often registered sensors are read; at least 10 seconds. Default one minute.</summary>
+    // Conditions ignores a sensor whose latest reading is 15 minutes old, so a longer interval would switch it on and off.
+    internal const string MinimumInterval = "00:00:10", MaximumInterval = "00:10:00";
+
+    /// <summary>How often registered sensors are read, 10 seconds to 10 minutes; followed live. Default one minute.</summary>
+    [Display(Name = "Sensor interval", Description = "How often the agent reads its temperature, humidity and pressure sensors.")]
+    [Range(typeof(TimeSpan), MinimumInterval, MaximumInterval)]
     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(1);
 }

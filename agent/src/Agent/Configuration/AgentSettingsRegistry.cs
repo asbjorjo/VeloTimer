@@ -16,19 +16,22 @@ public sealed class AgentSettingsRegistry
 {
     private readonly List<Section> sections = [];
 
-    internal sealed record Part(string? Group, Type Type, string ConfigurationPath, JsonObject Schema);
+    /// <param name="Reported">Whether the schema report includes the part, asked at each report; null for always.</param>
+    internal sealed record Part(string? Group, Type Type, string ConfigurationPath, JsonObject Schema, Func<bool>? Reported = null);
 
     internal sealed class Section(string name)
     {
         public string Name { get; } = name;
         public List<Part> Parts { get; } = [];
 
-        public JsonObject Schema()
+        /// <param name="all">Also the parts that are not reported.</param>
+        public JsonObject Schema(bool all = false)
         {
             var properties = new JsonObject();
             var required = new JsonArray();
             foreach (var part in Parts)
             {
+                if (!all && part.Reported?.Invoke() == false) continue;
                 if (part.Group is { } group)
                 {
                     properties[group] = part.Schema.DeepClone();
@@ -56,7 +59,8 @@ public sealed class AgentSettingsRegistry
     public void Add<T>(string section, string configurationPath, string? group = null) where T : class, new() =>
         Add(typeof(T), section, configurationPath, group);
 
-    internal void Add(Type type, string section, string configurationPath, string? group)
+    /// <param name="reported">For settings that matter only to some agents: whether this one reports them. They bind and validate either way.</param>
+    internal void Add(Type type, string section, string configurationPath, string? group, Func<bool>? reported = null)
     {
         var entry = sections.SingleOrDefault(s => s.Name == section);
         if (entry is null) sections.Add(entry = new Section(section));
@@ -64,8 +68,8 @@ public sealed class AgentSettingsRegistry
             throw new InvalidOperationException(group is null
                 ? $"Settings section {section} already has its own settings class."
                 : $"Settings section {section} already has a group {group}.");
-        entry.Parts.Add(new Part(group, type, configurationPath, AgentSettingsSchema.For(type)));
-        var errors = AgentSettingsSchema.Check(section, entry.Schema());
+        entry.Parts.Add(new Part(group, type, configurationPath, AgentSettingsSchema.For(type), reported));
+        var errors = AgentSettingsSchema.Check(section, entry.Schema(all: true));
         if (errors.Count > 0)
         {
             entry.Parts.RemoveAt(entry.Parts.Count - 1);
