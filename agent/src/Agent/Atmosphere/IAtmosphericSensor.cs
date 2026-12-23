@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using VeloTime.Agent.Model;
 
 namespace VeloTime.Agent.Atmosphere;
@@ -19,11 +20,26 @@ public interface IAtmosphericSensor
     Task<AtmosphericReading?> ReadAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Settings of the <c>Agent:AtmosphericSensor</c> section.</summary>
+/// <summary>
+/// The <c>atmosphericSensor</c> group of the <c>agent</c> section (bound from <c>Agent:AtmosphericSensor</c>), reported
+/// by agents that register an <see cref="IAtmosphericSensor"/>.
+/// </summary>
 public sealed class AtmosphericSensorOptions
 {
     public const string Section = "Agent:AtmosphericSensor";
 
-    /// <summary>How often registered sensors are read; at least 10 seconds. Default one minute.</summary>
+    // Conditions ignores a sensor whose latest reading is 15 minutes old, so a longer interval would switch it on and off.
+    internal static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(10), MaximumInterval = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// How often registered sensors are read, 10 seconds to 10 minutes; followed live. Default one minute. A value outside
+    /// the limits runs at the nearest one (<see cref="EffectiveInterval"/>) and has no <c>Range</c>: a refused local value
+    /// would keep the agent from running any configuration.
+    /// </summary>
+    [Display(Name = "Sensor interval", Description = "How often the agent reads its temperature, humidity and pressure sensors: "
+        + "10 seconds to 10 minutes, and the nearest of these for other values. An agent that sends only readings shows as Idle between them above 2 minutes.")]
     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(1);
+
+    internal TimeSpan EffectiveInterval() =>
+        Interval < MinimumInterval ? MinimumInterval : Interval > MaximumInterval ? MaximumInterval : Interval;
 }
