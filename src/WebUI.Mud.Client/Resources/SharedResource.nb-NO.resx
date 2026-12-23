@@ -2783,6 +2783,8 @@
   <data name="RiderConditionsReferenceSummaryFacilityCurrent" xml:space="preserve"><value>Justert til lufttettheten på {0} {1}.</value></data>
   <data name="RiderConditionsReferenceSummaryCustom" xml:space="preserve"><value>Justert til dine verdier: {0}.</value></data>
   <data name="RiderConditionsReferenceGivenDensity" xml:space="preserve"><value>lufttettheten du oppga</value></data>
+  <data name="RiderConditionsReferenceUsedAverage" xml:space="preserve"><value>{0}, snitt i perioden</value></data>
+  <data name="RiderConditionsReferenceUsedCurrent" xml:space="preserve"><value>{0}, nå (fra {1})</value></data>
   <data name="RiderConditionsReferenceDry" xml:space="preserve"><value>tørr luft</value></data>
   <data name="AssistantsTitle" xml:space="preserve"><value>Tilkoblede assistenter</value></data>
   <data name="AssistantsHelp" xml:space="preserve"><value>KI-assistenter som Claude og GitHub Copilot kan lese rundetidene, øktene og baneforholdene dine etter at du har godkjent dem. Fjerner du tilgangen, blir alle assistentene logget ut.</value></data>

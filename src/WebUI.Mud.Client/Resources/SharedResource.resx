@@ -2783,6 +2783,8 @@
   <data name="RiderConditionsReferenceSummaryFacilityCurrent" xml:space="preserve"><value>Adjusted to {0}'s air density at {1}.</value></data>
   <data name="RiderConditionsReferenceSummaryCustom" xml:space="preserve"><value>Adjusted to your values: {0}.</value></data>
   <data name="RiderConditionsReferenceGivenDensity" xml:space="preserve"><value>the air density you gave</value></data>
+  <data name="RiderConditionsReferenceUsedAverage" xml:space="preserve"><value>{0}, average over the period</value></data>
+  <data name="RiderConditionsReferenceUsedCurrent" xml:space="preserve"><value>{0}, current (from {1})</value></data>
   <data name="RiderConditionsReferenceDry" xml:space="preserve"><value>dry air</value></data>
   <data name="AssistantsTitle" xml:space="preserve"><value>Connected assistants</value></data>
   <data name="AssistantsHelp" xml:space="preserve"><value>AI assistants such as Claude and GitHub Copilot can read your lap times, sessions and track conditions after you approve them. Removing access signs every assistant out.</value></data>
