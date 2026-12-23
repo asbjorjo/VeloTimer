@@ -2645,6 +2645,72 @@
   <data name="SessionConditionsSubtitle" xml:space="preserve"><value>The air during this session. Thinner air is faster.</value></data>
   <data name="SessionConditionsRange" xml:space="preserve"><value>{0}–{1} during the session</value></data>
   <data name="RiderConditionsLink" xml:space="preserve"><value>Results and conditions</value></data>
+  <data name="RacePaceTitle" xml:space="preserve"><value>Race pace</value></data>
+  <data name="CoachRacePace" xml:space="preserve"><value>Race pace for {0}</value></data>
+  <data name="RacePaceDescription" xml:space="preserve"><value>What to expect on race day, from your own hard efforts and the air.</value></data>
+  <data name="CoachRacePaceDescription" xml:space="preserve"><value>What to expect on race day, from the rider's own hard efforts and the air.</value></data>
+  <data name="RacePaceNoDistances" xml:space="preserve"><value>No results to build on yet</value></data>
+  <data name="RacePaceNoDistancesHelp" xml:space="preserve"><value>Race pace needs a result over 1,000 to 5,000 metres.</value></data>
+  <data name="RacePaceRace" xml:space="preserve"><value>The race</value></data>
+  <data name="RacePaceDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="RacePaceStart" xml:space="preserve"><value>Start</value></data>
+  <data name="RacePaceStanding" xml:space="preserve"><value>Standing</value></data>
+  <data name="RacePaceFlying" xml:space="preserve"><value>Flying</value></data>
+  <data name="RacePaceTrack" xml:space="preserve"><value>Track</value></data>
+  <data name="RacePaceOtherTrack" xml:space="preserve"><value>Another track</value></data>
+  <data name="RacePaceOtherTrackHelp" xml:space="preserve"><value>Enter the lap length and the air at the track you are going to. The weather forecast there gives the sea-level pressure; the hall usually has its own temperature.</value></data>
+  <data name="RacePaceOwnAirHelp" xml:space="preserve"><value>Enter the air you expect, for example a warmer hall than usual.</value></data>
+  <data name="RacePaceLapLength" xml:space="preserve"><value>Lap length</value></data>
+  <data name="RacePaceAir" xml:space="preserve"><value>Air</value></data>
+  <data name="RacePaceAirAverage" xml:space="preserve"><value>The track's average</value></data>
+  <data name="RacePaceAirCurrent" xml:space="preserve"><value>Now</value></data>
+  <data name="RacePaceAirCustom" xml:space="preserve"><value>Own values</value></data>
+  <data name="RacePaceAirForecast" xml:space="preserve"><value>Forecast {0} ({1} kg/m³)</value></data>
+  <data name="RacePaceEnterAir" xml:space="preserve"><value>Enter the air and select Apply</value></data>
+  <data name="RacePaceLoadFailed" xml:space="preserve"><value>The race pace could not be loaded.</value></data>
+  <data name="RacePaceExpected" xml:space="preserve"><value>Expected time</value></data>
+  <data name="RacePaceFrom" xml:space="preserve"><value>From {0} efforts</value></data>
+  <data name="RacePaceFromOne" xml:space="preserve"><value>Based on one effort only</value></data>
+  <data name="RacePaceRange" xml:space="preserve"><value>Realistic range</value></data>
+  <data name="RacePaceRangeNote" xml:space="preserve"><value>About 8 in 10 races should land here</value></data>
+  <data name="RacePaceAirEffect" xml:space="preserve"><value>The air</value></data>
+  <data name="RacePaceAirFaster" xml:space="preserve"><value>{0} s faster</value></data>
+  <data name="RacePaceAirSlower" xml:space="preserve"><value>{0} s slower</value></data>
+  <data name="RacePaceAirSame" xml:space="preserve"><value>No difference</value></data>
+  <data name="RacePaceAirNote" xml:space="preserve"><value>{0} kg/m³, against {1} in the efforts</value></data>
+  <data name="RacePaceSchedule" xml:space="preserve"><value>Lap schedule</value></data>
+  <data name="RacePaceScheduleNote" xml:space="preserve"><value>For {0} with laps of {1} m.</value></data>
+  <data name="RacePaceTarget" xml:space="preserve"><value>Own target</value></data>
+  <data name="RacePaceTargetInvalid" xml:space="preserve"><value>Enter a time such as 4:53.8</value></data>
+  <data name="RacePaceTargetFast" xml:space="preserve"><value>This is faster than the realistic range.</value></data>
+  <data name="RacePaceTargetSlow" xml:space="preserve"><value>This is slower than the realistic range.</value></data>
+  <data name="RacePaceLap" xml:space="preserve"><value>Lap</value></data>
+  <data name="RacePaceLapTime" xml:space="preserve"><value>Lap time</value></data>
+  <data name="RacePaceRunning" xml:space="preserve"><value>Running time</value></data>
+  <data name="RacePaceEfforts" xml:space="preserve"><value>Built on these efforts</value></data>
+  <data name="RacePaceEffortsNote" xml:space="preserve"><value>Untick one to leave it out, or tick one that was passed over.</value></data>
+  <data name="RacePaceUse" xml:space="preserve"><value>Use</value></data>
+  <data name="RacePaceUseEffort" xml:space="preserve"><value>Use the effort of {0}</value></data>
+  <data name="RacePaceMoved" xml:space="preserve"><value>On race day</value></data>
+  <data name="RacePaceRaced" xml:space="preserve"><value>Race</value></data>
+  <data name="RacePaceMark" xml:space="preserve"><value>Mark the effort of {0} as a race</value></data>
+  <data name="RacePaceUnmark" xml:space="preserve"><value>Remove the race mark from the effort of {0}</value></data>
+  <data name="RacePaceRacedNote" xml:space="preserve"><value>Efforts marked as a race with the flag come first, and count for a year instead of 90 days. Riders and their coaches can mark them.</value></data>
+  <data name="RacePaceMarkFailed" xml:space="preserve"><value>The race mark could not be saved.</value></data>
+  <data name="RacePaceReasonDrafting" xml:space="preserve"><value>Left out: behind someone</value></data>
+  <data name="RacePaceReasonDerny" xml:space="preserve"><value>Left out: paced by a derny</value></data>
+  <data name="RacePaceReasonOtherStart" xml:space="preserve"><value>Left out: other kind of start</value></data>
+  <data name="RacePaceReasonAirDensity" xml:space="preserve"><value>Left out: air unknown</value></data>
+  <data name="RacePaceReasonOutdoor" xml:space="preserve"><value>Left out: outdoors</value></data>
+  <data name="RacePaceReasonIncomplete" xml:space="preserve"><value>Left out: laps missing</value></data>
+  <data name="RacePaceReasonExcluded" xml:space="preserve"><value>Left out by you</value></data>
+  <data name="RacePaceNoneOutdoor" xml:space="preserve"><value>This track is outdoors, where the wind decides more than the air density. There is no race pace for it.</value></data>
+  <data name="RacePaceNoneAir" xml:space="preserve"><value>The air at this track is not known for this choice. Choose other air or enter your own values.</value></data>
+  <data name="RacePaceNoneStanding" xml:space="preserve"><value>There are no usable efforts with a standing start in the last 90 days. Choose a flying start to see those.</value></data>
+  <data name="RacePaceNoneFlying" xml:space="preserve"><value>There are no usable efforts with a flying start in the last 90 days. Choose a standing start to see those.</value></data>
+  <data name="RacePaceNoneEfforts" xml:space="preserve"><value>There are no usable efforts over this distance in the last 90 days.</value></data>
+  <data name="RacePaceThinAir" xml:space="preserve"><value>The air is much thinner than in the efforts, as it is at altitude. The body also has less power there, which is not counted, so expect to be slower than this.</value></data>
+  <data name="RacePaceCaveat" xml:space="preserve"><value>An estimate from earlier efforts and air density. The track surface, the bends, form and opponents are not counted.</value></data>
   <data name="RiderConditionsTitle" xml:space="preserve"><value>Results and conditions</value></data>
   <data name="CoachRiderConditions" xml:space="preserve"><value>{0}: results and conditions</value></data>
   <data name="RiderConditionsDescription" xml:space="preserve"><value>Your best result in each session against the air density it was set in.</value></data>

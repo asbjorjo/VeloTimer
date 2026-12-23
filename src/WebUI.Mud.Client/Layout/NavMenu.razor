@@ -20,6 +20,7 @@
             <MudNavLink Href="@RiderRoutes.Sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.PersonalBests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.Conditions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Air">@L["RiderConditionsTitle"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.RacePace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Speed">@L["RacePaceTitle"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.Live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
             @if (CoachedRiders.Ids(context.User).Count > 0)
             {

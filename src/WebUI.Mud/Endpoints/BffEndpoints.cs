@@ -115,6 +115,13 @@ internal static class BffEndpoints
                 ? TypedResults.Ok(conditions)
                 : TypedResults.NotFound()).AllowAnonymous()
             .CacheOutput(PublicOutputCache.Facilities);
+        api.MapGet("/facilities/{facilityId:guid}/conditions/forecast", async Task<IResult> (Guid facilityId,
+            [Microsoft.AspNetCore.Mvc.FromServices] VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsService service,
+            CancellationToken cancellationToken) =>
+            await service.GetForecastAsync(facilityId, cancellationToken) is { } forecast
+                ? TypedResults.Ok(forecast)
+                : TypedResults.NotFound()).AllowAnonymous()
+            .CacheOutput(PublicOutputCache.Facilities);
         api.MapGet("/facilities/{facilityId:guid}/layouts", async (Guid facilityId,
             IFacilityService service, CancellationToken cancellationToken) =>
             TypedResults.Ok((await service.GetFacilityLayoutsAsync(facilityId, cancellationToken)).ToArray())).AllowAnonymous()

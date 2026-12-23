@@ -11,6 +11,11 @@ public sealed class FakeFacilityConditionsService : IFacilityConditionsService
     public Task<FacilityConditionsDTO?> GetAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Conditions.GetValueOrDefault(facilityId));
 
+    public Dictionary<Guid, FacilityConditionsForecastDTO> Forecasts { get; } = [];
+
+    public Task<FacilityConditionsForecastDTO?> GetForecastAsync(Guid facilityId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Forecasts.GetValueOrDefault(facilityId));
+
     public Task<IReadOnlyList<FacilityConditionsDTO>> GetManyAsync(IReadOnlyCollection<Guid> facilityIds,
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<FacilityConditionsDTO>>(

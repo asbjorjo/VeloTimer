@@ -2645,6 +2645,72 @@
   <data name="SessionConditionsSubtitle" xml:space="preserve"><value>Lufta under denne økta. Tynnere luft går raskere.</value></data>
   <data name="SessionConditionsRange" xml:space="preserve"><value>{0}–{1} i løpet av økta</value></data>
   <data name="RiderConditionsLink" xml:space="preserve"><value>Resultater og forhold</value></data>
+  <data name="RacePaceTitle" xml:space="preserve"><value>Løpstempo</value></data>
+  <data name="CoachRacePace" xml:space="preserve"><value>Løpstempo for {0}</value></data>
+  <data name="RacePaceDescription" xml:space="preserve"><value>Hva du kan vente deg på løpsdagen, ut fra dine egne harde drag og lufta.</value></data>
+  <data name="CoachRacePaceDescription" xml:space="preserve"><value>Hva som er å vente på løpsdagen, ut fra rytterens egne harde drag og lufta.</value></data>
+  <data name="RacePaceNoDistances" xml:space="preserve"><value>Ingen resultater å bygge på ennå</value></data>
+  <data name="RacePaceNoDistancesHelp" xml:space="preserve"><value>Løpstempo trenger et resultat over 1 000 til 5 000 meter.</value></data>
+  <data name="RacePaceRace" xml:space="preserve"><value>Løpet</value></data>
+  <data name="RacePaceDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="RacePaceStart" xml:space="preserve"><value>Start</value></data>
+  <data name="RacePaceStanding" xml:space="preserve"><value>Stående</value></data>
+  <data name="RacePaceFlying" xml:space="preserve"><value>Flygende</value></data>
+  <data name="RacePaceTrack" xml:space="preserve"><value>Bane</value></data>
+  <data name="RacePaceOtherTrack" xml:space="preserve"><value>En annen bane</value></data>
+  <data name="RacePaceOtherTrackHelp" xml:space="preserve"><value>Skriv inn rundelengden og lufta på banen du skal til. Værmeldingen der gir trykket ved havnivå, mens hallen gjerne har sin egen temperatur.</value></data>
+  <data name="RacePaceOwnAirHelp" xml:space="preserve"><value>Skriv inn lufta du venter deg, for eksempel en varmere hall enn vanlig.</value></data>
+  <data name="RacePaceLapLength" xml:space="preserve"><value>Rundelengde</value></data>
+  <data name="RacePaceAir" xml:space="preserve"><value>Luft</value></data>
+  <data name="RacePaceAirAverage" xml:space="preserve"><value>Snittet på banen</value></data>
+  <data name="RacePaceAirCurrent" xml:space="preserve"><value>Nå</value></data>
+  <data name="RacePaceAirCustom" xml:space="preserve"><value>Egne verdier</value></data>
+  <data name="RacePaceAirForecast" xml:space="preserve"><value>Varsel {0} ({1} kg/m³)</value></data>
+  <data name="RacePaceEnterAir" xml:space="preserve"><value>Skriv inn lufta og velg Bruk</value></data>
+  <data name="RacePaceLoadFailed" xml:space="preserve"><value>Løpstempoet kunne ikke lastes.</value></data>
+  <data name="RacePaceExpected" xml:space="preserve"><value>Forventet tid</value></data>
+  <data name="RacePaceFrom" xml:space="preserve"><value>Fra {0} drag</value></data>
+  <data name="RacePaceFromOne" xml:space="preserve"><value>Bygger på bare ett drag</value></data>
+  <data name="RacePaceRange" xml:space="preserve"><value>Realistisk spenn</value></data>
+  <data name="RacePaceRangeNote" xml:space="preserve"><value>Omtrent 8 av 10 løp bør havne her</value></data>
+  <data name="RacePaceAirEffect" xml:space="preserve"><value>Lufta</value></data>
+  <data name="RacePaceAirFaster" xml:space="preserve"><value>{0} s raskere</value></data>
+  <data name="RacePaceAirSlower" xml:space="preserve"><value>{0} s tregere</value></data>
+  <data name="RacePaceAirSame" xml:space="preserve"><value>Ingen forskjell</value></data>
+  <data name="RacePaceAirNote" xml:space="preserve"><value>{0} kg/m³, mot {1} i dragene</value></data>
+  <data name="RacePaceSchedule" xml:space="preserve"><value>Rundeskjema</value></data>
+  <data name="RacePaceScheduleNote" xml:space="preserve"><value>For {0} med runder på {1} m.</value></data>
+  <data name="RacePaceTarget" xml:space="preserve"><value>Eget mål</value></data>
+  <data name="RacePaceTargetInvalid" xml:space="preserve"><value>Skriv en tid som 4:53.8</value></data>
+  <data name="RacePaceTargetFast" xml:space="preserve"><value>Dette er raskere enn det realistiske spennet.</value></data>
+  <data name="RacePaceTargetSlow" xml:space="preserve"><value>Dette er tregere enn det realistiske spennet.</value></data>
+  <data name="RacePaceLap" xml:space="preserve"><value>Runde</value></data>
+  <data name="RacePaceLapTime" xml:space="preserve"><value>Rundetid</value></data>
+  <data name="RacePaceRunning" xml:space="preserve"><value>Løpende tid</value></data>
+  <data name="RacePaceEfforts" xml:space="preserve"><value>Bygger på disse dragene</value></data>
+  <data name="RacePaceEffortsNote" xml:space="preserve"><value>Fjern haken for å utelate et drag, eller sett den på et som ble hoppet over.</value></data>
+  <data name="RacePaceUse" xml:space="preserve"><value>Bruk</value></data>
+  <data name="RacePaceUseEffort" xml:space="preserve"><value>Bruk draget fra {0}</value></data>
+  <data name="RacePaceMoved" xml:space="preserve"><value>På løpsdagen</value></data>
+  <data name="RacePaceRaced" xml:space="preserve"><value>Løp</value></data>
+  <data name="RacePaceMark" xml:space="preserve"><value>Merk draget fra {0} som løp</value></data>
+  <data name="RacePaceUnmark" xml:space="preserve"><value>Fjern løpsmerket fra draget fra {0}</value></data>
+  <data name="RacePaceRacedNote" xml:space="preserve"><value>Drag som er merket som løp med flagget kommer først, og teller i ett år i stedet for 90 dager. Ryttere og trenerne deres kan merke dem.</value></data>
+  <data name="RacePaceMarkFailed" xml:space="preserve"><value>Løpsmerket kunne ikke lagres.</value></data>
+  <data name="RacePaceReasonDrafting" xml:space="preserve"><value>Utelatt: bak noen</value></data>
+  <data name="RacePaceReasonDerny" xml:space="preserve"><value>Utelatt: bak derny</value></data>
+  <data name="RacePaceReasonOtherStart" xml:space="preserve"><value>Utelatt: annen type start</value></data>
+  <data name="RacePaceReasonAirDensity" xml:space="preserve"><value>Utelatt: ukjent luft</value></data>
+  <data name="RacePaceReasonOutdoor" xml:space="preserve"><value>Utelatt: utendørs</value></data>
+  <data name="RacePaceReasonIncomplete" xml:space="preserve"><value>Utelatt: runder mangler</value></data>
+  <data name="RacePaceReasonExcluded" xml:space="preserve"><value>Utelatt av deg</value></data>
+  <data name="RacePaceNoneOutdoor" xml:space="preserve"><value>Denne banen er utendørs, der vinden betyr mer enn lufttettheten. Den har ikke noe løpstempo.</value></data>
+  <data name="RacePaceNoneAir" xml:space="preserve"><value>Lufta på denne banen er ikke kjent for dette valget. Velg annen luft eller skriv inn egne verdier.</value></data>
+  <data name="RacePaceNoneStanding" xml:space="preserve"><value>Det er ingen brukbare drag med stående start de siste 90 dagene. Velg flygende start for å se dem.</value></data>
+  <data name="RacePaceNoneFlying" xml:space="preserve"><value>Det er ingen brukbare drag med flygende start de siste 90 dagene. Velg stående start for å se dem.</value></data>
+  <data name="RacePaceNoneEfforts" xml:space="preserve"><value>Det er ingen brukbare drag over denne distansen de siste 90 dagene.</value></data>
+  <data name="RacePaceThinAir" xml:space="preserve"><value>Lufta er mye tynnere enn i dragene, slik den er i høyden. Der har kroppen også mindre kraft, og det er ikke regnet med, så vent deg en tregere tid enn dette.</value></data>
+  <data name="RacePaceCaveat" xml:space="preserve"><value>Et anslag ut fra tidligere drag og lufttetthet. Underlag, svinger, form og motstandere er ikke regnet med.</value></data>
   <data name="RiderConditionsTitle" xml:space="preserve"><value>Resultater og forhold</value></data>
   <data name="CoachRiderConditions" xml:space="preserve"><value>{0}: resultater og forhold</value></data>
   <data name="RiderConditionsDescription" xml:space="preserve"><value>Ditt beste resultat i hver økt mot lufttettheten det ble satt i.</value></data>

@@ -370,6 +370,16 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-hero .vt-status.vt-tone-live { color: #FF6A5C; }
 .vt-hero .vt-status.vt-tone-neutral { color: rgba(255, 255, 255, 0.75); }
 .vt-tiles.mb-0 { margin-bottom: 0; }
+.vt-tiles .vt-tile-wide { grid-column: span 2; }
+.vt-race-pace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 16px; align-items: start; }
+.vt-race-pace > :only-child { grid-column: 1 / -1; }
+@media (max-width: 959.95px) { .vt-race-pace { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 479.95px) { .vt-tiles .vt-tile-wide { grid-column: auto; } }
+/* On phones the efforts keep the race flag in view: tighter cells, and the air only in the tile above. */
+@media (max-width: 599.95px) {
+    .vt-race-efforts .vt-race-air { display: none; }
+    .vt-race-efforts .mud-simple-table table * tr > :is(th, td) { padding-inline: 6px; }
+}
 
 /* Account: tabs over sections, inline language and theme, linked sign-ins as rows. */
 .vt-account-tabs .mud-tabs-tabbar, .vt-tabs .mud-tabs-tabbar { background: transparent; border-bottom: 1px solid var(--vt-line); }

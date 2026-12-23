@@ -37,6 +37,9 @@ MET timesteps after now, up to 48 hours ahead, oldest first; MET's series is hou
 - Pressure: MET's sea-level pressure brought up to the facility's elevation. A track sensor has no forecast, so its
   pressure is not used ahead.
 
+The WebUI forwards it as `GET /api/facilities/{facilityId}/conditions/forecast` for the hours on the Race pace page
+([race-pace-contract.md](race-pace-contract.md)).
+
 The hours ahead stay stored as they pass. A forecast hour counts as a past hour only when it was fetched or confirmed
 at most 3 hours before the hour began (`EffectiveConditions.ForecastCounts`): the hours Statistics copies, the 30-day
 mean and the admin history all leave out the older guesses a fetch outage leaves behind.

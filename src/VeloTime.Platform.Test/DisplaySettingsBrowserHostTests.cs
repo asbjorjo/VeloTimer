@@ -170,6 +170,7 @@ public sealed class DisplaySettingsBrowserHostTests
             FakeFacilityConditionsAdminService.Hall(FacilityId, DateTimeOffset.UtcNow));
         builder.Services.AddSingleton<IRiderSessionService, FakeRiderSessionService>();
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, HarnessRiderConditionsService>();
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService>(new FakeRacePaceService(FacilityId));
         builder.Services.AddSingleton<IDeviceRecordingService, HarnessDeviceRecordingService>();
         builder.Services.AddSingleton<IExportService, FakeExportService>();
         builder.Services.AddSingleton<IRankingProfileService, FakeRankingProfileService>();
@@ -1573,6 +1574,12 @@ public sealed class DisplaySettingsBrowserHostTests
             Temperature = 295.15, RelativeHumidity = 0.5, TemperatureSource = VeloTime.Module.Conditions.Interface.ConditionsSourceKind.Typical,
             OutsideTemperature = 275.25, OutsideRelativeHumidity = 0.765, WindSpeed = 4.2, WindFromDirection = 225,
             AirDensity = 1.172, AirDensityEstimated = true, AirDensityMean = 1.181,
+        };
+        conditions.Forecasts[FacilityId] = new VeloTime.Module.Conditions.Interface.FacilityConditionsForecastDTO
+        {
+            FacilityId = FacilityId, UpdatedAt = hour, AirDensityMean = 1.181,
+            Hours = Enumerable.Range(1, 48).Select(i => new VeloTime.Module.Conditions.Interface.FacilityConditionsForecastHourDTO
+                { Time = hour.AddHours(i), AirDensity = 1.172 - i * 0.0003, AirDensityEstimated = true }).ToList(),
         };
         var ice = Guid.Parse("1ce00000-0000-4000-8000-0000000000f1");
         conditions.Conditions[ice] = new VeloTime.Module.Conditions.Interface.FacilityConditionsDTO

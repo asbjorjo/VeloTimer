@@ -2,7 +2,9 @@
 
 ## Status
 
-Plan, 2026-12-23. Nothing is built. Builds on the hourly air density of
+Plan, 2026-12-23. The owner chose **times first, watts later** the same day, and asked that riders can enter their own
+conditions for tracks that are not in VeloTime. Phase 1 is built that way ([contract](../api/race-pace-contract.md)); the
+backtest of phase 0 is not done and must come before a stable release. Builds on the hourly air density of
 [atmospheric-conditions-plan.md](atmospheric-conditions-plan.md), the "Pacing target" idea and CdA of
 [power-analysis-plan.md](power-analysis-plan.md), and riders' results.
 
@@ -29,8 +31,9 @@ previous performances. Riders and coaches want to know **what paces are realisti
 
 A **Race pace** page under My riding, and the same for coaches on each rider they coach:
 
-1. **Choose the race**: distance (1,000, 3,000 or 4,000 m), track, standing or flying start, and the air: now, an hour in
-   the forecast, the track's average, or own values (the picker from Results and conditions).
+1. **Choose the race**: distance (1,000 to 5,000 m), track, standing or flying start, and the air: now, an hour in the
+   forecast, the track's average, or own values. For **another track** the rider enters the lap length and the air:
+   altitude, temperature, pressure, humidity or the density itself, as in Results and conditions.
 2. **The answer**: expected time, a realistic range, and how much of it is the air ("1.8 s faster than in average air").
 3. **A lap schedule**: opening lap, second lap and the even laps after it, with the running time at each lap, for the
    expected time or a target the rider types in. A target outside the range is marked as such.
@@ -129,7 +132,7 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
 
 - **Owner: Module.Statistics**, which has the results, passings, derny periods, recordings and the hourly air density.
   The prediction is a pure class next to `SteadyEfforts`; both use the same physics, moved to one shared place.
-- **Read, not stored.** Up to 10 candidate efforts per distance are checked for clear air on request. Only race effort
+- **Read, not stored.** Up to 20 candidate efforts per distance are checked for clear air on request. Only race effort
   marks are stored: a small table keyed by rider, transponder, item and time, so marks survive a recompute.
 - **Contract** (`api/race-pace-contract.md`, first step of phase 1): `GET /me/items/{id}/race-pace` and
   `GET /riders/{riderId}/items/{id}/race-pace` with the conditions reference parameters of the conditions analysis plus
@@ -155,6 +158,15 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
 3. **Watts and what-ifs** from CdA and weight. Needs stored steady efforts, phase 2 of the power analysis plan.
 4. **On the day**: the coach's squad side by side, and the live page's callouts against the schedule ("three tenths up").
 
+### Known limits of phase 1
+
+- Standing-start detection and the clear-air check are not verified on real sessions with several riders.
+- An item that keeps only the best window of each set may miss a standing effort that is followed by quick laps: the kept
+  window is then a flying one that starts later.
+- **Altitude**: only the air is moved. At altitude the body also has less power, so the real gain is smaller. The page
+  warns when race day's air is more than 8 % thinner than the efforts' air, which is more than one hall varies in a year.
+- The forecast reaches 48 hours. The page passes the chosen hour's density on as an own value.
+
 ### Acceptance (phase 1)
 
 - An effort's own air as race air gives back its own time. Thinner air is never slower.
@@ -166,10 +178,10 @@ One rider's 35 sessions with a 1,000 m and a 3,000 m result (relative figures on
 
 ## Owner questions
 
-1. **Times first, watts later?** *Recommended: yes.* CdA adds almost nothing to moving a known time to other air, and only
+1. **Times first, watts later?** Decided 2026-12-23: yes. CdA adds almost nothing to moving a known time to other air, and only
    riders with a power meter have it.
 2. **Which days were real races at Sola?** A handful of dates with the distance ridden is enough for the backtest.
-3. **May coaches mark race efforts for their riders,** or only the riders themselves? *Recommended: both.*
+3. **May coaches mark race efforts for their riders,** or only the riders themselves? *Recommended: both,* and built that way; not yet answered.
 
 ## Sources
 

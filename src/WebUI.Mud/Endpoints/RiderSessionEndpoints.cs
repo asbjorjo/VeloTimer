@@ -16,6 +16,7 @@ internal static class RiderSessionEndpoints
     {
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
+        MapRacePace(me);
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
         // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
         me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
@@ -80,6 +81,7 @@ internal static class RiderSessionEndpoints
         // Read only: there is no PUT for another rider's selection (decision 5).
         var riders = endpoints.MapGroup("/riders/{riderId:guid}").RequireAuthorization();
         MapReads(riders);
+        MapRacePace(riders);
         riders.MapGet("/profile", async (Guid riderId, HttpContext http, [FromServices] IRiderSessionService sessions, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
@@ -155,6 +157,46 @@ internal static class RiderSessionEndpoints
     /// <summary>The rider in the route, or null on the <c>/me</c> group.</summary>
     private static Guid? Rider(HttpContext http) =>
         http.GetRouteValue("riderId") is { } value && Guid.TryParse(value.ToString(), out var rider) ? rider : null;
+
+    /// <summary>Race pace and the race effort marks it starts from (api/race-pace-contract.md); the Statistics API checks the values.</summary>
+    private static void MapRacePace(RouteGroupBuilder group)
+    {
+        group.MapGet("/items/{statisticsItemId:guid}/race-pace", async (Guid statisticsItemId, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService pace, CancellationToken cancellationToken,
+            string? start = null, Guid? trackId = null, double? lapMetres = null, double? target = null, Guid[]? include = null, Guid[]? exclude = null,
+            Guid? referenceFacilityId = null, string? referenceConditions = null, double? referenceAirDensity = null,
+            double? referenceElevation = null, double? referencePressure = null, double? referenceSeaLevelPressure = null,
+            double? referenceTemperature = null, double? referenceHumidity = null) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var air = new VeloTime.WebUI.Mud.Client.Conditions.RiderConditionsReference(referenceFacilityId,
+                string.Equals(referenceConditions, "Current", StringComparison.OrdinalIgnoreCase), referenceAirDensity, referenceElevation,
+                referencePressure, referenceSeaLevelPressure, referenceTemperature, referenceHumidity);
+            try
+            {
+                return Results.Ok(await pace.GetAsync(Rider(http), new(statisticsItemId, start, trackId, lapMetres, target, include, exclude, air),
+                    cancellationToken));
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.BadRequest)
+            {
+                return Results.Problem(statusCode: 400, detail: exception.Message);
+            }
+        });
+        const string mark = "/items/{statisticsItemId:guid}/race-efforts/{entryId:guid}";
+        group.MapPut(mark, (Guid statisticsItemId, Guid entryId, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService pace, CancellationToken cancellationToken) =>
+            SetAsync(http, pace, statisticsItemId, entryId, true, cancellationToken));
+        group.MapDelete(mark, (Guid statisticsItemId, Guid entryId, HttpContext http,
+            [FromServices] VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService pace, CancellationToken cancellationToken) =>
+            SetAsync(http, pace, statisticsItemId, entryId, false, cancellationToken));
+
+        static async Task<IResult> SetAsync(HttpContext http, VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService pace, Guid item, Guid entry,
+            bool raced, CancellationToken cancellationToken)
+        {
+            await pace.SetRaceEffortAsync(Rider(http), item, entry, raced, cancellationToken);
+            return Results.NoContent();
+        }
+    }
 
     private static void MapReads(RouteGroupBuilder group)
     {

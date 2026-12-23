@@ -30,6 +30,24 @@ public sealed class FacilityConditionsService(IConditionsClient client, ILogger<
         }
     }
 
+    public async Task<FacilityConditionsForecastDTO?> GetForecastAsync(Guid facilityId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await client.GetFacilityConditionsForecastAsync(facilityId, cancellationToken);
+        }
+        catch (ApiException exception) when (exception.StatusCode is 402 or 404)
+        {
+            return null;
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Could not read the forecast for facility {FacilityId}", facilityId);
+            return null;
+        }
+    }
+
     public async Task<IReadOnlyList<FacilityConditionsDTO>> GetManyAsync(IReadOnlyCollection<Guid> facilityIds,
         CancellationToken cancellationToken = default)
     {
