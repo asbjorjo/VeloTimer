@@ -164,7 +164,7 @@ public static class RecomputeDiff
         Id = session.Id, TransponderId = session.TransponderId, FacilityId = session.FacilityId, StartPassingId = session.StartPassingId,
         EndPassingId = session.EndPassingId, TimeStart = session.TimeStart, TimeEnd = session.TimeEnd, PassingCount = session.PassingCount,
         SampleCount = session.SampleCount, DistanceMetres = session.DistanceMetres, MovingTime = session.MovingTime, MaxSpeed = session.MaxSpeed,
-        ValidEntryCount = session.ValidEntryCount, SportType = session.SportType, SessionGap = session.SessionGap,
+        ValidEntryCount = session.ValidEntryCount, SportType = session.SportType, SessionGap = session.SessionGap, OwnedUntil = session.OwnedUntil,
         StatsProfileUserId = session.StatsProfileUserId,
     };
 
@@ -186,6 +186,7 @@ public static class RecomputeDiff
         Set(to.StatsProfileUserId, from.StatsProfileUserId, v => to.StatsProfileUserId = v);
         Set(to.SportType, from.SportType, v => to.SportType = v);
         Set(to.SessionGap, from.SessionGap, v => to.SessionGap = v);
+        Set(to.OwnedUntil, from.OwnedUntil, v => to.OwnedUntil = v);
         return changed;
 
         void Set<T>(T current, T value, Action<T> assign)

@@ -55,6 +55,9 @@ httpRoute:
     - path:
         type: PathPrefix
         value: /api/statistics/riders
+    - path:
+        type: PathPrefix
+        value: /api/statistics/public/facilities
     timeouts:
       request: 0s
 service:

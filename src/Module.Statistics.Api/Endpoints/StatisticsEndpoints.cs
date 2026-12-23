@@ -26,6 +26,7 @@ internal static class StatisticsEndpoints
         statistics.MapRacePaceEndpoints();
         statistics.MapRiderActivityEndpoints();
         statistics.MapRiderLiveEndpoints();
+        statistics.MapFacilityLiveEndpoints();
         statistics.MapStatisticsDefinitionEndpoints();
         statistics.MapAdminStatisticsEntryEndpoints();
         statistics.MapAdminRecomputeEndpoints();

@@ -1,7 +1,8 @@
 # Live rider lap times
 
 Status: approved plan; all five phases implemented (contract in
-[api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live)). Answers to issue
+[api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live)), and the facility stream
+([issue #251](https://github.com/asbjorjo/VeloTimer/issues/251), added 2026-12-23). Answers to issue
 [#101](https://github.com/asbjorjo/VeloTimer/issues/101) (live passings for one rider, plus an API third parties can
 use for pacing apps). Decisions confirmed by the owner on 2026-11-30. Surveyed `v2` at 2.1.0-alpha.111.
 
@@ -37,9 +38,9 @@ app can consume, and let third-party apps sign in on the rider's behalf.
 
 ### Change hint
 
-`StatisticsRecomputeService` publishes `RiderLiveHint(RiderId, LatestPassingUtc)` on the Valkey channel
-`velotime:statistics:live` after the commit of each transponder recompute that changed rows, one per owner of a
-recomputed session that ended within `Statistics:Live:HintWindow` (6 h), so history recomputes and old replays stay
+`StatisticsRecomputeService` publishes `RiderLiveHint(RiderId, LatestPassingUtc, FacilityId)` on the Valkey channel
+`velotime:statistics:live` after the commit of each transponder recompute that changed rows, one per owner and
+facility of a recomputed session that ended within `Statistics:Live:HintWindow` (6 h), so history recomputes and old replays stay
 quiet. The hint carries no row data: each stream re-reads the live session and diffs it against what it already sent,
 which also covers revisions and removals. Publish failures are logged and counted, never retried and never fail the
 recompute; streams also re-read every 60 s.
@@ -84,6 +85,41 @@ Live page.
 It reuses the per-owner filter of the single-rider stream, so it is built in phase 3 with it. Capped at 20 riders;
 each must pass the `RiderView` check.
 
+### Facility stream
+
+`GET /api/statistics/public/facilities/{facilityId}/live`: every public rider on track at one facility, in one
+anonymous stream, for a track map, screens and third-party apps
+([contract](../api/rider-sessions-contract.md#facility-live-stream)).
+
+- **What it sends:** a `snapshot` on connect, then `rider`, `left`, `sample`, `entry` and `revised`. Samples say where a
+  rider was, when and how fast, which is what a map needs. Entries are the valid results, every item; clients pick.
+- **Who is on it:** riders with a public statistics profile whose last passing is at most 2 minutes old, the same rule
+  as "on track now" on Today. Private riders and transponders without an owner are never sent, not even as a count. A
+  profile made private leaves within 15 s. Riders are known by riding session, not by account id.
+  When a transponder changes hands mid-session, the session stays with the earlier owner but its later splits are left
+  out (`riding_session.owned_until`), and the new owner shows from their next session.
+- **Facility rules:** 402 without Website in effect and 403 with the Live timing switch off, platform admins excepted,
+  as for rider streams. Being a public read, it also leaves out times before the facility's opening date.
+- **Cost:** each API replica keeps one feed per watched facility and sends its events to every viewer, so the
+  database cost follows facilities, not viewers. A feed reads on a hint for its facility, at most every 500 ms, and
+  every 15 s. The first viewer starts it. Without viewers it stops reading, and is dropped after 15 s, so reopening
+  streams cannot make it read more often.
+- **Limits:** 500 facility streams per replica. There is a limit per client address too, but it is off (as high as the
+  total) until the gateway sees client addresses: the load balancer runs in TCP mode without proxy protocol, so every
+  client appears to share its address. A client that falls 64 batches behind is cut off and gets a fresh snapshot when
+  it reconnects.
+
+Next, and not:
+
+- **Track map on an info screen** is the first consumer (owner, 2026-12-23), built separately. It brings the WebUI relay with it. The
+  relay should hold one upstream stream per facility and fan out, so browsers do not use up the stream limit.
+- **Existing info screen panels keep polling.** Displays composes them from boards that refresh every 15-60 s, so a
+  stream would not make them simpler or cheaper.
+
+A map has to estimate between loops: the stream only says when a rider crossed a timing point, a second or two after
+it happened. Place the rider at the sample's end point, and move them along the layout at the speed of their latest
+sample until the next one arrives.
+
 ### Third-party sign-in
 
 - Keycloak public client `velotime-apps` (Authorization Code with PKCE, refresh tokens, redirect URIs for registered
@@ -127,5 +163,4 @@ streaming on. Note for phase 4: the shared gateway's route timeouts must allow l
 
 ## Out of scope
 
-- Facility-wide live feed of all public riders (for screens and apps): tracked separately as a follow-up issue.
 - Push notifications to phones and two-way messaging.

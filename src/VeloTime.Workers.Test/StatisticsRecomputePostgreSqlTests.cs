@@ -483,6 +483,28 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         Assert.Equal(3, first.ValidEntryCount); // the lap item has no duration limit, so the 180 s lap counts
         Assert.Null(sessions[1].StatsProfileUserId);
         Assert.Equal(1, sessions[1].ValidEntryCount);
+        Assert.Null(first.OwnedUntil); // the period ended after the session
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task ASessionRecordsWhenItsOwnerGaveTheTransponderAway()
+    {
+        var (rider, owner, next) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        // Two adjoining periods of the owner count as one; the next owner takes over at 45 s.
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddMinutes(-1)), new DateTimeOffset(T0.AddSeconds(30))));
+        owners.Periods.Add(new(Guid.NewGuid(), rider, owner, new DateTimeOffset(T0.AddSeconds(30)), new DateTimeOffset(T0.AddSeconds(45))));
+        owners.Periods.Add(new(Guid.NewGuid(), rider, next, new DateTimeOffset(T0.AddSeconds(45)), null));
+        await DefineLapAsync();
+        await RecordAsync(rider, 0, 20, 40);
+        await StepAsync();
+        await using (var before = Db())
+            Assert.Null((await before.Set<RidingSession>().SingleAsync()).OwnedUntil);
+
+        await RecordAsync(rider, 60);
+        await StepAsync();
+        await using var db = Db();
+        var session = await db.Set<RidingSession>().SingleAsync();
+        Assert.Equal((owner, Stored(T0.AddSeconds(45))), (session.StatsProfileUserId, session.OwnedUntil));
     }
 
     [PostgreSqlStatisticsFact]
@@ -499,7 +521,7 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         await StepAsync();
         await StepAsync();
         var hint = Assert.Single(hints.Published);
-        Assert.Equal(owner, hint.RiderId);
+        Assert.Equal((owner, Facility), (hint.RiderId, hint.FacilityId));
         Assert.Equal(DateTimeKind.Utc, hint.LatestPassingUtc.Kind);
         await using (var db = Db())
             Assert.Equal((await db.Set<PassingFact>().Where(f => f.TransponderId == rider).MaxAsync(f => f.Time)), hint.LatestPassingUtc);

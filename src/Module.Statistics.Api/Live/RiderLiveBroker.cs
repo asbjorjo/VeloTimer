@@ -11,7 +11,7 @@ namespace VeloTime.Module.Statistics.Api.Live;
 /// subscribes in the background and retries, so the API starts and serves reads while Valkey is down; streams then
 /// fall back to their periodic refresh.
 /// </summary>
-public sealed class RiderLiveBroker(IRiderLiveHints hints, IOptions<RiderLiveOptions> options, ILogger<RiderLiveBroker> logger)
+public sealed class RiderLiveBroker(IRiderLiveHints hints, FacilityLiveFeeds facilities, IOptions<RiderLiveOptions> options, ILogger<RiderLiveBroker> logger)
     : BackgroundService
 {
     private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<RiderLiveSubscription, byte>> subscriptions = new();
@@ -54,9 +54,10 @@ public sealed class RiderLiveBroker(IRiderLiveHints hints, IOptions<RiderLiveOpt
         }
     }
 
-    /// <summary>Wakes every stream of the hinted rider on this replica.</summary>
+    /// <summary>Wakes every stream of the hinted rider on this replica, and the live feed of the facility they rode at.</summary>
     public void Deliver(RiderLiveHint hint)
     {
+        facilities.Deliver(hint);
         if (!subscriptions.TryGetValue(hint.RiderId, out var set)) return;
         foreach (var subscription in set.Keys) subscription.Wake(hint.RiderId);
     }

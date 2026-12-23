@@ -41,6 +41,30 @@ public sealed class RiderLiveOptions
     [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
     public TimeSpan GrantRecheckInterval { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>The shortest time between two database reads of one facility's live feed, however many riders pass.</summary>
+    [Range(typeof(TimeSpan), "00:00:00", "00:00:10")]
+    public TimeSpan FacilityReadDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// A facility feed reads at least this often, to notice riders who left the track or made their profile private,
+    /// and its streams check as often that the facility still shows live times.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:01", "00:05:00")]
+    public TimeSpan FacilityRefreshInterval { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>Concurrent anonymous facility streams on one API replica; more are refused with 429.</summary>
+    [Range(1, 100_000)]
+    public int MaxFacilityStreams { get; set; } = 500;
+
+    /// <summary>
+    /// Concurrent facility streams per client address on one API replica; more are refused with 429. As high as
+    /// <see cref="MaxFacilityStreams"/> by default, so without effect: behind a TCP load balancer without proxy protocol the
+    /// gateway sees one address for every client, and a lower limit would be shared by all of them. Lower it (a track's
+    /// screens and visitors often share one address, so not below about 50) once client addresses reach the gateway.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int MaxFacilityStreamsPerAddress { get; set; } = 500;
+
     /// <summary>Riders one squad stream may follow.</summary>
     public const int MaxSquadRiders = 20;
 }

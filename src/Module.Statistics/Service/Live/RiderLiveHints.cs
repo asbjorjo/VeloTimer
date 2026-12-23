@@ -9,8 +9,9 @@ namespace VeloTime.Module.Statistics.Service.Live;
 /// A hint that a rider's recent riding data changed (docs/live-rider-feed-plan.md "Change hint"). It carries no
 /// data: open live streams re-read the rider's live session and diff it, so a lost hint costs one refresh and never
 /// data. <paramref name="LatestPassingUtc"/> is the latest passing time in the recomputed range.
+/// <paramref name="FacilityId"/> is where it was, for the facility live feeds; null from processors before 2.16.
 /// </summary>
-public sealed record RiderLiveHint(Guid RiderId, DateTime LatestPassingUtc);
+public sealed record RiderLiveHint(Guid RiderId, DateTime LatestPassingUtc, Guid? FacilityId = null);
 
 /// <summary>Fire-and-forget fan-out of <see cref="RiderLiveHint"/>s from the recompute worker to the API replicas.</summary>
 public interface IRiderLiveHints
