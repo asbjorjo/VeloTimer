@@ -10,6 +10,8 @@ public interface IFacilityConditionsService
 {
     /// <summary>The conditions now; null when the facility shows none or they cannot be read.</summary>
     Task<FacilityConditionsDTO?> GetAsync(Guid facilityId, CancellationToken cancellationToken = default);
+    /// <summary>The forecast for the hours ahead; null when there is none or it cannot be read.</summary>
+    Task<FacilityConditionsForecastDTO?> GetForecastAsync(Guid facilityId, CancellationToken cancellationToken = default);
     /// <summary>The conditions now for the facilities that have them; failures give an empty list.</summary>
     Task<IReadOnlyList<FacilityConditionsDTO>> GetManyAsync(IReadOnlyCollection<Guid> facilityIds, CancellationToken cancellationToken = default);
 }
@@ -23,6 +25,14 @@ public sealed class FacilityConditionsHttpService(HttpClient httpClient) : IFaci
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent) return null;
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<FacilityConditionsDTO>(cancellationToken);
+    }
+
+    public async Task<FacilityConditionsForecastDTO?> GetForecastAsync(Guid facilityId, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync($"api/facilities/{facilityId:D}/conditions/forecast", cancellationToken);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<FacilityConditionsForecastDTO>(cancellationToken);
     }
 
     public async Task<IReadOnlyList<FacilityConditionsDTO>> GetManyAsync(IReadOnlyCollection<Guid> facilityIds,

@@ -21,6 +21,41 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.15.0-alpha.1"></a>
+## [2.15.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.15.0-alpha.1) (2026-12-23)
+
+### Bug Fixes
+
+* **statistics:** bound age-group Hall of Fame probes by time ([#554](https://www.github.com/asbjorjo/VeloTimer/issues/554)) ([43a6da5](https://www.github.com/asbjorjo/VeloTimer/commit/43a6da59dc0c8cbe3d5b6640db474df9506e14af))
+
+<a name="2.15.0-alpha.0"></a>
+## [2.15.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.15.0-alpha.0) (2026-12-23)
+
+### Features
+
+* **statistics:** predict race pace from past efforts and air ([#552](https://www.github.com/asbjorjo/VeloTimer/issues/552)) ([0b61f1c](https://www.github.com/asbjorjo/VeloTimer/commit/0b61f1caa193bf7efdc5645902e406b932580f79))
+
+<a name="2.14.2-alpha.2"></a>
+## [2.14.2-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.2-alpha.2) (2026-12-23)
+
+### Bug Fixes
+
+* **statistics:** store power bests per session ([#551](https://www.github.com/asbjorjo/VeloTimer/issues/551)) ([53860ce](https://www.github.com/asbjorjo/VeloTimer/commit/53860ce74ec1e9791e58522e2ef281c8e4febe42))
+
+<a name="2.14.2-alpha.1"></a>
+## [2.14.2-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.2-alpha.1) (2026-12-23)
+
+### Bug Fixes
+
+* **statistics:** store device recordings as one row each ([#550](https://www.github.com/asbjorjo/VeloTimer/issues/550)) ([7573b1a](https://www.github.com/asbjorjo/VeloTimer/commit/7573b1af0e347c320025956ca52dfaaec2d37773))
+
+<a name="2.14.2-alpha.0"></a>
+## [2.14.2-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.2-alpha.0) (2026-12-23)
+
+### Bug Fixes
+
+* **conditions:** read the density forecast and name enums in MCP results ([#549](https://www.github.com/asbjorjo/VeloTimer/issues/549)) ([3f1e74c](https://www.github.com/asbjorjo/VeloTimer/commit/3f1e74c667f294f776226db9eb938fadb1af46d3))
+
 <a name="2.14.1"></a>
 ## [2.14.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.1) (2026-12-22)
 

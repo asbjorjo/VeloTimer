@@ -2,6 +2,30 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-23",
+      "title": {
+        "en": "Race pace, and Mistral with VeloTime",
+        "nb": "Løpstempo, og Mistral med VeloTime"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Race pace under My riding shows what you can expect over 1,000 to 5,000 metres on race day: a time, a realistic range and a lap schedule, from your own hard efforts and the air. Choose the forecast at one of our tracks, or enter the lap length and air at a track that is not in VeloTime. Mark your races with the flag, and the time is built on them first.",
+          "nb": "Løpstempo under Min sykling viser hva du kan vente deg over 1 000 til 5 000 meter på løpsdagen: en tid, et realistisk spenn og et rundeskjema, ut fra dine egne harde drag og lufta. Velg værvarselet på en av banene våre, eller skriv inn rundelengden og lufta på en bane som ikke er i VeloTime. Merk løpene dine med flagget, så bygger tiden først på dem."
+        },
+        {
+          "audience": "coaches",
+          "en": "Coaches can open Race pace for each rider they coach, leave efforts out or add them, and mark races.",
+          "nb": "Trenere kan åpne Løpstempo for hver rytter de trener, utelate eller legge til drag, og merke løp."
+        },
+        {
+          "audience": "riders",
+          "en": "Mistral can now sign in with your VeloTime account, like Claude and GitHub Copilot: add VeloTime as a custom connector with client id velotime-mcp, leave the secret empty, and approve the assistant once.",
+          "nb": "Mistral kan nå logge inn med VeloTime-kontoen din, slik som Claude og GitHub Copilot: legg til VeloTime som egen kobling med klient-ID velotime-mcp, la hemmeligheten stå tom, og godkjenn assistenten én gang."
+        }
+      ]
+    },
+    {
       "date": "2026-12-22",
       "title": {
         "en": "Device data and your own laps in FIT, TCX and Strava",

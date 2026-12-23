@@ -1,0 +1,96 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "../..",
+          "files": [
+            "agent/src/Agent/*.csproj",
+            "src/Agent.Interface/*.csproj",
+            "src/Module.*.Interface/*.csproj"
+          ]
+        }
+      ],
+      "output": "contracts",
+      "filter": "filterConfig.yml",
+      "namespaceLayout": "flattened",
+      "noRestore": true,
+      "memberLayout": "samePage"
+    },
+    {
+      "src": [
+        {
+          "src": "../..",
+          "files": [
+            "src/Module.*/*.csproj",
+            "src/ServiceDefaults/*.csproj",
+            "src/MessageBus.Topology/*.csproj"
+          ],
+          "exclude": [
+            "src/*.Test/**",
+            "src/*.Interface/**",
+            "src/*.Client/**",
+            "src/*.Migration/**"
+          ]
+        }
+      ],
+      "output": "services",
+      "filter": "filterConfig.yml",
+      "namespaceLayout": "flattened",
+      "noRestore": true,
+      "memberLayout": "samePage"
+    },
+    {
+      "src": [
+        {
+          "src": "../..",
+          "files": [
+            "src/WebUI.Mud/*.csproj",
+            "src/WebUI.Mud.Client/*.csproj",
+            "src/Ui.Tokens/*.csproj",
+            "src/Mcp/*.csproj"
+          ]
+        }
+      ],
+      "output": "web",
+      "filter": "filterConfig.yml",
+      "namespaceLayout": "flattened",
+      "noRestore": true,
+      "memberLayout": "samePage"
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": [
+          "index.md",
+          "toc.yml",
+          "{contracts,services,web}/**.yml"
+        ]
+      }
+    ],
+    "output": "_site",
+    "template": [
+      "default",
+      "modern"
+    ],
+    "globalMetadata": {
+      "_appName": "VeloTime",
+      "_appTitle": "VeloTime code reference",
+      "_enableSearch": true,
+      "_appLogoPath": "favicon.png",
+      "_appFaviconPath": "favicon.ico",
+      "_appFooter": "Generated from the doc comments in <a href=\"https://github.com/asbjorjo/VeloTimer\">asbjorjo/VeloTimer</a>"
+    },
+    "resource": [
+      {
+        "src": "../../src/WebUI.Mud/wwwroot",
+        "files": [
+          "favicon.ico",
+          "favicon.png"
+        ]
+      }
+    ]
+  }
+}

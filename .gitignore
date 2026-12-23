@@ -386,3 +386,9 @@ api/VeloTime.Module.Profiles.Api.json
 
 # Local Redis/Valkey snapshots
 *.rdb
+
+# Generated code reference (docs/reference/docfx.json)
+/docs/reference/_site/
+/docs/reference/contracts/
+/docs/reference/services/
+/docs/reference/web/

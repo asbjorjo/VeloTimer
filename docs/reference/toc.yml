@@ -1,0 +1,6 @@
+- name: Agents and contracts
+  href: contracts/
+- name: Services
+  href: services/
+- name: Web and MCP
+  href: web/

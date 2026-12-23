@@ -100,15 +100,29 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(r => new { r.UserId, r.ContentHash }).IsUnique().HasDatabaseName("ux_device_recording_user_hash");
             // Session reads find a rider's recordings by time overlap.
             e.HasIndex(r => new { r.UserId, r.TimeStart, r.TimeEnd }).HasDatabaseName("ix_device_recording_user_time");
-            e.HasMany(r => r.Samples).WithOne().HasForeignKey(s => s.RecordingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.Data).WithOne().HasForeignKey<DeviceRecordingData>(d => d.RecordingId).OnDelete(DeleteBehavior.Cascade);
         });
-        modelBuilder.Entity<DeviceSample>(e =>
+        modelBuilder.Entity<DeviceRecordingData>(e =>
         {
-            e.HasKey(s => new { s.RecordingId, s.Time });
+            e.HasKey(d => d.RecordingId);
+            e.Property(d => d.Revision).IsConcurrencyToken();
+        });
+        modelBuilder.Entity<SessionPower>(e =>
+        {
+            // No foreign key to the session: the recompute replaces sessions while an upload may be writing this.
+            e.HasKey(p => p.SessionId);
+            e.Property(p => p.SessionId).ValueGeneratedNever();
+            // A rider's rows, by time.
+            e.HasIndex(p => new { p.UserId, p.TimeStart }).HasDatabaseName("ix_session_power_user_time");
         });
         modelBuilder.Entity<RiderTotalMass>(e =>
         {
             e.HasKey(m => new { m.UserId, m.ValidFrom });
+        });
+        modelBuilder.Entity<RaceEffortMark>(e =>
+        {
+            e.HasKey(m => new { m.UserId, m.StatisticsItemId, m.TransponderId, m.TimeEnd });
+            e.HasOne<StatisticsItem>().WithMany().HasForeignKey(m => m.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<TransponderBatteryWarning>(e =>
         {

@@ -227,17 +227,17 @@ internal static class HallOfFameEndpoints
             entries = entries.Where(entry => keys.Contains(entry.FacilityKey));
         }
 
-        var profiles = ranking.Profiles(storage.Set<StatsProfile>());
         if (ranking.Age is not null)
         {
-            // Race age as a residual filter on each rider's probe; the birth year comes from the outer profile row's date of birth.
-            var (min, max) = (ranking.MinAge, ranking.MaxAge);
-            return profiles.Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId &&
-                    entry.TimeEnd.Year - profile.BirthDate!.Value.Year >= min && entry.TimeEnd.Year - profile.BirthDate.Value.Year <= max)
+            // Only results ridden while the rider was in the age group (RankingFilter.RidersInGroup).
+            var riders = ranking.RidersInGroup(storage, storage.Set<StatisticsEntryHour>().Where(hour => hour.StatisticsItemKey == itemKey));
+            return riders.Select(rider => entries.Where(entry => entry.StatsProfileUserId == rider.UserId &&
+                    entry.TimeEnd >= rider.From && entry.TimeEnd < rider.Until)
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
                 .Select(entry => (Guid?)entry.Id)
                 .FirstOrDefault());
         }
+        var profiles = ranking.Profiles(storage.Set<StatsProfile>());
         return profiles
             .Select(profile => entries.Where(entry => entry.StatsProfileUserId == profile.UserId)
                 .OrderByDescending(entry => entry.Speed).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)

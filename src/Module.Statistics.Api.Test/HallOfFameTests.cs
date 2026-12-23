@@ -163,11 +163,19 @@ public sealed class HallOfFameTests
         Assert.Empty(await Times("ageGroup=junior"));
         if (postgres)
         {
-            // Race age is a residual filter on the per-rider LIMIT 1 probes, never a join inside them.
+            // Each per-rider LIMIT 1 probe bounds time_end itself, which PostgreSQL checks inside the best-time index.
+            // An expression over it (its year minus the birth year) reads the row of every entry the probe walks past.
             var probes = host.Sql.Commands.Select(command => command.Text)
-                .Where(text => text.Contains("date_part('year'", StringComparison.Ordinal) && text.Contains("LIMIT 1", StringComparison.Ordinal)).ToList();
+                .Where(text => text.Contains("birth_date", StringComparison.Ordinal) && text.Contains("make_timestamptz", StringComparison.Ordinal)).ToList();
             Assert.NotEmpty(probes);
-            Assert.All(probes, probe => Assert.DoesNotContain("ROW_NUMBER()", probe, StringComparison.OrdinalIgnoreCase));
+            Assert.All(probes, probe =>
+            {
+                Assert.Contains("LIMIT 1", probe, StringComparison.Ordinal);
+                Assert.Matches(@"time_end >= make_timestamptz\(", probe);
+                Assert.Matches(@"time_end < make_timestamptz\(", probe);
+                Assert.DoesNotMatch(@"date_part\('year', \w+\.time_end", probe);
+                Assert.DoesNotContain("ROW_NUMBER()", probe, StringComparison.OrdinalIgnoreCase);
+            });
         }
         // The open board is unchanged by the groups.
         Assert.Equal(["Anna", "Bea", "Carl", "Dora"], (await Get(client, $"category={category}")).Times.Select(row => row.ProfileName));
@@ -180,6 +188,43 @@ public sealed class HallOfFameTests
             Assert.Equal([("Anna", 1L), ("Carl", 1L)], await Laps("ageGroup=30-39"));
             Assert.Equal([("Anna", 1L), ("Dora", 1L)], await Laps("ageGroup=40-49"));
         }
+    }
+
+    [Theory]
+    [InlineData("lap")]
+    [InlineData("200m")]
+    public async Task AgeGroups_SplitExactlyAtTheUtcNewYear(string category) => await AssertAgeGroupEdges(category, postgres: false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_AgeGroupsSplitExactlyAtTheUtcNewYear()
+    {
+        await AssertAgeGroupEdges("lap", postgres: true);
+        await AssertAgeGroupEdges("200m", postgres: true);
+    }
+
+    private static async Task AssertAgeGroupEdges(string category, bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config(ItemName(category));
+        // Race age 39 through 2024 and 40 from 2025; the oldest group has no upper age.
+        var (rider, oldest) = (Grouped("Rider", null, 1985), Grouped("Oldest", null, 1900));
+        var newYear = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        await host.SeedAsync(EndingAt(Entry(config, rider, 11), newYear.AddMilliseconds(-1)), EndingAt(Entry(config, rider, 10), newYear),
+            Entry(config, oldest, 30));
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        async Task<List<(string, double)>> Times(string group) =>
+            (await Get(client, $"category={category}&ageGroup={group}")).Times.Select(row => (row.ProfileName, row.Duration.TotalSeconds)).ToList();
+        Assert.Equal([("Rider", 11)], await Times("30-39"));
+        Assert.Equal([("Rider", 10)], await Times("40-49"));
+        Assert.Empty(await Times("50-59"));
+        Assert.Equal([("Oldest", 30)], await Times("70%2B"));
+    }
+
+    private static StatisticsEntry EndingAt(StatisticsEntry entry, DateTime end)
+    {
+        (entry.TimeStart, entry.TimeEnd) = (end - entry.Duration, end);
+        return entry;
     }
 
     // Late-December birthdays: race age counts the calendar year, not whether the birthday has passed.

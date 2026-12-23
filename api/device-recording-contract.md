@@ -18,12 +18,37 @@ file, and the file itself, are discarded after parsing.
 - `statistics.device_recording`: `id`, `user_id`, `source` (`upload`; later `garmin`), `device_name` (e.g. "Garmin
   fenix 8", from the FIT `file_id`/`device_info`), `time_start`, `time_end` (UTC, the stored part), `uploaded_at`,
   `content_hash` (SHA-256 of the FIT file; the same file twice for the same rider updates the existing recording).
-- `statistics.device_sample`: `recording_id` (FK, cascade delete), `time` (UTC, whole seconds as recorded),
-  `distance_metres` (device cumulative wheel distance, nullable), `speed` (device, nullable), `heart_rate`, `power`,
-  `cadence` (nullable). Primary key (`recording_id`, `time`). About 3,600 rows an hour.
+- `statistics.device_recording_data`: the recorded seconds of one recording as one row (`recording_id`, primary key and
+  FK with cascade delete), read and written whole. An array per quantity with one element per record in time order:
+  `time_start` (UTC, whole seconds) and `time_deltas` (seconds since the previous record, 0 for the first),
+  `distance_deltas` (the device's cumulative wheel distance as the change in centimetres since the previous record that
+  has one), `speed` (millimetres per second), `heart_rate`, `power`, `cadence`. An element is null where the record has
+  no value, and the whole array where no record has one. The integers hold FIT's own resolution; they are an encoding
+  inside the table, and everything read from it is in SI units. `revision` goes up with every write, so two uploads
+  adding to the same recording never overwrite each other. PostgreSQL compresses the arrays to about 7 bytes a record
+  (about 50 KB for two hours), against about 150 for the row per second (`device_sample`) of the first version.
+  Records inside a session are picked out in memory: `time_start`/`time_end` of the recording narrow the query, no SQL
+  looks inside the arrays.
 
-Nothing is derived and stored: calibration and pinning run on read against the session's current samples, so a
-recompute never leaves a recording stale.
+`statistics.device_sample` is no longer used. The migration that added `device_recording_data` copied it and left it in
+place for the release before, which still uses it during the rollout. The release after drops it, running the same copy
+(`DeviceRecordingDataCopyV1`) once more first. While old and new pods run side by side, each sees only what
+its own kind stored:
+
+- What an old pod stores after the first copy (a new file, or records added to a copied recording) shows on new pods
+  after the second copy, or once the file is uploaded again.
+- The second copy must be followed by `UPDATE statistics.session_power SET computed_at = '1970-01-01Z'`, so the sweep works
+  the [power bests](#power-bests) out again with the records it brought.
+- A file uploaded to a new pod shows no data on old pods, until the rollout ends.
+- The second copy replaces a recording when `device_sample` has more records of it. Should old and new pods both have
+  added different records to the same recording, the smaller addition needs the file uploaded again.
+
+- `statistics.session_power`: the [power bests](#power-bests) of one riding session: `session_id` (primary key, no FK),
+  `user_id`, `time_start`, `time_end` (the session's window they were worked out for), `computed_at`, and the arrays
+  `durations` (seconds), `watts` and `starts`, empty when no power falls inside the session.
+
+Calibration and pinning are not stored: they run on read against the session's current samples, so a recompute never
+leaves a recording stale. Only the power bests per session are stored, and kept up to date as described there.
 
 ## Calibration (on read)
 
@@ -79,8 +104,8 @@ device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not
   the same file. The same file again is read and checked against the session like a new one, then the records now near
   one of the rider's sessions that are not stored yet (a session added since by late passings or a recompute) are added
   and the recording's `time_start`/`time_end` widened; it returns 200 with the recording, also when nothing was added.
-  A concurrent upload of the same file storing the rows first (a unique or primary key violation) is answered the same
-  way; any other storage failure is an error, not a 200.
+  A concurrent upload of the same file storing its records first is answered the same way, with what is still missing
+  added; any other storage failure is an error, not a 200.
 - At most 10 recordings per session: an upload that would make an 11th recording with stored records inside any of
   the rider's sessions gets 422 problem `device-recording.too-many` (delete one first); a recording only spanning a
   session does not count on it. Reads calibrate the latest 10 with records inside the session.
@@ -122,8 +147,14 @@ to personal access tokens. Optional `from` and `to` (400 unless `from` is before
   (`DevicePowerBestDTO[]`: `Duration`, `Power`, `Start`), for the trend per duration.
 - `Truncated`: only the latest 200 sessions with power are read, and there are older ones.
 
-Worked out on every read from the stored records inside each session's window, one value per second, on the device's own
-clock (so `Start` can be a second or two from the session's clock); nothing is stored. Coasting counts. Gaps of up to 5 s
+Read from `statistics.session_power`, one row per session, without the device records. Each row is worked out from the
+stored records inside the session's window, one value per second, on the device's own clock (so `Start` can be a second or
+two from the session's clock). An upload, a re-upload adding records and a delete work the overlapping sessions out again in
+the same transaction; a recompute that adds, removes, moves or reassigns sessions does so right after it commits. The live
+Statistics processor looks for missing or outdated rows shortly after start and every hour, which also fills the table
+for recordings uploaded before it existed: until then those sessions are missing here. Deleting rows is safe, for
+example after a change to the method; the next sweep works them out again. The session page still works its own bests out
+from the records it reads anyway, by the same method. Coasting counts. Gaps of up to 5 s
 are interpolated and longer ones count as 0 W, so missing data never raises a best. Where recordings overlap, the latest upload
 with power wins for its seconds. Sessions at facilities hidden from the caller are left out. No figure per kilogram: the
 rider's weight is only used for the [drag area](#steady-efforts).
@@ -168,7 +199,7 @@ no other response, export or event.
 
 `DELETE /api/statistics/me/device-recordings/{recordingId}` (`DeleteOwnDeviceRecording`): the caller's recording
 (else 404); 204. Coaches can't upload or delete. Deleting the rider's statistics profile (`DeleteStatsProfile`) deletes
-all their device recordings and samples in the same transaction.
+all their device recordings, samples and stored power bests in the same transaction.
 
 ## Facility gate
 

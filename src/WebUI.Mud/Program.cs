@@ -212,6 +212,7 @@ builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IRiderSessionService, RiderSessionService>();
 builder.Services.AddScoped<IDeviceRecordingService, DeviceRecordingService>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService, RiderConditionsService>();
+builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IRacePaceService, RacePaceService>();
 builder.Services.AddScoped<IRiderOverviewService, RiderOverviewService>();
 builder.Services.AddScoped<IRankingProfileService, RankingProfileService>();
 // The live stream stays open for hours: no resilience handler (its total timeout would end it) and no client timeout.

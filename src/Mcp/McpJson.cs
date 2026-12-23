@@ -1,11 +1,12 @@
 using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Serialization;
 
 namespace VeloTime.Mcp;
 
 /// <summary>
 /// Tool results are the APIs' own JSON (camelCase, SI units, UTC), so the generated clients' Newtonsoft models are
-/// written back with Newtonsoft; nulls are left out to keep results small.
+/// written back with Newtonsoft; enums as names, as the APIs send them, and nulls left out to keep results small.
 /// </summary>
 public static class McpJson
 {
@@ -15,6 +16,7 @@ public static class McpJson
         NullValueHandling = NullValueHandling.Ignore,
         DateTimeZoneHandling = DateTimeZoneHandling.Utc,
         Formatting = Formatting.None,
+        Converters = { new StringEnumConverter() },
     };
 
     public static string Write(object? value) => JsonConvert.SerializeObject(value, Settings);

@@ -71,8 +71,9 @@ Documents** (CIMD: the client id is an HTTPS URL to a JSON document) and depreca
 **Built (phase 2): a pre-registered public client, `velotime-mcp`.** Claude's custom connector dialog (claude.ai,
 Desktop, mobile), GitHub Copilot in VS Code and JetBrains, and Claude Code all take a client id when the server
 offers no registration, so riders enter `velotime-mcp` once and nothing experimental runs in Keycloak. The client
-has consent on, PKCE S256, and redirect URIs `https://claude.ai/api/mcp/auth_callback`, `https://vscode.dev/redirect`
-and the loopback address on any port (`http://127.0.0.1/*`, `http://localhost/*`). Its default scopes are `basic`
+has consent on, PKCE S256, and redirect URIs `https://claude.ai/api/mcp/auth_callback`,
+`https://callback.mistral.ai/v1/integrations_auth/oauth2_callback` (Mistral), `https://vscode.dev/redirect` and the
+loopback address on any port (`http://127.0.0.1/*`, `http://localhost/*`). Its default scopes are `basic`
 (the rider's `sub`) and `velotime-mcp`; it carries no roles and no API audience. CIMD stays the later option once
 Keycloak's support leaves experimental. Microsoft Copilot Studio needs a confidential client with a per-connector
 callback URL, so it gets its own client when someone sets one up; the consumer Copilot app cannot add MCP servers.

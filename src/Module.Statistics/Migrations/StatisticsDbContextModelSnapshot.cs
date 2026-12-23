@@ -131,40 +131,50 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.ToTable("device_recording", "statistics");
                 });
 
-            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DeviceSample", b =>
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DeviceRecordingData", b =>
                 {
                     b.Property<Guid>("RecordingId")
                         .HasColumnType("uuid")
                         .HasColumnName("recording_id");
 
-                    b.Property<DateTime>("Time")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("time");
-
-                    b.Property<short?>("Cadence")
-                        .HasColumnType("smallint")
+                    b.PrimitiveCollection<short?[]>("Cadence")
+                        .HasColumnType("smallint[]")
                         .HasColumnName("cadence");
 
-                    b.Property<double?>("DistanceMetres")
-                        .HasColumnType("double precision")
-                        .HasColumnName("distance_metres");
+                    b.PrimitiveCollection<int?[]>("DistanceDeltas")
+                        .HasColumnType("integer[]")
+                        .HasColumnName("distance_deltas");
 
-                    b.Property<short?>("HeartRate")
-                        .HasColumnType("smallint")
+                    b.PrimitiveCollection<short?[]>("HeartRate")
+                        .HasColumnType("smallint[]")
                         .HasColumnName("heart_rate");
 
-                    b.Property<int?>("Power")
-                        .HasColumnType("integer")
+                    b.PrimitiveCollection<int?[]>("Power")
+                        .HasColumnType("integer[]")
                         .HasColumnName("power");
 
-                    b.Property<double?>("Speed")
-                        .HasColumnType("double precision")
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.PrimitiveCollection<int?[]>("Speed")
+                        .HasColumnType("integer[]")
                         .HasColumnName("speed");
 
-                    b.HasKey("RecordingId", "Time")
-                        .HasName("pk_device_sample");
+                    b.PrimitiveCollection<int[]>("TimeDeltas")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("time_deltas");
 
-                    b.ToTable("device_sample", "statistics");
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.HasKey("RecordingId")
+                        .HasName("pk_device_recording_data");
+
+                    b.ToTable("device_recording_data", "statistics");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.FacilityConditionsHour", b =>
@@ -353,6 +363,45 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_passing_fact_transponder_time");
 
                     b.ToTable("passing_fact", "statistics");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RaceEffortMark", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("StatisticsItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statistics_item_id");
+
+                    b.Property<Guid>("TransponderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transponder_id");
+
+                    b.Property<DateTime>("TimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_end");
+
+                    b.Property<DateTime>("MarkedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marked_at_utc");
+
+                    b.Property<Guid>("MarkedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("marked_by_user_id");
+
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.HasKey("UserId", "StatisticsItemId", "TransponderId", "TimeEnd")
+                        .HasName("pk_race_effort_mark");
+
+                    b.HasIndex("StatisticsItemId")
+                        .HasDatabaseName("ix_race_effort_mark_statistics_item_id");
+
+                    b.ToTable("race_effort_mark", "statistics");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.RecomputeJob", b =>
@@ -714,6 +763,52 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasDatabaseName("ix_sample_transponder_facility_attempt");
 
                     b.ToTable("sample", "statistics");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.SessionPower", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTime>("ComputedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("computed_at");
+
+                    b.PrimitiveCollection<int[]>("Durations")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("durations");
+
+                    b.PrimitiveCollection<DateTime[]>("Starts")
+                        .IsRequired()
+                        .HasColumnType("timestamp with time zone[]")
+                        .HasColumnName("starts");
+
+                    b.Property<DateTime>("TimeEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_end");
+
+                    b.Property<DateTime>("TimeStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("time_start");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.PrimitiveCollection<double[]>("Watts")
+                        .IsRequired()
+                        .HasColumnType("double precision[]")
+                        .HasColumnName("watts");
+
+                    b.HasKey("SessionId")
+                        .HasName("pk_session_power");
+
+                    b.HasIndex("UserId", "TimeStart")
+                        .HasDatabaseName("ix_session_power_user_time");
+
+                    b.ToTable("session_power", "statistics");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.StatisticsConfigVersion", b =>
@@ -1479,14 +1574,24 @@ namespace VeloTime.Module.Statistics.Migrations
                     b.HasDiscriminator().HasValue("SimpleStatisticsItemConfig");
                 });
 
-            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DeviceSample", b =>
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.DeviceRecordingData", b =>
                 {
                     b.HasOne("VeloTime.Module.Statistics.Model.DeviceRecording", null)
-                        .WithMany("Samples")
-                        .HasForeignKey("RecordingId")
+                        .WithOne("Data")
+                        .HasForeignKey("VeloTime.Module.Statistics.Model.DeviceRecordingData", "RecordingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_device_sample_device_recording_recording_id");
+                        .HasConstraintName("fk_device_recording_data_device_recording_recording_id");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.RaceEffortMark", b =>
+                {
+                    b.HasOne("VeloTime.Module.Statistics.Model.StatisticsItem", null)
+                        .WithMany()
+                        .HasForeignKey("StatisticsItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_race_effort_mark_statistics_item_statistics_item_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.RiderSessionItemPreference", b =>
@@ -1577,7 +1682,7 @@ namespace VeloTime.Module.Statistics.Migrations
 
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.DeviceRecording", b =>
                 {
-                    b.Navigation("Samples");
+                    b.Navigation("Data");
                 });
 #pragma warning restore 612, 618
         }

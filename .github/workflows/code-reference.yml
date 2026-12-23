@@ -1,0 +1,78 @@
+name: Code Reference
+
+# The code reference site: docfx turns the C# doc comments into pages (docs/reference/) and
+# GitHub Pages serves them. A push to master publishes, so the site describes the latest stable
+# release. Pull requests that change the site's own setup only build it.
+#
+# Needs Settings > Pages > Source set to "GitHub Actions" once. The github-pages environment
+# that creates accepts deployments from the default branch (master) only.
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    paths:
+      - docs/reference/**
+      - .github/workflows/code-reference.yml
+      - .config/dotnet-tools.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-reference-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  OIDC_AUDIENCE: https://build.invalid
+
+jobs:
+  build:
+    name: build
+    # The release bot's version and chart commits change no documented code.
+    if: github.actor != 'velotime-release-bot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10.0
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      # docfx reads the projects with the NSwag clients the build generates, in Release like here.
+      - name: Build
+        run: dotnet build VeloTimer.sln --configuration Release
+
+      - name: Generate the site
+        run: dotnet tool run docfx -- docs/reference/docfx.json
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs/reference/_site
+
+  deploy:
+    name: deploy
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

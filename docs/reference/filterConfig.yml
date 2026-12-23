@@ -1,0 +1,11 @@
+# What the code reference leaves out, on top of docfx's defaults.
+apiRules:
+  # EF Core migrations and model snapshots
+  - exclude:
+      uidRegex: ^VeloTime\..*\.Migrations($|\.)
+  # NSwag clients generated from api/keycloak.yaml and api/keycloak-admin.yaml
+  - exclude:
+      uidRegex: ^VeloTime\.WebUI\.Keycloak(Admin)?($|\.)
+  # Razor compiler output, the same on every component
+  - exclude:
+      uidRegex: \.BuildRenderTree\(
