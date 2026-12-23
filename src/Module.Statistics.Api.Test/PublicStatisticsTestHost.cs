@@ -173,6 +173,16 @@ internal sealed class PublicStatisticsTestHost : IAsyncDisposable
                 command.Parameters.Cast<DbParameter>().Select(parameter => parameter.Value).ToArray()));
             return ValueTask.FromResult(result);
         }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            // Planner settings belong to the endpoint's query; everything else here is the host creating its schema.
+            if (command.CommandText.StartsWith("SET LOCAL", StringComparison.Ordinal))
+                Commands.Enqueue((command.CommandText, []));
+            return ValueTask.FromResult(result);
+        }
     }
 }
 
