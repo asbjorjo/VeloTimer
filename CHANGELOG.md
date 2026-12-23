@@ -21,6 +21,20 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.0-alpha.1"></a>
+## [2.16.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.1) (2026-12-23)
+
+### Features
+
+* **webui:** show the conditions adjusted times are normalised to ([#562](https://www.github.com/asbjorjo/VeloTimer/issues/562)) ([c324410](https://www.github.com/asbjorjo/VeloTimer/commit/c3244109ecb92d06fc667d725927c5e32581b276))
+
+### Bug Fixes
+
+* **statistics:** keep age-group Hall of Fame on the best-time indexes ([0beb755](https://www.github.com/asbjorjo/VeloTimer/commit/0beb755db483febe4849cabe6e50606a230b33bb))
+* **statistics:** keep age-group Hall of Fame on the best-time indexes ([#560](https://www.github.com/asbjorjo/VeloTimer/issues/560)) ([f58b956](https://www.github.com/asbjorjo/VeloTimer/commit/f58b95642b1dac344a670fed187cd62e5d12a51d))
+* **statistics:** look up age-group bests by primary key in Hall of Fame ([bcbbdf0](https://www.github.com/asbjorjo/VeloTimer/commit/bcbbdf0b391b3bae75ada35f07b543025fbbc2d6))
+* **statistics:** look up age-group bests by primary key in Hall of Fame ([#561](https://www.github.com/asbjorjo/VeloTimer/issues/561)) ([8160662](https://www.github.com/asbjorjo/VeloTimer/commit/8160662353bded538912a28bbe8e2c1862931239))
+
 <a name="2.16.0-alpha.0"></a>
 ## [2.16.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.0) (2026-12-23)
 
