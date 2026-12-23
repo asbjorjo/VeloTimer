@@ -51,7 +51,7 @@ internal static class RiderLiveReader
         if (scope.LiveTimingOff.Contains(session.FacilityId)) return new(null, RiderLiveBlock.LiveTimingOff, session.FacilityId);
 
         var samples = storage.OwnSamples(session);
-        var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == session.Id && e.StatsProfileUserId == rider);
+        var entries = storage.OwnEntries(session);
         if (sinceUtc is { } since)
         {
             samples = samples.Where(s => s.TimeEnd > since);
@@ -66,7 +66,7 @@ internal static class RiderLiveReader
                 e.TimeStart, e.TimeEnd, e.Duration, e.Speed, e.DistanceMetres, e.IsValid, e.InvalidReason
             })
             .ToListAsync(cancellationToken);
-        var items = await RiderSessionEndpoints.ItemsAsync(storage, rider, [session.Id], cancellationToken);
+        var items = await RiderSessionEndpoints.ItemsAsync(storage, rider, [session], cancellationToken);
 
         var sampleDtos = sampleRows.OrderBy(s => s.TimeEnd).ThenBy(s => s.Id)
             .Select(s => new RiderLiveSampleDTO(s.Id, rider, s.SessionId, s.CoursePointStartId, s.CoursePointEndId,

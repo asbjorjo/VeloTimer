@@ -22,10 +22,21 @@ internal static class OwnedSessions
         return ownedUntil is { } until ? samples.Where(s => s.TimeEnd <= until) : samples;
     }
 
+    /// <summary>
+    /// The owner's results in <paramref name="session"/>. Should the transponder come back to them before it ends, their
+    /// later results are left out like their later samples.
+    /// </summary>
+    internal static IQueryable<StatisticsEntry> OwnEntries(this StatisticsDbContext storage, RidingSession session)
+    {
+        var (id, rider) = (session.Id, session.StatsProfileUserId);
+        var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == id && e.StatsProfileUserId == rider);
+        return session.OwnedUntil is { } until ? entries.Where(e => e.TimeEnd <= until) : entries;
+    }
+
     /// <summary>Sessions with a valid result; after a handover it must be the owner's (the stored count is of all riders).</summary>
     internal static IQueryable<RidingSession> WithOwnResult(this IQueryable<RidingSession> sessions, StatisticsDbContext storage) =>
         sessions.Where(s => s.ValidEntryCount > 0 && (s.OwnedUntil == null || storage.Set<StatisticsEntry>()
-            .Any(e => e.SessionId == s.Id && e.StatsProfileUserId == s.StatsProfileUserId && e.IsValid)));
+            .Any(e => e.SessionId == s.Id && e.StatsProfileUserId == s.StatsProfileUserId && e.IsValid && e.TimeEnd <= s.OwnedUntil)));
 
     /// <summary>
     /// Ends sessions that changed hands at the owner's last passing, with totals of the owner's part only. The rows must
@@ -38,8 +49,7 @@ internal static class OwnedSessions
             var samples = await storage.OwnSamples(session).ToListAsync(cancellationToken);
             session.TimeEnd = samples.Count == 0 ? session.TimeStart : samples.Max(s => s.TimeEnd);
             session.Summarise(samples);
-            session.ValidEntryCount = await storage.Set<StatisticsEntry>()
-                .CountAsync(e => e.SessionId == session.Id && e.StatsProfileUserId == session.StatsProfileUserId && e.IsValid, cancellationToken);
+            session.ValidEntryCount = await storage.OwnEntries(session).CountAsync(e => e.IsValid, cancellationToken);
         }
     }
 }
