@@ -33,51 +33,56 @@ internal static class RiderBest
         // Public boards: a residual filter that walks past times ridden before a facility's opening.
         entries = official.Official(entries);
 
-        // The ranking's riders (public, in its gender, with a date of birth for an age group) and their birth years, so
-        // an age group bounds each probe by race age as a residual filter without a join inside the probe.
         ranking ??= RankingFilter.Open;
-        var ranked = ranking.Profiles(storage.Set<StatsProfile>().AsNoTracking());
-        var (minAge, maxAge, aged) = (ranking.MinAge, ranking.MaxAge, ranking.Age is not null);
         IQueryable<RiderPair> pairs;
         if (storage.Database.IsNpgsql())
         {
-            var totals = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
+            pairs = storage.Set<StatisticsEntryTotal>().AsNoTracking().Where(total =>
                     total.StatisticsItemKey == itemKey.First() && total.EntryCount > 0)
-                .InFacilities(storage, facilityId, facilities, total => total.FacilityKey);
-            pairs = from total in totals
-                    join profile in ranked on total.StatsProfileUserId equals profile.UserId
-                    select new RiderPair { UserId = total.StatsProfileUserId, FacilityKey = total.FacilityKey, BirthYear = profile.BirthDate == null ? null : profile.BirthDate.Value.Year };
+                .InFacilities(storage, facilityId, facilities, total => total.FacilityKey)
+                .Select(total => new RiderPair { UserId = total.StatsProfileUserId, FacilityKey = total.FacilityKey });
         }
         else
         {
             var scoped = entries.Where(entry => entry.StatsProfile != null && entry.StatsProfile.IsPublic).Visible(facilities);
             if (facilityId is { } facility) scoped = scoped.Where(entry => entry.Facility.Id == facility);
-            var riders = scoped.Select(entry => new { UserId = entry.StatsProfileUserId!.Value, entry.FacilityKey }).Distinct();
-            pairs = from rider in riders
-                    join profile in ranked on rider.UserId equals profile.UserId
-                    select new RiderPair { UserId = rider.UserId, FacilityKey = rider.FacilityKey, BirthYear = profile.BirthDate == null ? null : profile.BirthDate.Value.Year };
+            pairs = scoped.Select(entry => new { UserId = entry.StatsProfileUserId!.Value, entry.FacilityKey }).Distinct()
+                .Select(rider => new RiderPair { UserId = rider.UserId, FacilityKey = rider.FacilityKey });
         }
-        var bestIds = aged
-            ? pairs.Select(pair => entries
-                .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey &&
-                    entry.TimeEnd.Year - pair.BirthYear >= minAge && entry.TimeEnd.Year - pair.BirthYear <= maxAge)
-                .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                .Select(entry => (Guid?)entry.Id)
-                .FirstOrDefault())
-            : pairs.Select(pair => entries
-                .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey)
-                .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
-                .Select(entry => (Guid?)entry.Id)
-                .FirstOrDefault());
+        IQueryable<Guid?> bestIds;
+        if (ranking.Age is not null)
+        {
+            // Only results ridden while the rider was in the age group (RankingFilter.RidersInGroup).
+            var riders = ranking.RidersInGroup(storage,
+                storage.Set<StatisticsEntryHour>().Where(hour => hour.StatisticsItemKey == itemKey.First()));
+            bestIds = from pair in pairs
+                      join rider in riders on pair.UserId equals rider.UserId
+                      select entries
+                          .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey &&
+                              entry.TimeEnd >= rider.From && entry.TimeEnd < rider.Until)
+                          .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
+                          .Select(entry => (Guid?)entry.Id)
+                          .FirstOrDefault();
+        }
+        else
+        {
+            // The ranking's riders: public, in its gender.
+            bestIds = from pair in pairs
+                      join profile in ranking.Profiles(storage.Set<StatsProfile>().AsNoTracking()) on pair.UserId equals profile.UserId
+                      select entries
+                          .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey)
+                          .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
+                          .Select(entry => (Guid?)entry.Id)
+                          .FirstOrDefault();
+        }
         return storage.Set<StatisticsEntry>().AsNoTracking().Where(entry => bestIds.Contains(entry.Id));
     }
 
-    /// <summary>A (rider, facility) pair to probe and the rider's birth year for an age group.</summary>
+    /// <summary>A (rider, facility) pair to probe.</summary>
     private sealed class RiderPair
     {
         public Guid UserId { get; init; }
         public short FacilityKey { get; init; }
-        public int? BirthYear { get; init; }
     }
 
     /// <summary>One rider's best entry, with what leaderboards and Hall of Fame show.</summary>
