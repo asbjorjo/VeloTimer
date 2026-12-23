@@ -380,12 +380,22 @@ public sealed class DisplaySettingsBrowserHostTests
                 ? bare with { Footer = bare.Footer with { Enabled = false }, Notices = HarnessDisplayNotices } : null,
             // Latest 200 m results with the 100 m intermediate time in the split column.
             "sample-intermediates" => IntermediatesSample(displayStart),
+            // Riders live on the track map: alone, and beside the latest results (dark, Norwegian).
+            "sample-track" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, slug: slug), alone: true),
+            "sample-track-dark" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
+                VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: slug), alone: false),
             _ => null
         });
         builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Displays.DisplayContentReader.ClientName,
                 client => client.BaseAddress = new("http://displays.invalid"))
             .ConfigurePrimaryHttpMessageHandler(() => displays);
         builder.Services.AddScoped<VeloTime.WebUI.Mud.Displays.DisplayContentReader>();
+        // The facility live stream behind the track map screens: seven riders at steady speeds.
+        builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Services.FacilityLiveRelay.HttpClientName,
+                client => { client.BaseAddress = new("http://statistics.invalid"); client.Timeout = Timeout.InfiniteTimeSpan; })
+            .ConfigurePrimaryHttpMessageHandler(() => new FacilityLiveSamples.Riding());
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Services.FacilityLiveRelay>();
         // Info-screen admin (/admin/displays) over an in-memory Displays admin API; uploads show through the asset proxy.
         var displayAdmin = new FakeDisplaysAdministration();
         displays.ExtraAssets = displayAdmin.AssetBytes;
@@ -465,6 +475,7 @@ public sealed class DisplaySettingsBrowserHostTests
         app.MapGet("/VeloTime.WebUI.Mud.Client.styles.css", () => Http.File(Path.Combine(repository, "src", "WebUI.Mud.Client", "obj", "Debug",
             "net10.0", "scopedcss", "bundle", "VeloTime.WebUI.Mud.Client.styles.css"), "text/css"));
         VeloTime.WebUI.Mud.Endpoints.DisplayScreenEndpoints.MapDisplayScreenEndpoints(app);
+        VeloTime.WebUI.Mud.Endpoints.FacilityLiveEndpoints.MapFacilityLiveEndpoints(app);
         app.MapRazorComponents<HostDocument>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(typeof(Routes).Assembly);
 
         await app.StartAsync();

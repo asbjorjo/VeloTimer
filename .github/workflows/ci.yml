@@ -123,7 +123,7 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: JavaScript tests
-        run: node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs
+        run: node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs src/VeloTime.Platform.Test/DisplayTrack.test.mjs
 
       - name: Build
         run: dotnet build VeloTimer.sln

@@ -585,6 +585,14 @@ Displays outage on first load is a 503 page that retries after 30 s. See
 `WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
 covers the script's timing rules and its poll, rotation and reload loop.
 
+**Live track map.** A screen with a `trackMap` panel also loads `display-track.js`, which follows the facility live
+stream at `GET /bff/facilities/{facilityId}/live` (anonymous server-sent events) and moves the riders along the track
+drawn from the layout outline. WebUI holds one stream per facility and replica to the Statistics API and fans it out
+(`FacilityLiveRelay`); the gateway route has no request timeout. The layout needs an outline
+(Admin → Facilities → layout), and the facility live timing. Design:
+[docs/track-map-plan.md](docs/track-map-plan.md#live-track-map-on-an-info-screen); tests:
+`node --test src/VeloTime.Platform.Test/DisplayTrack.test.mjs`.
+
 **Basic screens.** Kiosk browsers that do not run JavaScript use `/d/{slug}/b`: the server renders one page
 as a complete document with no `<script>` and a `<meta http-equiv="refresh">` to the next page,
 `/d/{slug}/b/{page}` (page 0 is `/d/{slug}/b`; pages 0–19 as for frames, wrapping around the

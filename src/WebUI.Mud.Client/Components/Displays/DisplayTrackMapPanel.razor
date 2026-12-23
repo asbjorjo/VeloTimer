@@ -1,0 +1,54 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Maps
+@* The track with its timing loops, drawn on the server. On the screen display-track.js puts the riders on it live, and
+   replaces the note; the basic screen (no script) and the admin preview keep the empty track and the note. *@
+<div class="vt-display-track" data-track-map data-track="@_sketch.Data" data-waiting="@Format["ScreenTrackWaiting"]" data-lost="@Format["ScreenTrackLost"]"
+     data-off="@Format["ScreenTrackOff"]" data-nobody="@Format["ScreenTrackNobody"]" data-count="@Format["ScreenTrackCount"]">
+    <svg class="vt-display-track-drawing" viewBox="0 0 @TrackSketch.Number(TrackSketch.Width) @TrackSketch.Number(_sketch.Height)" role="img" aria-label="@Format["ScreenTrackMap"]">
+        @foreach (var line in _sketch.Lines)
+        {
+            <path class="vt-display-track-edge" d="@line.Path" />
+            <path class="vt-display-track-bed" d="@line.Path" />
+        }
+        @foreach (var bar in _sketch.Bars)
+        {
+            <line class="@(bar.Lap ? "vt-display-track-lapline" : "vt-display-track-loop")" x1="@TrackSketch.Number(bar.X1)" y1="@TrackSketch.Number(bar.Y1)"
+                  x2="@TrackSketch.Number(bar.X2)" y2="@TrackSketch.Number(bar.Y2)" />
+        }
+        @foreach (var label in _sketch.Labels)
+        {
+            @Text(label)
+        }
+        <g data-track-riders></g>
+    </svg>
+    <p class="vt-display-track-status" data-track-status role="status">@Format["ScreenTrackLiveOnly"]</p>
+    <p class="vt-display-track-count" data-track-count hidden></p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DisplayTrackMapDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+
+    private TrackSketch _sketch = default!;
+    private DisplayTrackMapDTO? _drawn;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_drawn, Data)) return;
+        _drawn = Data;
+        _sketch = TrackSketch.For(Data.Tracks);
+    }
+
+    // Razor keeps <text> for itself, so SVG text is built here.
+    private static RenderFragment Text(TrackSketch.Label label) => builder =>
+    {
+        builder.OpenElement(0, "text");
+        builder.AddAttribute(1, "class", "vt-display-track-label");
+        builder.AddAttribute(2, "x", TrackSketch.Number(label.X));
+        builder.AddAttribute(3, "y", TrackSketch.Number(label.Y));
+        builder.AddAttribute(4, "dy", "0.36em");
+        builder.AddContent(5, label.Text);
+        builder.CloseElement();
+    };
+}

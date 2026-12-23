@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "admins",
+          "en": "Info screens have a new panel, Live track map: the track from above with the riders moving round it, placed from their latest passing and speed. Draw the track on the map under the facility's track layout first. Only riders with a public profile show, and only when live timing is on.",
+          "nb": "Infoskjermer har et nytt panel, Direkte banekart: banen sett ovenfra med rytterne som beveger seg rundt, plassert ut fra siste passering og fart. Tegn banen på kartet under anleggets baneoppsett først. Bare ryttere med offentlig profil vises, og bare når direkte tider er slått på."
+        },
+        {
           "audience": "riders",
           "en": "Race pace under My riding shows what you can expect over 1,000 to 5,000 metres on race day: a time, a realistic range and a lap schedule, from your own hard efforts and the air. Choose the forecast at one of our tracks, or enter the lap length and air at a track that is not in VeloTime. Mark your races with the flag, and the time is built on them first.",
           "nb": "Løpstempo under Min sykling viser hva du kan vente deg over 1 000 til 5 000 meter på løpsdagen: en tid, et realistisk spenn og et rundeskjema, ut fra dine egne harde drag og lufta. Velg værvarselet på en av banene våre, eller skriv inn rundelengden og lufta på en bane som ikke er i VeloTime. Merk løpene dine med flagget, så bygger tiden først på dem."
