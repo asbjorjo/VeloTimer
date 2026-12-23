@@ -136,6 +136,18 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task OpeningAFeedReadsOnceUntilTheNextHint()
+    {
+        readDelay = TimeSpan.FromMilliseconds(500);
+        await SeedAsync();
+        await using var stream = await OpenAsync();
+        await stream.NextAsync(FacilityLiveEvents.Snapshot);
+        // No hint for this one, so only a needless second read after the delay would send it.
+        await SaveAsync(Sample(riding, DateTime.UtcNow, 5));
+        Assert.Equal(FacilityLiveEvents.Heartbeat, (await stream.NextAsync(null)).EventType);
+    }
+
+    [Fact]
     public async Task ViewersShareTheFeedAndALateOneStartsWithItsCurrentState()
     {
         await SeedAsync();

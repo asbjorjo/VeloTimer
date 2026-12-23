@@ -37,22 +37,21 @@ internal static class RiderLiveReader
         var openSince = nowUtc - SportProfiles.MaximumSessionGap;
         var candidates = storage.Set<RidingSession>().AsNoTracking()
             .Where(s => s.StatsProfileUserId == rider && s.TimeEnd >= openSince);
+        // One that changed hands ended for this rider at their own last passing.
         // PostgreSQL compares each session's own gap; SQLite test hosts cannot add an interval, so they filter the
         // (at most a day of) candidates in memory.
-        var session = storage.Database.IsNpgsql()
-            ? await candidates.Where(s => s.TimeEnd + s.SessionGap >= nowUtc)
-                .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
-                .FirstOrDefaultAsync(cancellationToken)
-            : (await candidates.ToListAsync(cancellationToken))
-                .Where(s => s.TimeEnd + s.SessionGap >= nowUtc)
-                .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
-                .FirstOrDefault();
+        if (storage.Database.IsNpgsql()) candidates = candidates.Where(s => s.TimeEnd + s.SessionGap >= nowUtc);
+        var open = await candidates.ToListAsync(cancellationToken);
+        await OwnedSessions.ClipAsync(storage, open, cancellationToken);
+        var session = open.Where(s => s.TimeEnd + s.SessionGap >= nowUtc)
+            .OrderByDescending(s => s.TimeEnd).ThenByDescending(s => s.Id)
+            .FirstOrDefault();
         if (session is null) return RiderLiveRead.NotRiding;
         if (!scope.Facilities.Allows(session.FacilityId)) return new(null, RiderLiveBlock.FacilityInactive, session.FacilityId);
         if (scope.LiveTimingOff.Contains(session.FacilityId)) return new(null, RiderLiveBlock.LiveTimingOff, session.FacilityId);
 
-        var samples = storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == session.Id);
-        var entries = storage.Set<StatisticsEntry>().AsNoTracking().Where(e => e.SessionId == session.Id && e.StatsProfileUserId == rider);
+        var samples = storage.OwnSamples(session);
+        var entries = storage.OwnEntries(session);
         if (sinceUtc is { } since)
         {
             samples = samples.Where(s => s.TimeEnd > since);
@@ -67,7 +66,7 @@ internal static class RiderLiveReader
                 e.TimeStart, e.TimeEnd, e.Duration, e.Speed, e.DistanceMetres, e.IsValid, e.InvalidReason
             })
             .ToListAsync(cancellationToken);
-        var items = await RiderSessionEndpoints.ItemsAsync(storage, rider, [session.Id], cancellationToken);
+        var items = await RiderSessionEndpoints.ItemsAsync(storage, rider, [session], cancellationToken);
 
         var sampleDtos = sampleRows.OrderBy(s => s.TimeEnd).ThenBy(s => s.Id)
             .Select(s => new RiderLiveSampleDTO(s.Id, rider, s.SessionId, s.CoursePointStartId, s.CoursePointEndId,

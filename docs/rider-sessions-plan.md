@@ -13,6 +13,7 @@ wireframe lives in the project's "Rider sessions UI plan" document; this file re
   Average speed is distance over moving time.
 - The rider's selected statistics items are saved per rider, not per browser.
 - A session belongs to the transponder's owner at its start; inside it a rider sees only their own entries.
+  Splits and totals after a mid-session handover are left out too (2026-12-23, `riding_session.owned_until`).
 
 ## Phases
 

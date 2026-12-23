@@ -7,8 +7,13 @@ offsets; distances are metres, speeds metres per second, durations `TimeSpan`. T
 coaches (see "Rider-scoped reads" below).
 
 A session belongs to the transponder's owner at the session's start (`riding_session.stats_profile_user_id`, set by
-the recompute). Inside a session the rider sees only entries they own, so an ownership change mid-session never
-shows another rider's results. Another rider's session, or an unknown one, returns 404.
+the recompute). Inside a session the rider sees only what is theirs: their own entries, and samples and sets up to the
+moment the transponder changed hands (`riding_session.owned_until`). Such a session ends at the rider's last passing in it,
+and its times, distance, speeds and `ValidEntryCount` are of the rider's part only. Should the transponder come back to
+them in the same session, their later samples and entries stay out of it; the results still count in personal bests,
+trends and leaderboards. Device data and power bests keep the stored session's times, as they are the rider's own
+recording. The live session, exports and the
+activity series follow the same rule. Another rider's session, or an unknown one, returns 404.
 
 ## List
 

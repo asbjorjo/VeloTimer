@@ -162,6 +162,13 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
             {
                 while (true)
                 {
+                    // Also before the first read: the viewer who started the feed wakes it when joining, and a read made
+                    // without taking that wake-up would be followed by a needless second one.
+                    do
+                    {
+                        await WaitAsync(settings.FacilityRefreshInterval);
+                        if (IdleFor(settings.FacilityRefreshInterval) && owner.Retire(this)) return;
+                    } while (!HasViewers);
                     try
                     {
                         await ReadAsync(stop.Token);
@@ -173,11 +180,6 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
                     }
                     // At most one read per delay, however many riders pass.
                     await Task.Delay(settings.FacilityReadDelay, owner.time, stop.Token);
-                    do
-                    {
-                        await WaitAsync(settings.FacilityRefreshInterval);
-                        if (IdleFor(settings.FacilityRefreshInterval) && owner.Retire(this)) return;
-                    } while (!HasViewers);
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)

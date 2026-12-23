@@ -70,6 +70,49 @@ public sealed class RiderActivityEndpointTests(StatisticsApiFactory factory) : I
     }
 
     [Fact]
+    public async Task ASessionThatChangedHands_CountsTheOwnersPartOnly()
+    {
+        var lent = Session(Rider, Utc(2026, 12, 2, 17, 0), 2, 3000);
+        lent.OwnedUntil = lent.TimeStart.AddMinutes(5);
+        var othersOnly = Session(Rider, Utc(2026, 12, 3, 17, 0), 1, 4000);
+        othersOnly.OwnedUntil = othersOnly.TimeStart.AddMinutes(5);
+        await SeedAsync(lent, othersOnly);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var lap = new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap", Distance = 250 };
+            var config = new SimpleStatisticsItemConfig
+            {
+                Id = Guid.NewGuid(), StatisticsItem = lap, CoursePointStart = Guid.NewGuid(), CoursePointEnd = Guid.NewGuid()
+            };
+            foreach (var (session, owner, minute) in new[] { (lent, Rider, 1), (lent, Other, 30), (othersOnly, Other, 30) })
+            {
+                var start = session.TimeStart.AddMinutes(minute);
+                storage.Add(new Sample
+                {
+                    Id = Guid.NewGuid(), StartPassingId = Guid.NewGuid(), EndPassingId = Guid.NewGuid(), SessionId = session.Id,
+                    TransponderId = session.TransponderId, CoursePointStartId = Guid.NewGuid(), CoursePointEndId = Guid.NewGuid(),
+                    TimeStart = start, TimeEnd = start.AddSeconds(20), Duration = TimeSpan.FromSeconds(20), Distance = 250, Speed = 12.5
+                });
+                storage.Add(new StatisticsEntry
+                {
+                    Id = Guid.NewGuid(), StatisticsItem = lap, StatisticsItemConfig = config, StatsProfileUserId = owner,
+                    TransponderId = session.TransponderId, Facility = new() { Id = session.FacilityId }, SessionId = session.Id,
+                    TimeStart = start, TimeEnd = start.AddSeconds(20), Duration = TimeSpan.FromSeconds(20), Speed = 12.5,
+                    DistanceMetres = 250, IsValid = true
+                });
+            }
+            await storage.SaveChangesAsync();
+        }
+        using var client = Client(Rider);
+
+        var week = Assert.Single((await client.GetFromJsonAsync<RiderActivitySeriesDTO>(
+            $"{Me}?from={Q(Utc(2026, 11, 30, 0, 0))}&to={Q(Utc(2026, 12, 7, 0, 0))}"))!.Buckets);
+        Assert.Equal((1, 250d, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(80)),
+            (week.Sessions, week.DistanceMetres, week.MovingTime, week.TimeOnTrack));
+    }
+
+    [Fact]
     public async Task HiddenFacilities_AreLeftOut()
     {
         await SeedAsync(Session(Rider, Utc(2026, 12, 2, 17, 0), 1, 3000), At(Session(Rider, Utc(2026, 12, 3, 17, 0), 1, 4000), Away));

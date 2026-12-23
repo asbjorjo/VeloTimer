@@ -93,6 +93,58 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     }
 
     [Fact]
+    public async Task ASessionThatChangedHandsShowsTheOwnersPartOnly()
+    {
+        await SeedAsync();
+        var start = today.TimeStart;
+        var next = Session(Rider, Now.AddHours(-5), 1); // only the next owner has a result in it
+        next.OwnedUntil = next.TimeStart.AddMinutes(1);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var stored = storage.Set<RidingSession>().Single(s => s.Id == today.Id);
+            stored.OwnedUntil = start.AddMinutes(20);
+            stored.TimeEnd = start.AddMinutes(70); // into the next hour, which only the next owner rode in
+            storage.AddRange(new[] { 0, 1 }.Select(hour => new FacilityConditionsHour
+                { FacilityId = Facility, HourStart = start.AddHours(hour), AirDensity = 1.2, SyncedAtUtc = Now }));
+            // Faster and later: the next owner's splits.
+            storage.AddRange(Sample(today, start.AddMinutes(30), 10, 250), Sample(today, start.AddMinutes(39), 60, 250), next);
+            var other = storage.Set<StatsProfile>().Single(p => p.UserId == Other);
+            var config = storage.Set<SimpleStatisticsItemConfig>().Single(c => c.Id == lapConfig!.Id);
+            var item = storage.Set<StatisticsItem>().Single(i => i.Id == lap.Id);
+            storage.Add(Entry(next, item, config, other, next.TimeStart.AddMinutes(30), 19));
+            // The transponder came back: the rider's own again, but after the end of their part.
+            storage.Add(Entry(today, item, config, storage.Set<StatsProfile>().Single(p => p.UserId == Rider), start.AddMinutes(38), 17));
+            await storage.SaveChangesAsync();
+        }
+
+        using var own = RiderClient();
+        using var coach = CoachClient(Rider);
+        foreach (var (client, root) in new[] { (own, Root), (coach, $"/api/statistics/riders/{Rider}/riding-sessions") })
+        {
+            var listed = (await client.GetFromJsonAsync<RiderSessionsPageDTO>(root))!.Sessions;
+            Assert.Equal([today.Id, lastWeek.Id], listed.Select(s => s.Id));
+            var detail = (await client.GetFromJsonAsync<RiderSessionDetailDTO>($"{root}/{today.Id}"))!.Session;
+            foreach (var session in new[] { listed[0], detail })
+            {
+                Assert.Equal(start.AddSeconds(30 + 250 / 16.5), session.TimeEnd.UtcDateTime, TimeSpan.FromMilliseconds(1));
+                Assert.Equal((500d, 3), (session.DistanceMetres, session.ValidEntryCount));
+                Assert.Equal(16.5, session.MaxSpeed!.Value, 9);
+            }
+            Assert.Equal(1, (await client.GetFromJsonAsync<RiderSessionConditionsDTO>($"{root}/{today.Id}/conditions"))!.Hours);
+            var entered = (await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{root}/{today.Id}/entries"))!;
+            Assert.Equal([20d, 18d, 12d, 22d], entered.Select(e => e.Duration.TotalSeconds));
+            var after = Uri.EscapeDataString(start.AddMinutes(25).ToString("O")); // only the next owner rode then
+            Assert.Empty((await client.GetFromJsonAsync<RiderSessionsPageDTO>($"{root}?from={after}"))!.Sessions);
+            var samples = (await client.GetFromJsonAsync<RiderSessionSamplesDTO>($"{root}/{today.Id}/samples"))!;
+            Assert.Equal(2, samples.Samples.Count);
+            var sets = (await client.GetFromJsonAsync<RiderSessionSetsDTO>($"{root}/{today.Id}/sets"))!;
+            Assert.All(sets.Sets, set => Assert.True(set.End.UtcDateTime <= start.AddMinutes(20)));
+            Assert.NotEmpty(sets.Sets);
+        }
+    }
+
+    [Fact]
     public async Task IsLap_FollowsTheCourseLayoutDistanceModeNotTheName()
     {
         // A renamed course-layout lap is the lap; a fixed-distance item named "Lap" is not.
