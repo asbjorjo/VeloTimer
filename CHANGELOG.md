@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.14.2-alpha.0"></a>
+## [2.14.2-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.2-alpha.0) (2026-12-23)
+
+### Bug Fixes
+
+* **conditions:** read the density forecast and name enums in MCP results ([#549](https://www.github.com/asbjorjo/VeloTimer/issues/549)) ([3f1e74c](https://www.github.com/asbjorjo/VeloTimer/commit/3f1e74c667f294f776226db9eb938fadb1af46d3))
+
 <a name="2.14.1"></a>
 ## [2.14.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.1) (2026-12-22)
 
