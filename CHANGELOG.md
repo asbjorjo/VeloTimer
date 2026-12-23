@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.0-alpha.3"></a>
+## [2.16.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.3) (2026-12-23)
+
+### Features
+
+* **charts:** set the live stream limit per client address ([#567](https://www.github.com/asbjorjo/VeloTimer/issues/567)) ([1ddc9bd](https://www.github.com/asbjorjo/VeloTimer/commit/1ddc9bd371a99c01d07528ddb99c5aa65b6ebc30))
+
 <a name="2.16.0-alpha.2"></a>
 ## [2.16.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.2) (2026-12-23)
 
