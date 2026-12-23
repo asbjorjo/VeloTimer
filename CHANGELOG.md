@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.15.0-alpha.0"></a>
+## [2.15.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.15.0-alpha.0) (2026-12-23)
+
+### Features
+
+* **statistics:** predict race pace from past efforts and air ([#552](https://www.github.com/asbjorjo/VeloTimer/issues/552)) ([0b61f1c](https://www.github.com/asbjorjo/VeloTimer/commit/0b61f1caa193bf7efdc5645902e406b932580f79))
+
 <a name="2.14.2-alpha.2"></a>
 ## [2.14.2-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.14.2-alpha.2) (2026-12-23)
 
