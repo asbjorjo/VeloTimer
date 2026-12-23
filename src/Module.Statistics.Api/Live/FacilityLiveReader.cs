@@ -61,7 +61,8 @@ internal static class FacilityLiveReader
                     RiderSessionEndpoints.Utc(s.TimeStart), RiderSessionEndpoints.Utc(s.TimeEnd), s.Duration, s.Distance, s.Speed,
                     s.CourseLayoutId, s.ClosedLoopDistanceMetres))
                 .ToList(),
-            entries.Where(e => e.StatsProfileUserId == owners[e.SessionId].UserId)
+            entries.Where(e => e.StatsProfileUserId == owners[e.SessionId].UserId
+                    && (owners[e.SessionId].OwnedUntil is not { } until || e.TimeEnd <= until))
                 .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
                 .Select(e => new FacilityLiveEntryDTO(e.Id, e.SessionId, e.StatisticsItemId, e.Name, e.ItemDistance,
                     RiderSessionEndpoints.Utc(e.TimeStart), RiderSessionEndpoints.Utc(e.TimeEnd), e.Duration, e.Speed, e.DistanceMetres,

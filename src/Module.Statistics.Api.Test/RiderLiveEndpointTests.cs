@@ -128,6 +128,40 @@ public sealed class RiderLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task ASessionThatChangedHandsShowsTheOwnersSplitsAndClosesAfterThem()
+    {
+        async Task HandOverAsync(DateTime until)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Set<RidingSession>().Single(s => s.Id == live.Id).OwnedUntil = until;
+            await storage.SaveChangesAsync();
+        }
+        // The split that began three minutes ago is the rider's, the one a minute later is the next owner's.
+        await HandOverAsync(now.AddMinutes(-2.5));
+        using var client = Client(rider);
+        using var coaching = Client(coach, rider);
+        foreach (var (reader, route) in new[] { (client, $"{Root}/session"), (coaching, $"/api/statistics/riders/{rider}/live/session") })
+        {
+            var body = (await reader.GetFromJsonAsync<RiderLiveSessionDTO>(route, Json))!;
+            Assert.Equal(TimeSpan.FromSeconds(23), Assert.Single(body.Samples).Duration);
+            Assert.Equal(250, body.Session.DistanceMetres);
+            Assert.Equal(body.Samples[0].TimeEnd, body.Session.TimeEnd);
+        }
+
+        // With no split of their own the session ended at its start for them: still open here, as its gap has not passed.
+        await HandOverAsync(now.AddMinutes(-9));
+        Assert.Empty((await client.GetFromJsonAsync<RiderLiveSessionDTO>($"{Root}/session", Json))!.Samples);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.Set<RidingSession>().Single(s => s.Id == live.Id).SessionGap = TimeSpan.FromMinutes(5);
+            await storage.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync($"{Root}/session")).StatusCode); // though the next owner rides on
+    }
+
+    [Fact]
     public async Task SessionReadIsEmptyWithoutALiveSessionAndNeedsSignIn()
     {
         using var nobody = Client(Guid.NewGuid());

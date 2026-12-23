@@ -134,6 +134,9 @@ An empty `Recordings` list returns 200 with empty arrays.
 
 ### Power bests
 
+A session that changed hands (`riding_session.owned_until`) keeps its stored start and end here: device samples and power
+bests are the rider's own recording, so they also cover the time after the handover. Calibration uses the rider's splits only.
+
 `GET /api/statistics/me/power-bests` (`GetOwnPowerBests`)
 `GET /api/statistics/riders/{riderId}/power-bests` (`GetRiderPowerBests`), the rider or a coach with `rider.view`. Not open
 to personal access tokens. Optional `from` and `to` (400 unless `from` is before `to`) keep sessions overlapping

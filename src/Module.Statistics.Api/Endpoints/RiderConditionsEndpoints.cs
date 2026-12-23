@@ -104,6 +104,7 @@ internal static class RiderConditionsEndpoints
             is not { } session)
             return TypedResults.NotFound();
         if (!scope.Allows(session.FacilityId)) return FacilityInactive.Problem();
+        await OwnedSessions.ClipAsync(storage, [session], cancellationToken);
 
         var first = Hour(session.TimeStart);
         var hours = await storage.Set<FacilityConditionsHour>().AsNoTracking()

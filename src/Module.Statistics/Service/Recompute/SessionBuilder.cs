@@ -20,7 +20,7 @@ public sealed record SessionPassings(Guid TransponderId, Guid FacilityId, IReadO
     public DateTime End => Passings[^1].Time;
 
     /// <summary>The stored row for this session, summarising the samples derived from it.</summary>
-    public RidingSession ToRow(IReadOnlyCollection<Sample> samples) => new()
+    public RidingSession ToRow(IReadOnlyCollection<Sample> samples) => new RidingSession
     {
         Id = Id,
         TransponderId = TransponderId,
@@ -30,18 +30,28 @@ public sealed record SessionPassings(Guid TransponderId, Guid FacilityId, IReadO
         TimeStart = Start,
         TimeEnd = End,
         PassingCount = Passings.Count,
-        SampleCount = samples.Count,
-        DistanceMetres = samples.Sum(s => s.Distance),
-        MovingTime = samples.Where(s => s.Duration < SessionBuilder.MovingPause)
-            .Aggregate(TimeSpan.Zero, (sum, s) => sum + s.Duration),
-        MaxSpeed = samples.Count == 0 ? 0 : samples.Max(s => s.Speed),
         SportType = Sport.Sport,
         SessionGap = Sport.SessionGap
-    };
+    }.Summarise(samples);
 }
 
 /// <summary>Why a fact or a derived candidate produced no row; counted, never fatal (plan §5.3).</summary>
 public sealed record DerivationRejection(string Reason, DateTime Time, Guid? ConfigId = null);
+
+/// <summary>The totals a session row keeps of its samples.</summary>
+public static class RidingSessionTotals
+{
+    /// <summary>Sets the totals of <paramref name="session"/> to those of <paramref name="samples"/>.</summary>
+    public static RidingSession Summarise(this RidingSession session, IReadOnlyCollection<Sample> samples)
+    {
+        session.SampleCount = samples.Count;
+        session.DistanceMetres = samples.Sum(s => s.Distance);
+        session.MovingTime = samples.Where(s => s.Duration < SessionBuilder.MovingPause)
+            .Aggregate(TimeSpan.Zero, (sum, s) => sum + s.Duration);
+        session.MaxSpeed = samples.Count == 0 ? 0 : samples.Max(s => s.Speed);
+        return session;
+    }
+}
 
 /// <summary>Pure session and sample construction over facts (plan §3.2, §5.2).</summary>
 public static class SessionBuilder

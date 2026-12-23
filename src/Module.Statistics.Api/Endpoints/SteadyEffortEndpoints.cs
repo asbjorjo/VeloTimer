@@ -178,7 +178,7 @@ internal static class SteadyEffortEndpoints
         RidingSession session, CancellationToken cancellationToken)
     {
         var (start, end) = (session.TimeStart, session.TimeEnd);
-        var rows = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == session.Id)
+        var rows = await storage.OwnSamples(session)
             .OrderBy(s => s.TimeStart).ThenBy(s => s.Id).Take(RiderSessionSets.MaxSamples)
             .Select(s => new { s.TimeStart, s.TimeEnd, s.Distance, s.CoursePointStartId, s.CoursePointEndId, s.StartPassingId })
             .ToListAsync(cancellationToken);

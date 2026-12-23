@@ -27,6 +27,11 @@
           "audience": "riders",
           "en": "Mistral can now sign in with your VeloTime account, like Claude and GitHub Copilot: add VeloTime as a custom connector with client id velotime-mcp, leave the secret empty, and approve the assistant once.",
           "nb": "Mistral kan nå logge inn med VeloTime-kontoen din, slik som Claude og GitHub Copilot: legg til VeloTime som egen kobling med klient-ID velotime-mcp, la hemmeligheten stå tom, og godkjenn assistenten én gang."
+        },
+        {
+          "audience": "riders",
+          "en": "If a transponder changes hands during a session, your session and live times now end with your own last passing, and the next rider's laps are left out.",
+          "nb": "Hvis en transponder bytter eier midt i en økt, slutter økten og livetidene dine nå ved din egen siste passering, og rundene til neste rytter er utelatt."
         }
       ]
     },
