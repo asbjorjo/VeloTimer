@@ -53,9 +53,11 @@ for gendered and age grouped rankings."
   whole history of every rider who was never in the group. That took over 10 seconds in production. Riders who were
   never in the group since the item's first result (`statistics_entry_hour`) are now left out before the probes. On
   6 million synthetic results the lap board went from about 3 seconds to 2-4 ms.
-- `RankingFilter.ProbeAsync` runs the age-group probes with sorting off for their transaction (2.15.1). PostgreSQL does
+- `RankingFilter.ProbeAsync` runs the age-group probes with sorting (2.15.1) and hash joins (2.15.2) off for their transaction. PostgreSQL does
   not know the window when it plans, and PostgreSQL 18 prices the ordered index as one descent per distinct duration.
   With timing data's coarse durations it chose to read and sort each rider's history, over 10 seconds in production.
+  The same price counts again for every best entry looked up by id, so with several hundred riders in a group it also
+  preferred a hash join over every entry (2 to 12 seconds on 6 million synthetic results, 4 to 20 ms without).
   Test data with random durations hides this: to reproduce it, set `n_distinct` of `duration` and `speed` to about
   20,000 with `pg_restore_attribute_stats`.
 - Age-grouped lap totals sum `statistics_entry_hour` rows (one per rider-hour) whose UTC year puts the rider in the
