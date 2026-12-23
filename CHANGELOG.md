@@ -21,6 +21,19 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.0-alpha.2"></a>
+## [2.16.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.2) (2026-12-23)
+
+### Features
+
+* **statistics:** stream public riders on track per facility ([#563](https://www.github.com/asbjorjo/VeloTimer/issues/563)) ([eb60de9](https://www.github.com/asbjorjo/VeloTimer/commit/eb60de973f8ef8731901b53494fe726297ee83e3))
+* **webui:** live track map on info screens ([#565](https://www.github.com/asbjorjo/VeloTimer/issues/565)) ([7ee4d59](https://www.github.com/asbjorjo/VeloTimer/commit/7ee4d591d5f67d05f136be9ccc8648a73519d6ca))
+
+### Bug Fixes
+
+* **statistics:** end a session for its owner when the transponder changes hands ([#564](https://www.github.com/asbjorjo/VeloTimer/issues/564)) ([7cf688d](https://www.github.com/asbjorjo/VeloTimer/commit/7cf688d189ae9b8274d68adcd80e0cea4b9a5836))
+* **statistics:** read a new facility live feed once ([#566](https://www.github.com/asbjorjo/VeloTimer/issues/566)) ([07c9934](https://www.github.com/asbjorjo/VeloTimer/commit/07c9934f759b0f753f2c67ee41648c95c6410838))
+
 <a name="2.16.0-alpha.1"></a>
 ## [2.16.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.1) (2026-12-23)
 
