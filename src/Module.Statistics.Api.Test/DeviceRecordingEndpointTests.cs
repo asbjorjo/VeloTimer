@@ -13,10 +13,22 @@ using VeloTime.Module.Statistics.Interface.Messages;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Service.DeviceData;
 using VeloTime.Module.Statistics.Storage;
+using VeloTime.TestSupport;
 using DateTime = System.DateTime;
 using FitDateTime = Dynastream.Fit.DateTime;
 
 namespace VeloTime.Module.Statistics.Api.Test;
+
+/// <summary>A test of two requests writing at once. The SQLite host shares one connection, and so one transaction, between
+/// requests, so rolling one back undoes the other; PostgreSQL gives each its own.</summary>
+public sealed class ApiPostgreSqlFactAttribute : FactAttribute
+{
+    public ApiPostgreSqlFactAttribute()
+    {
+        if (IntegrationEnvironment.IsMissing("VELOTIME_TEST_POSTGRES"))
+            Skip = "Set VELOTIME_TEST_POSTGRES to run tests of concurrent requests.";
+    }
+}
 
 /// <summary>Device recordings: FIT upload, the session's device data for the rider and their coach, and delete
 /// (api/device-recording-contract.md).</summary>
@@ -565,7 +577,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         Assert.NotEqual(HttpStatusCode.Created, status);
     }
 
-    [Fact]
+    [ApiPostgreSqlFact]
     public async Task The_same_file_again_concurrently_is_answered_with_the_stored_recording()
     {
         var (session, laps) = await SeedAsync(rider);
@@ -608,9 +620,43 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         Assert.Equal(theirs, kept[^1]);
     }
 
-    /// <summary>Intercepts the save that adds records to an existing recording: by default fails it with an error that is
+    [ApiPostgreSqlFact]
+    public async Task A_new_file_stored_concurrently_without_its_records_still_gets_them()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        // A pod of the release before stores the recording first; its records are not in the new table.
+        var id = Guid.NewGuid();
+        var fit = Fit(Start.AddMinutes(-1), session.TimeEnd.AddMinutes(1), laps);
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(fit));
+        var racing = new FailingDataSave(async data =>
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var other = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            other.Add(new DeviceRecording
+            {
+                Id = id, UserId = rider, TimeStart = data.TimeStart, TimeEnd = data.Times()[^1], UploadedAt = Start, ContentHash = hash
+            });
+            await other.SaveChangesAsync();
+        }, EntityState.Added);
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<StatisticsDbContext>(options => options.AddInterceptors(racing))));
+        factory.Visibility.WebsiteUntil[Facility] = DateTimeOffset.UtcNow.AddDays(1);
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", rider.ToString());
+
+        var response = await client.PostAsync($"/api/statistics/me/sessions/{session.Id}/device-recordings", Form(fit));
+
+        Assert.True(racing.Fired);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(id, (await response.Content.ReadFromJsonAsync<DeviceRecordingDTO>())!.Id);
+        await using var check = factory.Services.CreateAsyncScope();
+        var stored = await check.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<DeviceRecordingData>().SingleAsync(d => d.RecordingId == id);
+        Assert.NotEmpty(stored.Records());
+    }
+
+    /// <summary>Intercepts the save that adds records to an existing recording (or stores a new one, by <paramref name="state"/>): by default fails it with an error that is
     /// neither a conflict nor a unique violation, or runs <paramref name="before"/> with the data being saved first.</summary>
-    private sealed class FailingDataSave(Func<DeviceRecordingData, Task>? before = null) : SaveChangesInterceptor
+    private sealed class FailingDataSave(Func<DeviceRecordingData, Task>? before = null, EntityState state = EntityState.Modified) : SaveChangesInterceptor
     {
         public bool Fired { get; private set; }
 
@@ -618,7 +664,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             CancellationToken cancellationToken = default)
         {
             var entries = eventData.Context!.ChangeTracker.Entries().ToList();
-            if (!Fired && entries.FirstOrDefault(e => e is { Entity: DeviceRecordingData, State: EntityState.Modified })?.Entity
+            if (!Fired && entries.FirstOrDefault(e => e.Entity is DeviceRecordingData && e.State == state)?.Entity
                     is DeviceRecordingData changed)
             {
                 Fired = true;

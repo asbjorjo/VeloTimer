@@ -64,14 +64,22 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
             Assert.All(copied.Records().Zip(records), pair => Assert.Equal(pair.Second.DistanceMetres ?? -1, pair.First.DistanceMetres ?? -1, 0.0051));
         }
 
-        // The old pods can still store a file during the rollout; copying again takes it along and leaves the others alone.
+        // During the rollout old pods store a new file and add records to a copied recording, and a new pod adds to another.
+        // Copying again takes along what the old pods stored and leaves the new pod's alone.
         await InsertSamplesAsync(lateId, pulse);
         var changed = await storage.Set<DeviceRecordingData>().SingleAsync(d => d.RecordingId == rideId);
-        changed.Set(ride[..10]);
+        List<DeviceRecord> longer = [.. ride, ride[^1] with { Time = ride[^1].Time.AddSeconds(1) }];
+        changed.Set(longer);
         await storage.SaveChangesAsync();
+        List<DeviceRecord> added = [.. pulse, new(pulse[^1].Time.AddMinutes(20), null, null, 99, null, null)];
+        await InsertSamplesAsync(pulseId, added[^1..], recording: false);
         await storage.Database.ExecuteSqlRawAsync(CopySql());
         Assert.Equal(pulse, (await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == lateId)).Records());
-        Assert.Equal(10, (await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == rideId)).TimeDeltas.Length);
+        var widened = await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == pulseId);
+        Assert.Equal(added, widened.Records());
+        Assert.Equal(2, widened.Revision);
+        Assert.Equal(DeviceRecordingData.From(rideId, longer).Records(),
+            (await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == rideId)).Records());
     }
 
     [PostgreSqlStatisticsFact]
@@ -108,15 +116,15 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         .GetField("Sql", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetRawConstantValue()!;
 
     /// <summary>A recording as the release before stored it.</summary>
-    private async Task InsertSamplesAsync(Guid id, List<DeviceRecord> records)
+    private async Task InsertSamplesAsync(Guid id, List<DeviceRecord> records, bool recording = true)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using (var recording = new NpgsqlCommand("""
+        await using (var insert = new NpgsqlCommand("""
             INSERT INTO statistics.device_recording (id, user_id, source, time_start, time_end, uploaded_at, content_hash)
             VALUES ($1, $1, 'upload', $2, $3, $3, 'a')
             """, connection) { Parameters = { new() { Value = id }, new() { Value = records[0].Time }, new() { Value = records[^1].Time } } })
-            await recording.ExecuteNonQueryAsync();
+            if (recording) await insert.ExecuteNonQueryAsync();
         await using var samples = new NpgsqlCommand("""
             INSERT INTO statistics.device_sample (recording_id, time, distance_metres, speed, heart_rate, power, cadence)
             SELECT $1, * FROM unnest($2, $3, $4, $5, $6, $7)

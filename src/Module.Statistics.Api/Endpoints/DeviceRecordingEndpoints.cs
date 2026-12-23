@@ -209,10 +209,7 @@ internal static class DeviceRecordingEndpoints
             {
                 // The same file uploaded concurrently: the other request stored it (and announced its sessions).
                 await transaction.RollbackAsync(cancellationToken);
-                storage.ChangeTracker.Clear();
-                if (await ExistingAsync(storage, rider, hash, cancellationToken) is { } stored)
-                    return TypedResults.Ok(await DtoAsync(storage, stored, session, cancellationToken));
-                throw;
+                return await AddMissingAsync(storage, events, clock, rider, hash, kept, windows, session, cancellationToken);
             }
             await EnqueueChangedAsync(storage, events, rider, kept, recording.UploadedAt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -448,9 +445,6 @@ internal static class DeviceRecordingEndpoints
     /// <summary>A session's recordings (oldest upload first) calibrated against it, with their stored records and the length of its lap.</summary>
     internal sealed record CalibratedSession(List<SessionSet> Sets, List<(DeviceRecording Recording, DeviceCalibrationResult Result)> Recordings,
         PowerBests Power, IReadOnlyDictionary<Guid, List<DeviceRecord>> Records, double? LapMetres);
-
-    private static async Task<DeviceRecording?> ExistingAsync(StatisticsDbContext storage, Guid rider, string hash, CancellationToken cancellationToken) =>
-        await storage.Set<DeviceRecording>().AsNoTracking().Include(r => r.Data).SingleOrDefaultAsync(r => r.UserId == rider && r.ContentHash == hash, cancellationToken);
 
     /// <summary>The recording with <see cref="DeviceRecordingDTO.SpeedAvailable"/> against <paramref name="session"/>.</summary>
     private static async Task<DeviceRecordingDTO> DtoAsync(StatisticsDbContext storage, DeviceRecording recording, RidingSession session,

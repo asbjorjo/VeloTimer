@@ -32,8 +32,14 @@ file, and the file itself, are discarded after parsing.
 
 `statistics.device_sample` is no longer used. The migration that added `device_recording_data` copied it and left it in
 place for the release before, which still uses it during the rollout. The release after drops it, running the same copy
-(`DeviceRecordingDataCopyV1`) once more first. A file uploaded to an old pod after the first copy shows no data until
-then, or until it is uploaded again.
+(`DeviceRecordingDataCopyV1`) once more first. While old and new pods run side by side, each sees only what
+its own kind stored:
+
+- What an old pod stores after the first copy (a new file, or records added to a copied recording) shows on new pods
+  after the second copy, or once the file is uploaded again.
+- A file uploaded to a new pod shows no data on old pods, until the rollout ends.
+- The second copy replaces a recording when `device_sample` has more records of it. Should old and new pods both have
+  added different records to the same recording, the smaller addition needs the file uploaded again.
 
 Nothing is derived and stored: calibration and pinning run on read against the session's current samples, so a
 recompute never leaves a recording stale.
