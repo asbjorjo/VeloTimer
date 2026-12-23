@@ -18,9 +18,28 @@ file, and the file itself, are discarded after parsing.
 - `statistics.device_recording`: `id`, `user_id`, `source` (`upload`; later `garmin`), `device_name` (e.g. "Garmin
   fenix 8", from the FIT `file_id`/`device_info`), `time_start`, `time_end` (UTC, the stored part), `uploaded_at`,
   `content_hash` (SHA-256 of the FIT file; the same file twice for the same rider updates the existing recording).
-- `statistics.device_sample`: `recording_id` (FK, cascade delete), `time` (UTC, whole seconds as recorded),
-  `distance_metres` (device cumulative wheel distance, nullable), `speed` (device, nullable), `heart_rate`, `power`,
-  `cadence` (nullable). Primary key (`recording_id`, `time`). About 3,600 rows an hour.
+- `statistics.device_recording_data`: the recorded seconds of one recording as one row (`recording_id`, primary key and
+  FK with cascade delete), read and written whole. An array per quantity with one element per record in time order:
+  `time_start` (UTC, whole seconds) and `time_deltas` (seconds since the previous record, 0 for the first),
+  `distance_deltas` (the device's cumulative wheel distance as the change in centimetres since the previous record that
+  has one), `speed` (millimetres per second), `heart_rate`, `power`, `cadence`. An element is null where the record has
+  no value, and the whole array where no record has one. The integers hold FIT's own resolution; they are an encoding
+  inside the table, and everything read from it is in SI units. `revision` goes up with every write, so two uploads
+  adding to the same recording never overwrite each other. PostgreSQL compresses the arrays to about 7 bytes a record
+  (about 50 KB for two hours), against about 150 for the row per second (`device_sample`) of the first version.
+  Records inside a session are picked out in memory: `time_start`/`time_end` of the recording narrow the query, no SQL
+  looks inside the arrays.
+
+`statistics.device_sample` is no longer used. The migration that added `device_recording_data` copied it and left it in
+place for the release before, which still uses it during the rollout. The release after drops it, running the same copy
+(`DeviceRecordingDataCopyV1`) once more first. While old and new pods run side by side, each sees only what
+its own kind stored:
+
+- What an old pod stores after the first copy (a new file, or records added to a copied recording) shows on new pods
+  after the second copy, or once the file is uploaded again.
+- A file uploaded to a new pod shows no data on old pods, until the rollout ends.
+- The second copy replaces a recording when `device_sample` has more records of it. Should old and new pods both have
+  added different records to the same recording, the smaller addition needs the file uploaded again.
 
 Nothing is derived and stored: calibration and pinning run on read against the session's current samples, so a
 recompute never leaves a recording stale.
@@ -79,8 +98,8 @@ device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not
   the same file. The same file again is read and checked against the session like a new one, then the records now near
   one of the rider's sessions that are not stored yet (a session added since by late passings or a recompute) are added
   and the recording's `time_start`/`time_end` widened; it returns 200 with the recording, also when nothing was added.
-  A concurrent upload of the same file storing the rows first (a unique or primary key violation) is answered the same
-  way; any other storage failure is an error, not a 200.
+  A concurrent upload of the same file storing its records first is answered the same way, with what is still missing
+  added; any other storage failure is an error, not a 200.
 - At most 10 recordings per session: an upload that would make an 11th recording with stored records inside any of
   the rider's sessions gets 422 problem `device-recording.too-many` (delete one first); a recording only spanning a
   session does not count on it. Reads calibrate the latest 10 with records inside the session.

@@ -100,11 +100,12 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(r => new { r.UserId, r.ContentHash }).IsUnique().HasDatabaseName("ux_device_recording_user_hash");
             // Session reads find a rider's recordings by time overlap.
             e.HasIndex(r => new { r.UserId, r.TimeStart, r.TimeEnd }).HasDatabaseName("ix_device_recording_user_time");
-            e.HasMany(r => r.Samples).WithOne().HasForeignKey(s => s.RecordingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.Data).WithOne().HasForeignKey<DeviceRecordingData>(d => d.RecordingId).OnDelete(DeleteBehavior.Cascade);
         });
-        modelBuilder.Entity<DeviceSample>(e =>
+        modelBuilder.Entity<DeviceRecordingData>(e =>
         {
-            e.HasKey(s => new { s.RecordingId, s.Time });
+            e.HasKey(d => d.RecordingId);
+            e.Property(d => d.Revision).IsConcurrencyToken();
         });
         modelBuilder.Entity<RiderTotalMass>(e =>
         {
