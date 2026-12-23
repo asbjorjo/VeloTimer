@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-23",
+      "title": {
+        "en": "Use Mistral with VeloTime",
+        "nb": "Bruk Mistral med VeloTime"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Mistral can now sign in with your VeloTime account, like Claude and GitHub Copilot: add VeloTime as a custom connector with client id velotime-mcp, leave the secret empty, and approve the assistant once.",
+          "nb": "Mistral kan nå logge inn med VeloTime-kontoen din, slik som Claude og GitHub Copilot: legg til VeloTime som egen kobling med klient-ID velotime-mcp, la hemmeligheten stå tom, og godkjenn assistenten én gang."
+        }
+      ]
+    },
+    {
       "date": "2026-12-22",
       "title": {
         "en": "Device data and your own laps in FIT, TCX and Strava",
