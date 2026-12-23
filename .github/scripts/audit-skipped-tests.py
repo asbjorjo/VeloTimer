@@ -23,6 +23,9 @@ ALLOWED_SKIPS = [
     re.compile(r"VELOTIMER_DISPLAY_SETTINGS_BROWSER_HOST"),
 ]
 
+# Projects whose tests all run in a CI job of their own (release-publish), so none run here.
+OWN_JOB_PROJECTS = {"WebUI.Publish.Test"}
+
 
 def local_name(tag):
     return tag.rsplit("}", 1)[-1]
@@ -35,7 +38,7 @@ def skip_reason(result):
     return "(no reason recorded)"
 
 
-projects = sorted(p.parent.name for p in Path("src").glob("*/*.Test.csproj"))
+projects = sorted({p.parent.name for p in Path("src").glob("*/*.Test.csproj")} - OWN_JOB_PROJECTS)
 executed = defaultdict(int)
 unexpected = []
 allowed = defaultdict(int)
