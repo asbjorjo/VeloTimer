@@ -254,3 +254,21 @@ test("a silent stream is given up", async () => {
     await s.advance(1000);
     assert.equal(s.requests[0].init.signal.aborted, true);
 });
+
+test("a stopped feed closes its stream and is not opened again", async () => {
+    const requests = [], timers = [];
+    const feed = track.connect("f/1", { clock: () => 0, setTimer: fn => timers.push(fn), clearTimer: id => { timers[id - 1] = null; },
+        fetch: async (url, init) => { requests.push({ url, init }); return stream().response; } });
+    assert.equal(requests[0].url, "/bff/facilities/f%2F1/live");
+    feed.stop();
+    assert.equal(requests[0].init.signal.aborted, true);
+
+    // Stopped while waiting to open it again.
+    const down = track.connect("f2", { clock: () => 0, setTimer: fn => timers.push(fn), clearTimer: id => { timers[id - 1] = null; },
+        fetch: async url => { requests.push({ url }); throw new Error("down"); } });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(down.connection(), "lost");
+    down.stop();
+    assert.equal(timers.at(-1), null);
+    assert.equal(requests.length, 2);
+});

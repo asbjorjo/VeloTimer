@@ -1622,7 +1622,7 @@ public sealed class DisplaySettingsBrowserHostTests
                     Id = FacilityId, Name = "Harness Arena", Latitude = 59.9178, Longitude = 10.7600,
                     Tracks = [new()
                     {
-                        Closed = true, Outline = layout.Outline!.ToArray(),
+                        Id = layout.Id, Closed = true, Outline = layout.Outline!.ToArray(),
                         Segments = layout.Segments.OrderBy(segment => segment.Order).Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
                             segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length,
                             segment.Start.TimingPointId is not null, segment.End.TimingPointId is not null)).ToList()

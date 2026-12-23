@@ -4,7 +4,8 @@
 // The stream says when a rider crossed a timing loop. Between loops a rider's place is an estimate: the loop of their
 // last sample, plus the time since at that sample's speed. A rider who should have reached the next loop but has not
 // waits just past it, fades and is then hidden, so nobody circles on after leaving the track.
-// The pure helpers and start() (with injectable fetch, clock and timers) are exported for node --test.
+// The Facilities map (trackmap-live.js in WebUI) shows riders with the same helpers and connect().
+// The pure helpers, connect() and start() (with injectable fetch, clock and timers) are exported for node --test.
 
 /** Seconds a rider may run past the next loop before we stop them: the stream is a second or two behind the track. */
 export const GraceSeconds = 4;
@@ -291,17 +292,21 @@ export function locate(state, views, tracks, nowMs) {
     return placed;
 }
 
-export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThis), clock = () => performance.now(),
-    setTimer = setTimeout, clearTimer = clearTimeout, nextFrame = requestAnimationFrame, drawingOf = createDrawing } = {}) {
-    const url = `/bff/facilities/${encodeURIComponent(root.dataset.liveFacility)}/live`;
+/**
+ * Follows one facility's live stream until stop(), opening it again when it ends. `now()` is the server's clock and
+ * `connection()` one of waiting, live, lost or off (the facility shows no live times).
+ */
+export function connect(facilityId, { fetch: fetchImpl = globalThis.fetch.bind(globalThis), clock = () => performance.now(),
+    setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+    const url = `/bff/facilities/${encodeURIComponent(facilityId)}/live`;
     const state = createState();
-    const views = new Map();
-    let drawings = new WeakMap();
     // The server's clock minus ours: the riders' times are the server's, and a TV's clock may be minutes off.
     let offset = 0;
-    let connection = "waiting"; // waiting, live, lost or off
+    let connection = "waiting";
     let failures = 0;
-    let lastDrawn = -Infinity;
+    let stopped = false;
+    let controller = null;
+    let retry = null;
 
     const receive = ({ type, data }) => {
         const value = JSON.parse(data);
@@ -315,15 +320,15 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
 
     /** Follows the stream until it ends. Returns whether the facility shows no live times. */
     const follow = async () => {
-        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const own = controller = typeof AbortController === "function" ? new AbortController() : null;
         let silence = null;
         const heard = () => {
             if (silence !== null) clearTimer(silence);
-            silence = setTimer(() => controller?.abort(), SilenceMs);
+            silence = setTimer(() => own?.abort(), SilenceMs);
         };
         heard();
         try {
-            const response = await fetchImpl(url, { cache: "no-store", credentials: "omit", signal: controller?.signal,
+            const response = await fetchImpl(url, { cache: "no-store", credentials: "omit", signal: own?.signal,
                 headers: { Accept: "text/event-stream" } });
             if (response.status === 402 || response.status === 403) return true;
             if (response.status !== 200 || !response.body) throw new Error(`live ${response.status}`);
@@ -332,7 +337,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
             let buffer = "";
             for (;;) {
                 const { done, value } = await reader.read();
-                if (done) return false;
+                if (done || stopped) return false;
                 heard();
                 const parsed = parseEvents(buffer + decoder.decode(value, { stream: true }));
                 buffer = parsed.rest;
@@ -341,20 +346,38 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         } finally {
             clearTimer(silence);
             // Whatever ended it, an error included: no stream may stay open beside the next one.
-            controller?.abort();
+            own?.abort();
         }
     };
 
     const run = async () => {
         let off = false;
         try { off = await follow(); } catch { /* interrupted: opened again below */ }
+        if (stopped) return;
         // A stream that ends in between is opened again at once; the riders ride on meanwhile.
         if (off) { state.riders.clear(); connection = "off"; }
         else if (connection !== "live" || failures > 0) connection = "lost";
         const delay = off ? MaximumRetryMs : Math.min(1000 * 2 ** Math.min(failures, 10), MaximumRetryMs);
         failures++;
-        setTimer(run, delay);
+        retry = setTimer(run, delay);
     };
+
+    run();
+    return {
+        riders: state.riders, state, now: () => clock() + offset, connection: () => connection, failures: () => failures,
+        stop() {
+            stopped = true;
+            if (retry !== null) clearTimer(retry);
+            controller?.abort();
+        }
+    };
+}
+
+export function start(root, { clock = () => performance.now(), nextFrame = requestAnimationFrame, drawingOf = createDrawing, ...options } = {}) {
+    const feed = connect(root.dataset.liveFacility, { clock, ...options });
+    const views = new Map();
+    const drawings = new WeakMap();
+    let lastDrawn = -Infinity;
 
     const draw = () => {
         nextFrame(draw);
@@ -367,15 +390,14 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         for (const element of elements) {
             if (!drawings.has(element)) drawings.set(element, drawingOf(element));
             const drawing = drawings.get(element);
-            const placed = locate(state, views, drawing.tracks, at + offset);
-            const message = connection !== "live" ? connection : state.riders.size === 0 ? "nobody" : null;
-            drawing.draw(placed, state.riders.size, message);
+            const placed = locate(feed.state, views, drawing.tracks, feed.now());
+            const message = feed.connection() !== "live" ? feed.connection() : feed.riders.size === 0 ? "nobody" : null;
+            drawing.draw(placed, feed.riders.size, message);
         }
     };
 
-    run();
     draw();
-    return { state: () => ({ connection, failures, riders: state.riders.size, offset }) };
+    return feed;
 }
 
 if (typeof document !== "undefined") {

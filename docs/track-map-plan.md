@@ -190,12 +190,28 @@ Built 2026-12-23 as an info screen panel (kind `trackMap`), the first consumer o
   shown, longest on track first.
 - **Relay**: `FacilityLiveRelay` in WebUI holds one stream per facility and replica to the Statistics API, however many
   screens watch, and gives each new browser a snapshot. It is anonymous and ends when the last browser leaves. At most
-  1000 browsers per replica (429 above that). Known limit: one client can take all of them, as there is no limit per
+  1000 streams per replica (429 above that), shared by info screens and visitors to the Facilities map, where one
+  browser can hold several. Known limit: one client can take all of them, as there is no limit per
   client. The gateway may see one address for everyone, and a whole arena can share one. The gateway has no request timeout on `/bff/facilities`.
 - **When there is nothing to show** the panel says why: connecting, connection lost, live timing off or unavailable at
   the facility (asked again each minute), or nobody on track. The basic (no JavaScript) screen shows the empty track.
 
-Later, not built: the same map on a page in WebUI, a background map, choosing one layout per panel.
+Later, not built: this panel on a page in WebUI, a background map, choosing one layout per panel.
+
+## Live riders on the Facilities map
+
+Asked for by the owner 2026-12-23: the public map on `/facilities` shows who is on track now, as dots without names.
+
+- **When**: a track shows its riders once its longer side covers 150 pixels on the map, at about zoom 15 to 16 for a
+  250 m velodrome. "Show on map" zooms in further than that. The rule is the drawn size and not a fixed zoom level,
+  because a long road course is easy to see from much further out.
+- **What**: one plain dot per rider, all the same, with no name, initials or label. The place is the estimate the info
+  screen uses, faded and hidden the same way when a rider is overdue (`trackmap-live.js` over the helpers in
+  `display-track.js`).
+- **Who**: riders on the public stream only (public profiles, live timing on, Website in effect). The stream the browser
+  reads carries their names, as they are public; the map does not show them.
+- **Streams**: one relay stream per facility in view and drawn large enough. It closes when the map moves away or zooms
+  out, and while the browser tab is hidden, so visitors looking at the whole country open none.
 
 ## Export with positions (Module.Export)
 

@@ -112,8 +112,16 @@ public sealed class FacilityMapTests
         // Finish has a timing loop now; Back lost its loop a week ago.
         Assert.True(track.Segments[0].StartTimed);
         Assert.False(track.Segments[0].EndTimed);
+        // Live riders go on the layout with an outline, told apart by its id; Website is in effect here.
+        var live = velodrome.Live()!;
+        Assert.Equal(mapped, live.Id);
+        var ridden = Assert.Single(live.Tracks);
+        Assert.Equal((current, true, 250.0), (ridden.Id, ridden.Closed, ridden.Lap));
+        Assert.Equal([(finish.Id, 0.0, true), (back.Id, 125.0, false)], ridden.Points.Select(point => (point.Id, point.At, point.Timed)));
+        Assert.Null(new FacilityMapView { Id = mapped, WebsiteOff = true, Tracks = velodrome.Tracks }.Live());
         var arena = Assert.Single(map, facility => facility.Id == unmapped);
         Assert.Null(arena.Position);
+        Assert.Null(arena.Live());
         Assert.Empty(arena.Tracks);
     }
 
