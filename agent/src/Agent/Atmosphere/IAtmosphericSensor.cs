@@ -29,10 +29,17 @@ public sealed class AtmosphericSensorOptions
     public const string Section = "Agent:AtmosphericSensor";
 
     // Conditions ignores a sensor whose latest reading is 15 minutes old, so a longer interval would switch it on and off.
-    internal const string MinimumInterval = "00:00:10", MaximumInterval = "00:10:00";
+    internal static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(10), MaximumInterval = TimeSpan.FromMinutes(10);
 
-    /// <summary>How often registered sensors are read, 10 seconds to 10 minutes; followed live. Default one minute.</summary>
-    [Display(Name = "Sensor interval", Description = "How often the agent reads its temperature, humidity and pressure sensors.")]
-    [Range(typeof(TimeSpan), MinimumInterval, MaximumInterval)]
+    /// <summary>
+    /// How often registered sensors are read, 10 seconds to 10 minutes; followed live. Default one minute. A value outside
+    /// the limits runs at the nearest one (<see cref="EffectiveInterval"/>) and has no <c>Range</c>: a refused local value
+    /// would keep the agent from running any configuration.
+    /// </summary>
+    [Display(Name = "Sensor interval", Description = "How often the agent reads its temperature, humidity and pressure sensors: "
+        + "10 seconds to 10 minutes, and the nearest of these for other values. An agent that sends only readings shows as Idle between them above 2 minutes.")]
     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(1);
+
+    internal TimeSpan EffectiveInterval() =>
+        Interval < MinimumInterval ? MinimumInterval : Interval > MaximumInterval ? MaximumInterval : Interval;
 }

@@ -1027,7 +1027,8 @@ before storing strength and hits in the agent passing store. See
 Agents with a temperature, humidity or pressure sensor at the track register an
 `IAtmosphericSensor` (`VeloTime.Agent.Atmosphere`); the library reads it every
 `Agent:AtmosphericSensor:Interval` (default one minute, 10 seconds to 10 minutes; set in
-Admin under the agent's library settings, applied without a restart) and sends `AtmosphericReadingV1`
+Admin under the agent's library settings, applied without a restart; other values run at the nearest limit, and above two minutes an
+agent that sends only readings shows as Idle between them) and sends `AtmosphericReadingV1`
 on the `infrastructure` subscription. The Timing processor forwards readings from
 registered agents to the Conditions API as `FacilityAtmosphericReadingV1` on
 `velotime-timing` (subscription `conditions`), with the installation's facility at the

@@ -102,12 +102,35 @@ public sealed class AgentRemoteConfigurationTests
         Assert.Equal((2, AgentConfiguration.States.Applied), Last(client));
         Assert.Equal([TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)], time.Periods);
 
-        // Outside 10 seconds to 10 minutes: refused, and the running interval kept.
+        // Outside 10 seconds to 10 minutes: the nearest limit.
         client.Next = Every(3, "00:20:00");
         await configurations.FetchAsync(CancellationToken.None);
-        Assert.Equal((3, AgentConfiguration.States.Rejected), Last(client));
-        Assert.Contains(client.Statuses[^1].Errors!, e => e.StartsWith("agent.atmosphericSensor.interval:", StringComparison.Ordinal));
-        Assert.Equal(2, time.Periods.Count);
+        Assert.Equal((3, AgentConfiguration.States.Applied), Last(client));
+        Assert.Equal(TimeSpan.FromMinutes(10), time.Periods[^1]);
+        await sensors.StopAsync(CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData("00:00:05", 10)]
+    [InlineData("00:15:00", 600)]
+    public async Task LocalSensorIntervalOutsideTheLimits_DoesNotStopTheAgent(string local, int seconds)
+    {
+        var client = new FakeConfigurationClient();
+        var sensor = new SilentSensor();
+        var time = new TimerRecorder();
+        using var host = Host(Configuration(1, new { source = new { trackSlug = "sola-arena", connectionString = "Host=v1" } }), agent: "source",
+            services: services =>
+            {
+                services.AddSingleton<AgentConfigurationClient>(client);
+                services.AddSingleton<AgentConfigurationCache>(new MemoryCache());
+                services.AddSingleton<IAtmosphericSensor>(sensor);
+            }, local: new() { ["Agent:AtmosphericSensor:Interval"] = local });
+        await host.Services.GetRequiredService<AgentConfigurationWorker>().CheckStartingVersionAsync(CancellationToken.None);
+        Assert.Equal((1, AgentConfiguration.States.Applied), Last(client));
+        using var sensors = ActivatorUtilities.CreateInstance<AtmosphericSensorWorker>(host.Services, time);
+        await sensors.StartAsync(CancellationToken.None);
+        await sensor.Read.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal([TimeSpan.FromSeconds(seconds)], time.Periods);
         await sensors.StopAsync(CancellationToken.None);
     }
 

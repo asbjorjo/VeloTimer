@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,19 +20,18 @@ internal sealed class AtmosphericSensorWorker(IEnumerable<IAtmosphericSensor> se
     IAgentConfigurationGate gate, IOptionsMonitor<AtmosphericSensorOptions> options, TimeProvider time,
     ILogger<AtmosphericSensorWorker> logger) : BackgroundService
 {
-    private static readonly TimeSpan MinimumInterval = TimeSpan.Parse(AtmosphericSensorOptions.MinimumInterval, CultureInfo.InvariantCulture);
-    private static readonly TimeSpan MaximumInterval = TimeSpan.Parse(AtmosphericSensorOptions.MaximumInterval, CultureInfo.InvariantCulture);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var all = sensors.ToList();
         if (all.Count == 0) return;
         await gate.WaitForConfigurationAsync(stoppingToken);
-        using var timer = new PeriodicTimer(Interval(options.CurrentValue), time);
+        using var timer = new PeriodicTimer(options.CurrentValue.EffectiveInterval(), time);
         // Every configuration reload raises OnChange; setting Period restarts the wait, so only a new interval does.
         void Follow(AtmosphericSensorOptions current)
         {
-            var interval = Interval(current);
+            var interval = current.EffectiveInterval();
+            if (interval != current.Interval)
+                logger.LogWarning("Atmospheric sensor interval {Configured} is outside the limits; using {Interval}.", current.Interval, interval);
             if (interval != timer.Period) timer.Period = interval;
         }
         using var changes = options.OnChange(Follow);
@@ -66,10 +64,6 @@ internal sealed class AtmosphericSensorWorker(IEnumerable<IAtmosphericSensor> se
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
-
-    /// <summary>Static mode runs on local settings nobody checked, so the limits are kept here too.</summary>
-    private static TimeSpan Interval(AtmosphericSensorOptions options) =>
-        options.Interval < MinimumInterval ? MinimumInterval : options.Interval > MaximumInterval ? MaximumInterval : options.Interval;
 }
 
 /// <summary>Advertises <see cref="AgentCapabilities.AtmosphericSensor"/> when at least one sensor is registered.</summary>
