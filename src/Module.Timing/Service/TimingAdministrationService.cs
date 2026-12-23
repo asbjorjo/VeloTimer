@@ -61,7 +61,9 @@ public sealed class TimingAdministrationService(TimingDbContext storage, IAdmini
         var facilityId = request.FacilityId ?? Guid.Empty;
         if (installation is not null)
         {
-            if (installation.LastSeen.HasValue && (installation.AgentId != request.AgentId.Trim() || installation.TimingSystem != system))
+            // A system registered as Unknown can still be filled in, for example when its choice was added later.
+            if (installation.LastSeen.HasValue && (installation.AgentId != request.AgentId.Trim() ||
+                installation.TimingSystem != system && installation.TimingSystem != TimingSystem.Unknown))
                 throw new AdministrationConflictException("The identity of an installation already observed by an agent cannot be changed.");
         }
         else

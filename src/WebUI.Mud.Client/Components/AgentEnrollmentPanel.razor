@@ -50,7 +50,7 @@
                 <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="() => Copy(OperatorLines(issued))"
                                aria-label="@L["AgentCodeCopyLines"]" title="@L["AgentCodeCopyLines"]" data-testid="agent-code-lines-copy" />
             </div>
-            <AgentDeploymentDownloads Code="issued" AgentType="@Installation.AgentType" DatabasePassword="@_databasePassword" />
+            <AgentDeploymentDownloads Code="issued" AgentType="@(Installation.AgentType ?? TimingSystems.AgentType(Installation.TimingSystem.Name))" DatabasePassword="@_databasePassword" />
             @if (issued.ApiUrl is null)
             {
                 <div class="vt-muted" data-testid="agent-code-no-address">@L["AgentCodeNoAddress"]</div>

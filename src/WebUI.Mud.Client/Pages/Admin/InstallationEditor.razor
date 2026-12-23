@@ -48,8 +48,8 @@
         <MudForm @ref="_installationForm">
             <MudGrid>
                 <MudItem xs="12" md="6"><MudTextField @bind-Value="_agentId" @bind-Value:after="MarkDirty" Label="@L["AgentId"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation?.LastSeen is not null)" /></MudItem>
-                <MudItem xs="12" md="6"><MudSelect T="string" @bind-Value="_system" @bind-Value:after="MarkDirty" Label="@L["TimingSystem"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation?.LastSeen is not null)">
-                    <MudSelectItem Value="@("Unknown")">@L["UnknownSystem"]</MudSelectItem><MudSelectItem Value="@("MyLaps_X2")">MyLaps X2</MudSelectItem><MudSelectItem Value="@("MyLaps_P3")">MyLaps P3</MudSelectItem>
+                <MudItem xs="12" md="6"><MudSelect T="string" Value="_system" ValueChanged="SystemChanged" ToStringFunc="SystemName" Label="@L["TimingSystem"]" Required="true" RequiredError="@L["RequiredError"]" Disabled="@(_busy || _pointEditing || _installation is { LastSeen: not null, TimingSystem.Name: not TimingSystems.Unknown })" data-testid="installation-system">
+                    @foreach (var system in TimingSystems.All) { <MudSelectItem Value="@system">@SystemName(system)</MudSelectItem> }
                 </MudSelect></MudItem>
                 <MudItem xs="12" md="6"><MudSelect T="Guid?" @bind-Value="_facilityId" @bind-Value:after="FacilityInputChanged" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Clearable="@_access.OnPlatform(VeloTime.Module.Access.Interface.AccessPermissions.TimingManage)" Disabled="@(_busy || _pointEditing || _facilityConflicts is not null)">
                     @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
@@ -285,8 +285,17 @@
     private MudForm? _installationForm, _pointForm;
     private string? _agentType;
     private IReadOnlyList<string> _agentTypes = [];
+    private string SystemName(string? system) => TimingSystems.Name(system ?? TimingSystems.Unknown, key => L[key].Value);
+    /// <summary>Suggests the system's agent type, unless another one was entered or the agent reported its own.</summary>
+    private void SystemChanged(string system)
+    {
+        if (_installation?.Capabilities is null && (string.IsNullOrWhiteSpace(_agentType) || _agentType == TimingSystems.AgentType(_system)))
+            _agentType = TimingSystems.AgentType(system);
+        _system = system;
+        MarkDirty();
+    }
     private Task<IEnumerable<string>> SearchAgentTypes(string? text, CancellationToken cancellationToken) =>
-        Task.FromResult(_agentTypes.Where(type => string.IsNullOrWhiteSpace(text) || type.Contains(text, StringComparison.OrdinalIgnoreCase)));
+        Task.FromResult(_agentTypes.Union(TimingSystems.AgentTypes, StringComparer.OrdinalIgnoreCase).Where(type => string.IsNullOrWhiteSpace(text) || type.Contains(text, StringComparison.OrdinalIgnoreCase)));
     private string _agentId = "", _system = "Unknown", _description = "", _pointSystemId = "", _pointDescription = "";
     private Guid? _facilityId, _pointId, _coursePointId, _originalCoursePointId;
     private Guid? _scheduleCoursePointId;

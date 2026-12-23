@@ -32,6 +32,22 @@ public sealed partial class AgentDeploymentTests
     }
 
     [Fact]
+    public void AtmosphericSensors_FillInTheAtmosAgentType()
+    {
+        var file = AgentDeployment.EnvFile(Code, TimingSystems.AgentType(TimingSystems.AtmosphericSensor), AgentDeployment.GenerateDatabasePassword());
+
+        Assert.Contains("\nAGENT_TYPE=atmos\n", file);
+    }
+
+    [Fact]
+    public void TimingSystems_MatchTheOnesTimingAccepts()
+    {
+        Assert.Equal(Enum.GetNames<Module.Timing.Model.TimingSystem>(), TimingSystems.All);
+        Assert.Equal(["X2", "P3", "Atmos"], TimingSystems.AgentTypes);
+        Assert.Null(TimingSystems.AgentType(TimingSystems.Unknown));
+    }
+
+    [Fact]
     public void EnvFile_LeavesTheAgentTypeEmptyWhenTheInstallationHasNone()
     {
         var file = AgentDeployment.EnvFile(Code, null, AgentDeployment.GenerateDatabasePassword());

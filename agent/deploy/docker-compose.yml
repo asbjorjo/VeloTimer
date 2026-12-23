@@ -1,4 +1,4 @@
-# Deployment of a VeloTime timing agent (X2, P3, ...) with its PostgreSQL agent database, Watchtower for
+# Deployment of a VeloTime agent (X2, P3, Atmos, ...) with its PostgreSQL agent database, Watchtower for
 # automatic agent updates and an opt-in OpenTelemetry collector. Every agent type uses this same file:
 # AGENT_TYPE in .env picks the image. Admin > Timing installations > Agent access downloads it with a
 # filled-in .env; the agent repositories ship it in deploy/ with a .env.example. From this directory:
@@ -7,7 +7,7 @@
 #
 # The source of this file is agent/deploy/docker-compose.yml in the VeloTimer repository; deploy/docker-compose.yml
 # in the agent repositories is a copy of it. Change it there and copy it over.
-name: ${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE:?set AGENT_TYPE, for example x2 or p3}}
+name: ${COMPOSE_PROJECT_NAME:-velotime-${AGENT_TYPE:?set AGENT_TYPE, for example x2, p3 or atmos}}
 
 services:
   agent:
