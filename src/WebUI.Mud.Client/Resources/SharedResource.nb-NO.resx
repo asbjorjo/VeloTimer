@@ -503,6 +503,7 @@
   <data name="AgentId" xml:space="preserve"><value>Agent-ID</value></data>
   <data name="TimingSystem" xml:space="preserve"><value>Tidtakersystem</value></data>
   <data name="UnknownSystem" xml:space="preserve"><value>Ukjent</value></data>
+  <data name="AtmosphericSensorSystem" xml:space="preserve"><value>Atmosfærisk sensor</value></data>
   <data name="HardwareSystemId" xml:space="preserve"><value>Maskinvaresystem-ID</value></data>
   <data name="SaveInstallation" xml:space="preserve"><value>Lagre installasjon</value></data>
   <data name="BackToInstallations" xml:space="preserve"><value>Tilbake til installasjoner</value></data>
@@ -2377,7 +2378,7 @@
     <value>En zip med docker-compose.yml og en ferdig .env (agenttype, agent-ID, denne koden og et nytt databasepassord laget i nettleseren din). Operatøren pakker den ut, kjører docker login med registerinnloggingen fra Agentbilder og deretter docker compose up -d.</value>
   </data>
   <data name="AgentBundleNoType" xml:space="preserve">
-    <value>Installasjonen har ingen agenttype ennå: velg Agenttype i installasjonsskjemaet, eller fyll inn AGENT_TYPE (x2 eller p3) i .env.</value>
+    <value>Installasjonen har ingen agenttype ennå: velg Agenttype i installasjonsskjemaet, eller fyll inn AGENT_TYPE (x2, p3 eller atmos) i .env.</value>
   </data>
   <data name="AgentEnvDownload" xml:space="preserve">
     <value>Last ned bare .env</value>

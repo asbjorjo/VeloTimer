@@ -12,12 +12,15 @@ an unknown, pending or revoked agent are dead-lettered on the `timing` and `infr
 
 1. **Register the installation.** Admin → Timing installations → New. Choose the agent ID (lowercase letters,
    digits and dashes, for example `x2-sola`); it names the agent's control subscription and cannot be changed later.
-   Pick the timing system and, if known, the facility. The installation starts as **Waiting for enrollment**.
+   Pick the timing system (**Atmospheric sensor** for an agent that only reads temperature, humidity and pressure)
+   and, if known, the facility. The installation starts as **Waiting for enrollment**. The system is fixed once the
+   agent has been seen, except that **Unknown** can still be changed.
 2. **Issue a code.** Open the installation → **Agent access** → **New enrollment code**. The code
    (`VT1.<API address>.<secret>`, for example `VT1.aHR0cHM6Ly9hcGkudmVsb3RpLm1lLw.ABCDE-FGHIJ-KLMNO-PQRS2`) carries
    the address of the environment it was issued in; it is shown once and works once, for 48 hours.
 3. **Set the agent's settings.** Give the installation its expected **Agent type** on the installation form (until the
-   agent reports, its type's settings come from another agent of the type), then fill in the **Configuration** tab.
+   agent reports, its type's settings come from another agent of the type; the timing system suggests one: X2, P3 or
+   Atmos), then fill in the **Configuration** tab.
    This can also wait until the agent has started: it enrolls and then waits for a saved version.
 4. **Give the operator the agent image.** Under **Agent images** on the same tab, **Create registry login** issues a
    pull-only login to the agent image registry (shown once, valid for a year). The operator runs the
