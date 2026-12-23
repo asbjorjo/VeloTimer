@@ -22,6 +22,8 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
     internal static readonly TimeSpan SnapshotTimeout = TimeSpan.FromSeconds(10);
     /// <summary>The upstream sends a heartbeat every 15 s; without any event for this long it is taken as lost.</summary>
     internal static readonly TimeSpan SilenceTimeout = TimeSpan.FromSeconds(45);
+    /// <summary>How old a snapshot may be when the next browser gets it too. Short, as browsers set their clock by it.</summary>
+    internal static readonly TimeSpan SharedSnapshotAge = TimeSpan.FromMilliseconds(250);
     internal static readonly TimeSpan MaximumRetryDelay = TimeSpan.FromSeconds(30);
 
     private readonly Lock gate = new();
@@ -54,12 +56,12 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
                 using (ExecutionContext.SuppressFlow()) _ = Task.Run(() => RunAsync(facilityId, started));
             }
             feed.Viewers.Add(viewer);
-            if (feed.State?.Snapshot(time.GetUtcNow()) is { } snapshot) viewer.Send(snapshot);
+            if (feed.Snapshot(time.GetUtcNow()) is { } snapshot) viewer.Send(snapshot);
         }
         try
         {
-            using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timer.CancelAfter(SnapshotTimeout);
+            using var patience = new CancellationTokenSource(SnapshotTimeout, time);
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, patience.Token);
             try
             {
                 if (await viewer.Events.WaitToReadAsync(timer.Token)) return viewer;
@@ -116,8 +118,9 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
                 await foreach (var item in events.WithCancellation(silence.Token))
                 {
                     silence.CancelAfter(SilenceTimeout);
+                    lock (gate) feed.Apply(item, time.GetUtcNow());
+                    // Only now: an event the relay cannot read must keep the retries backing off.
                     failures = 0;
-                    lock (gate) feed.Apply(item);
                 }
             }
             catch (HttpRequestException exception) when (exception.StatusCode is HttpStatusCode.PaymentRequired or HttpStatusCode.Forbidden)
@@ -140,7 +143,7 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
                 logger.LogWarning(exception, "The live stream of facility {FacilityId} was interrupted; opening it again", facilityId);
             }
             // What was on track is no longer followed: whoever joins now waits for the next snapshot.
-            lock (gate) feed.State = null;
+            lock (gate) feed.Forget();
             var delay = TimeSpan.FromSeconds(Math.Min(Math.Pow(2, Math.Min(failures, 10)), MaximumRetryDelay.TotalSeconds));
             try { await Task.Delay(delay, time, stop); }
             catch (OperationCanceledException) { return; }
@@ -156,14 +159,41 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
         public HashSet<FacilityLiveSubscription> Viewers { get; } = [];
         // Not disposed: the running stream still reads the token after the last viewer left.
         public CancellationTokenSource Stop { get; } = new();
-        public FacilityLiveRelayState? State { get; set; }
+        private FacilityLiveRelayState? state;
+        private (RiderLiveMessage Message, DateTimeOffset At)? shared;
 
-        public void Apply(RiderLiveMessage item)
+        /// <summary>What is on track now, for a new browser. Browsers that join within <see cref="SharedSnapshotAge"/> of each other get the same one.</summary>
+        public RiderLiveMessage? Snapshot(DateTimeOffset now)
         {
-            if (item.EventType == FacilityLiveEvents.Snapshot) State = FacilityLiveRelayState.From(item);
-            else if (State is null) return;
-            else State.Apply(item);
+            if (state is null) return null;
+            if (shared is { } recent && now - recent.At < SharedSnapshotAge) return recent.Message;
+            var message = state.Snapshot(now);
+            shared = (message, now);
+            return message;
+        }
+
+        public void Apply(RiderLiveMessage item, DateTimeOffset now)
+        {
+            if (item.EventType == FacilityLiveEvents.Snapshot)
+            {
+                Forget();
+                state = FacilityLiveRelayState.From(item);
+                // The upstream's asOfUtc is when it last read, up to 15 s ago, and browsers set their clock by it.
+                item = Snapshot(now)!;
+            }
+            else if (state is null) return;
+            else if (item.EventType != FacilityLiveEvents.Heartbeat)
+            {
+                shared = null;
+                state.Apply(item);
+            }
             foreach (var viewer in Viewers) viewer.Send(item);
+        }
+
+        public void Forget()
+        {
+            state = null;
+            shared = null;
         }
 
         public void End(HttpStatusCode? status)

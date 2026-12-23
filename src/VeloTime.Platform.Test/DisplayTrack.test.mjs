@@ -235,6 +235,17 @@ test("a refused stream says live timing is off and asks again after a minute", a
     assert.equal(s.frame().message, "nobody");
 });
 
+test("a stream with an event that cannot be read is closed before the next one", async () => {
+    const bad = stream(), next = stream();
+    const s = screen([bad.response, next.response]);
+    bad.send("snapshot", { ...snapshot([], []), riders: null });
+    await s.flush();
+    assert.equal(s.requests[0].init.signal.aborted, true);
+    await s.advance(1000);
+    assert.equal(s.requests.length, 2);
+    assert.equal(s.requests[1].init.signal.aborted, false);
+});
+
 test("a silent stream is given up", async () => {
     const quiet = stream();
     const s = screen([quiet.response]);

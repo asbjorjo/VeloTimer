@@ -340,6 +340,8 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
             }
         } finally {
             clearTimer(silence);
+            // Whatever ended it, an error included: no stream may stay open beside the next one.
+            controller?.abort();
         }
     };
 

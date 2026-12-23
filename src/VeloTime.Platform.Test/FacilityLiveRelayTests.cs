@@ -30,7 +30,14 @@ public sealed class FacilityLiveRelayTests
         };
     }
 
-    private FacilityLiveRelay Relay() => new(new Clients(upstream), TimeProvider.System, NullLogger<FacilityLiveRelay>.Instance);
+    /// <summary>The system clock, whose ten-second timers (the wait for a snapshot) fire at once.</summary>
+    private sealed class Impatient : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            base.CreateTimer(callback, state, dueTime == FacilityLiveRelay.SnapshotTimeout ? TimeSpan.FromMilliseconds(50) : dueTime, period);
+    }
+
+    private FacilityLiveRelay Relay(TimeProvider? time = null) => new(new Clients(upstream), time ?? TimeProvider.System, NullLogger<FacilityLiveRelay>.Instance);
 
     private static FacilityLiveSampleDTO Sample(Guid session, DateTimeOffset end, Guid? id = null) =>
         new(id ?? Guid.NewGuid(), session, Finish, Sprint, end.AddSeconds(-15), end, TimeSpan.FromSeconds(15), 200, 13.3, Track.LayoutId, 250);
@@ -60,7 +67,8 @@ public sealed class FacilityLiveRelayTests
         upstream.Opening = Snapshot([new(Ada, "Ada", Now.AddMinutes(-9)), new(Bea, "Bea", Now.AddMinutes(-8))], old, revised, beas);
         using var relay = Relay();
         using var first = await relay.OpenAsync(Facility, default);
-        Assert.Equal(3, Read(await Next(first)).Samples.Count);
+        // The sample from before the window is left out.
+        Assert.Equal(2, Read(await Next(first)).Samples.Count);
 
         var latest = Sample(Ada, Now);
         await upstream.Send(Event(FacilityLiveEvents.Sample, latest));
@@ -147,12 +155,106 @@ public sealed class FacilityLiveRelayTests
         Assert.False(other.Events.Completion.IsCompleted);
     }
 
-    private async Task<WebApplication> App()
+    [Fact]
+    public async Task ASnapshotIsDatedWhenItIsSentNotWhenTheUpstreamLastRead()
+    {
+        // Another replica was watching already, so the Statistics API answered with a read 15 s old.
+        var sample = Sample(Ada, Now.AddSeconds(-15));
+        upstream.Opening = Event(FacilityLiveEvents.Snapshot, new FacilityLiveSnapshotDTO(Facility, Now.AddSeconds(-15), TimeSpan.FromMinutes(2),
+            [new(Ada, "Ada", Now.AddMinutes(-9))], [sample], []));
+        using var relay = Relay();
+        using var viewer = await relay.OpenAsync(Facility, default);
+        var snapshot = Read(await Next(viewer));
+        Assert.True(snapshot.AsOfUtc >= Now);
+        Assert.Equal([sample.Id], snapshot.Samples.Select(row => row.Id));
+    }
+
+    private sealed class Stopped : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = FacilityLiveRelayTests.Now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task BrowsersThatJoinTogetherShareOneSnapshotUntilSomethingChanges()
+    {
+        upstream.Opening = Snapshot([new(Ada, "Ada", Now)]);
+        var time = new Stopped();
+        using var relay = Relay(time);
+        using var first = await relay.OpenAsync(Facility, default);
+        using var second = await relay.OpenAsync(Facility, default);
+        var shared = (await Next(first)).Data;
+        Assert.Same(shared, (await Next(second)).Data);
+
+        await upstream.Send(Event(FacilityLiveEvents.Rider, new FacilityLiveRiderDTO(Bea, "Bea", Now)));
+        await Next(first);
+        using var third = await relay.OpenAsync(Facility, default);
+        var changed = await Next(third);
+        Assert.Equal(2, Read(changed).Riders.Count);
+
+        time.Now += FacilityLiveRelay.SharedSnapshotAge;
+        using var fourth = await relay.OpenAsync(Facility, default);
+        Assert.Equal(time.Now, Read(await Next(fourth)).AsOfUtc);
+    }
+
+    [Fact]
+    public async Task WithoutASnapshotInTimeTheRouteAnswers503AndLeavesNoFeed()
+    {
+        await using var app = await App(new Impatient());
+        using var response = await app.GetTestClient().GetAsync($"/bff/facilities/{Facility}/live");
+        Assert.Equal((HttpStatusCode.ServiceUnavailable, TimeSpan.FromSeconds(30)), (response.StatusCode, response.Headers.RetryAfter!.Delta));
+        Assert.Equal(0, app.Services.GetRequiredService<FacilityLiveRelay>().RunningFeeds);
+    }
+
+    [Fact]
+    public async Task AFullReplicaAnswers429UntilSomeoneLeaves()
+    {
+        upstream.Opening = Snapshot([]);
+        await using var app = await App();
+        var relay = app.Services.GetRequiredService<FacilityLiveRelay>();
+        var viewers = new List<FacilityLiveSubscription>();
+        for (var i = 0; i < FacilityLiveRelay.MaxViewers; i++) viewers.Add(await relay.OpenAsync(Facility, default));
+        using var response = await app.GetTestClient().GetAsync($"/bff/facilities/{Facility}/live");
+        Assert.Equal((HttpStatusCode.TooManyRequests, TimeSpan.FromSeconds(30)), (response.StatusCode, response.Headers.RetryAfter!.Delta));
+        viewers[0].Dispose();
+        using (await relay.OpenAsync(Facility, default)) { }
+        viewers.ForEach(viewer => viewer.Dispose());
+        Assert.Equal(0, relay.RunningFeeds);
+    }
+
+    /// <summary>The system clock, whose timers fire at once; it keeps the waits it was asked for.</summary>
+    private sealed class Noting : TimeProvider
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<TimeSpan> Delays { get; } = [];
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            // The wait for a snapshot keeps its ten seconds; the relay's retry delays pass at once.
+            if (dueTime == FacilityLiveRelay.SnapshotTimeout) return base.CreateTimer(callback, state, dueTime, period);
+            if (dueTime > TimeSpan.Zero) Delays.Enqueue(dueTime);
+            return base.CreateTimer(callback, state, dueTime > TimeSpan.Zero ? TimeSpan.FromMilliseconds(1) : dueTime, period);
+        }
+    }
+
+    [Fact]
+    public async Task ASnapshotTheRelayCannotReadIsRetriedLessAndLessOften()
+    {
+        upstream.Opening = $"event: {FacilityLiveEvents.Snapshot}\ndata: null\n\n";
+        var time = new Noting();
+        using var relay = Relay(time);
+        using var leaving = new CancellationTokenSource();
+        var waiting = relay.OpenAsync(Facility, leaving.Token);
+        await Until(() => time.Delays.Count >= 5);
+        Assert.Equal([2, 4, 8, 16, 30], time.Delays.Take(5).Select(delay => delay.TotalSeconds));
+        await leaving.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
+
+    private async Task<WebApplication> App(TimeProvider? time = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton<IHttpClientFactory>(new Clients(upstream));
-        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton(time ?? TimeProvider.System);
         builder.Services.AddSingleton<FacilityLiveRelay>();
         builder.Services.AddAuthorization();
         var app = builder.Build();
