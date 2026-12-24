@@ -142,7 +142,7 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 
 /* Live track map (DisplayTrackMapPanel, display-track.js). The drawing scales with its panel, so sizes inside it are in
    view box units. */
-.vt-display-track { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
+.vt-display-track { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .vt-display-track-drawing { flex: 1 1 auto; display: block; min-width: 0; min-height: 0; width: 100%; height: 100%; }
 .vt-display-track-edge, .vt-display-track-bed { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .vt-display-track-edge { stroke: var(--vt-display-muted); stroke-width: 24; }
@@ -155,7 +155,10 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 .vt-display-track-rider circle { stroke: var(--vt-display-surface); stroke-width: 3; }
 .vt-display-track-initials { fill: #FFFFFF; font-size: 16px; font-weight: 700; text-anchor: middle; }
 .vt-display-track-name { fill: var(--vt-display-text); font-family: var(--vt-font-display); font-size: 24px; font-weight: 700; text-anchor: middle; transition: opacity 0.3s; }
+.vt-display-track-values { fill: var(--vt-display-muted); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; text-anchor: middle; transition: opacity 0.3s; }
 .vt-display-track-name-hidden { opacity: 0; }
+/* The name moves over the values the moment they give way, so they do not fade out under it. */
+.vt-display-track-values.vt-display-track-name-hidden { transition: none; }
 .vt-display-track-rider-0 circle { fill: #1F4FE0; }
 .vt-display-track-rider-1 circle { fill: #D42A25; }
 .vt-display-track-rider-2 circle { fill: #0E7A4F; }
@@ -165,7 +168,11 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 .vt-display-track-rider-6 circle { fill: #BE185D; }
 .vt-display-track-rider-7 circle { fill: #4B5563; }
 .vt-display-track-status { position: absolute; top: 50%; left: 50%; margin: 0; max-width: 50%; transform: translate(-50%, -50%); font-size: 2.2vmin; font-size: 2.2cqmin; color: var(--vt-display-muted); text-align: center; }
-.vt-display-track-count { position: absolute; right: 1.8vmin; right: 1.8cqmin; bottom: 1.2vmin; bottom: 1.2cqmin; margin: 0; font-size: 2.2vmin; font-size: 2.2cqmin; font-weight: 700; color: var(--vt-display-muted); }
+/* Below the drawing, so it never covers a rider. It keeps its height while empty, so the drawing does not move when the count shows. */
+.vt-display-track-foot { flex: none; box-sizing: border-box; display: flex; height: 4.4vmin; height: 4.4cqmin; padding: 0 1.8vmin; padding: 0 1.8cqmin; font-size: 2.2vmin; font-size: 2.2cqmin; line-height: 1.4; font-weight: 700; color: var(--vt-display-muted); }
+.vt-display-track-foot p { margin: 0; white-space: nowrap; }
+.vt-display-track-key { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vt-display-track-foot .vt-display-track-count { flex: none; margin-left: auto; padding-left: 1.8vmin; padding-left: 1.8cqmin; }
 
 .vt-display-text { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 2.4vmin; padding: 2.4cqmin; font-size: 4vmin; font-size: 4cqmin; line-height: 1.3; overflow-wrap: anywhere; }
 .vt-display-layout-threecolumns .vt-display-text, .vt-display-layout-grid2x2 .vt-display-text { font-size: 3vmin; font-size: 3cqmin; }

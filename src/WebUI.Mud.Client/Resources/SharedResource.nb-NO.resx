@@ -2644,6 +2644,16 @@
   <data name="ScreenTrackOff" xml:space="preserve"><value>Direkte tider er slått av her</value></data>
   <data name="ScreenTrackNobody" xml:space="preserve"><value>Ingen på banen akkurat nå</value></data>
   <data name="ScreenTrackCount" xml:space="preserve"><value>{0} på banen</value></data>
+  <data name="DisplaysRiderValues" xml:space="preserve"><value>Under navnet til hver rytter</value></data>
+  <data name="DisplaysRiderValueSpeed" xml:space="preserve"><value>Fart</value></data>
+  <data name="DisplaysRiderValueTime" xml:space="preserve"><value>Siste tid på en distanse</value></data>
+  <data name="DisplaysRiderValueLaps" xml:space="preserve"><value>Runder i økten</value></data>
+  <data name="DisplaysRiderValuesHelp" xml:space="preserve"><value>Farten er fra den siste passeringen til rytteren. En tid vises i opptil to minutter etter at den ble satt. I en tett gruppe vises noen ryttere bare med navn, eller bare med initialer.</value></data>
+  <data name="ScreenTrackKey" xml:space="preserve"><value>Under navnene: {0}</value></data>
+  <data name="ScreenTrackKeyTime" xml:space="preserve"><value>tid</value></data>
+  <data name="ScreenTrackKeyLaps" xml:space="preserve"><value>runder</value></data>
+  <data name="ScreenTrackLap" xml:space="preserve"><value>{0} runde</value></data>
+  <data name="ScreenTrackLaps" xml:space="preserve"><value>{0} runder</value></data>
   <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>Målinger fra Meteorologisk institutt</value></data>
   <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km unna</value></data>
   <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Hentet til {0}</value></data>

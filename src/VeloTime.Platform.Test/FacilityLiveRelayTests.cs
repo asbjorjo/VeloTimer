@@ -74,7 +74,7 @@ public sealed class FacilityLiveRelayTests
         await upstream.Send(Event(FacilityLiveEvents.Sample, latest));
         await upstream.Send(Event(FacilityLiveEvents.Revised, new FacilityLiveRevisedDTO([revised.Id], [])));
         await upstream.Send(Event(FacilityLiveEvents.Left, new FacilityLiveRiderLeftDTO(Bea)));
-        await upstream.Send(Event(FacilityLiveEvents.Rider, new FacilityLiveRiderDTO(Ada, "Ada L", Now.AddMinutes(-9))));
+        await upstream.Send(Event(FacilityLiveEvents.Rider, new FacilityLiveRiderDTO(Ada, "Ada L", Now.AddMinutes(-9)) { LapCount = 12 }));
         foreach (var type in new[] { FacilityLiveEvents.Sample, FacilityLiveEvents.Revised, FacilityLiveEvents.Left, FacilityLiveEvents.Rider })
             Assert.Equal(type, (await Next(first)).EventType);
 
@@ -82,7 +82,7 @@ public sealed class FacilityLiveRelayTests
         var snapshot = Read(await Next(second));
         Assert.Equal((Facility, TimeSpan.FromMinutes(2)), (snapshot.FacilityId, snapshot.Window));
         Assert.True(snapshot.AsOfUtc >= Now);
-        Assert.Equal(["Ada L"], snapshot.Riders.Select(rider => rider.ProfileName));
+        Assert.Equal([("Ada L", (int?)12)], snapshot.Riders.Select(rider => (rider.ProfileName, rider.LapCount)));
         Assert.Equal([latest.Id], snapshot.Samples.Select(sample => sample.Id));
         var request = Assert.Single(upstream.Requests);
         Assert.Equal($"/api/statistics/public/facilities/{Facility}/live", request.RequestUri!.AbsolutePath);

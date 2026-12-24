@@ -136,6 +136,113 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task RidersCarryTheLapsOfTheirSessionAndEachNewLapSendsThem()
+    {
+        await SeedAsync();
+        var round = new StatisticsItem { Id = Guid.NewGuid(), Name = "Runde", DistanceMode = StatisticsDistanceMode.CourseLayout };
+        var here = new SimpleStatisticsItemConfig
+        {
+            Id = Guid.NewGuid(), StatisticsItem = round, CoursePointStart = TestFacilityCourses.LapLine, CoursePointEnd = TestFacilityCourses.LapLine
+        };
+        var elsewhere = Session(anna, now.AddHours(-3), now.AddHours(-2));
+        var bob = Profile("Bob", isPublic: true);
+        var lent = Session(bob, now.AddMinutes(-15), now.AddSeconds(-5));
+        lent.OwnedUntil = now.AddSeconds(-60);
+        await SaveAsync(round, here, elsewhere, bob, lent);
+        await SaveAsync(Lap(riding, anna, now.AddMinutes(-15)), Lap(riding, anna, now.AddMinutes(-14)), Lap(riding, anna, now.AddSeconds(-20)),
+            Lap(riding, anna, now.AddSeconds(-50), valid: false), Lap(riding, secret, now.AddSeconds(-40)), Lap(elsewhere, anna, now.AddHours(-2)),
+            Lap(lent, bob, now.AddSeconds(-90)), Lap(lent, bob, now.AddSeconds(-30)));
+        await factory.LiveHints.Subscribed.WaitAsync(TimeSpan.FromSeconds(10));
+        await using var stream = await OpenAsync();
+        var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot));
+        // This session only, valid, and her own; Bob's lap after he gave the transponder away is not his.
+        Assert.Equal([("Anna", (int?)3), ("Bob", 1)], snapshot.Riders.Select(rider => (rider.ProfileName, rider.LapCount)));
+
+        var next = Lap(riding, anna, DateTime.UtcNow);
+        await SaveAsync(next);
+        await HintAsync();
+        Assert.Equal((riding.Id, 4), Laps(await stream.NextDataAsync(FacilityLiveEvents.Rider)));
+        Assert.Equal(next.Id, Parse<FacilityLiveEntryDTO>(await stream.NextDataAsync(FacilityLiveEvents.Entry)).Id);
+
+        // A moderator rejects it.
+        await ChangeAsync(storage =>
+        {
+            var rejected = storage.Set<StatisticsEntry>().Single(entry => entry.Id == next.Id);
+            (rejected.IsValid, rejected.InvalidReason) = (false, StatisticsEntryInvalidReason.BelowMinimumDuration);
+        });
+        await HintAsync();
+        Assert.Equal((riding.Id, 3), Laps(await stream.NextDataAsync(FacilityLiveEvents.Rider)));
+        await stream.NextDataAsync(FacilityLiveEvents.Revised);
+
+        static (Guid, int?) Laps(SseItem<string> item) => Parse<FacilityLiveRiderDTO>(item) is var rider ? (rider.SessionId, rider.LapCount) : default;
+        StatisticsEntry Lap(RidingSession session, StatsProfile owner, DateTime end, bool valid = true) => new()
+        {
+            Id = Guid.NewGuid(), StatisticsItemKey = round.Key, StatisticsItemConfigKey = here.Key, StatsProfileUserId = owner.UserId,
+            TransponderId = session.TransponderId, FacilityKey = FacilityKey, SessionId = session.Id, TimeStart = end.AddSeconds(-20), TimeEnd = end,
+            Duration = TimeSpan.FromSeconds(20), Speed = 12.5, DistanceMetres = 250, IsValid = valid,
+            InvalidReason = valid ? null : StatisticsEntryInvalidReason.BelowMinimumDuration
+        };
+    }
+
+    [Fact]
+    public async Task ASessionIsCountedAgainForANewLapButNotForOneThatGotTooOld()
+    {
+        await SeedAsync();
+        var round = new StatisticsItem { Id = Guid.NewGuid(), Name = "Runde", DistanceMode = StatisticsDistanceMode.CourseLayout };
+        var here = new SimpleStatisticsItemConfig
+        {
+            Id = Guid.NewGuid(), StatisticsItem = round, CoursePointStart = TestFacilityCourses.LapLine, CoursePointEnd = TestFacilityCourses.LapLine
+        };
+        await SaveAsync(round, here);
+        var laps = new[] { now.AddSeconds(-100), now.AddSeconds(-50), now }.Select(Lap).ToArray();
+        await SaveAsync(laps[0], laps[1]);
+        var counts = new FacilityLiveLapCounts();
+        Assert.Equal(2, await CountAsync(now.AddSeconds(-120), laps[0], laps[1]));
+
+        // Saved, but not among the laps in the window: only a new count would see it.
+        await SaveAsync(laps[2]);
+        Assert.Equal(2, await CountAsync(now.AddSeconds(-60), laps[1]));
+        Assert.Equal(3, await CountAsync(now.AddSeconds(-60), laps[1], laps[2]));
+        // Gone although it is not too old: rejected.
+        await ChangeAsync(storage => storage.Remove(storage.Set<StatisticsEntry>().Single(entry => entry.Id == laps[2].Id)));
+        Assert.Equal(2, await CountAsync(now.AddSeconds(-60), laps[1]));
+
+        async Task<int> CountAsync(DateTime since, params StatisticsEntry[] recent)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var result = await counts.CountAsync(scope.ServiceProvider.GetRequiredService<StatisticsDbContext>(), round.Id, null,
+                [new(riding.Id, anna.UserId, null)], recent.ToLookup(lap => riding.Id, lap => (lap.Id, lap.TimeEnd)), since, CancellationToken.None);
+            return result[riding.Id];
+        }
+        StatisticsEntry Lap(DateTime end) => new()
+        {
+            Id = Guid.NewGuid(), StatisticsItemKey = round.Key, StatisticsItemConfigKey = here.Key, StatsProfileUserId = anna.UserId,
+            TransponderId = riding.TransponderId, FacilityKey = FacilityKey, SessionId = riding.Id, TimeStart = end.AddSeconds(-20), TimeEnd = end,
+            Duration = TimeSpan.FromSeconds(20), Speed = 12.5, DistanceMetres = 250, IsValid = true
+        };
+    }
+
+    [Fact]
+    public async Task RidersHaveNoLapCountWhileTheLapIsNotKnown()
+    {
+        factory.Courses.Failure = new HttpRequestException("down");
+        await SeedAsync();
+        await using var stream = await OpenAsync();
+        Assert.Null(Assert.Single(Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot)).Riders).LapCount);
+    }
+
+    [Fact]
+    public async Task RidersDoNotWaitForFacilitiesThatNeverAnswers()
+    {
+        factory.Courses.NeverAnswers = true;
+        await SeedAsync();
+        await using var stream = await OpenAsync();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(Assert.Single(Parse<FacilityLiveSnapshotDTO>(await stream.NextDataAsync(FacilityLiveEvents.Snapshot)).Riders).LapCount);
+        Assert.True(watch.Elapsed < FacilityLiveFeeds.LapItemWait + TimeSpan.FromSeconds(4), $"The snapshot took {watch.Elapsed}.");
+    }
+
+    [Fact]
     public async Task OpeningAFeedReadsOnceUntilTheNextHint()
     {
         readDelay = TimeSpan.FromMilliseconds(500);

@@ -2341,6 +2341,20 @@
               "null",
               "boolean"
             ]
+          },
+          "riderValues": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "enum": [
+                "speed",
+                "time",
+                "laps"
+              ],
+              "type": "string"
+            }
           }
         }
       },

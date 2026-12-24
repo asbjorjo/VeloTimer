@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,6 +65,37 @@ public sealed class DisplayTrackMapTests
         Assert.Contains("data-count=\"{0} on track\"", html);
         // The screen's security policy allows no inline styles.
         Assert.DoesNotContain("style=", html);
+    }
+
+    [Fact]
+    public async Task Panel_TellsTheScriptWhatToShowUnderEachName()
+    {
+        var content = FacilityLiveSamples.Screen(DisplaySamples.Content(DateTimeOffset.UtcNow, language: DisplayLanguage.NorwegianBokmal), alone: true, values: true);
+        var html = await Render(content);
+        Assert.Contains(">Under navnene: km/t · 200 m · runder</p>", html);
+        // Several values are bare numbers, explained by the key.
+        Assert.Equal(["speed", "time", "laps"], Values(html).GetProperty("show").EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal((FacilityLiveSamples.Flying200, ",", "{0}", "{0}", "{0}", "–"), Texts(html));
+
+        // One value has its unit; a time still needs the key, also for an item that is no longer timed here.
+        html = await Render(With([DisplayRiderValue.Laps]));
+        Assert.Equal((FacilityLiveSamples.Flying200, ",", "{0} km/t", "{0} runde", "{0} runder", ""), Texts(html));
+        Assert.DoesNotContain("Under navnene", html);
+        Assert.Contains(">Under navnene: tid</p>", await Render(With([DisplayRiderValue.Time], itemName: null)));
+        Assert.DoesNotContain("data-values", await Render(FacilityLiveSamples.Screen(DisplaySamples.Content(DateTimeOffset.UtcNow), alone: true)));
+
+        DisplayContentDTO With(DisplayRiderValue[] values, string? itemName = "200 m")
+        {
+            var panel = content.Pages[0].Panels[0];
+            return content with { Pages = [content.Pages[0] with { Panels = [panel with { ItemName = itemName, Settings = panel.Settings with { RiderValues = values } }] }] };
+        }
+        static JsonElement Values(string page) => JsonDocument.Parse(Regex.Match(page, """data-values="(\{.*?\})"[\s>]""").Groups[1].Value).RootElement;
+        static (Guid, string?, string?, string?, string?, string?) Texts(string page)
+        {
+            var values = Values(page);
+            string? Text(string name) => values.GetProperty(name).GetString();
+            return (values.GetProperty("item").GetGuid(), Text("point"), Text("speed"), Text("lap"), Text("laps"), Text("missing"));
+        }
     }
 
     [Fact]

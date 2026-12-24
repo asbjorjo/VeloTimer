@@ -1,10 +1,13 @@
 @namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using System.Text.Json
+@using VeloTime.Module.Displays.Interface
 @using VeloTime.Module.Displays.Interface.Data
 @using VeloTime.WebUI.Mud.Client.Maps
 @* The track with its timing loops, drawn on the server. On the screen display-track.js puts the riders on it live, and
    replaces the note; the basic screen (no script) and the admin preview keep the empty track and the note. *@
 <div class="vt-display-track" data-track-map data-track="@_sketch.Data" data-waiting="@Format["ScreenTrackWaiting"]" data-lost="@Format["ScreenTrackLost"]"
-     data-off="@Format["ScreenTrackOff"]" data-nobody="@Format["ScreenTrackNobody"]" data-count="@Format["ScreenTrackCount"]">
+     data-off="@Format["ScreenTrackOff"]" data-nobody="@Format["ScreenTrackNobody"]" data-count="@Format["ScreenTrackCount"]"
+     data-values="@Values">
     <svg class="vt-display-track-drawing" viewBox="0 0 @TrackSketch.Number(TrackSketch.Width) @TrackSketch.Number(_sketch.Height)" role="img" aria-label="@Format["ScreenTrackMap"]">
         @foreach (var line in _sketch.Lines)
         {
@@ -23,12 +26,45 @@
         <g data-track-riders></g>
     </svg>
     <p class="vt-display-track-status" data-track-status role="status">@Format["ScreenTrackLiveOnly"]</p>
-    <p class="vt-display-track-count" data-track-count hidden></p>
+    <div class="vt-display-track-foot">
+        @if (Key is { } key) { <p class="vt-display-track-key">@key</p> }
+        <p class="vt-display-track-count" data-track-count hidden></p>
+    </div>
 </div>
 
 @code {
     [Parameter, EditorRequired] public DisplayTrackMapDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayPanelSettingsDTO Settings { get; set; } = default!;
+    /// <summary>The name of the item whose times show under the riders, when known.</summary>
+    [Parameter] public string? ItemName { get; set; }
     [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+
+    private IReadOnlyList<DisplayRiderValue> Shown => Settings.RiderValues ?? [];
+
+    // One value shows with its unit. Several show as bare numbers, so that they fit where a name does, and the key says
+    // what they are. A time always needs the key: it does not say what it is for.
+    private bool Compact => Shown.Count > 1;
+
+    private string? Key => !Compact && !Shown.Contains(DisplayRiderValue.Time) ? null
+        : Format.Text("ScreenTrackKey", string.Join(" · ", Shown.Select(value => value switch
+        {
+            DisplayRiderValue.Speed => Format.SpeedUnit,
+            DisplayRiderValue.Time => ItemName is { Length: > 0 } item ? item : Format["ScreenTrackKeyTime"],
+            _ => Format["ScreenTrackKeyLaps"]
+        })));
+
+    /// <summary>What the script writes under each name, and how: {0} is the number. Null when only the names show.</summary>
+    private string? Values => Shown.Count == 0 ? null : JsonSerializer.Serialize(new
+    {
+        show = Shown.Select(DisplayEnumConverter<DisplayRiderValue>.Code),
+        item = Settings.ItemId,
+        point = Format.Culture.NumberFormat.NumberDecimalSeparator,
+        speed = Compact ? "{0}" : $"{{0}} {Format.SpeedUnit}",
+        lap = Compact ? "{0}" : Format["ScreenTrackLap"],
+        laps = Compact ? "{0}" : Format["ScreenTrackLaps"],
+        // Keeps the numbers in the key's order when one is not known.
+        missing = Compact ? "–" : ""
+    });
 
     private TrackSketch _sketch = default!;
     private DisplayTrackMapDTO? _drawn;

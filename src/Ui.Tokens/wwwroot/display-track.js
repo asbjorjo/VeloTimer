@@ -16,9 +16,12 @@ export const SilenceMs = 45_000;
 export const MaximumRetryMs = 60_000;
 /** How often riders are redrawn: 30 a second is smooth, and light enough for a TV's browser. */
 export const FrameMs = 33;
+/** How long there must be room for a rider's values before they show, so they do not blink as riders pass each other. */
+export const SettleMs = 750;
 const Colours = 8;
 const DotRadius = 17;
 const NameSize = 24;
+const ValuesSize = 19;
 const SvgNamespace = "http://www.w3.org/2000/svg";
 
 /** Splits a Server-Sent Events buffer into its complete events and the unfinished rest. */
@@ -39,12 +42,12 @@ export function parseEvents(buffer) {
     return { events, rest: text.slice(from) };
 }
 
-/** The riders on track: name and recent samples by session id. `apply` takes the stream's events in order. */
+/** The riders on track: name, laps, recent samples and recent results by session id. `apply` takes the stream's events in order. */
 export function createState() {
     const riders = new Map();
     let windowMs = 120_000;
     const rider = id => {
-        if (!riders.has(id)) riders.set(id, { name: "", samples: new Map() });
+        if (!riders.has(id)) riders.set(id, { name: "", laps: null, samples: new Map(), entries: new Map() });
         return riders.get(id);
     };
     const add = sample => {
@@ -52,8 +55,12 @@ export function createState() {
         const end = Date.parse(sample.timeEnd);
         samples.set(sample.id, { id: sample.id, pointStart: sample.coursePointStartId, pointEnd: sample.coursePointEndId, end,
             speed: Number(sample.speed) || 0, layout: sample.courseLayoutId });
-        for (const [id, old] of samples) if (old.end < end - windowMs) samples.delete(id);
+        for (const rows of [samples, rider(sample.sessionId).entries])
+            for (const [id, old] of rows) if (old.end < end - windowMs) rows.delete(id);
     };
+    const addEntry = entry => rider(entry.sessionId).entries.set(entry.id, { id: entry.id, item: entry.statisticsItemId,
+        end: Date.parse(entry.timeEnd), seconds: seconds(entry.duration) });
+    const describe = data => Object.assign(rider(data.sessionId), { name: data.profileName, laps: data.lapCount ?? null });
     return {
         riders,
         apply(type, data) {
@@ -61,14 +68,19 @@ export function createState() {
                 case "snapshot":
                     riders.clear();
                     windowMs = seconds(data.window) * 1000 || windowMs;
-                    for (const item of data.riders) rider(item.sessionId).name = item.profileName;
+                    data.riders.forEach(describe);
                     for (const item of data.samples) if (riders.has(item.sessionId)) add(item);
+                    for (const item of data.entries ?? []) if (riders.has(item.sessionId)) addEntry(item);
                     break;
-                case "rider": rider(data.sessionId).name = data.profileName; break;
+                case "rider": describe(data); break;
                 case "left": riders.delete(data.sessionId); break;
                 case "sample": if (riders.has(data.sessionId)) add(data); break;
+                case "entry": if (riders.has(data.sessionId)) addEntry(data); break;
                 case "revised":
-                    for (const { samples } of riders.values()) for (const id of data.removedSampleIds) samples.delete(id);
+                    for (const { samples, entries } of riders.values()) {
+                        for (const id of data.removedSampleIds) samples.delete(id);
+                        for (const id of data.removedEntryIds) entries.delete(id);
+                    }
                     break;
             }
         }
@@ -86,6 +98,40 @@ export function latestSample(rider) {
     let latest = null;
     for (const sample of rider.samples.values()) if (!latest || sample.end > latest.end) latest = sample;
     return latest;
+}
+
+/** An elapsed time as elsewhere in VeloTime: "17.123", "1:04.512"; cut off, not rounded, to thousandths. */
+export function formatTime(total, point = ".") {
+    // .NET sends ten-millionths; whole ones first, so that 11.234 does not become 11.233.
+    const thousandths = Math.floor(Math.round(total * 1e7) / 1e4);
+    const two = value => String(value).padStart(2, "0");
+    const hours = Math.floor(thousandths / 3_600_000), minutes = Math.floor(thousandths / 60_000) % 60, whole = Math.floor(thousandths / 1000) % 60;
+    const front = hours > 0 ? `${hours}:${two(minutes)}:${two(whole)}` : minutes > 0 ? `${minutes}:${two(whole)}` : `${whole}`;
+    return `${front}${point}${String(thousandths % 1000).padStart(3, "0")}`;
+}
+
+/**
+ * What stands under a rider's name: the values the panel shows ("speed", "time", "laps"), "" when none is known.
+ * `format` is the panel's data-values: `show`, the time's `item`, the decimal `point`, the texts around the numbers and
+ * what stands for a `missing` one.
+ */
+export function valuesOf(rider, format, nowMs, windowMs = 120_000) {
+    if (!format) return "";
+    const value = {
+        speed: () => {
+            const sample = latestSample(rider);
+            return sample && sample.speed > 0 ? format.speed.replace("{0}", (sample.speed * 3.6).toFixed(1).replace(".", format.point)) : "";
+        },
+        time: () => {
+            let latest = null;
+            for (const entry of rider.entries.values())
+                if (entry.item === format.item && entry.end >= nowMs - windowMs && (!latest || entry.end > latest.end)) latest = entry;
+            return latest ? formatTime(latest.seconds, format.point) : "";
+        },
+        laps: () => rider.laps === null ? "" : (rider.laps === 1 ? format.lap : format.laps).replace("{0}", rider.laps)
+    };
+    const texts = format.show.map(name => value[name]?.() ?? "");
+    return texts.some(Boolean) ? texts.map(text => text || format.missing).filter(Boolean).join(" · ") : "";
 }
 
 const modulo = (value, modulus) => ((value % modulus) + modulus) % modulus;
@@ -200,21 +246,36 @@ export function colourOf(sessionId) {
 
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Where a name fits beside its dot: outside the track, else inside, else (null) nowhere without covering another. */
-export function placeName(place, name, taken, bounds, preferred = 1) {
-    const w = Array.from(name).length * NameSize * 0.52 + 6, h = NameSize * 1.1;
+const widthOf = (text, size) => Array.from(text).length * size * 0.52 + 6;
+
+/**
+ * Where a name, with any `values` on a line below it, fits beside its dot: outside the track, else inside, else (null)
+ * nowhere without covering another. x and y are the middle of both lines together. The values stay on the
+ * `preferred` side, where the name is, so that they never make it change sides.
+ */
+export function placeName(place, name, taken, bounds, preferred = 1, values = "") {
+    const w = Math.max(widthOf(name, NameSize), values ? widthOf(values, ValuesSize) : 0);
+    const h = NameSize * 1.1 + (values ? ValuesSize * 1.2 : 0);
     let dx = place.nx * (w / 2 + DotRadius + 6), dy = place.ny * (h / 2 + DotRadius + 4);
-    // Diagonally off the dot, a corner of the name would lie over it: move out until it is clear one way.
-    const clear = Math.max(1, Math.min((w / 2 + DotRadius) / Math.abs(dx), (h / 2 + DotRadius) / Math.abs(dy)));
+    // Diagonally off the dot, a corner of the name would lie over it: move out until it is clear one way. A unit more
+    // than touching, or rounding would decide from frame to frame whether they overlap.
+    const clear = Math.max(1, Math.min((w / 2 + DotRadius + 1) / Math.abs(dx), (h / 2 + DotRadius + 1) / Math.abs(dy)));
     dx *= clear;
     dy *= clear;
-    for (const side of [preferred, -preferred]) {
+    for (const side of values ? [preferred] : [preferred, -preferred]) {
         const x = place.x + side * dx, y = place.y + side * dy;
         const box = { x: x - w / 2, y: y - h / 2, w, h };
         if (box.x >= 0 && box.y >= 0 && box.x + w <= bounds.w && box.y + h <= bounds.h && !taken.some(other => overlaps(box, other)))
             return { x, y, box, side };
     }
     return null;
+}
+
+/** Whether to show values that fit now: they give way at once, and come back when they have fitted for a while. */
+export function steady(view, fits, nowMs) {
+    if (!fits) view.fitsSince = null;
+    else view.fitsSince ??= nowMs;
+    return view.steady = fits && nowMs - view.fitsSince >= SettleMs;
 }
 
 const svg = (name, attributes, parent) => {
@@ -227,6 +288,7 @@ const svg = (name, attributes, parent) => {
 /** Draws the riders into one [data-track-map] element. Rebuilt when display.js swaps a new frame in. */
 function createDrawing(element) {
     const data = JSON.parse(element.dataset.track);
+    const format = element.dataset.values ? JSON.parse(element.dataset.values) : null;
     const layer = element.querySelector("[data-track-riders]");
     const status = element.querySelector("[data-track-status]");
     const count = element.querySelector("[data-track-count]");
@@ -238,6 +300,7 @@ function createDrawing(element) {
     };
     return {
         tracks: data.tracks.map(measure),
+        format,
         draw(riders, onTrack, state) {
             show(status, state ? element.dataset[state] ?? "" : "");
             show(count, state ? "" : (element.dataset.count ?? "{0}").replace("{0}", onTrack));
@@ -252,7 +315,8 @@ function createDrawing(element) {
                     const dot = svg("g", {}, group);
                     svg("circle", { r: DotRadius }, dot);
                     node = { group, dot, letters: svg("text", { class: "vt-display-track-initials", dy: "0.36em" }, dot),
-                        name: svg("text", { class: "vt-display-track-name", dy: "0.36em" }, group) };
+                        name: svg("text", { class: "vt-display-track-name", dy: "0.36em" }, group),
+                        values: format && svg("text", { class: "vt-display-track-values", dy: "0.36em" }, group) };
                     nodes.set(rider.id, node);
                 }
                 const { x, y } = rider.place;
@@ -263,21 +327,38 @@ function createDrawing(element) {
                     node.letters.textContent = initials(rider.name);
                     node.name.textContent = rider.name;
                 }
-                const spot = placeName(rider.place, rider.name, taken, data, rider.view.side ?? 1);
-                node.name.classList.toggle("vt-display-track-name-hidden", !spot);
-                if (spot) {
-                    rider.view.side = spot.side;
-                    taken.push(spot.box);
-                    node.name.setAttribute("x", spot.x.toFixed(1));
-                    node.name.setAttribute("y", spot.y.toFixed(1));
+                node.spot = placeName(rider.place, rider.name, taken, data, rider.view.side ?? 1);
+                if (node.spot) taken.push(node.spot.box);
+            }
+            // Names first, for everyone they fit for; then the values where there is still room for both lines. Those that
+            // show keep their room before others get any.
+            for (const rider of [...riders].sort((a, b) => (b.view.steady ?? false) - (a.view.steady ?? false))) {
+                const node = nodes.get(rider.id);
+                let { spot } = node;
+                const room = spot && rider.values
+                    ? placeName(rider.place, rider.name, taken.filter(box => box !== spot.box), data, spot.side, rider.values) : null;
+                const full = steady(rider.view, room !== null, performance.now()) ? room : null;
+                if (full) {
+                    taken[taken.indexOf(spot.box)] = full.box;
+                    spot = full;
                 }
+                node.name.classList.toggle("vt-display-track-name-hidden", !spot);
+                node.values?.classList.toggle("vt-display-track-name-hidden", !full);
+                if (!spot) continue;
+                rider.view.side = spot.side;
+                node.name.setAttribute("x", spot.x.toFixed(1));
+                node.name.setAttribute("y", (spot.box.y + NameSize * 0.55).toFixed(1));
+                if (!full) continue;
+                if (node.valuesText !== rider.values) node.values.textContent = node.valuesText = rider.values;
+                node.values.setAttribute("x", full.x.toFixed(1));
+                node.values.setAttribute("y", (full.box.y + full.box.h - ValuesSize * 0.6).toFixed(1));
             }
         }
     };
 }
 
 /** The riders to draw on these tracks at `nowMs` (server time), longest on track first so names keep their places. */
-export function locate(state, views, tracks, nowMs) {
+export function locate(state, views, tracks, nowMs, format = null) {
     const placed = [];
     for (const [id, rider] of state.riders) {
         const sample = latestSample(rider);
@@ -286,7 +367,7 @@ export function locate(state, views, tracks, nowMs) {
         if (!target || target.overdue > HideSeconds) { views.delete(id); continue; }
         if (!views.has(id)) views.set(id, {});
         const view = views.get(id);
-        placed.push({ id, name: rider.name, view, late: target.overdue > 0, place: pointAt(track, smooth(view, track, sample, target, nowMs)) });
+        placed.push({ id, name: rider.name, values: valuesOf(rider, format, nowMs), view, late: target.overdue > 0, place: pointAt(track, smooth(view, track, sample, target, nowMs)) });
     }
     for (const id of views.keys()) if (!state.riders.has(id)) views.delete(id);
     return placed;
@@ -375,7 +456,8 @@ export function connect(facilityId, { fetch: fetchImpl = globalThis.fetch.bind(g
 
 export function start(root, { clock = () => performance.now(), nextFrame = requestAnimationFrame, drawingOf = createDrawing, ...options } = {}) {
     const feed = connect(root.dataset.liveFacility, { clock, ...options });
-    const views = new Map();
+    // The riders' drawing state per track map, in page order: it outlives the frames that display.js swaps in.
+    const views = [];
     const drawings = new WeakMap();
     let lastDrawn = -Infinity;
 
@@ -387,10 +469,10 @@ export function start(root, { clock = () => performance.now(), nextFrame = reque
         // A frame that was just swapped in is drawn before it shows; otherwise 30 times a second.
         if (!fresh && at - lastDrawn < FrameMs) return;
         lastDrawn = at;
-        for (const element of elements) {
+        for (const [index, element] of [...elements].entries()) {
             if (!drawings.has(element)) drawings.set(element, drawingOf(element));
             const drawing = drawings.get(element);
-            const placed = locate(feed.state, views, drawing.tracks, feed.now());
+            const placed = locate(feed.state, views[index] ??= new Map(), drawing.tracks, feed.now(), drawing.format);
             const message = feed.connection() !== "live" ? feed.connection() : feed.riders.size === 0 ? "nobody" : null;
             drawing.draw(placed, feed.riders.size, message);
         }

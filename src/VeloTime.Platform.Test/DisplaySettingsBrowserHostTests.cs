@@ -382,6 +382,10 @@ public sealed class DisplaySettingsBrowserHostTests
             "sample-intermediates" => IntermediatesSample(displayStart),
             // Riders live on the track map: alone, and beside the latest results (dark, Norwegian).
             "sample-track" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, slug: slug), alone: true),
+            // The same with speed, 200 m time and laps under the names.
+            "sample-track-values" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, slug: slug), alone: true, values: true),
+            "sample-track-values-dark" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
+                VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: slug), alone: false, values: true),
             "sample-track-dark" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
                 VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: slug), alone: false),
             _ => null

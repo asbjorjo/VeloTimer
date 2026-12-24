@@ -327,7 +327,7 @@ facility no longer shows live times.
 | Event | Data | When |
 | --- | --- | --- |
 | `snapshot` | `FacilityLiveSnapshotDTO` (`facilityId`, `asOfUtc`, `window`, `riders`, `samples`, `entries`) | First, once. Replaces everything the client holds |
-| `rider` | `FacilityLiveRiderDTO` (`sessionId`, `profileName`, `timeStart`) | A rider came on track, or their name changed |
+| `rider` | `FacilityLiveRiderDTO` (`sessionId`, `profileName`, `timeStart`, `lapCount?`) | A rider came on track, or their name or lap count changed |
 | `left` | `FacilityLiveRiderLeftDTO` (`sessionId`) | No passing for `window`, or no longer public. Drop the rider and their rows |
 | `sample` | `FacilityLiveSampleDTO` (id, session, course points, times, duration, metres, m/s, layout id, lap length) | A sample is new or changed; changed rows reuse their id |
 | `entry` | `FacilityLiveEntryDTO` (id, session, item id, name and distance, times, duration, m/s, `dernyPaced`) | A valid result is new or changed |
@@ -339,6 +339,9 @@ facility no longer shows live times.
 - Only public statistics profiles are sent. `sessionId` identifies the rider on the stream; the account id is not sent.
   A rider with two transponders shows once, by the session that started last. Splits after the transponder changed hands
   mid-session are left out.
+- `lapCount` is the rider's valid laps in the session, by the same rules as lap totals (the facility's lap item, derny-paced
+  laps count). It is null when the facility has no lap item or its layouts could not be read. A lap older than `window`
+  that is added or removed shows from the rider's next lap.
 - Times that ended before the facility's opening date are left out, for platform admins too.
 - Events have no ids: every connection starts with a snapshot, so `Last-Event-ID` is ignored.
 - A new passing shows on a live hint for the facility, with at most one read per `FacilityReadDelay` (500 ms), and

@@ -89,9 +89,10 @@ test("names go outside, then inside, then give way", () => {
     assert.ok(inside.y > 100);
     assert.equal(track.placeName(place, "Kari", [outside.box, inside.box], bounds), null);
     // All the way round, a name clears its own dot (radius 17).
-    for (let degrees = 0; degrees < 360; degrees += 5) {
+    for (let degrees = 0; degrees < 360; degrees++) {
         const nx = Math.cos(degrees * Math.PI / 180), ny = Math.sin(degrees * Math.PI / 180);
-        assert.ok(track.placeName({ x: 500, y: 250, nx, ny }, "Henrik Larsen", [{ x: 483, y: 233, w: 34, h: 34 }], bounds), `${degrees}`);
+        for (const values of ["", "47,5 · 15,151 · 16"])
+            assert.equal(track.placeName({ x: 500, y: 250, nx, ny }, "Henrik Larsen", [{ x: 483, y: 233, w: 34, h: 34 }], bounds, 1, values)?.side, 1, `${degrees}`);
     }
     assert.equal(track.initials("Kari Anne Nordmann"), "KN");
     assert.equal(track.initials(" kari "), "K");
@@ -128,6 +129,64 @@ test("riders without a place are left out, and hidden half a minute after they w
     assert.equal(track.locate(state, views, tracks, T0 + 40_000)[0].late, true);
     assert.deepEqual(track.locate(state, views, tracks, T0 + 55_000), []);
     assert.equal(views.size, 0);
+});
+
+const format = { show: ["speed", "time", "laps"], item: "flying", point: ",", speed: "{0} km/t", lap: "{0} runde", laps: "{0} runder", missing: "" };
+const entry = (id, session, end, duration, item = "flying") => ({ id, sessionId: session, statisticsItemId: item, timeEnd: new Date(end).toISOString(), duration });
+
+test("times are cut off to thousandths, never rounded to a better one", () => {
+    assert.deepEqual(["00:00:11.2340000", "00:00:17.1239999", "00:01:04.5120000", "01:02:03.4000000", "00:00:09"].map(t => track.formatTime(track.seconds(t))),
+        ["11.234", "17.123", "1:04.512", "1:02:03.400", "9.000"]);
+});
+
+test("the values under a name follow the stream", () => {
+    const state = track.createState();
+    const values = (at = T0) => track.valuesOf(state.riders.get("a"), format, at);
+    state.apply("snapshot", { ...snapshot(["a"], [live("1", "a", T0)]), entries: [entry("e1", "a", T0 - 60_000, "00:00:12.5000000"), entry("x", "a", T0, "00:00:20", "lap")] });
+    // An API that does not count laps yet sends none.
+    assert.equal(values(), "36,0 km/t · 12,500");
+    state.apply("rider", { sessionId: "a", profileName: "Rider a", lapCount: 1 });
+    state.apply("entry", entry("e2", "a", T0 - 10_000, "00:00:11.2340000"));
+    assert.equal(values(), "36,0 km/t · 11,234 · 1 runde");
+    state.apply("rider", { sessionId: "a", profileName: "Rider a", lapCount: 0 });
+    state.apply("revised", { removedSampleIds: [], removedEntryIds: ["e2"] });
+    assert.equal(values(), "36,0 km/t · 12,500 · 0 runder");
+    assert.equal(values(T0 + 61_000), "36,0 km/t · 0 runder"); // two minutes after it was set
+    assert.equal(track.valuesOf(state.riders.get("a"), { ...format, show: ["laps"] }, T0), "0 runder");
+    assert.equal(track.valuesOf(state.riders.get("a"), null, T0), "");
+    // Bare numbers keep their order.
+    const compact = { ...format, speed: "{0}", lap: "{0}", laps: "{0}", missing: "–" };
+    assert.equal(track.valuesOf(state.riders.get("a"), compact, T0), "36,0 · 12,500 · 0");
+    assert.equal(track.valuesOf(state.riders.get("a"), compact, T0 + 61_000), "36,0 · – · 0");
+    assert.equal(track.valuesOf({ laps: null, samples: new Map(), entries: new Map() }, compact, T0), "");
+    // A result for a rider who is not on track is ignored, and old ones go with the samples.
+    state.apply("entry", entry("e3", "gone", T0, "00:00:11"));
+    assert.equal(state.riders.has("gone"), false);
+    state.apply("sample", live("2", "a", T0 + 200_000));
+    assert.equal(state.riders.get("a").entries.size, 0);
+});
+
+test("a name with values takes room for both lines", () => {
+    const bounds = { w: 1000, h: 500 }, place = { x: 500, y: 100, nx: 0, ny: -1 };
+    const name = track.placeName(place, "Kari", [], bounds), both = track.placeName(place, "Kari", [], bounds, 1, "36,0 km/t · 11,234");
+    assert.ok(both.box.w > name.box.w && both.box.h > name.box.h);
+    assert.ok(both.box.y + both.box.h <= 100 - 17);
+    // On the name's side or not at all.
+    assert.equal(both.side, 1);
+    assert.equal(track.placeName(place, "Kari", [name.box], bounds, 1, "36,0 km/t"), null);
+    // Room for the name alone.
+    const other = { x: 0, y: 0, w: 1000, h: name.box.y - 1 }, inside = { x: 0, y: 120, w: 1000, h: 300 };
+    assert.ok(track.placeName(place, "Kari", [other, inside], bounds));
+    assert.equal(track.placeName(place, "Kari", [other, inside], bounds, 1, "36,0 km/t"), null);
+});
+
+test("values give way at once and come back when they have fitted for a while", () => {
+    const view = {};
+    assert.equal(track.steady(view, true, 0), false);
+    assert.equal(track.steady(view, true, track.SettleMs), true);
+    assert.equal(track.steady(view, false, 1000), false);
+    assert.equal(track.steady(view, true, 1033), false);
+    assert.equal(track.steady(view, true, 1033 + track.SettleMs), true);
 });
 
 // start(): the stream, its retries and the messages, over fake fetch, clock, timers and drawing.

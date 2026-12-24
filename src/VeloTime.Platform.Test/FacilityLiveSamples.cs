@@ -23,13 +23,21 @@ internal static class FacilityLiveSamples
     public static DisplayContentPanelDTO Panel(int slot = 0) => new(Guid.Parse("0000d15a-0000-0000-0009-000000000001"), slot, DisplayPanelKind.TrackMap,
         null, new(), DisplayPanelStatus.Ok, TrackMap: new([Track]));
 
+    public static readonly Guid Flying200 = Guid.Parse("1a700000-0000-4000-8000-0000000000b1");
+
+    /// <summary>The same with speed, 200 m time and laps under each rider's name.</summary>
+    public static DisplayContentPanelDTO ValuesPanel() => Panel() with
+    {
+        Settings = new(ItemId: Flying200, RiderValues: [DisplayRiderValue.Speed, DisplayRiderValue.Time, DisplayRiderValue.Laps]), ItemName = "200 m"
+    };
+
     /// <summary>The sample screen with the track on one page: alone, or beside the latest results.</summary>
-    public static DisplayContentDTO Screen(DisplayContentDTO sample, bool alone) => sample with
+    public static DisplayContentDTO Screen(DisplayContentDTO sample, bool alone, bool values = false) => sample with
     {
         Pages = [sample.Pages[0] with
         {
             Layout = alone ? DisplayPageLayout.Single : DisplayPageLayout.TwoColumns,
-            Panels = alone ? [Panel()] : [Panel(), sample.Pages[0].Panels[0] with { Slot = 1 }]
+            Panels = alone ? [values ? ValuesPanel() : Panel()] : [values ? ValuesPanel() : Panel(), sample.Pages[0].Panels[0] with { Slot = 1 }]
         }]
     };
 
@@ -80,6 +88,17 @@ internal static class FacilityLiveSamples
                 At(loop - 1), At(loop), At(loop) - At(loop - 1), metres, speed, Track.LayoutId, 250);
         }
 
+        private static FacilityLiveRiderDTO Rider(int rider, int loop) => new(Session(rider), Riders[rider].Name, Start) { LapCount = loop / 2 };
+
+        /// <summary>The 200 m result of a rider at that loop, null at the finish.</summary>
+        private static FacilityLiveEntryDTO? Entry(int rider, int loop)
+        {
+            if (loop % 2 == 0) return null;
+            var split = Sample(rider, loop);
+            return new(Guid.Parse($"e0700000-0000-4000-8{rider:x3}-{loop:x12}"), split.SessionId, Flying200, "200 m", 200, split.TimeStart, split.TimeEnd,
+                split.Duration, split.Speed, 200, false);
+        }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var pipe = new Pipe();
@@ -88,17 +107,26 @@ internal static class FacilityLiveSamples
                 var next = new int[Riders.Length];
                 var now = DateTimeOffset.UtcNow;
                 var samples = new List<FacilityLiveSampleDTO>();
+                var entries = new List<FacilityLiveEntryDTO>();
                 for (var rider = 0; rider < Riders.Length; rider++)
                     for (next[rider] = 1; Sample(rider, next[rider]) is var sample && sample.TimeEnd + Late <= now; next[rider]++)
-                        if (sample.TimeEnd > now.AddMinutes(-2)) samples.Add(sample);
+                    {
+                        if (sample.TimeEnd <= now.AddMinutes(-2)) continue;
+                        samples.Add(sample);
+                        if (Entry(rider, next[rider]) is { } entry) entries.Add(entry);
+                    }
                 await Write(Event(FacilityLiveEvents.Snapshot, new FacilityLiveSnapshotDTO(Guid.Empty, now, TimeSpan.FromMinutes(2),
-                    Riders.Select((rider, i) => new FacilityLiveRiderDTO(Session(i), rider.Name, Start)).ToArray(), samples, [])));
+                    Riders.Select((_, i) => Rider(i, next[i] - 1)).ToArray(), samples, entries)));
                 while (true)
                 {
                     await Task.Delay(100);
                     for (var rider = 0; rider < Riders.Length; rider++)
                         for (; Sample(rider, next[rider]) is var sample && sample.TimeEnd + Late <= DateTimeOffset.UtcNow; next[rider]++)
+                        {
                             await Write(Event(FacilityLiveEvents.Sample, sample));
+                            if (Entry(rider, next[rider]) is { } entry) await Write(Event(FacilityLiveEvents.Entry, entry));
+                            else await Write(Event(FacilityLiveEvents.Rider, Rider(rider, next[rider])));
+                        }
                 }
             }, CancellationToken.None);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(pipe.Reader.AsStream()) });

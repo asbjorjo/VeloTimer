@@ -294,7 +294,9 @@ public sealed class DisplayContentComposer(
                 case DisplayPanelKind.Conditions:
                     return await ConditionsAsync(facilityId, token);
                 case DisplayPanelKind.TrackMap:
-                    return await TrackMapAsync(facilityId, token);
+                    // An item that is no longer timed here only costs the riders' times: the map still shows.
+                    if (settings.ItemId is { } timed && await items.Value is { } timedHere) itemName = timedHere.GetValueOrDefault(timed);
+                    return await TrackMapAsync(facilityId, token) with { ItemName = itemName };
                 default:
                     return new PanelData(DisplayPanelStatus.NotConfigured);
             }

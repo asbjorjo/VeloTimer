@@ -116,6 +116,18 @@ public enum DisplayResultColumn
     [JsonStringEnumMemberName("lapsToday")] LapsToday = 6
 }
 
+/// <summary>
+/// What a live track map writes under each rider's name. <c>speed</c>: over their latest split. <c>time</c>: their latest
+/// time for the panel's item, for as long as the live stream holds it (two minutes). <c>laps</c>: their laps this session.
+/// </summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayRiderValue>))]
+public enum DisplayRiderValue
+{
+    [JsonStringEnumMemberName("speed")] Speed = 1,
+    [JsonStringEnumMemberName("time")] Time = 2,
+    [JsonStringEnumMemberName("laps")] Laps = 3
+}
+
 /// <summary>Result threshold: <c>better</c> keeps times strictly below the value, <c>worse</c> strictly above.</summary>
 [JsonConverter(typeof(DisplayEnumConverter<DisplayThresholdDirection>))]
 public enum DisplayThresholdDirection
