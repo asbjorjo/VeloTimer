@@ -7,8 +7,9 @@
 @* Account → Privacy: the rider's own statistics display name (StatsProfile.ProfileName, saved with its button) and
    public/private switch (StatsProfile.IsPublic in Statistics, saved on toggle). Public riders show by name in
    leaderboards, the Hall of Fame, info screens and timing views; private riders are left out of them or shown as
-   "Private rider". The rider and their coaches always see the rider's own data. A rider who never chose a name has the
-   processor's "Rider {id}" placeholder; the field then starts with the account's name, not yet saved. *@
+   "Private rider". The rider and their coaches always see the rider's own data. A new rider gets the account's name at
+   sign-in (NewRiderProfile in WebUI.Mud). One whose profile the processor created has its "Rider {id}" placeholder;
+   the field then starts with the account's name, not yet saved. *@
 <PageSection Title="@L["ProfileVisibility"]" Subtitle="@L["ProfileVisibilityHelp"]" TestId="profile-visibility">
     @if (_loadError)
     {
@@ -112,10 +113,7 @@
     private async Task<string> AccountNameAsync()
     {
         if (AuthenticationState is null) return string.Empty;
-        var user = (await AuthenticationState).User;
-        var name = ProfileNames.Normalize(user.FindFirst("name")?.Value
-            ?? string.Join(' ', new[] { user.FindFirst("given_name")?.Value, user.FindFirst("family_name")?.Value }.Where(part => !string.IsNullOrWhiteSpace(part))));
-        return name.Length > ProfileNames.MaxLength ? name[..ProfileNames.MaxLength].TrimEnd() : name;
+        return AccountNames.ProfileName((await AuthenticationState).User);
     }
 
     private async Task SaveNameAsync()

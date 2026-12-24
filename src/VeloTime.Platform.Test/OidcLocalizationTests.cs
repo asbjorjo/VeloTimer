@@ -18,7 +18,7 @@ public sealed class OidcLocalizationTests
         var context = CreateContext(culture);
 
         await new OidcEvents(PlatformServiceTests.TestProxy.Create<Duende.AccessTokenManagement.OpenIdConnect.IUserTokenStore>(
-            (_, _) => null)).RedirectToIdentityProvider(context);
+            (_, _) => null), NewRiderProfileTests.Unused()).RedirectToIdentityProvider(context);
 
         Assert.Equal(expected, context.ProtocolMessage.GetParameter("ui_locales"));
     }
@@ -31,7 +31,7 @@ public sealed class OidcLocalizationTests
         var context = CreateContext(culture);
 
         await new OidcEvents(PlatformServiceTests.TestProxy.Create<Duende.AccessTokenManagement.OpenIdConnect.IUserTokenStore>(
-            (_, _) => null)).RedirectToIdentityProvider(context);
+            (_, _) => null), NewRiderProfileTests.Unused()).RedirectToIdentityProvider(context);
 
         Assert.Null(context.ProtocolMessage.GetParameter("ui_locales"));
     }

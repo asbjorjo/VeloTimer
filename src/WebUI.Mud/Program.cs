@@ -137,6 +137,7 @@ WebUiCacheUserAccessor.Register(builder.Services);
 
 builder.Services.AddTransient<CookieEvents>();
 builder.Services.AddTransient<OidcEvents>();
+builder.Services.AddTransient<NewRiderProfile>();
 
 builder.Services
     .AddHttpClient<IKeycloakClient, KeycloakClient>((provider, client) =>

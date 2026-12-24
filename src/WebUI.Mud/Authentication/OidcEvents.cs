@@ -13,7 +13,13 @@ public class OidcEvents : OpenIdConnectEvents
 {
     private readonly IUserTokenStore _store;
 
-    public OidcEvents(IUserTokenStore store) => _store = store;
+    private readonly NewRiderProfile _newRider;
+
+    public OidcEvents(IUserTokenStore store, NewRiderProfile newRider)
+    {
+        _store = store;
+        _newRider = newRider;
+    }
 
     public override async Task RedirectToIdentityProvider(RedirectContext context)
     {
@@ -36,12 +42,14 @@ public class OidcEvents : OpenIdConnectEvents
         await base.RedirectToIdentityProvider(context);
     }
 
-    public override Task TicketReceived(TicketReceivedContext context)
+    public override async Task TicketReceived(TicketReceivedContext context)
     {
         // A persistent cookie survives closing the browser or the phone dropping the tab; without it every new
         // browser session meant signing in again. The cookie handler sets the expiry from ExpireTimeSpan.
         context.Properties!.IsPersistent = true;
-        return base.TicketReceived(context);
+        // Here rather than in TokenValidated: the userinfo claims, which can hold the name, are in by now.
+        await _newRider.EnsureAsync(context.HttpContext, context.Principal!);
+        await base.TicketReceived(context);
     }
 
     public override async Task TokenValidated(TokenValidatedContext context)

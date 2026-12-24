@@ -1359,10 +1359,11 @@ stale links but does not recalculate durations, speeds, or statistics definition
 Simple and multi-entry creation use the same assignment rules, including when
 the ownership event arrived before the entry existed.
 
-Owners map to `StatsProfile.UserId`. Missing profiles are automatically created
-with the display name `Rider {owner GUID}` and **`IsPublic = true`**. This makes
+Owners map to `StatsProfile.UserId`. WebUI creates a missing profile at sign-in, public
+and named after the account (`NewRiderProfile`), so new riders normally have one before
+their first result. The processor creates any profile still missing with the display name `Rider {owner GUID}` and **`IsPublic = true`**. This makes
 their eligible results visible in public statistics. Existing profile names and
-privacy settings are preserved. No Keycloak user-name lookup is performed.
+privacy settings are preserved. The processor does not look up names in Keycloak.
 
 The processor serializes creation/reconciliation per transponder using a
 Statistics-owned PostgreSQL transaction advisory lock, with ordered owner locks

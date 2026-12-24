@@ -34,6 +34,8 @@ for gendered and age grouped rankings."
    `ProfileNames`: trimmed, whitespace collapsed, 2 to 40 characters, no control or format characters, never a
    `Rider {uuid}` placeholder). `isDefault` marks the processor's placeholder; the page then suggests the account
    name, unsaved. Naming before the first lap creates the profile public with that name.
+   Since 2026-12-24 WebUI does that with the account name at the first sign-in without a profile
+   (`NewRiderProfile`), so the placeholder remains only for riders the processor meets first.
    Birthday flag (issue #406, added 2026-12-11): on a public rider's birthday info screens show a cake next to the
    name, never the date or the age. `ShowBirthday` on the ranking profile (Account → Privacy switch) is on by default
    (owner decision: riders opt in by entering a date of birth); see
