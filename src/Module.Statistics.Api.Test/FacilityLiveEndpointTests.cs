@@ -83,7 +83,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     {
         await SeedAsync();
         await using var stream = await OpenAsync();
-        var item = await stream.NextAsync(FacilityLiveEvents.Snapshot);
+        var item = await stream.NextDataAsync(FacilityLiveEvents.Snapshot);
         var snapshot = Parse<FacilityLiveSnapshotDTO>(item);
 
         Assert.Equal(Facility, snapshot.FacilityId);
@@ -104,7 +104,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         await SeedAsync();
         await factory.LiveHints.Subscribed.WaitAsync(TimeSpan.FromSeconds(10));
         await using var stream = await OpenAsync();
-        await stream.NextAsync(FacilityLiveEvents.Snapshot);
+        await stream.NextDataAsync(FacilityLiveEvents.Snapshot);
 
         // A new split and a new rider.
         var next = Sample(riding, DateTime.UtcNow, 5);
@@ -154,7 +154,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
             Lap(lent, bob, now.AddSeconds(-90)), Lap(lent, bob, now.AddSeconds(-30)));
         await factory.LiveHints.Subscribed.WaitAsync(TimeSpan.FromSeconds(10));
         await using var stream = await OpenAsync();
-        var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot));
+        var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextDataAsync(FacilityLiveEvents.Snapshot));
         // This session only, valid, and her own; Bob's lap after he gave the transponder away is not his.
         Assert.Equal([("Anna", (int?)3), ("Bob", 1)], snapshot.Riders.Select(rider => (rider.ProfileName, rider.LapCount)));
 
@@ -228,7 +228,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         factory.Courses.Failure = new HttpRequestException("down");
         await SeedAsync();
         await using var stream = await OpenAsync();
-        Assert.Null(Assert.Single(Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot)).Riders).LapCount);
+        Assert.Null(Assert.Single(Parse<FacilityLiveSnapshotDTO>(await stream.NextDataAsync(FacilityLiveEvents.Snapshot)).Riders).LapCount);
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         readDelay = TimeSpan.FromMilliseconds(500);
         await SeedAsync();
         await using var stream = await OpenAsync();
-        await stream.NextAsync(FacilityLiveEvents.Snapshot);
+        await stream.NextDataAsync(FacilityLiveEvents.Snapshot);
         // No hint for this one, so only a needless second read after the delay would send it.
         await SaveAsync(Sample(riding, DateTime.UtcNow, 5));
         Assert.Equal(FacilityLiveEvents.Heartbeat, (await stream.NextAsync(null)).EventType);
@@ -260,7 +260,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         await SeedAsync();
         await factory.LiveHints.Subscribed.WaitAsync(TimeSpan.FromSeconds(10));
         await using var first = await OpenAsync();
-        await first.NextAsync(FacilityLiveEvents.Snapshot);
+        await first.NextDataAsync(FacilityLiveEvents.Snapshot);
         var next = Sample(riding, DateTime.UtcNow, 5);
         await SaveAsync(next);
         await HintAsync();
@@ -278,7 +278,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         var spare = Session(anna, now.AddMinutes(-3), now.AddSeconds(-30));
         await SaveAsync(spare, Sample(spare, now.AddSeconds(-30), 5));
         await using var stream = await OpenAsync();
-        var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot));
+        var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextDataAsync(FacilityLiveEvents.Snapshot));
         Assert.Equal(spare.Id, Assert.Single(snapshot.Riders).SessionId);
         Assert.Equal(spare.Id, Assert.Single(snapshot.Samples).SessionId);
     }
@@ -294,7 +294,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         await SaveAsync(lent, hers, Sample(lent, now.AddSeconds(-25), 5), Sample(lent, now.AddSeconds(-5), 20));
         await using (var stream = await OpenAsync())
         {
-            var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot));
+            var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextDataAsync(FacilityLiveEvents.Snapshot));
             Assert.Equal(lent.Id, Assert.Single(snapshot.Riders).SessionId);
             Assert.Equal(hers.Id, Assert.Single(snapshot.Samples).Id);
         }
@@ -315,7 +315,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         await SeedAsync();
         // From before the first read, so a slow run can only make the time longer.
         var started = System.Diagnostics.Stopwatch.StartNew();
-        await using (var first = await OpenAsync()) await first.NextAsync(FacilityLiveEvents.Snapshot);
+        await using (var first = await OpenAsync()) await first.NextDataAsync(FacilityLiveEvents.Snapshot);
         await AllClosedAsync();
         var next = Sample(riding, DateTime.UtcNow, 5);
         await SaveAsync(next);
@@ -331,7 +331,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     {
         readDelay = TimeSpan.FromSeconds(1);
         await SeedAsync();
-        await using (var before = await OpenAsync()) await before.NextAsync(FacilityLiveEvents.Snapshot);
+        await using (var before = await OpenAsync()) await before.NextDataAsync(FacilityLiveEvents.Snapshot);
         await AllClosedAsync();
         await ChangeAsync(storage => storage.Set<StatsProfile>().Single(p => p.UserId == anna.UserId).IsPublic = false);
 
@@ -353,11 +353,11 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         refresh = TimeSpan.FromSeconds(1);
         await SeedAsync();
         var feeds = factory.Services.GetRequiredService<FacilityLiveFeeds>();
-        await using (var stream = await OpenAsync()) await stream.NextAsync(FacilityLiveEvents.Snapshot);
+        await using (var stream = await OpenAsync()) await stream.NextDataAsync(FacilityLiveEvents.Snapshot);
         Assert.Equal(1, feeds.RunningFeeds);
         while (feeds.RunningFeeds > 0) await Task.Delay(50, cancel.Token);
         await using var again = await OpenAsync();
-        await again.NextAsync(FacilityLiveEvents.Snapshot);
+        await again.NextDataAsync(FacilityLiveEvents.Snapshot);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         await SeedAsync();
         factory.Visibility.OfficialFrom[Facility] = new DateTimeOffset(now.AddHours(1));
         await using var stream = await OpenAsync();
-        var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot));
+        var snapshot = Parse<FacilityLiveSnapshotDTO>(await stream.NextDataAsync(FacilityLiveEvents.Snapshot));
         Assert.Empty(snapshot.Riders);
         Assert.Empty(snapshot.Samples);
         Assert.Empty(snapshot.Entries);
@@ -379,7 +379,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         factory.Visibility.LiveTimingOff[Facility] = true;
         await AssertRefused(HttpStatusCode.Forbidden, "facility.live_timing_off");
         await using (var admin = await OpenAsync(admin: true))
-            Assert.Single(Parse<FacilityLiveSnapshotDTO>(await admin.NextAsync(FacilityLiveEvents.Snapshot)).Riders);
+            Assert.Single(Parse<FacilityLiveSnapshotDTO>(await admin.NextDataAsync(FacilityLiveEvents.Snapshot)).Riders);
 
         factory.Visibility.Hide(Facility);
         await AssertRefused(HttpStatusCode.PaymentRequired, "facility.subscription_inactive");
@@ -391,7 +391,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         refresh = TimeSpan.FromSeconds(1);
         await SeedAsync();
         await using var stream = await OpenAsync();
-        await stream.NextAsync(FacilityLiveEvents.Snapshot);
+        await stream.NextDataAsync(FacilityLiveEvents.Snapshot);
         factory.Visibility.LiveTimingOff[Facility] = true;
         await stream.EndAsync();
     }
@@ -403,7 +403,7 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
         await SeedAsync();
         await using (var stream = await OpenAsync())
         {
-            await stream.NextAsync(FacilityLiveEvents.Snapshot);
+            await stream.NextDataAsync(FacilityLiveEvents.Snapshot);
             using var refused = await SendAsync();
             Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
             Assert.NotNull(refused.Headers.RetryAfter);
@@ -529,7 +529,8 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
             return Events.Current;
         }
 
-        /// <summary>The next event that is not a heartbeat, which must be a <paramref name="type"/>.</summary>
+        /// <summary>The next event that is not a heartbeat, which must be a <paramref name="type"/>. Also for the first snapshot:
+        /// it waits for a database read, and a slow one lets heartbeats out first.</summary>
         public async Task<SseItem<string>> NextDataAsync(string type)
         {
             SseItem<string> item;
