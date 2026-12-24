@@ -103,7 +103,7 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
 | `conditions` | none (only `hideTitle`) |
-| `trackMap` | none (only `hideTitle`) |
+| `trackMap` | `riderValues` optional: distinct values of `speed`, `time` and `laps`, written under each rider's name in that order; empty is stored as null. `itemId` required with `time`, otherwise cleared |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
 
@@ -223,7 +223,9 @@ from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount
 - `trackMap`: the facility's layouts from Facilities that are in use and have an outline on the map
   ([facility-layout-outline-contract.md](facility-layout-outline-contract.md)). None is
   `notConfigured`/`noTrackOutline`; a Facilities failure is `unavailable`. The screen places the riders itself, from
-  `GET /bff/facilities/{id}/live` ([track map plan](../docs/track-map-plan.md#live-track-map-on-an-info-screen)).
+  `GET /bff/facilities/{id}/live` ([track map plan](../docs/track-map-plan.md#live-track-map-on-an-info-screen)), and so
+  are the `riderValues`. `itemName` names the item of the `time` value. An item that is not timed at the facility leaves
+  it null, and the map still shows.
 - `text`, `image`: from the settings, always `ok`.
 - `latestResults` and `leaderboard` also check the item against Statistics discovery (`GET public/discovery`): an item
   without a public configuration at the facility is `notConfigured`/`itemNotAtFacility`, and `itemName` is the

@@ -48,6 +48,8 @@ public sealed record DisplayThresholdDTO(DisplayThresholdDirection Direction, do
 /// ExcludeDernyPaced (latest results and leaderboards): true leaves out times ridden while a derny was on track, so a
 /// leaderboard ranks each rider's best unpaced time; false is stored as null.
 /// HideBestOfDay (latest results): true stops marking the day's best time; false is stored as null.
+/// RiderValues (track map): what is written under each rider's name, in this order; none is stored as null. ItemId is
+/// the item of the <c>time</c> value.
 /// </summary>
 public sealed record DisplayPanelSettingsDTO(
     Guid? ItemId = null,
@@ -63,7 +65,8 @@ public sealed record DisplayPanelSettingsDTO(
     DisplayThresholdDTO? Threshold = null,
     bool? HideTitle = null,
     bool? ExcludeDernyPaced = null,
-    bool? HideBestOfDay = null);
+    bool? HideBestOfDay = null,
+    IReadOnlyList<DisplayRiderValue>? RiderValues = null);
 
 /// <summary>Slot is zero-based and below the page layout's slot count.</summary>
 public sealed record DisplayPanelDTO(

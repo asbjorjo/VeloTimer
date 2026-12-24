@@ -417,6 +417,21 @@ public sealed class DisplayContentComposerTests
     }
 
     [Fact]
+    public async Task TrackMapPanelNamesTheItemOfItsTimesAndShowsWithoutIt()
+    {
+        SeedLatest();
+        fake.Layouts.Add(FakeDependencies.Layout(Oval));
+        var content = await Composer().ComposeAsync(Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.TrackMap, new(ItemId: FakeDependencies.Item200, RiderValues: [DisplayRiderValue.Time])),
+            Panel(1, DisplayPanelKind.TrackMap, new(ItemId: Guid.NewGuid(), RiderValues: [DisplayRiderValue.Time])))))));
+        var panels = content.Pages[0].Panels;
+        Assert.All(panels, panel => Assert.Equal(DisplayPanelStatus.Ok, panel.Status));
+        Assert.All(panels, panel => Assert.Single(panel.TrackMap!.Tracks));
+        Assert.NotNull(panels[0].ItemName);
+        Assert.Null(panels[1].ItemName);
+    }
+
+    [Fact]
     public async Task TrackMapPanelWithoutAnOutlineInUseIsNotConfigured()
     {
         fake.Layouts.AddRange([FakeDependencies.Layout(Oval, inUse: false), FakeDependencies.Layout(Guid.NewGuid(), outline: false)]);

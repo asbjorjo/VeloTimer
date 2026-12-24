@@ -34,7 +34,7 @@
                 <DisplayConditionsPanel Data="conditions" Format="Format" />
                 break;
             case DisplayPanelKind.TrackMap when Ok && Panel.TrackMap is { Tracks.Count: > 0 } track:
-                <DisplayTrackMapPanel Data="track" Format="Format" />
+                <DisplayTrackMapPanel Data="track" Settings="Panel.Settings" ItemName="@Panel.ItemName" Format="Format" />
                 break;
             case DisplayPanelKind.Text when Ok && Panel.Text is { } text:
                 <DisplayTextPanel Data="text" />

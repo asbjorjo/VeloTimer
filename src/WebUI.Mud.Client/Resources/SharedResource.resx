@@ -2644,6 +2644,16 @@
   <data name="ScreenTrackOff" xml:space="preserve"><value>Live timing is switched off here</value></data>
   <data name="ScreenTrackNobody" xml:space="preserve"><value>Nobody on track right now</value></data>
   <data name="ScreenTrackCount" xml:space="preserve"><value>{0} on track</value></data>
+  <data name="DisplaysRiderValues" xml:space="preserve"><value>Under each rider's name</value></data>
+  <data name="DisplaysRiderValueSpeed" xml:space="preserve"><value>Speed</value></data>
+  <data name="DisplaysRiderValueTime" xml:space="preserve"><value>Latest time for a distance</value></data>
+  <data name="DisplaysRiderValueLaps" xml:space="preserve"><value>Laps this session</value></data>
+  <data name="DisplaysRiderValuesHelp" xml:space="preserve"><value>The speed is from the rider's latest passing. A time shows for up to two minutes after it was set. In a tight group, some riders show only their name, or only their initials.</value></data>
+  <data name="ScreenTrackKey" xml:space="preserve"><value>Under the names: {0}</value></data>
+  <data name="ScreenTrackKeyTime" xml:space="preserve"><value>time</value></data>
+  <data name="ScreenTrackKeyLaps" xml:space="preserve"><value>laps</value></data>
+  <data name="ScreenTrackLap" xml:space="preserve"><value>{0} lap</value></data>
+  <data name="ScreenTrackLaps" xml:space="preserve"><value>{0} laps</value></data>
   <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>MET Norway station observations</value></data>
   <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km away</value></data>
   <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Fetched up to {0}</value></data>

@@ -52,7 +52,8 @@ public sealed record DisplayContentPageDTO(
 /// LatestResults, Leaderboard, LapTotals, Activity, Text, Image, Conditions or TrackMap is set when Status is <c>ok</c>, none otherwise, except
 /// that LapTotals (with IsAvailable false) is also set for notConfigured/noDefaultLapItem.
 /// Period is the resolved period of period-based kinds (leaderboard, lapTotals, activity), also when not ok.
-/// ItemName is the Statistics item's name for item-based kinds (latestResults, leaderboard), when known.
+/// ItemName is the Statistics item's name for item-based kinds (latestResults, leaderboard) and for a trackMap that
+/// shows the riders' times, when known.
 /// </summary>
 public sealed record DisplayContentPanelDTO(
     Guid Id,

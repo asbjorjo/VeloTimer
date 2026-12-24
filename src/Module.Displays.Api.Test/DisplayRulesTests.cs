@@ -187,6 +187,31 @@ public sealed class DisplayRulesTests
     }
 
     [Fact]
+    public void RiderValuesBelongToTheTrackMapAndTheirTimeNeedsAnItem()
+    {
+        var item = Guid.NewGuid();
+        var draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.Grid2x2,
+            Panel(0, DisplayPanelKind.TrackMap, new(ItemId: item, RiderValues: [DisplayRiderValue.Speed, DisplayRiderValue.Time])),
+            Panel(1, DisplayPanelKind.TrackMap, new(ItemId: item, RiderValues: [DisplayRiderValue.Laps])),
+            Panel(2, DisplayPanelKind.TrackMap, new(ItemId: item, RiderValues: [])),
+            Panel(3, DisplayPanelKind.Activity, new(Period: new(DisplayPeriodKind.Today), RiderValues: [DisplayRiderValue.Speed])))), out var errors);
+        Assert.Empty(errors);
+        var settings = draft!.Pages[0].Panels.Select(panel => panel.Settings).ToArray();
+        Assert.Equal([item, null, null, null], settings.Select(s => s.ItemId));
+        Assert.Equal([DisplayRiderValue.Speed, DisplayRiderValue.Time], settings[0].RiderValues);
+        Assert.Equal([DisplayRiderValue.Laps], settings[1].RiderValues);
+        Assert.Null(settings[2].RiderValues);
+        Assert.Null(settings[3].RiderValues);
+
+        DisplayRules.Normalize(Draft(Page(DisplayPageLayout.ThreeColumns,
+            Panel(0, DisplayPanelKind.TrackMap, new(RiderValues: [DisplayRiderValue.Time])),
+            Panel(1, DisplayPanelKind.TrackMap, new(RiderValues: [DisplayRiderValue.Laps, DisplayRiderValue.Laps])),
+            Panel(2, DisplayPanelKind.TrackMap, new(RiderValues: [(DisplayRiderValue)9])))), out errors);
+        Assert.Equal(["pages[0].panels[0].settings.itemId", "pages[0].panels[1].settings.riderValues", "pages[0].panels[2].settings.riderValues"],
+            errors.Keys.Order());
+    }
+
+    [Fact]
     public void HideTitleAppliesToEveryKindAndFalseIsDropped()
     {
         var draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.Grid2x2,

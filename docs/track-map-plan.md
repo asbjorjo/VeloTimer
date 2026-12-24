@@ -188,6 +188,11 @@ Built 2026-12-23 as an info screen panel (kind `trackMap`), the first consumer o
   and is hidden 30 s after they were due. Times are the server's, so the TV's clock does not matter.
 - **Names** keep beside their dot, outside the track if they fit, else inside. In a bunch only those that fit are
   shown, longest on track first.
+- **Values under the names** (owner, 2026-12-24): the panel can show each rider's speed, latest time for one chosen item,
+  and laps this session, in any combination and off by default. Speed is over the latest split. The time is the latest
+  valid result on the stream, so it goes after two minutes. Laps come from the stream's `lapCount`. Several values show as
+  bare numbers, so that they fit where a name does, and a key in the corner of the map says what they are. Where a name
+  fits but both lines do not, the name stands alone; the values come back once they have fitted for a moment.
 - **Relay**: `FacilityLiveRelay` in WebUI holds one stream per facility and replica to the Statistics API, however many
   screens watch, and gives each new browser a snapshot. It is anonymous and ends when the last browser leaves. At most
   1000 streams per replica (429 above that), shared by info screens and visitors to the Facilities map, where one

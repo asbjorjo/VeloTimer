@@ -12,6 +12,11 @@
           "audience": "riders",
           "en": "New riders now show with the name from their account in results, instead of an ID. Choose another name, or make your statistics private, under Account, Privacy.",
           "nb": "Nye ryttere vises nå med navnet fra kontoen sin i resultatene, i stedet for en ID. Velg et annet navn, eller gjør statistikken din privat, under Konto, Personvern."
+        },
+        {
+          "audience": "admins",
+          "en": "Live track map on info screens can now show each rider's speed, latest time for a distance you choose, and laps this session, under their name. Pick what to show when you edit the panel.",
+          "nb": "Direkte banekart på infoskjermer kan nå vise farten til hver rytter, siste tid på en distanse du velger, og runder i økten, under navnet. Velg hva som skal vises når du redigerer panelet."
         }
       ]
     },

@@ -434,6 +434,26 @@ public sealed class DisplayAdministrationTests
     }
 
     [Fact]
+    public void DraftRoundTripsRiderValuesAndSendsAnItemOnlyForTheirTimes()
+    {
+        var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+        var item = Guid.NewGuid();
+        var panel = DisplayPanelDraft.From(new(0, DisplayPanelKind.TrackMap, new(ItemId: item, RiderValues: [DisplayRiderValue.Time])), oslo);
+        Assert.True(panel.HasItem);
+        var copy = panel.Copy();
+        copy.Toggle(DisplayRiderValue.Speed, true);
+        Assert.Equal([DisplayRiderValue.Time], panel.RiderValues);
+        var saved = copy.ToDto(oslo).Settings;
+        Assert.Equal([DisplayRiderValue.Speed, DisplayRiderValue.Time], saved.RiderValues);
+        Assert.Equal(item, saved.ItemId);
+        copy.Toggle(DisplayRiderValue.Time, false);
+        Assert.False(copy.HasItem);
+        Assert.Null(copy.ToDto(oslo).Settings.ItemId);
+        copy.Toggle(DisplayRiderValue.Speed, false);
+        Assert.Null(copy.ToDto(oslo).Settings.RiderValues);
+    }
+
+    [Fact]
     public void DraftSendsCustomPeriodTimesInTheScreenZone()
     {
         var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
