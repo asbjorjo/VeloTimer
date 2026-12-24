@@ -28,6 +28,20 @@ public sealed class Display
     public List<DisplayAssetUse> AssetUses { get; set; } = [];
 }
 
+/// <summary>Who may open the info screens of one facility. No row, or no networks and no key: everyone.</summary>
+public sealed class FacilityScreenAccess
+{
+    public Guid FacilityId { get; set; }
+    /// <summary>Normalised public addresses and CIDR ranges (<see cref="DisplayNetworks"/>).</summary>
+    public string[] Networks { get; set; } = [];
+    /// <summary>The secret at the end of screen links; null when the secret link is off.</summary>
+    public string? Key { get; set; }
+    /// <summary>Optimistic concurrency token; incremented on every save.</summary>
+    public long Version { get; set; } = 1;
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+    public string? UpdatedBy { get; set; }
+}
+
 /// <summary>Owned JSON column.</summary>
 public sealed class DisplayHeader
 {

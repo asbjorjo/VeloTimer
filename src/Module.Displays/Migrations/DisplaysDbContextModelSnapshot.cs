@@ -253,6 +253,42 @@ namespace VeloTime.Module.Displays.Migrations
                     b.ToTable("display_panel", "displays");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Displays.Model.FacilityScreenAccess", b =>
+                {
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.PrimitiveCollection<string[]>("Networks")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("networks");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("FacilityId")
+                        .HasName("pk_facility_screen_access");
+
+                    b.ToTable("facility_screen_access", "displays");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Displays.Model.Display", b =>
                 {
                     b.OwnsOne("VeloTime.Module.Displays.Model.DisplayFooter", "Footer", b1 =>
