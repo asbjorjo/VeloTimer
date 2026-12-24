@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.0-alpha.6"></a>
+## [2.16.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.6) (2026-12-24)
+
+### Features
+
+* **displays:** show speed, time and laps on the live track map ([#572](https://www.github.com/asbjorjo/VeloTimer/issues/572)) ([70601cc](https://www.github.com/asbjorjo/VeloTimer/commit/70601cc509d588f3002cbd12da7c0161e84a1be4))
+
 <a name="2.16.0-alpha.5"></a>
 ## [2.16.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.5) (2026-12-24)
 
