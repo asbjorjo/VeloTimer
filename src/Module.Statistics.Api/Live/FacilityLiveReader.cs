@@ -56,7 +56,7 @@ internal static class FacilityLiveReader
         var owners = sessions.ToDictionary(s => s.Id);
         var laps = lapItemId is not { } lap ? null : await lapCounts.CountAsync(storage, lap, officialFromUtc,
             sessions.Select(s => new FacilityLiveLapCounts.Rider(s.Id, s.UserId, s.OwnedUntil)).ToList(),
-            entries.Where(e => e.StatisticsItemId == lap).ToLookup(e => e.SessionId, e => e.Id), cancellationToken);
+            entries.Where(e => e.StatisticsItemId == lap).ToLookup(e => e.SessionId, e => (e.Id, e.TimeEnd)), since, cancellationToken);
         return new(facilityId, asOf, Window,
             sessions.Select(s => new FacilityLiveRiderDTO(s.Id, s.ProfileName, RiderSessionEndpoints.Utc(s.TimeStart))
             {

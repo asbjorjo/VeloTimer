@@ -185,12 +185,61 @@ public sealed class FacilityLiveEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task ASessionIsCountedAgainForANewLapButNotForOneThatGotTooOld()
+    {
+        await SeedAsync();
+        var round = new StatisticsItem { Id = Guid.NewGuid(), Name = "Runde", DistanceMode = StatisticsDistanceMode.CourseLayout };
+        var here = new SimpleStatisticsItemConfig
+        {
+            Id = Guid.NewGuid(), StatisticsItem = round, CoursePointStart = TestFacilityCourses.LapLine, CoursePointEnd = TestFacilityCourses.LapLine
+        };
+        await SaveAsync(round, here);
+        var laps = new[] { now.AddSeconds(-100), now.AddSeconds(-50), now }.Select(Lap).ToArray();
+        await SaveAsync(laps[0], laps[1]);
+        var counts = new FacilityLiveLapCounts();
+        Assert.Equal(2, await CountAsync(now.AddSeconds(-120), laps[0], laps[1]));
+
+        // Saved, but not among the laps in the window: only a new count would see it.
+        await SaveAsync(laps[2]);
+        Assert.Equal(2, await CountAsync(now.AddSeconds(-60), laps[1]));
+        Assert.Equal(3, await CountAsync(now.AddSeconds(-60), laps[1], laps[2]));
+        // Gone although it is not too old: rejected.
+        await ChangeAsync(storage => storage.Remove(storage.Set<StatisticsEntry>().Single(entry => entry.Id == laps[2].Id)));
+        Assert.Equal(2, await CountAsync(now.AddSeconds(-60), laps[1]));
+
+        async Task<int> CountAsync(DateTime since, params StatisticsEntry[] recent)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var result = await counts.CountAsync(scope.ServiceProvider.GetRequiredService<StatisticsDbContext>(), round.Id, null,
+                [new(riding.Id, anna.UserId, null)], recent.ToLookup(lap => riding.Id, lap => (lap.Id, lap.TimeEnd)), since, CancellationToken.None);
+            return result[riding.Id];
+        }
+        StatisticsEntry Lap(DateTime end) => new()
+        {
+            Id = Guid.NewGuid(), StatisticsItemKey = round.Key, StatisticsItemConfigKey = here.Key, StatsProfileUserId = anna.UserId,
+            TransponderId = riding.TransponderId, FacilityKey = FacilityKey, SessionId = riding.Id, TimeStart = end.AddSeconds(-20), TimeEnd = end,
+            Duration = TimeSpan.FromSeconds(20), Speed = 12.5, DistanceMetres = 250, IsValid = true
+        };
+    }
+
+    [Fact]
     public async Task RidersHaveNoLapCountWhileTheLapIsNotKnown()
     {
         factory.Courses.Failure = new HttpRequestException("down");
         await SeedAsync();
         await using var stream = await OpenAsync();
         Assert.Null(Assert.Single(Parse<FacilityLiveSnapshotDTO>(await stream.NextAsync(FacilityLiveEvents.Snapshot)).Riders).LapCount);
+    }
+
+    [Fact]
+    public async Task RidersDoNotWaitForFacilitiesThatNeverAnswers()
+    {
+        factory.Courses.NeverAnswers = true;
+        await SeedAsync();
+        await using var stream = await OpenAsync();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(Assert.Single(Parse<FacilityLiveSnapshotDTO>(await stream.NextDataAsync(FacilityLiveEvents.Snapshot)).Riders).LapCount);
+        Assert.True(watch.Elapsed < FacilityLiveFeeds.LapItemWait + TimeSpan.FromSeconds(4), $"The snapshot took {watch.Elapsed}.");
     }
 
     [Fact]

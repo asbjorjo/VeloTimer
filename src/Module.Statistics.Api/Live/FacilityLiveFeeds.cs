@@ -21,6 +21,9 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
 {
     private static readonly TimeSpan LapItemLifetime = TimeSpan.FromMinutes(1);
 
+    /// <summary>How long a read waits for the lap item: well within the WebUI relay's wait for a first snapshot.</summary>
+    internal static readonly TimeSpan LapItemWait = TimeSpan.FromSeconds(2);
+
     // Fields, so the nested feeds can reach them.
     private readonly IServiceScopeFactory scopes = scopes;
     private readonly IOptions<RiderLiveOptions> options = options;
@@ -209,17 +212,21 @@ public sealed class FacilityLiveFeeds(IServiceScopeFactory scopes, IOptions<Ride
         }
 
         /// <summary>
-        /// The facility's lap item, read once a minute: also when Facilities cannot answer, so that waiting for it does
-        /// not hold up the riders. The last one known is kept; before that, riders have no lap count.
+        /// The facility's lap item, looked up once a minute, also when Facilities did not answer. The riders wait for it at
+        /// most <see cref="LapItemWait"/>. The last one known is kept; before that, riders have no lap count.
         /// </summary>
         private async Task<Guid?> LapItemAsync(FacilityLaps laps, CancellationToken cancellationToken)
         {
             if (lapItemReadAt is { } readAt && owner.time.GetUtcNow() - readAt < LapItemLifetime) return lapItem;
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            bounded.CancelAfter(LapItemWait);
             try
             {
-                lapItem = (await laps.ResolveAsync([FacilityId], cancellationToken))?.Id;
+                lapItem = (await laps.ResolveAsync([FacilityId], bounded.Token))?.Id;
             }
-            catch (FacilityLapsUnavailableException exception)
+            // Once its token is cancelled, ResolveAsync passes on whatever the wait ended with.
+            catch (Exception exception) when (exception is FacilityLapsUnavailableException
+                || (bounded.IsCancellationRequested && !cancellationToken.IsCancellationRequested))
             {
                 owner.logger.LogWarning(exception, "The live feed of facility {FacilityId} could not read the facility's lap", FacilityId);
             }
