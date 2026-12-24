@@ -1,0 +1,179 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@inject IDisplaysAdministrationService Displays
+@inject UnsavedChangesTracker Unsaved
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@implements IDisposable
+@* Who can open one facility's info screens: by network address, by a secret link, or both. Closing with unsaved
+   changes asks first, as the other editors do. *@
+<EditorDrawer Open="_open" Title="@L["ScreenAccessTitle"]" Busy="_busy" OnClose="Close">
+    <ChildContent>
+        @if (_open)
+        {
+            <MudText Class="mb-4">@L["ScreenAccessIntro", _facilityName]</MudText>
+            @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_error]</MudAlert> }
+            @if (_saved is null)
+            {
+                @if (_error is null) { <MudProgressLinear Indeterminate="true" aria-label="@L["Loading"]" /> }
+            }
+            else
+            {
+                <div class="vt-editor-group">
+                    <MudTextField T="string" @bind-Value="_networks" Immediate="true" Lines="4" Label="@L["ScreenAccessNetworks"]" Variant="Variant.Outlined" Disabled="_busy"
+                                  HelperText="@L["ScreenAccessNetworksHelp"]" Error="@(NetworkError is not null)" ErrorText="@NetworkError" data-testid="screen-access-networks" />
+                    @if (_address is { } address)
+                    {
+                        <div>
+                            <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Text" Size="Size.Small" OnClick="AddOwn" Disabled="@(_busy || OwnAllowed)"
+                                       data-testid="screen-access-add-own">@L["ScreenAccessAddOwn", address]</MudButton>
+                        </div>
+                    }
+                    else if (_addressAsked)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" data-testid="screen-access-no-address">@L["ScreenAccessNoAddress"]</MudAlert>
+                    }
+                </div>
+                <div class="vt-editor-group">
+                    <MudSwitch T="bool" @bind-Value="_useKey" Label="@L["ScreenAccessLink"]" Color="Color.Primary" Disabled="_busy" data-testid="screen-access-link" />
+                    <MudText Typo="Typo.caption" Class="vt-muted d-block">@L["ScreenAccessLinkHelp"]</MudText>
+                    @if (_useKey && _saved.Key is { } key)
+                    {
+                        <div class="vt-display-basic-address-row">
+                            <code class="vt-display-slug" data-testid="screen-access-key">@($"?{DisplayNetworks.KeyParameter}={key}")</code>
+                        </div>
+                        <MudCheckBox T="bool" @bind-Value="_newKey" Label="@L["ScreenAccessNewKey"]" Disabled="_busy" data-testid="screen-access-new-key" />
+                        @if (_newKey) { <MudAlert Severity="Severity.Warning" Dense="true">@L["ScreenAccessNewKeyWarning"]</MudAlert> }
+                    }
+                </div>
+                <MudAlert Severity="Severity.Info" Dense="true" data-testid="screen-access-summary">@L[Summary]</MudAlert>
+            }
+        }
+    </ChildContent>
+    <Actions>
+        <MudButton OnClick="Close" Disabled="_busy">@L[Dirty ? "Cancel" : "Close"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_busy || _saved is null)" data-testid="screen-access-save">@L["Save"]</MudButton>
+    </Actions>
+</EditorDrawer>
+
+@code {
+    /// <summary>After a save, so the page can show the new links.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _open, _busy, _useKey, _newKey, _addressAsked;
+    private string _facilityName = "", _networks = "", _start = "";
+    private string? _error, _address;
+    private Guid _facility;
+    private FacilityScreenAccessDTO? _saved;
+    private IReadOnlyDictionary<string, string[]> _errors = new Dictionary<string, string[]>();
+    private IDisposable? _dirtyRegistration;
+
+    /// <summary>Whether unsaved changes would be lost by leaving.</summary>
+    public bool Dirty => _open && _saved is not null && FormState != _start;
+    private string FormState => FormSnapshot.Of(_networks, _useKey, _newKey);
+    private string[] Entries => _networks.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    private bool OwnAllowed => System.Net.IPAddress.TryParse(_address, out var own) && DisplayNetworks.Contains(Entries, own);
+
+    /// <summary>What saving the form means, in one sentence.</summary>
+    private string Summary => (Entries.Length > 0, _useKey) switch
+    {
+        (false, false) => "ScreenAccessOpen",
+        (true, false) => "ScreenAccessNetworksOnly",
+        (false, true) => "ScreenAccessLinkOnly",
+        _ => "ScreenAccessEither"
+    };
+
+    /// <summary>The first problem, naming the entry it is about.</summary>
+    private string? NetworkError
+    {
+        get
+        {
+            if (_errors.Count == 0) return null;
+            var (path, codes) = _errors.First();
+            var message = codes.FirstOrDefault() switch
+            {
+                DisplayNetworks.Private => L["ScreenAccessPrivate"].Value,
+                DisplayNetworks.TooWide => L["ScreenAccessTooWide"].Value,
+                DisplayRules.TooMany => L["ScreenAccessTooMany", DisplayNetworks.Maximum].Value,
+                _ => L["ScreenAccessInvalid"].Value
+            };
+            var entries = Entries;
+            return path.StartsWith("networks[", StringComparison.Ordinal) && int.TryParse(path[9..^1], out var index) && index < entries.Length
+                ? $"{entries[index]}: {message}" : message;
+        }
+    }
+
+    protected override void OnInitialized() => _dirtyRegistration = Unsaved.Register(() => Dirty);
+
+    public async Task OpenAsync(Guid facility, string facilityName)
+    {
+        _facility = facility; _facilityName = facilityName;
+        _saved = null; _error = null; _address = null; _addressAsked = false; _open = true;
+        StateHasChanged();
+        try { Show(await Displays.GetFacilityAccessAsync(facility, _lifetime.Token)); }
+        catch (DisplayUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _error = "DisplaysRequestFailed"; }
+        StateHasChanged();
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", _lifetime.Token, "./network.js");
+            _address = await module.InvokeAsync<string?>("clientAddress", _lifetime.Token);
+            _addressAsked = true;
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException) { }
+        StateHasChanged();
+    }
+
+    private void Show(FacilityScreenAccessDTO access)
+    {
+        _saved = access;
+        _networks = string.Join('\n', access.Networks); _useKey = access.Key is not null; _newKey = false;
+        _errors = new Dictionary<string, string[]>();
+        _start = FormState;
+    }
+
+    private void AddOwn() => _networks = string.Join('\n', Entries.Append(_address!));
+
+    private async Task Save()
+    {
+        if (_busy || _saved is null) return;
+        _error = null;
+        var entries = Entries;
+        DisplayNetworks.Normalize(entries, out _errors);
+        if (_errors.Count > 0) return;
+        _busy = true;
+        try
+        {
+            Show(await Displays.UpdateFacilityAccessAsync(_facility, new(_saved.Version, entries, _useKey, _useKey && _newKey), _lifetime.Token));
+            Snackbar.Add(L["ScreenAccessSaved"], Severity.Success);
+            // Stay open when there is a key to read; the links on the page carry it too.
+            _open = _saved.Key is not null;
+            await OnSaved.InvokeAsync();
+        }
+        catch (DisplayUiException e) when (e.Status == 400 && e.Errors.Count > 0) { _errors = e.Errors; }
+        catch (DisplayUiException e) { _error = e.IsVersionConflict ? "ScreenAccessConflict" : e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "DisplaysRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    /// <summary>Closes, asking first when changes would be lost; false when the user keeps editing.</summary>
+    public async Task<bool> CloseAsync()
+    {
+        if (Dirty && await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["DisplaysDiscard"], cancelText: L["KeepEditingAction"]) != true)
+            return false;
+        _open = false;
+        return true;
+    }
+
+    private Task Close() => CloseAsync();
+
+    public void Dispose()
+    {
+        _dirtyRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose();
+    }
+}

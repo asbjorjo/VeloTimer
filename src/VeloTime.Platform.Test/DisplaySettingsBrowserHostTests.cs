@@ -403,6 +403,10 @@ public sealed class DisplaySettingsBrowserHostTests
         // Info-screen admin (/admin/displays) over an in-memory Displays admin API; uploads show through the asset proxy.
         var displayAdmin = new FakeDisplaysAdministration();
         displays.ExtraAssets = displayAdmin.AssetBytes;
+        // "Who can open" on the admin page applies to the sample screens.
+        displays.Access = _ => new(displayAdmin.ScreenAccess.Networks, displayAdmin.ScreenAccess.Key is { } screenKey
+            ? VeloTime.Module.Displays.Interface.DisplayNetworks.Hash(screenKey) : null);
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Displays.DisplayAccessRules>();
         builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
@@ -419,6 +423,15 @@ public sealed class DisplaySettingsBrowserHostTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
+        // The visitor's address, which the gateway passes on in production; as an allowed documentation address here.
+        app.Use((context, next) =>
+        {
+            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(context.Request.Headers["X-Test-Address"].FirstOrDefault() ?? "203.0.113.7");
+            return next(context);
+        });
+        VeloTime.WebUI.Mud.Displays.DisplayAccessMiddleware.UseDisplayAccess(app);
+        app.MapGet("/api/admin/displays/client-address", (HttpContext context) =>
+            Http.Ok(new { address = VeloTime.WebUI.Mud.Endpoints.DisplayScreenEndpoints.PublicClientAddress(context) }));
         if (consent)
         {
             VeloTime.WebUI.Mud.Privacy.CookieConsentHosting.MapCookieConsentEndpoints(app);

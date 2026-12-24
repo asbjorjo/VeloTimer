@@ -105,7 +105,7 @@
                                 @L["DisplaysUpdatedBy", Display.ShortTimestamp(_saved.UpdatedAtUtc), _saved.UpdatedBy ?? "-"]
                                 · @(_saved.LastSeenUtc is { } seen ? L["DisplaysLastSeenAt", Display.ShortTimestamp(seen)] : L["DisplaysNeverSeen"])
                             </MudText>
-                            <DisplayBasicScreenAddress Slug="@_saved.Display.Slug" Enabled="_saved.Display.IsEnabled" />
+                            <DisplayBasicScreenAddress Slug="@_saved.Display.Slug" ScreenKey="@_saved.ScreenKey" Enabled="_saved.Display.IsEnabled" />
                         </PageSection>
                     </MudTabPanel>
 
@@ -319,7 +319,7 @@
                 </div>
             </div>
             <aside class="vt-display-editor-preview">
-                <DisplayPreviewPane @ref="_preview" Draft="PreviewDraft" Signature="@_signature" ScreenSlug="@_saved.Display.Slug" ScreenEnabled="_saved.Display.IsEnabled"
+                <DisplayPreviewPane @ref="_preview" Draft="PreviewDraft" Signature="@_signature" ScreenSlug="@_saved.Display.Slug" ScreenKey="@_saved.ScreenKey" ScreenEnabled="_saved.Display.IsEnabled"
                                     OnContent="c => _previewContent = c" />
             </aside>
         </div>

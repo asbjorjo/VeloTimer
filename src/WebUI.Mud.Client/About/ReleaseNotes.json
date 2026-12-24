@@ -17,6 +17,11 @@
           "audience": "admins",
           "en": "Live track map on info screens can now show each rider's speed, latest time for a distance you choose, and laps this session, under their name. Pick what to show when you edit the panel.",
           "nb": "Direkte banekart på infoskjermer kan nå vise farten til hver rytter, siste tid på en distanse du velger, og runder i økten, under navnet. Velg hva som skal vises når du redigerer panelet."
+        },
+        {
+          "audience": "admins",
+          "en": "Choose who can open your info screens, under Admin, Info screens, Who can open: only the facility's own network, or anyone with a secret link if the network has no fixed address.",
+          "nb": "Velg hvem som kan åpne infoskjermene, under Admin, Infoskjermer, Hvem kan åpne: bare nettverket til anlegget, eller alle med en hemmelig lenke hvis nettverket ikke har fast adresse."
         }
       ]
     },

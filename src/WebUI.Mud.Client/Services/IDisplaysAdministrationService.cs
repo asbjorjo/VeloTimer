@@ -23,6 +23,9 @@ public interface IDisplaysAdministrationService
     Task<DisplayAssetDTO> RenameAssetAsync(Guid id, RenameDisplayAssetRequest request, CancellationToken ct);
     /// <summary>A 409 <c>displays.asset_in_use</c> carries the referencing displays in <see cref="DisplayUiException.References"/>.</summary>
     Task DeleteAssetAsync(Guid id, CancellationToken ct);
+    /// <summary>Who may open the facility's screens; version 0 when it was never saved.</summary>
+    Task<FacilityScreenAccessDTO> GetFacilityAccessAsync(Guid facilityId, CancellationToken ct);
+    Task<FacilityScreenAccessDTO> UpdateFacilityAccessAsync(Guid facilityId, UpdateFacilityScreenAccessRequest request, CancellationToken ct);
 }
 
 /// <summary>Codes the WebUI adds to the Displays API's <see cref="DisplayErrorCodes"/>.</summary>

@@ -296,6 +296,8 @@ app.UseAuthentication();
 app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
+// Before the output cache, which would hand a refused viewer the stored screen.
+app.UseDisplayAccess();
 // After authentication: signed-in visitors skip the anonymous-only policies (PublicOutputCachePolicy).
 app.UseOutputCache();
 

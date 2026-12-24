@@ -48,7 +48,8 @@ internal static class DisplayScreenEndpoints
     internal const int NotFoundRetrySeconds = 300;
     /// <summary>How often an inactive screen checks whether it was switched on.</summary>
     internal const int InactiveRetrySeconds = 60;
-
+    /// <summary>How often a refused screen checks whether its network was allowed.</summary>
+    internal const int RestrictedRetrySeconds = 60;
 
     /// <summary>Changes with every WebUI build, so a deployment re-renders frames whose content did not change.</summary>
     private static readonly string Build = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
@@ -61,11 +62,11 @@ internal static class DisplayScreenEndpoints
         // Screens, frames and content are the same for every viewer: shared through the output cache
         // (PublicOutputCache.Displays), so many kiosks on one screen cost one Displays read and one render per window.
         endpoints.MapGet(ScreenRoute, Screen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance)
-            .CacheOutput(PublicOutputCache.Displays);
+            .WithMetadata(DisplayAccessMetadata.Instance).CacheOutput(PublicOutputCache.Displays);
         endpoints.MapGet(BasicScreenRoute, BasicScreen).AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance)
-            .CacheOutput(PublicOutputCache.Displays);
+            .WithMetadata(DisplayAccessMetadata.Instance).CacheOutput(PublicOutputCache.Displays);
         endpoints.MapGet(BasicScreenPageRoute, BasicScreenPage).AllowAnonymous().ExcludeFromDescription()
-            .WithMetadata(SkipAccessClaimsMetadata.Instance).CacheOutput(PublicOutputCache.Displays);
+            .WithMetadata(SkipAccessClaimsMetadata.Instance, DisplayAccessMetadata.Instance).CacheOutput(PublicOutputCache.Displays);
         endpoints.MapGet(LegacyScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Screen(slug)))
             .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         endpoints.MapGet(LegacyBasicScreenRoute, (string slug, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug)))
@@ -73,8 +74,8 @@ internal static class DisplayScreenEndpoints
         endpoints.MapGet(LegacyBasicScreenPageRoute, (string slug, int page, HttpContext http) => Moved(http, DisplayScreenPaths.Basic(slug, Math.Max(0, page))))
             .AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
         var bff = endpoints.MapGroup("/bff/displays").AllowAnonymous().ExcludeFromDescription().WithMetadata(SkipAccessClaimsMetadata.Instance);
-        bff.MapGet("/{slug}/content", Content).CacheOutput(PublicOutputCache.Displays);
-        bff.MapGet("/{slug}/frame", Frame).CacheOutput(PublicOutputCache.Displays);
+        bff.MapGet("/{slug}/content", Content).WithMetadata(DisplayAccessMetadata.Instance).CacheOutput(PublicOutputCache.Displays);
+        bff.MapGet("/{slug}/frame", Frame).WithMetadata(DisplayAccessMetadata.Instance).CacheOutput(PublicOutputCache.Displays);
         bff.MapGet("/assets/{id:guid}", Asset).CacheOutput(PublicOutputCache.DisplayAssets);
     }
 
@@ -100,14 +101,11 @@ internal static class DisplayScreenEndpoints
     /// <summary>The screen document; with <paramref name="basicPage"/> the no-JavaScript screen at that page.</summary>
     private static async Task<IResult> ScreenDocument(string slug, int? basicPage, HttpContext http, DisplayContentReader reader, CancellationToken ct)
     {
-        NoSniff(http);
-        http.Response.Headers.CacheControl = "no-cache";
-        http.Response.Headers.ContentSecurityPolicy = ScreenSecurityPolicy;
-        http.Response.Headers[MarkerHeader] = "1";
+        DocumentHeaders(http);
         // Pages 0-19, as the frame route accepts.
         if (basicPage is < 0 or >= DisplayLimits.MaximumPages) return Problem(400, DisplayErrorCodes.Invalid);
         // 404 and 503 pages on a basic screen refresh back to the basic screen (page 0).
-        var retryUrl = basicPage is null ? null : BasicUrl(slug, 0);
+        var retryUrl = basicPage is null ? null : BasicUrl(slug, 0, ScreenKey(http));
         var lastGood = http.RequestServices.GetService<DisplayLastGoodContent>();
         var fromLastGood = false;
         DisplayContentReader.ContentResult result;
@@ -125,13 +123,7 @@ internal static class DisplayScreenEndpoints
         {
             http.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(DisplayScreenEndpoints))
                 .LogWarning(e, "Displays read for screen {Slug} failed and no last good content is kept; rendering the retry page.", slug);
-            return await Html(http, StatusCodes.Status503ServiceUnavailable, await Render<DisplayScreenMessage>(http, new()
-            {
-                [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
-                [nameof(DisplayScreenMessage.Unavailable)] = true,
-                [nameof(DisplayScreenMessage.RetrySeconds)] = UnavailableRetrySeconds,
-                [nameof(DisplayScreenMessage.RefreshUrl)] = retryUrl
-            }));
+            return await UnavailablePage(http, retryUrl);
         }
         if (result.Outcome != DisplayContentReader.Outcome.Ok || result.Content is not { } content)
         {
@@ -153,11 +145,12 @@ internal static class DisplayScreenEndpoints
             {
                 [nameof(DisplayScreen.Content)] = content,
                 [nameof(DisplayScreen.Basic)] = BasicScreenFor(content, index,
-                    (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow())
+                    (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow(), ScreenKey(http))
             }
             : new()
             {
                 [nameof(DisplayScreen.Content)] = content,
+                [nameof(DisplayScreen.Key)] = ScreenKey(http),
                 [nameof(DisplayScreen.FrameETag)] = FrameETag(result.ETag, 0)
             });
         return await Html(http, StatusCodes.Status200OK, "<!DOCTYPE html>\n" + html);
@@ -167,18 +160,83 @@ internal static class DisplayScreenEndpoints
     /// The basic screen for a requested page: the page wraps around the page count; the meta refresh moves to the
     /// next page after this page's duration when there are several pages, else reloads after the refresh interval.
     /// </summary>
-    internal static DisplayScreen.BasicScreen BasicScreenFor(DisplayContentDTO content, int requested, DateTimeOffset now)
+    internal static DisplayScreen.BasicScreen BasicScreenFor(DisplayContentDTO content, int requested, DateTimeOffset now, string? key = null)
     {
         var pages = (content.Pages ?? []).OrderBy(p => p.Order).ToArray();
         var index = pages.Length == 0 ? 0 : requested % pages.Length;
         var seconds = pages.Length > 1 ? pages[index].DurationSeconds : content.RefreshSeconds;
         var next = pages.Length == 0 ? 0 : (index + 1) % pages.Length;
-        return new(index, Math.Max(1, seconds), BasicUrl(content.Slug, next), now);
+        return new(index, Math.Max(1, seconds), BasicUrl(content.Slug, next, key), now);
     }
 
     /// <summary>A short relative path (old kiosk browsers), the slug percent-encoded: <c>/d/{slug}/b</c> for
     /// page 0, else <c>/d/{slug}/b/{page}</c>.</summary>
-    internal static string BasicUrl(string slug, int page) => DisplayScreenPaths.Basic(slug, page);
+    internal static string BasicUrl(string slug, int page, string? key = null) => DisplayScreenPaths.Basic(slug, page, key);
+
+    /// <summary>The key of the secret link this request came through, carried on to the screen's next requests.</summary>
+    private static string? ScreenKey(HttpContext http) =>
+        http.Request.Query[DisplayNetworks.KeyParameter].ToString() is var key && DisplayNetworks.IsKey(key) ? key : null;
+
+    private static void DocumentHeaders(HttpContext http)
+    {
+        NoSniff(http);
+        http.Response.Headers.CacheControl = "no-cache";
+        http.Response.Headers.ContentSecurityPolicy = ScreenSecurityPolicy;
+        // The address may hold the facility's secret key.
+        http.Response.Headers["Referrer-Policy"] = "no-referrer";
+        http.Response.Headers[MarkerHeader] = "1";
+    }
+
+    /// <summary>The answer to a viewer the facility's access rule keeps out: a page that checks back, or a problem for data.</summary>
+    internal static async Task<IResult> Restricted(HttpContext http, string slug)
+    {
+        if (!IsDocument(http)) return Refused(http, StatusCodes.Status403Forbidden, DisplayErrorCodes.Restricted);
+        DocumentHeaders(http);
+        http.Response.Headers.CacheControl = "no-store";
+        return await Html(http, StatusCodes.Status403Forbidden, await Render<DisplayScreenMessage>(http, new()
+        {
+            [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
+            [nameof(DisplayScreenMessage.Restricted)] = true,
+            // What the facility's admin adds; not shown when VeloTime does not see the viewer's own address.
+            [nameof(DisplayScreenMessage.Address)] = PublicClientAddress(http),
+            [nameof(DisplayScreenMessage.RetrySeconds)] = RestrictedRetrySeconds,
+            [nameof(DisplayScreenMessage.RefreshUrl)] = MessageUrl(http, slug)
+        }));
+    }
+
+    /// <summary>The answer while it is unknown who may open the screen.</summary>
+    internal static async Task<IResult> Unavailable(HttpContext http, string slug)
+    {
+        if (!IsDocument(http)) return Refused(http, StatusCodes.Status503ServiceUnavailable, DisplayErrorCodes.DependencyUnavailable);
+        DocumentHeaders(http);
+        return await UnavailablePage(http, MessageUrl(http, slug));
+    }
+
+    private static IResult Refused(HttpContext http, int status, string code)
+    {
+        NoSniff(http);
+        http.Response.Headers.CacheControl = "no-store";
+        return Problem(status, code);
+    }
+
+    /// <summary>The viewer's address on the internet; null when only a private one arrives, as behind a load balancer that hides it.</summary>
+    internal static string? PublicClientAddress(HttpContext http) =>
+        http.Connection.RemoteIpAddress is { } address && !DisplayNetworks.IsPrivate(address) ? DisplayNetworks.Canonical(address).ToString() : null;
+
+    private static bool IsDocument(HttpContext http) => http.Request.Path.StartsWithSegments("/d");
+
+    /// <summary>Basic screens refresh back to their first page; the script screen reloads its own address (null).</summary>
+    private static string? MessageUrl(HttpContext http, string slug) =>
+        http.Request.Path.StartsWithSegments(DisplayScreenPaths.Basic(slug)) ? BasicUrl(slug, 0, ScreenKey(http)) : null;
+
+    private static async Task<IResult> UnavailablePage(HttpContext http, string? refreshUrl) =>
+        await Html(http, StatusCodes.Status503ServiceUnavailable, await Render<DisplayScreenMessage>(http, new()
+        {
+            [nameof(DisplayScreenMessage.Language)] = BrowserLanguage(http),
+            [nameof(DisplayScreenMessage.Unavailable)] = true,
+            [nameof(DisplayScreenMessage.RetrySeconds)] = UnavailableRetrySeconds,
+            [nameof(DisplayScreenMessage.RefreshUrl)] = refreshUrl
+        }));
 
     private static async Task<IResult> Content(string slug, HttpContext http, DisplayContentReader reader, CancellationToken ct)
     {
