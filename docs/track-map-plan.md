@@ -191,7 +191,7 @@ Built 2026-12-23 as an info screen panel (kind `trackMap`), the first consumer o
 - **Values under the names** (owner, 2026-12-24): the panel can show each rider's speed, latest time for one chosen item,
   and laps this session, in any combination and off by default. Speed is over the latest split. The time is the latest
   valid result on the stream, so it goes after two minutes. Laps come from the stream's `lapCount`. Several values show as
-  bare numbers, so that they fit where a name does, and a key in the corner of the map says what they are. Where a name
+  bare numbers, so that they fit where a name does, and a key below the map, beside the number of riders, says what they are. Where a name
   fits but both lines do not, the name stands alone; the values come back once they have fitted for a moment.
 - **Relay**: `FacilityLiveRelay` in WebUI holds one stream per facility and replica to the Statistics API, however many
   screens watch, and gives each new browser a snapshot. It is anonymous and ends when the last browser leaves. At most

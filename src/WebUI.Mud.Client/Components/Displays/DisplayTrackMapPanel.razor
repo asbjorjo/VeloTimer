@@ -26,8 +26,10 @@
         <g data-track-riders></g>
     </svg>
     <p class="vt-display-track-status" data-track-status role="status">@Format["ScreenTrackLiveOnly"]</p>
-    @if (Key is { } key) { <p class="vt-display-track-key">@key</p> }
-    <p class="vt-display-track-count" data-track-count hidden></p>
+    <div class="vt-display-track-foot">
+        @if (Key is { } key) { <p class="vt-display-track-key">@key</p> }
+        <p class="vt-display-track-count" data-track-count hidden></p>
+    </div>
 </div>
 
 @code {
