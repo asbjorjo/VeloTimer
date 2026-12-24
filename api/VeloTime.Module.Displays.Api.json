@@ -89,6 +89,47 @@
         }
       }
     },
+    "/api/displays/slug/{slug}/access": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Who may open an enabled display; the key only as a hash",
+        "operationId": "GetPublicDisplayAccess",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayAccessRuleDTO"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/displays/assets/{id}": {
       "get": {
         "tags": [
@@ -667,6 +708,156 @@
         ]
       }
     },
+    "/api/admin/displays/facility-access/{facilityId}": {
+      "get": {
+        "tags": [
+          "DisplaysAdministration"
+        ],
+        "operationId": "GetFacilityScreenAccess",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityScreenAccessDTO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "DisplaysAdministration"
+        ],
+        "operationId": "UpdateFacilityScreenAccess",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFacilityScreenAccessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityScreenAccessDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/admin/displays/assets": {
       "get": {
         "tags": [
@@ -1010,6 +1201,27 @@
           }
         }
       },
+      "DisplayAccessRuleDTO": {
+        "required": [
+          "networks",
+          "keySha256"
+        ],
+        "type": "object",
+        "properties": {
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keySha256": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DisplayActivityDTO": {
         "required": [
           "activeNow",
@@ -1099,6 +1311,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "screenKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2530,6 +2748,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "isRestricted": {
+            "type": "boolean",
+            "default": false
+          },
+          "screenKey": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2678,6 +2906,54 @@
             "type": "string"
           },
           "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FacilityScreenAccessDTO": {
+        "required": [
+          "facilityId",
+          "version",
+          "networks",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "updatedBy": {
             "type": [
               "null",
               "string"
@@ -2901,6 +3177,37 @@
           },
           "display": {
             "$ref": "#/components/schemas/DisplayDraftDTO"
+          }
+        }
+      },
+      "UpdateFacilityScreenAccessRequest": {
+        "required": [
+          "expectedVersion",
+          "networks",
+          "useKey"
+        ],
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "useKey": {
+            "type": "boolean"
+          },
+          "newKey": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

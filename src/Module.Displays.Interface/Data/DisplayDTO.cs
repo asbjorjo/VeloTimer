@@ -107,7 +107,8 @@ public sealed record DuplicateDisplayRequest(string Slug, string? Name = null);
 
 /// <summary>
 /// LastSeenUtc is when a screen last fetched the display's public content (best effort, from the shared cache, kept
-/// 30 days and recorded at most every few seconds); null when never seen or unknown.
+/// 30 days and recorded at most every few seconds); null when never seen or unknown. ScreenKey is the facility's secret
+/// for screen links, null when the secret link is off (<see cref="FacilityScreenAccessDTO"/>).
 /// </summary>
 public sealed record DisplayAdministrationDTO(
     Guid Id,
@@ -115,9 +116,13 @@ public sealed record DisplayAdministrationDTO(
     DisplayDraftDTO Display,
     DateTimeOffset UpdatedAtUtc,
     string? UpdatedBy,
-    DateTimeOffset? LastSeenUtc = null);
+    DateTimeOffset? LastSeenUtc = null,
+    string? ScreenKey = null);
 
-/// <summary>List row: no pages. LastSeenUtc: see <see cref="DisplayAdministrationDTO"/>.</summary>
+/// <summary>
+/// List row: no pages. LastSeenUtc and ScreenKey: see <see cref="DisplayAdministrationDTO"/>. IsRestricted: the
+/// facility limits who may open its screens.
+/// </summary>
 public sealed record DisplaySummaryDTO(
     Guid Id,
     Guid FacilityId,
@@ -128,7 +133,9 @@ public sealed record DisplaySummaryDTO(
     long Version,
     DateTimeOffset UpdatedAtUtc,
     string? UpdatedBy,
-    DateTimeOffset? LastSeenUtc = null);
+    DateTimeOffset? LastSeenUtc = null,
+    bool IsRestricted = false,
+    string? ScreenKey = null);
 
 /// <summary>Anonymous projection of an enabled display: no author data.</summary>
 public sealed record PublicDisplayDTO(

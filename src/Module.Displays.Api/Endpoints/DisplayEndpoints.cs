@@ -25,6 +25,8 @@ public static class DisplayEndpoints
         reader.MapGet(DisplayRoutes.ContentBySlug, Content).WithName("GetPublicDisplayContent")
             .WithSummary("Composed live content of an enabled display, with a strong ETag; 304 on a matching If-None-Match")
             .Produces(StatusCodes.Status304NotModified).ProducesProblem(404);
+        reader.MapGet(DisplayRoutes.AccessBySlug, AccessRule).WithName("GetPublicDisplayAccess")
+            .WithSummary("Who may open an enabled display; the key only as a hash").ProducesProblem(404);
         reader.MapGet(DisplayRoutes.AssetContent, AssetContent).WithName("GetDisplayAssetContent")
             .Produces(StatusCodes.Status200OK, typeof(Stream), DisplayContentTypes.Png, DisplayContentTypes.Jpeg,
                 DisplayContentTypes.WebP, DisplayContentTypes.Svg)
@@ -44,6 +46,10 @@ public static class DisplayEndpoints
         admin.MapPost(DisplayRoutes.Duplicate, Duplicate).WithName("DuplicateDisplay")
             .ProducesValidationProblem().ProducesProblem(404).ProducesProblem(503);
 
+        admin.MapGet(DisplayRoutes.FacilityAccess, GetFacilityAccess).WithName("GetFacilityScreenAccess");
+        admin.MapPut(DisplayRoutes.FacilityAccess, UpdateFacilityAccess).WithName("UpdateFacilityScreenAccess")
+            .ProducesValidationProblem().ProducesProblem(409).ProducesProblem(503);
+
         admin.MapGet(DisplayRoutes.Assets, ListAssets).WithName("ListDisplayAssets");
         admin.MapPost(DisplayRoutes.Assets, Upload).WithName("UploadDisplayAsset")
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(UploadRequestLimitBytes))
@@ -60,6 +66,17 @@ public static class DisplayEndpoints
 
     private static async Task<Ok<PublicDisplayDTO>> BySlug(string slug, DisplayService service, CancellationToken ct) =>
         TypedResults.Ok(await service.GetPublicAsync(slug, ct));
+
+    private static async Task<Ok<DisplayAccessRuleDTO>> AccessRule(string slug, FacilityScreenAccessService service, CancellationToken ct) =>
+        TypedResults.Ok(await service.GetRuleAsync(slug, ct));
+
+    private static async Task<Ok<FacilityScreenAccessDTO>> GetFacilityAccess(Guid facilityId, FacilityScreenAccessService service,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.GetAsync(facilityId, await AccessOf(user, access, ct), ct));
+
+    private static async Task<Ok<FacilityScreenAccessDTO>> UpdateFacilityAccess(Guid facilityId, UpdateFacilityScreenAccessRequest request,
+        FacilityScreenAccessService service, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        TypedResults.Ok(await service.UpdateAsync(facilityId, request, user.Author(), await AccessOf(user, access, ct), ct));
 
     /// <summary>Screens poll this every RefreshSeconds; no-cache makes them revalidate with If-None-Match.</summary>
     private static async Task<Results<Ok<DisplayContentDTO>, StatusCodeHttpResult>> Content(string slug, HttpContext http,

@@ -199,10 +199,16 @@ public static class DisplayRoutes
     public const string BySlug = "/api/displays/slug/{slug}";
     /// <summary>Anonymous: the composed content of an enabled display, with a strong ETag.</summary>
     public const string ContentBySlug = "/api/displays/slug/{slug}/content";
+    /// <summary>Anonymous, inside the cluster only: who may open an enabled display (<see cref="Data.DisplayAccessRuleDTO"/>).</summary>
+    public const string AccessBySlug = "/api/displays/slug/{slug}/access";
+    /// <summary>Who may open the screens of one facility: read and replace.</summary>
+    public const string FacilityAccess = "/api/admin/displays/facility-access/{facilityId:guid}";
     /// <summary>Anonymous: asset bytes, immutable per id.</summary>
     public const string AssetContent = "/api/displays/assets/{id:guid}";
     public const string FacilityDependencies = "/api/displays/references/facilities/{id:guid}/dependencies";
 
+    public static string AccessBySlugPath(string slug) => $"/api/displays/slug/{Uri.EscapeDataString(slug)}/access";
+    public static string FacilityAccessPath(Guid facilityId) => $"/api/admin/displays/facility-access/{facilityId}";
     public static string DisplayPath(Guid id) => $"/api/admin/displays/{id}";
     public static string AssetPath(Guid id) => $"/api/admin/displays/assets/{id}";
     public static string AssetContentPath(Guid id) => $"/api/displays/assets/{id}";
@@ -291,4 +297,6 @@ public static class DisplayErrorCodes
     /// routes, the same code Statistics uses (owner decision 2026-12-01: never 404 for a switched-off facility).
     /// </summary>
     public const string FacilityInactive = "facility.subscription_inactive";
+    /// <summary>The viewer has neither an allowed address nor the secret link of the facility: 403 on public screen routes.</summary>
+    public const string Restricted = "displays.restricted";
 }

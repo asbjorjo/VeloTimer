@@ -11,12 +11,15 @@ export const MaximumBackoffMs = 60_000;
 export const NightlyReloadHour = 3;
 export const RequestTimeoutMs = 10_000;
 export const DefaultPageSeconds = 15;
-/** Header on every VeloTime /d/{slug} answer, including its 402, 404 and 503 pages. */
+/** Header on every VeloTime /d/{slug} answer, including its 402, 403, 404 and 503 pages. */
 export const MarkerHeader = "X-VeloTime-Display";
 /** Problem code of a frame 404 for an unknown or disabled display (DisplayErrorCodes.NotFound). */
 export const NotFoundCode = "displays.not_found";
 /** Problem code of a frame 402 while Info screens is off at the display's facility (DisplayErrorCodes.FacilityInactive). */
 export const InactiveCode = "facility.subscription_inactive";
+/** Problem code of a frame 403 for a viewer without an allowed address or the secret link (DisplayErrorCodes.Restricted). */
+export const RestrictedCode = "displays.restricted";
+const MessageCodes = { 402: InactiveCode, 403: RestrictedCode, 404: NotFoundCode };
 
 /** Seconds each facility notice shows before the next takes its turn (velotime-display.css vt-display-notice-turn-N). */
 export const NoticeTurnSeconds = 8;
@@ -92,10 +95,11 @@ export function versionChanged(pageVersion, responseVersion) {
 
 /**
  * True for VeloTime's own frame answer that the screen should reload onto its message page: a 404 with the
- * displays.not_found code, or a 402 with the facility.subscription_inactive code. Not a proxy's 404 or 402.
+ * displays.not_found code, a 402 with the facility.subscription_inactive code or a 403 with the displays.restricted
+ * code. Not a proxy's own.
  */
 export async function isDisplayNotFound(response) {
-    const expected = response.status === 404 ? NotFoundCode : response.status === 402 ? InactiveCode : null;
+    const expected = MessageCodes[response.status];
     if (!expected) return false;
     const type = response.headers.get("Content-Type") || "";
     if (!type.toLowerCase().startsWith("application/problem+json")) return false;
@@ -105,7 +109,7 @@ export async function isDisplayNotFound(response) {
 /** True when a probe of the screen document shows that reloading lands on a VeloTime page with its script or refresh. */
 export function screenAnswers(response) {
     return response.status === 200 ||
-        ((response.status === 404 || response.status === 402) && response.headers.get(MarkerHeader) === "1");
+        (response.status in MessageCodes && response.headers.get(MarkerHeader) === "1");
 }
 
 function defaultCreateFrame(html) {
@@ -119,6 +123,8 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
     createFrame = defaultCreateFrame } = {}) {
     const slug = root.dataset.slug;
     const version = root.dataset.version;
+    // The secret key the screen was opened with, sent on with every request.
+    const key = root.dataset.key ? `k=${encodeURIComponent(root.dataset.key)}` : "";
     const timeZone = root.dataset.timeZone || "UTC";
     const refreshSeconds = Number(root.dataset.refreshSeconds) || 10;
     let durations = [];
@@ -155,7 +161,7 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
         if (reloading) return;
         reloading = true;
         let answers = false;
-        try { answers = screenAnswers(await request(`/d/${encodeURIComponent(slug)}`)); } catch { answers = false; }
+        try { answers = screenAnswers(await request(`/d/${encodeURIComponent(slug)}${key && `?${key}`}`)); } catch { answers = false; }
         if (answers) { reloaded = true; reload(); return; }
         reloading = false;
         markOffline();
@@ -196,9 +202,9 @@ export function start(root, { fetch: fetchImpl = globalThis.fetch.bind(globalThi
     const fetchFrame = async index => {
         const cached = frames.get(index);
         try {
-            const response = await request(`/bff/displays/${encodeURIComponent(slug)}/frame?page=${index}`,
+            const response = await request(`/bff/displays/${encodeURIComponent(slug)}/frame?page=${index}${key && `&${key}`}`,
                 cached ? { "If-None-Match": cached.etag } : {});
-            if ((response.status === 404 || response.status === 402) && await isDisplayNotFound(response)) { await requestReload(); return; }
+            if (response.status in MessageCodes && await isDisplayNotFound(response)) { await requestReload(); return; }
             if (response.status === 304 && cached) {
                 if (index === page) showCached();
                 markOnline();

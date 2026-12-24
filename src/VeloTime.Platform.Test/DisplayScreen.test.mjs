@@ -86,7 +86,7 @@ const frameOk = (index, { version = "3", etag = `"t${index}"` } = {}) =>
     response(200, { headers: { "X-Display-Version": version, ETag: etag }, body: pageHtml(index) });
 
 /** A screen at 2026-11-29 12:00 UTC with fake timers; `routes` answers fetches by URL. */
-function screen({ pages = [12, 12], routes, startAt = "2026-11-29T12:00:00Z" } = {}) {
+function screen({ pages = [12, 12], key, routes, startAt = "2026-11-29T12:00:00Z" } = {}) {
     let clock = Date.parse(startAt);
     let nextId = 1;
     const timers = new Map();
@@ -104,6 +104,7 @@ function screen({ pages = [12, 12], routes, startAt = "2026-11-29T12:00:00Z" } =
             "[data-display-offline]": [offline], "[data-display-updated]": [updated], "[data-display-clock]": [clockLabel]
         })[selector] ?? []
     };
+    if (key) root.dataset.key = key;
     root.frame = frame(root, pageHtml(0));
     const fetch = (url, init) => {
         requests.push({ url, init });
@@ -198,6 +199,20 @@ test("start: facility.subscription_inactive reloads onto the inactive page, whic
     const proxy = screen({ pages: [10], routes: url => url === "/d/sample" ? response(402) : inactive() });
     await proxy.advance(10_000);
     assert.deepEqual(proxy.reloads, []);
+});
+
+test("start: displays.restricted reloads onto the refusal page, and the key of a secret link goes with every request", async () => {
+    const restricted = () => response(403, { headers: { "Content-Type": "application/problem+json" }, body: JSON.stringify({ code: "displays.restricted" }) });
+    const env = screen({ pages: [10], key: "abcdefghjk", routes: url => url.startsWith("/d/") ? response(403, { headers: { "X-VeloTime-Display": "1" } }) : restricted() });
+    await env.advance(10_000);
+    assert.equal(env.reloads.length, 1);
+    assert.deepEqual(env.requests.map(request => request.url), ["/bff/displays/sample/frame?page=0&k=abcdefghjk", "/d/sample?k=abcdefghjk"]);
+
+    // A firewall's own 403 is an outage.
+    const firewall = screen({ pages: [10], routes: () => response(403) });
+    await firewall.advance(10_000);
+    assert.deepEqual(firewall.reloads, []);
+    assert.equal(firewall.handle.state().failures, 1);
 });
 
 test("start: a new display version reloads once the screen document answers 200", async () => {

@@ -36,7 +36,7 @@
     {
         <div id="vt-display-screen" class="vt-display-screen" data-slug="@Content.Slug" data-version="@Content.Version"
              data-refresh-seconds="@Content.RefreshSeconds" data-time-zone="@Format.TimeZone.Id" data-language="@Format.LanguageTag"
-             data-pages="@Durations" data-frame-etag="@FrameETag" data-live-facility="@LiveFacility">
+             data-pages="@Durations" data-frame-etag="@FrameETag" data-live-facility="@LiveFacility" data-key="@Key">
             <DisplayFrame Content="Content" PageIndex="0" />
         </div>
         <script type="module" src="@Asset("_content/VeloTime.Ui.Tokens/display.js")"></script>
@@ -55,6 +55,8 @@
     [Parameter, EditorRequired] public DisplayContentDTO Content { get; set; } = default!;
     /// <summary>The ETag of the embedded page-0 frame, so the first poll can answer 304.</summary>
     [Parameter] public string? FrameETag { get; set; }
+    /// <summary>The secret key the screen was opened with, for display.js to send on; null (no attribute) without one.</summary>
+    [Parameter] public string? Key { get; set; }
     /// <summary>Set for the no-JavaScript screen: the page to show, the render time for the clock and the meta refresh.</summary>
     [Parameter] public BasicScreen? Basic { get; set; }
 

@@ -16,6 +16,8 @@ public sealed class EndpointAuthorizationTests(PostgresFixture database) : IClas
         // Info screens run unattended without a sign-in: the screen by slug, its composed content and its images.
         "GET /api/displays/assets/{id:guid}",
         "GET /api/displays/slug/{slug}",
+        // Who may open the screen, for the WebUI to check viewers against; the key only as a hash.
+        "GET /api/displays/slug/{slug}/access",
         "GET /api/displays/slug/{slug}/content",
     ];
 

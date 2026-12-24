@@ -145,7 +145,7 @@ public sealed class PublicOutputCacheTests
         var filled = await first.GetTestClient().GetAsync($"/bff/displays/{slug}/frame?page=0");
         // The store writes to Valkey in the background (the response does not wait for it), so wait for the entry
         // before the second replica asks; otherwise a busy runner lets it miss and render a frame of its own.
-        RedisKey[] Keys() => redis.GetServers()[0].Keys(pattern: "*" + PublicOutputCache.KeyPrefix + "*" + slug.ToUpperInvariant() + "*").ToArray();
+        RedisKey[] Keys() => redis.GetServers()[0].Keys(pattern: "*" + PublicOutputCache.KeyPrefix + "*" + slug + "*").ToArray();
         var stored = System.Diagnostics.Stopwatch.StartNew();
         while (Keys().Length == 0 && stored.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20);
         var shared = await second.GetTestClient().GetAsync($"/bff/displays/{slug}/frame?page=0");

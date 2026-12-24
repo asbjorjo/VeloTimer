@@ -124,12 +124,18 @@ internal static class DisplaySamples
         public Func<HttpRequestMessage, HttpResponseMessage?>? Override { get; set; }
         /// <summary>Further assets by id, e.g. uploads in the admin harness.</summary>
         public Func<Guid, (byte[] Bytes, string ContentType)?>? ExtraAssets { get; set; }
+        /// <summary>Who may open a screen; without it the route answers 404, as a Displays release before it does.</summary>
+        public Func<string, DisplayAccessRuleDTO?>? Access { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             lock (Requests) Requests.Add(request);
             if (Override?.Invoke(request) is { } overridden) return Task.FromResult(overridden);
             var path = request.RequestUri!.AbsolutePath;
+            if (path.StartsWith("/api/displays/slug/", StringComparison.Ordinal) && path.EndsWith("/access", StringComparison.Ordinal))
+                return Task.FromResult(Access?.Invoke(Uri.UnescapeDataString(path["/api/displays/slug/".Length..^"/access".Length])) is { } rule
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(rule, Json)) { Headers = { ContentType = new("application/json") } } }
+                    : new HttpResponseMessage(HttpStatusCode.NotFound));
             var ifNoneMatch = request.Headers.TryGetValues("If-None-Match", out var values) ? string.Join(",", values) : null;
             if (path.StartsWith("/api/displays/slug/", StringComparison.Ordinal) && path.EndsWith("/content", StringComparison.Ordinal))
             {

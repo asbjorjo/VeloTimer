@@ -28,6 +28,7 @@ public static class HostingExtensions
         builder.Services.AddSingleton<DisplayLastSeen>();
         builder.Services.AddScoped<DisplayService>();
         builder.Services.AddScoped<DisplayAssetService>();
+        builder.Services.AddScoped<FacilityScreenAccessService>();
         return builder;
     }
 }

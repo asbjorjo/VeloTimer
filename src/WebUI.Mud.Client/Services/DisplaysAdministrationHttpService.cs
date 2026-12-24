@@ -42,6 +42,12 @@ public sealed class DisplaysAdministrationHttpService(HttpClient http) : IDispla
 
     public Task DeleteAssetAsync(Guid id, CancellationToken ct) => Send(HttpMethod.Delete, $"{Root}/assets/{id}", null, ct);
 
+    public Task<FacilityScreenAccessDTO> GetFacilityAccessAsync(Guid facilityId, CancellationToken ct) =>
+        Request<FacilityScreenAccessDTO>(HttpMethod.Get, $"{Root}/facility-access/{facilityId}", null, ct);
+
+    public Task<FacilityScreenAccessDTO> UpdateFacilityAccessAsync(Guid facilityId, UpdateFacilityScreenAccessRequest request, CancellationToken ct) =>
+        Request<FacilityScreenAccessDTO>(HttpMethod.Put, $"{Root}/facility-access/{facilityId}", request, ct);
+
     private async Task Send(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         using var response = await SendRaw(method, path, body, ct);

@@ -125,6 +125,13 @@ A disabled or unknown slug returns 404 with a plain VeloTime page. Every fetch r
 
 **Preview.** The admin editor renders the same `DisplayFrame` component with the unsaved draft, inside a box with the chosen preset's aspect ratio scaled to fit the editor. Because sizes are container units, a 1920×1080 frame shown at 640×360 looks the same, just smaller. The draft is posted to a Displays preview endpoint that composes it with live data without saving. Presets: 1920×1080 (default), 1280×720, 1366×768, 3840×2160, 1080×1920 portrait, 1024×768, plus custom. A "Step pages" control previews the rotation. An "Open screen" link opens the saved display in a new tab.
 
+**Who can open** (owner decision 2026-12-24). A facility can limit its screens to its fixed network addresses, with a
+secret link for sites without one. The rule belongs to the facility, not the screen, and an address or the key is
+enough. WebUI enforces it because only WebUI sees the viewer's address, ahead of the output cache. Signed-in admins get no
+exception: the script screen polls without credentials, and the editor's preview shows the screen from anywhere. The
+results on the screens are public elsewhere in VeloTime, so this limits the screens, not the data. See the
+[README](../README.md#info-screens).
+
 ## Admin UI
 
 Info screens get a new entry in the admin side rail, built only from Components/Ui and `velotime.css` classes, with strings in both resource files ("Info screens" / "Infoskjermer").

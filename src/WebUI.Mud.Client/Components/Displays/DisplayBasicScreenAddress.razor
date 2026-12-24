@@ -23,10 +23,13 @@
     /// <summary>Whether the saved display is turned on, so the screen can be opened.</summary>
     [Parameter] public bool Enabled { get; set; }
 
-    /// <summary>The basic screen path for a slug.</summary>
-    public static string PathFor(string slug) => DisplayScreenPaths.Basic(slug);
+    /// <summary>The facility's secret key for screen links; null when the secret link is off.</summary>
+    [Parameter] public string? ScreenKey { get; set; }
 
-    private string Path => PathFor(Slug);
+    /// <summary>The basic screen path for a slug.</summary>
+    public static string PathFor(string slug, string? key = null) => DisplayScreenPaths.Basic(slug, key: key);
+
+    private string Path => PathFor(Slug, ScreenKey);
     private string Address => Navigation.ToAbsoluteUri(Path).ToString();
 
     private async Task Copy()

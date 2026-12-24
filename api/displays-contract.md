@@ -13,6 +13,7 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | --- | --- | --- |
 | `GET /api/displays/slug/{slug}` | anonymous | `PublicDisplayDTO`: the saved configuration of an enabled display. Unknown, disabled or malformed slug: 404 |
 | `GET /api/displays/slug/{slug}/content` | anonymous | `DisplayContentDTO`: the composed content of an enabled display, `ETag` (strong) and `Cache-Control: no-cache`; 304 on a matching `If-None-Match`; 404 as above. Records last seen |
+| `GET /api/displays/slug/{slug}/access` | anonymous | `DisplayAccessRuleDTO(networks, keySha256?)`: who may open an enabled display, see [Screen access](#screen-access); 404 as above |
 | `GET /api/displays/assets/{id}` | anonymous | asset bytes; 304 on a matching `If-None-Match`; 404 when unknown |
 | `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, only at facilities the caller manages, optionally for one facility, with `lastSeenUtc` |
 | `POST /api/admin/displays` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DisplayDraftDTO` |
@@ -21,6 +22,8 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | `DELETE /api/admin/displays/{id}` | `Displays.Admin` | 204; pages, panels and asset uses cascade |
 | `POST /api/admin/displays/{id}/duplicate` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DuplicateDisplayRequest(slug, name?)`; name defaults to "{name} (copy)"; the copy is always disabled |
 | `POST /api/admin/displays/preview` | `Displays.Admin` | `DisplayContentDTO`: the draft validated, normalised (400 and asset checks as on create) and composed with live data; nothing is saved |
+| `GET /api/admin/displays/facility-access/{facilityId}` | `Displays.Admin` | `FacilityScreenAccessDTO`; version 0, open to everyone, when never saved |
+| `PUT /api/admin/displays/facility-access/{facilityId}` | `Displays.Admin` | `FacilityScreenAccessDTO`; body `UpdateFacilityScreenAccessRequest(expectedVersion, networks, useKey, newKey)`; 409 on a stale version |
 | `GET /api/admin/displays/assets` | `Displays.Admin` | `DisplayAssetDTO[]` by name (no bytes) |
 | `POST /api/admin/displays/assets` | `Displays.Admin` | 201 `DisplayAssetUploadDTO(asset, sanitized, removed)`; body `UploadDisplayAssetRequest(name, data, contentType?)` |
 | `PUT /api/admin/displays/assets/{id}` | `Displays.Admin` | `DisplayAssetDTO`; body `RenameDisplayAssetRequest(name)` |
@@ -131,6 +134,25 @@ user's `preferred_username`, else `name`, else `sub`. `DisplaySummaryDTO(id, fac
 pageCount, version, updatedAtUtc, updatedBy, lastSeenUtc?)` is the list row. `lastSeenUtc` is when a screen last
 fetched the display's content (see [Last seen](#last-seen)); null when never seen or unknown. `PublicDisplayDTO` carries the same configuration plus `id`,
 `version` and `updatedAtUtc`, without `isEnabled` or author data.
+
+`DisplayAdministrationDTO` and `DisplaySummaryDTO` also carry `screenKey?`, the facility's secret for screen links, and
+the summary `isRestricted`.
+
+## Screen access
+
+One rule per facility (`displays.facility_screen_access`) says who may open its screens. Reading and saving it needs
+`displays.manage` on the facility.
+
+- `networks`: up to 20 public addresses or CIDR ranges, IPv4 or IPv6, stored normalised. Errors are keyed
+  `networks[i]`: `invalid`, `private_address` (a private, link-local, carrier NAT or loopback address, which the
+  gateway never passes on) and `too_wide` (wider than /8 for IPv4, /16 for IPv6); `networks`: `too_many`.
+- `key`: made by the server, 10 characters without look-alikes. `useKey` keeps the current key or makes the first;
+  `newKey` replaces it. Off removes it.
+- Without networks and without a key everyone may open the screens. Otherwise a viewer needs an allowed address **or** the key.
+
+The Displays API does not see viewers, so it does not enforce the rule: WebUI does, on every public screen route
+([README](../README.md#info-screens)). That is why `slug/{slug}/access` is anonymous and holds the key's SHA-256 only, and
+why the anonymous routes here must stay without a gateway route.
 
 ## Assets
 

@@ -1309,6 +1309,31 @@
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime kunne ikke laste denne skjermen. Den prøver igjen om litt.</value></data>
   <data name="ScreenInactiveTitle" xml:space="preserve"><value>Skjermen er ikke aktiv</value></data>
   <data name="ScreenInactiveText" xml:space="preserve"><value>Denne infoskjermen er ikke aktiv nå. Den starter av seg selv når den slås på.</value></data>
+  <data name="ScreenRestrictedTitle" xml:space="preserve"><value>Ikke tilgjengelig på dette nettverket</value></data>
+  <data name="ScreenRestrictedText" xml:space="preserve"><value>Denne infoskjermen åpnes bare på anlegget, eller med den hemmelige lenken. Siden prøver igjen av seg selv.</value></data>
+  <data name="ScreenRestrictedAddress" xml:space="preserve"><value>Adressen til dette nettverket:</value></data>
+  <data name="ScreenAccessTitle" xml:space="preserve"><value>Hvem kan åpne</value></data>
+  <data name="ScreenAccessIntro" xml:space="preserve"><value>Velg hvem som kan åpne infoskjermene hos {0}. Det gjelder alle skjermene der, innen omtrent 10 sekunder.</value></data>
+  <data name="ScreenAccessNetworks" xml:space="preserve"><value>Tillatte nettverksadresser</value></data>
+  <data name="ScreenAccessNetworksHelp" xml:space="preserve"><value>Én per linje: den offentlige adressen til anlegget, for eksempel 203.0.113.7, eller et område, for eksempel 203.0.113.0/28. Adressen må være fast.</value></data>
+  <data name="ScreenAccessAddOwn" xml:space="preserve"><value>Legg til nettverket jeg er på ({0})</value></data>
+  <data name="ScreenAccessNoAddress" xml:space="preserve"><value>VeloTime ser ikke den offentlige adressen til nettverket ditt her. Hvis du bare tillater adresser, kan det hende at skjermene ikke åpnes for noen. Bruk den hemmelige lenken i stedet.</value></data>
+  <data name="ScreenAccessLink" xml:space="preserve"><value>Hemmelig lenke</value></data>
+  <data name="ScreenAccessLinkHelp" xml:space="preserve"><value>For anlegg uten fast adresse. Lenkene til skjermene får en hemmelig slutt, og alle som har lenken, kan åpne skjermen.</value></data>
+  <data name="ScreenAccessNewKey" xml:space="preserve"><value>Lag en ny hemmelighet</value></data>
+  <data name="ScreenAccessNewKeyWarning" xml:space="preserve"><value>Skjermer som bruker den gamle lenken, stopper til du åpner den nye lenken på dem.</value></data>
+  <data name="ScreenAccessOpen" xml:space="preserve"><value>Alle kan åpne skjermene.</value></data>
+  <data name="ScreenAccessNetworksOnly" xml:space="preserve"><value>Bare nettverkene over kan åpne skjermene.</value></data>
+  <data name="ScreenAccessLinkOnly" xml:space="preserve"><value>Bare de som har den hemmelige lenken, kan åpne skjermene. Kopier de nye lenkene fra menyen i listen etter at du har lagret.</value></data>
+  <data name="ScreenAccessEither" xml:space="preserve"><value>Nettverkene over kan åpne skjermene, og det kan også alle som har den hemmelige lenken.</value></data>
+  <data name="ScreenAccessSaved" xml:space="preserve"><value>Lagret hvem som kan åpne skjermene</value></data>
+  <data name="ScreenAccessConflict" xml:space="preserve"><value>Noen andre har endret dette. Lukk og åpne på nytt for å se endringene.</value></data>
+  <data name="ScreenAccessChooseFacility" xml:space="preserve"><value>Velg et anlegg først</value></data>
+  <data name="ScreenAccessRestricted" xml:space="preserve"><value>Begrenset</value></data>
+  <data name="ScreenAccessInvalid" xml:space="preserve"><value>er ikke en adresse eller et område</value></data>
+  <data name="ScreenAccessPrivate" xml:space="preserve"><value>er en adresse inne i et nettverk. Bruk den offentlige adressen til anlegget.</value></data>
+  <data name="ScreenAccessTooWide" xml:space="preserve"><value>dekker for mange adresser</value></data>
+  <data name="ScreenAccessTooMany" xml:space="preserve"><value>Høyst {0} adresser</value></data>
   <data name="DisplayInactiveBanner" xml:space="preserve"><value>Infoskjermer er slått av for dette anlegget, så skjermene viser en «ikke aktiv»-side. Forhåndsvisningen viser fortsatt innholdet.</value></data>
   <data name="AdminDisplaysGroup" xml:space="preserve"><value>Infoskjermer</value></data>
   <data name="DisplaysTitle" xml:space="preserve"><value>Infoskjermer</value></data>
@@ -1337,6 +1362,8 @@
   <data name="DisplaysBasicScreenHelp" xml:space="preserve"><value>For kioskleserere som ikke kjører JavaScript: sidene byttes og dataene oppdateres ved at siden lastes på nytt.</value></data>
   <data name="DisplaysCopyBasicAddress" xml:space="preserve"><value>Kopier adressen til enkel skjerm</value></data>
   <data name="DisplaysOpenBasicScreen" xml:space="preserve"><value>Åpne enkel skjerm</value></data>
+  <data name="DisplaysCopyLink" xml:space="preserve"><value>Kopier lenke</value></data>
+  <data name="DisplaysCopyLinkFailed" xml:space="preserve"><value>Kunne ikke kopiere. Åpne skjermen og kopier adressen.</value></data>
   <data name="DisplaysBasicAddressCopied" xml:space="preserve"><value>Adressen er kopiert.</value></data>
   <data name="DisplaysBasicAddressCopyFailed" xml:space="preserve"><value>Kunne ikke kopiere. Merk adressen og kopier den.</value></data>
   <data name="DisplaysDuplicate" xml:space="preserve"><value>Dupliser</value></data>
