@@ -12,7 +12,7 @@ public static class FacilityLiveEvents
 {
     /// <summary>Everything on track now. Always the first event: it replaces whatever the client held before.</summary>
     public const string Snapshot = "snapshot";
-    /// <summary>A rider came on track, or their profile name changed.</summary>
+    /// <summary>A rider came on track, or their profile name or lap count changed.</summary>
     public const string Rider = "rider";
     /// <summary>A rider is no longer on track or no longer public; drop their rows.</summary>
     public const string Left = "left";
@@ -42,7 +42,12 @@ public sealed record FacilityLiveSnapshotDTO(
 
 /// <summary>A public rider on track. The riding session identifies them on this stream; their account id is not sent.</summary>
 /// <param name="TimeStart">The session's first passing.</param>
-public sealed record FacilityLiveRiderDTO(Guid SessionId, string ProfileName, DateTimeOffset TimeStart);
+public sealed record FacilityLiveRiderDTO(Guid SessionId, string ProfileName, DateTimeOffset TimeStart)
+{
+    /// <summary>The rider's valid laps in this session, counted like lap totals (derny-paced laps count). Null when the
+    /// facility's lap is not known.</summary>
+    public int? LapCount { get; init; }
+}
 
 /// <summary>The rider with this session is no longer shown.</summary>
 public sealed record FacilityLiveRiderLeftDTO(Guid SessionId);

@@ -17,8 +17,10 @@ internal static class FacilityLiveReader
 
     /// <param name="facilityKey">Statistics' key of the facility, null before it has any samples there.</param>
     /// <param name="officialFromUtc">The facility's official start: what ended before it is left out, as on every public read.</param>
+    /// <param name="lapItemId">The facility's lap item, null when it is not known: riders then have no lap count.</param>
+    /// <param name="lapCounts">The feed's lap counts from its earlier reads.</param>
     internal static async Task<FacilityLiveSnapshotDTO> ReadAsync(StatisticsDbContext storage, Guid facilityId, short? facilityKey, DateTime nowUtc,
-        DateTime? officialFromUtc, CancellationToken cancellationToken)
+        DateTime? officialFromUtc, Guid? lapItemId, FacilityLiveLapCounts lapCounts, CancellationToken cancellationToken)
     {
         var since = nowUtc - Window;
         if (officialFromUtc > since) since = officialFromUtc.Value;
@@ -52,8 +54,14 @@ internal static class FacilityLiveReader
             })
             .ToListAsync(cancellationToken);
         var owners = sessions.ToDictionary(s => s.Id);
+        var laps = lapItemId is not { } lap ? null : await lapCounts.CountAsync(storage, lap, officialFromUtc,
+            sessions.Select(s => new FacilityLiveLapCounts.Rider(s.Id, s.UserId, s.OwnedUntil)).ToList(),
+            entries.Where(e => e.StatisticsItemId == lap).ToLookup(e => e.SessionId, e => e.Id), cancellationToken);
         return new(facilityId, asOf, Window,
-            sessions.Select(s => new FacilityLiveRiderDTO(s.Id, s.ProfileName, RiderSessionEndpoints.Utc(s.TimeStart))).ToList(),
+            sessions.Select(s => new FacilityLiveRiderDTO(s.Id, s.ProfileName, RiderSessionEndpoints.Utc(s.TimeStart))
+            {
+                LapCount = laps?.GetValueOrDefault(s.Id)
+            }).ToList(),
             // After a handover mid-session the rows belong to another rider, who may be private.
             samples.Where(s => owners[s.SessionId].OwnedUntil is not { } until || s.TimeEnd <= until)
                 .OrderBy(s => s.TimeEnd).ThenBy(s => s.Id)

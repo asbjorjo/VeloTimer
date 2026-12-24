@@ -104,6 +104,8 @@ anonymous stream, for a track map, screens and third-party apps
   database cost follows facilities, not viewers. A feed reads on a hint for its facility, at most every 500 ms, and
   every 15 s. The first viewer starts it. Without viewers it stops reading, and is dropped after 15 s, so reopening
   streams cannot make it read more often.
+- **Lap counts:** each rider carries the laps of their session. The feed keeps the counts and counts a session again only
+  when its laps in the two-minute window changed. The facility's lap item is looked up once a minute.
 - **Limits:** 500 facility streams per replica. There is a limit per client address too, off by default (as high as
   the total). It only works where the load balancer sends client addresses to the gateway (PROXY protocol, in the
   infrastructure repository); without that, every client appears to share one address. Such a cluster sets it with the
