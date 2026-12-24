@@ -167,6 +167,37 @@ public sealed partial class WebUiBffTests
         Assert.Empty(((PlatformServiceTests.TestProxy)(object)profiles).Calls);
     }
 
+    [Theory]
+    [InlineData(null, "  Ada  Lovelace ", "Ada Lovelace")]
+    [InlineData("Countess", "Ada Lovelace", "Countess")]
+    [InlineData("Rider " + OidcSubject, "Ada Lovelace", "Rider " + OidcSubject)]
+    public async Task OidcCallback_NamesAMissingStatisticsProfileAfterTheAccount(string? existing, string account, string expected)
+    {
+        var profiles = PlatformServiceTests.TestProxy.Create<Contracts.IProfilesClient>((_, _) => Snapshot());
+        await using var harness = await OidcHarness.StartAsync(profiles, restorePreFixIssuerDelete: false, account, existing);
+        using var client = CreateClient(harness.App, origin: OidcOrigin);
+
+        await harness.SignInThroughOidcCallbackAsync(client);
+
+        Assert.Equal(expected, harness.ProfileName);
+        var bearer = "Bearer " + harness.AccessToken;
+        (string, string, string?)[] requests = [("GET", "/api/statistics/owner-profiles/me", bearer), ("PUT", "/api/statistics/me/profile-name", bearer)];
+        Assert.Equal(existing is null ? requests : requests[..1], harness.StatisticsRequests);
+    }
+
+    [Fact]
+    public async Task OidcCallback_SignsInWhenStatisticsFails()
+    {
+        var profiles = PlatformServiceTests.TestProxy.Create<Contracts.IProfilesClient>((_, _) => Snapshot());
+        await using var harness = await OidcHarness.StartAsync(profiles, restorePreFixIssuerDelete: false, "Ada Lovelace", statisticsFails: true);
+        using var client = CreateClient(harness.App, origin: OidcOrigin);
+
+        await harness.SignInThroughOidcCallbackAsync(client);
+
+        Assert.NotEmpty(harness.StatisticsRequests);
+        Assert.Single(harness.Tickets.Stored);
+    }
+
     private sealed class OidcHarness : IAsyncDisposable
     {
         private readonly RsaSecurityKey signingKey = new(RSA.Create(2048)) { KeyId = "test-signing-key" };
@@ -179,10 +210,17 @@ public sealed partial class WebUiBffTests
         internal int UserInfoRequests { get; private set; }
         internal string AccessToken => accessToken;
         internal List<string?> NotificationAuthorization { get; } = [];
+        /// <summary>The name userinfo returns; none by default, so sign-in leaves Statistics alone.</summary>
+        internal string? AccountName { get; private init; }
+        /// <summary>The signed-in rider's name in the stub Statistics API; null while they have no profile.</summary>
+        internal string? ProfileName { get; private set; }
+        internal bool StatisticsFails { get; private init; }
+        internal List<(string Method, string Path, string? Authorization)> StatisticsRequests { get; } = [];
 
-        internal static async Task<OidcHarness> StartAsync(Contracts.IProfilesClient profiles, bool restorePreFixIssuerDelete)
+        internal static async Task<OidcHarness> StartAsync(Contracts.IProfilesClient profiles, bool restorePreFixIssuerDelete,
+            string? accountName = null, string? profileName = null, bool statisticsFails = false)
         {
-            var harness = new OidcHarness();
+            var harness = new OidcHarness { AccountName = accountName, ProfileName = profileName, StatisticsFails = statisticsFails };
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseTestServer();
             builder.Logging.SetMinimumLevel(LogLevel.Critical);
@@ -230,6 +268,9 @@ public sealed partial class WebUiBffTests
             builder.Services.AddSingleton<ITicketStore>(provider => provider.GetRequiredService<RecordingTicketStore>());
             builder.Services.AddTransient<CookieEvents>();
             builder.Services.AddTransient<OidcEvents>();
+            builder.Services.AddTransient<NewRiderProfile>();
+            builder.Services.AddStatisticsClient().AddSignedInUserAccessTokenHandler()
+                .ConfigurePrimaryHttpMessageHandler(() => new StubHandler(harness.RespondStatistics));
             builder.Services.AddOpenIdConnectAccessTokenManagement();
             StubHandler NotificationsApi() => new(request =>
             {
@@ -311,16 +352,27 @@ public sealed partial class WebUiBffTests
             {
                 UserInfoRequests++;
                 Assert.Equal(accessToken, request.Headers.Authorization?.Parameter);
-                return Json(new Dictionary<string, object>
+                var claims = new Dictionary<string, object>
                 {
                     ["sub"] = OidcSubject,
                     ["iss"] = ForgedUserInfoIssuer,
                     ["preferred_username"] = "rider",
                     ["realm_access"] = new { roles = new[] { "user" } }
-                });
+                };
+                if (AccountName is not null) claims["name"] = AccountName;
+                return Json(claims);
             }
 
             return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        private async Task<HttpResponseMessage> RespondStatistics(HttpRequestMessage request)
+        {
+            StatisticsRequests.Add((request.Method.Method, request.RequestUri!.AbsolutePath, request.Headers.Authorization?.ToString()));
+            if (StatisticsFails) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            if (request.Method == HttpMethod.Get) return Json(new { userId = OidcSubject, profileName = ProfileName });
+            ProfileName = (await request.Content!.ReadFromJsonAsync<JsonElement>()).GetProperty("name").GetString();
+            return Json(new { name = ProfileName, isDefault = false });
         }
 
         private string CreateIdToken()

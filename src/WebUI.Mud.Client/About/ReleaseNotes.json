@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-24",
+      "title": {
+        "en": "Your name from the start",
+        "nb": "Navnet ditt fra starten"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "New riders now show with the name from their account in results, instead of an ID. Choose another name, or make your statistics private, under Account, Privacy.",
+          "nb": "Nye ryttere vises nå med navnet fra kontoen sin i resultatene, i stedet for en ID. Velg et annet navn, eller gjør statistikken din privat, under Konto, Personvern."
+        }
+      ]
+    },
+    {
       "date": "2026-12-23",
       "title": {
         "en": "Race pace, and Mistral with VeloTime",
