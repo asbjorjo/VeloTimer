@@ -93,6 +93,13 @@ public static class DisplayNetworks
     private static string Text(IPNetwork network) =>
         network.PrefixLength == network.BaseAddress.GetAddressBytes().Length * 8 ? network.BaseAddress.ToString() : network.ToString();
 
+    /// <summary>
+    /// The entry that covers a viewer's network: the address itself for IPv4, its /64 for IPv6, where every device has an
+    /// address of its own and changes it.
+    /// </summary>
+    public static string OwnNetwork(string address) =>
+        TryParse(address + (address.Contains(':') ? "/64" : ""), out var network) ? Text(network) : address;
+
     /// <summary>Whether any of <paramref name="networks"/> holds the address. Unreadable entries match nothing.</summary>
     public static bool Contains(IEnumerable<string> networks, IPAddress? address) =>
         address is not null && networks.Any(entry => TryParse(entry, out var network) && network.Contains(Canonical(address)));

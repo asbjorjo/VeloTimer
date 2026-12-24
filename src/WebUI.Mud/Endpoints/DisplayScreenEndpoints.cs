@@ -204,6 +204,14 @@ internal static class DisplayScreenEndpoints
         }));
     }
 
+    /// <summary>The answer for a slug that no screen can have.</summary>
+    internal static async Task<IResult> NotFound(HttpContext http, string slug)
+    {
+        if (!IsDocument(http)) return Refused(http, StatusCodes.Status404NotFound, DisplayErrorCodes.NotFound);
+        DocumentHeaders(http);
+        return await NotFoundPage(http, MessageUrl(http, slug));
+    }
+
     /// <summary>The answer while it is unknown who may open the screen.</summary>
     internal static async Task<IResult> Unavailable(HttpContext http, string slug)
     {

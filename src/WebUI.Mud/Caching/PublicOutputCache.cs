@@ -88,6 +88,8 @@ public static class PublicOutputCache
     /// <summary>The named policies, without a store (tests use the in-memory one).</summary>
     internal static void AddPolicies(OutputCacheOptions options)
     {
+        // Routes ignore letter case but slugs do not: /d/LOBBY is not the screen stored for /d/lobby.
+        options.UseCaseSensitivePaths = true;
         options.AddPolicy(Displays, new PublicOutputCachePolicy(DisplaysDuration, sharedWithSignedIn: true));
         options.AddPolicy(DisplayAssets, new PublicOutputCachePolicy(DisplayAssetsDuration, sharedWithSignedIn: true));
         options.AddPolicy(LiveStatistics, new PublicOutputCachePolicy(LiveStatisticsDuration, sharedWithSignedIn: false));

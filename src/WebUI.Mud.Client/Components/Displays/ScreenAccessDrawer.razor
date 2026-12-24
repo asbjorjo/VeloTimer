@@ -75,7 +75,7 @@
     public bool Dirty => _open && _saved is not null && FormState != _start;
     private string FormState => FormSnapshot.Of(_networks, _useKey, _newKey);
     private string[] Entries => _networks.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-    private bool OwnAllowed => System.Net.IPAddress.TryParse(_address, out var own) && DisplayNetworks.Contains(Entries, own);
+    private bool OwnAllowed => DisplayNetworks.TryParse(_address, out var own) && DisplayNetworks.Contains(Entries, own.BaseAddress);
 
     /// <summary>What saving the form means, in one sentence.</summary>
     private string Summary => (Entries.Length > 0, _useKey) switch
@@ -121,7 +121,7 @@
         try
         {
             await using var module = await JS.InvokeAsync<IJSObjectReference>("import", _lifetime.Token, "./network.js");
-            _address = await module.InvokeAsync<string?>("clientAddress", _lifetime.Token);
+            _address = await module.InvokeAsync<string?>("clientAddress", _lifetime.Token) is { } own ? DisplayNetworks.OwnNetwork(own) : null;
             _addressAsked = true;
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException) { }

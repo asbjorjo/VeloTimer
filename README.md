@@ -593,7 +593,8 @@ one copy for every viewer. Refused viewers get a `403` page that shows their add
 10 s; while Displays does not answer, the last known rule stays in force, and a screen without a known rule answers 503.
 Screen images and the facility live stream are not checked: the stream also feeds the public track map.
 
-Addresses only work where the gateway passes on visitors' own addresses (PROXY protocol from the load balancer, in the
+WebUI takes the visitor's address from the entry the gateway appends to `X-Forwarded-For`, so the forwarded headers
+middleware must run exactly once (`UseForwardedHeadersOnce`). Addresses only work where the gateway passes on visitors' own addresses (PROXY protocol from the load balancer, in the
 infrastructure repository). Elsewhere every visitor seems to come from the load balancer and an address list shuts all
 screens out, so the editor warns when it sees only a private address. The secret link works everywhere.
 

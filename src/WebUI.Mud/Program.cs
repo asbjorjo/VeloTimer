@@ -269,7 +269,7 @@ builder.AddWebUiAccess();
 
 var app = builder.Build();
 
-app.UseForwardedHeaders();
+app.UseForwardedHeadersOnce();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

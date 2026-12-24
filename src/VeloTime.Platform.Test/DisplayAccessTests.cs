@@ -3,8 +3,10 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
+using VeloTime.WebUI.Mud;
 using VeloTime.WebUI.Mud.Displays;
 
 namespace VeloTime.Platform.Test;
@@ -89,7 +91,43 @@ public sealed class DisplayAccessTests
             Assert.Contains(path == "/d/sample" ? "content=\"60\"" : "content=\"60;url=/d/sample/b\"", refused.Body);
         }
         Assert.Equal(200, (await Get(app, path, Inside)).Status);
+
+        // Routes ignore letter case; the stored copy must not answer for an address no rule was checked for.
+        foreach (var other in new[] { path.Replace("sample", "SAMPLE"), path.ToUpperInvariant().Replace("?PAGE", "?page") })
+            Assert.Equal(404, (await Get(app, other, Outside)).Status);
+        if (path.StartsWith("/d", StringComparison.Ordinal))
+            Assert.Equal(403, (await Get(app, path.Replace("/d/", "/D/"), Outside)).Status);
     }
+
+    /// <summary>The gateway appends the visitor's address; entries before it are the visitor's own claims.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ForwardedAddress_IsTheOneTheGatewayAppended(bool enabledByHost)
+    {
+        // As Program.cs and the chart's ASPNETCORE_FORWARDEDHEADERS_ENABLED set it up.
+        var builder = WebApplication.CreateBuilder(enabledByHost ? ["--FORWARDEDHEADERS_ENABLED=true"] : []);
+        builder.WebHost.UseTestServer();
+        builder.Services.Configure<ForwardedHeadersOptions>(options => options.ForwardedHeaders =
+            Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto);
+        await using var app = builder.Build();
+        app.UseForwardedHeadersOnce();
+        app.Run(http => http.Response.WriteAsync(http.Connection.RemoteIpAddress!.ToString()));
+        await app.StartAsync();
+        var context = await app.GetTestServer().SendAsync(http =>
+        {
+            http.Request.Headers["X-Forwarded-For"] = $"{Inside}, {Outside}";
+            // The gateway; without the variable only loopback is a trusted proxy.
+            http.Connection.RemoteIpAddress = enabledByHost ? IPAddress.Parse("10.0.0.5") : IPAddress.Loopback;
+        });
+        Assert.Equal(Outside, await new StreamReader(context.Response.Body).ReadToEndAsync());
+    }
+
+    [Theory]
+    [InlineData(Inside, Inside)]
+    [InlineData("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64")]
+    public void OwnNetwork_CoversChangingIPv6Addresses(string address, string expected) =>
+        Assert.Equal(expected, DisplayNetworks.OwnNetwork(address));
 
     [Fact]
     public async Task SecretLink_OpensTheScreenAndIsCarriedOn()

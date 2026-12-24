@@ -26,6 +26,12 @@ internal static class DisplayAccessMiddleware
         IResult? refusal = null;
         try
         {
+            // No rule covers a slug that cannot exist, so it must not get as far as the cache.
+            if (!DisplayRules.IsValidSlug(slug))
+            {
+                await (await DisplayScreenEndpoints.NotFound(http, slug)).ExecuteAsync(http);
+                return;
+            }
             var rule = await http.RequestServices.GetRequiredService<DisplayAccessRules>().GetAsync(slug, http.RequestAborted);
             if (rule is not null && !DisplayAccessRules.Allows(rule, http.Connection.RemoteIpAddress, http.Request.Query[DisplayNetworks.KeyParameter]))
                 refusal = await DisplayScreenEndpoints.Restricted(http, slug);
