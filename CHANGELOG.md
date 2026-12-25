@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.17.0-alpha.2"></a>
+## [2.17.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.17.0-alpha.2) (2026-12-25)
+
+### Bug Fixes
+
+* **timing:** list dead letters when a queue is missing ([#592](https://www.github.com/asbjorjo/VeloTimer/issues/592)) ([cb1e588](https://www.github.com/asbjorjo/VeloTimer/commit/cb1e588a2b6ef2b17d321fca2cb34310e8bcae63))
+
 <a name="2.17.0-alpha.1"></a>
 ## [2.17.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.17.0-alpha.1) (2026-12-25)
 
