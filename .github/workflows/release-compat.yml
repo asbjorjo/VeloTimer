@@ -29,9 +29,6 @@ jobs:
         with:
           fetch-depth: '0'
 
-      - name: Test the check
-        run: python3 -m unittest discover -s .github/scripts/tests -v
-
       # Compares the API contracts. The checksum is from the release's checksums.txt.
       - name: Install oasdiff
         env:
@@ -44,6 +41,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/oasdiff"
           tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP/oasdiff" oasdiff
           echo "$RUNNER_TEMP/oasdiff" >> "$GITHUB_PATH"
+
+      # After oasdiff, because some of the tests run it.
+      - name: Test the check
+        run: python3 -m unittest discover -s .github/scripts/tests -v
 
       - name: Check migrations, topology and API contracts
         env:

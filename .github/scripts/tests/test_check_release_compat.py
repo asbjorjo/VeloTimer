@@ -1,6 +1,8 @@
 """Tests for check-release-compat.py. Run: python3 -m unittest discover -s .github/scripts/tests"""
 from pathlib import Path
 import importlib.util
+import shutil
+import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check-release-compat.py"
@@ -129,6 +131,66 @@ class ContractTests(unittest.TestCase):
     def test_removed_operation_has_no_line_in_the_new_contract(self):
         change = {"level": 3, "operation": "GET", "path": "/api/x", "text": "api removed"}
         self.assertEqual(compat.contract_findings("api/specs/x.yaml", [change])[0].line, 1)
+
+
+CONTRACT = """openapi: 3.1.1
+info: {title: Things, version: 1.0.0}
+paths:
+  /things:
+    get:
+      operationId: ListThings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thing'
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/Kind'
+    Kind:
+      type: integer
+      x-enum-values:
+        Lap: 0
+        Sprint: 1
+"""
+
+
+# The release-compat workflow installs oasdiff before it runs these; the checks job does not have it.
+@unittest.skipUnless(shutil.which("oasdiff"), "oasdiff is not installed")
+class OasdiffTests(unittest.TestCase):
+    def messages(self, old, new):
+        self.assertIn(old, CONTRACT)
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", encoding="utf-8") as head:
+            head.write(CONTRACT.replace(old, new))
+            head.flush()
+            findings = compat.compare_contracts(CONTRACT, head.name)
+        return [finding.message for finding in findings if not finding.warning_only]
+
+    def test_renamed_optional_response_field_is_flagged(self):
+        found = self.messages("        name:\n", "        displayTitle:\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("name", found[0])
+
+    def test_added_response_field_and_value_pass(self):
+        self.assertEqual(self.messages("        name:\n", "        extra: {type: string}\n        name:\n"), [])
+        self.assertEqual(self.messages("Sprint: 1\n", "Sprint: 1\n        Pace: 2\n"), [])
+
+    def test_renumbered_and_removed_values_are_flagged(self):
+        self.assertEqual(self.messages("Sprint: 1", "Sprint: 2"), ["Kind: renumbers Sprint from 1 to 2"])
+        self.assertEqual(self.messages("        Sprint: 1\n", ""), ["Kind: removes the value Sprint (1)"])
+
+    def test_dropping_the_named_values_is_flagged(self):
+        self.assertEqual(
+            self.messages("      x-enum-values:\n        Lap: 0\n        Sprint: 1\n", ""), ["Kind: no longer names its values"]
+        )
 
 
 class AcknowledgementTests(unittest.TestCase):
