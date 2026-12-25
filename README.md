@@ -436,6 +436,11 @@ at the gateway, so the chart sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` and
 `X-Forwarded-Proto`; without it, sign-in redirects would go to `http://`. The domain APIs and processors set no
 environment and run as `Production`.
 
+The browser downloads the WebAssembly runtime through `boot-resources.js` (Blazor's `loadBootResource`). During a
+rollout, a page from a new pod can ask an old pod for a file that only the new release has. .NET fetches these files
+with `force-cache`, so the browser would replay that 404 on every later visit; the script downloads a failed file
+again past the browser's cache.
+
 Public reads:
 
 * `GET /api/facilities`
