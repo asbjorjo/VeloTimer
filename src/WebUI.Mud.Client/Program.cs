@@ -51,6 +51,7 @@ builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerHttpService
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusHttpService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationHttpService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationHttpService>();
+builder.Services.AddScoped<IDeadLetterService, DeadLetterHttpService>();
 builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenHttpService>();
 builder.Services.AddScoped<IDernyTransponderService, DernyTransponderHttpService>();
 builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Conditions.IFacilityConditionsAdminService, VeloTime.WebUI.Mud.Client.Conditions.FacilityConditionsAdminHttpService>();

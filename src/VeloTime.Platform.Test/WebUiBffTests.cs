@@ -122,6 +122,48 @@ public sealed partial class WebUiBffTests
         Assert.Equal(status, (await client.GetAsync("api/admin/timing/transponders")).StatusCode);
     }
 
+    [Fact]
+    public async Task DeadLetters_CarryEveryCallAndItsFailureReason()
+    {
+        var backend = new FakeDeadLetterService();
+        await using var app = await CreateAppAsync(configure: services => services.AddSingleton<IDeadLetterService>(backend));
+        using var client = CreateClient(app, antiforgery: true);
+        await client.GetAsync("signin?role=velotime-admin");
+        var service = new DeadLetterHttpService(client);
+
+        Assert.Equal(3, (await service.GetQueuesAsync()).Count);
+        var page = await service.GetPageAsync("velotime-agent", "timing", 2, 3);
+        Assert.Equal([2, 3, 4], page.Messages.Select(message => message.SequenceNumber));
+        Assert.Equal(5, page.NextSequenceNumber);
+        Assert.Equal("message-2", (await service.GetAsync("velotime-agent", "timing", 2)).Message.MessageId);
+        Assert.Equal(1, (await service.ResubmitAsync("velotime-agent", "timing", [2])).Completed);
+        Assert.Equal([99], (await service.DeleteAsync("velotime-agent", "timing", [3, 99])).Remaining);
+        Assert.Equal([true, false], backend.Actions.Select(action => action.Resubmit));
+        Assert.Equal(HttpStatusCode.NotFound, (await Assert.ThrowsAsync<HttpRequestException>(() => service.GetAsync("velotime-agent", "timing", 2))).StatusCode);
+
+        backend.Failure = new HttpRequestException("Service Bus could not be reached.", null, HttpStatusCode.ServiceUnavailable);
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() => service.GetQueuesAsync());
+        Assert.Equal((HttpStatusCode.ServiceUnavailable, "Service Bus could not be reached."), (failure.StatusCode, failure.Message));
+    }
+
+    [Theory]
+    [InlineData("velotime-admin", false, HttpStatusCode.BadRequest)]
+    [InlineData("timing-admin", true, HttpStatusCode.Forbidden)]
+    [InlineData("user", true, HttpStatusCode.Forbidden)]
+    public async Task DeadLetters_NeedAPlatformAdministratorAndAntiforgery(string role, bool antiforgery, HttpStatusCode status)
+    {
+        var backend = new FakeDeadLetterService();
+        await using var app = await CreateAppAsync(configure: services => services.AddSingleton<IDeadLetterService>(backend));
+        using var client = CreateClient(app, antiforgery);
+        await client.GetAsync($"signin?role={role}");
+
+        foreach (var action in new[] { "resubmit", "delete" })
+            Assert.Equal(status, (await client.PostAsJsonAsync($"api/admin/dead-letters/velotime-agent/timing/{action}",
+                new TimingContracts.DeadLetterActionRequest([1]))).StatusCode);
+        Assert.Equal(role == "velotime-admin" ? HttpStatusCode.OK : HttpStatusCode.Forbidden, (await client.GetAsync("api/admin/dead-letters")).StatusCode);
+        Assert.Empty(backend.Actions);
+    }
+
     [Theory]
     [InlineData("timing-admin", HttpStatusCode.OK)]
     [InlineData("velotime-admin", HttpStatusCode.OK)]
@@ -647,6 +689,8 @@ public sealed partial class WebUiBffTests
             nameof(ILoopHealthAdministrationService.GetOverviewAsync) => new TimingContracts.LoopHealthOverview(DateTimeOffset.UnixEpoch, 3600, []),
             _ => throw new NotSupportedException("Loop health series require an explicit test response.")
         }));
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IDeadLetterService>((_, _) =>
+            throw new NotSupportedException("Dead-letter calls require an explicit test response.")));
         services.AddSingleton(lookups ?? PlatformServiceTests.TestProxy.Create<IAdminLookupService>((_, _) =>
             throw new NotSupportedException("Admin lookups require an explicit test response.")));
         services.AddSingleton(owners ?? PlatformServiceTests.TestProxy.Create<ITransponderOwnerService>((_, _) =>

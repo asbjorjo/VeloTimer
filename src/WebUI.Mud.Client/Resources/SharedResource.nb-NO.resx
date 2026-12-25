@@ -2941,4 +2941,43 @@
   <data name="SteadyAirDensityEstimated" xml:space="preserve"><value>Luft {0} kg/m³ (anslått)</value></data>
   <data name="SteadyOtherRiders" xml:space="preserve"><value>Andre ryttere på banen: {0}</value></data>
   <data name="SteadyMethod" xml:space="preserve"><value>Regnet ut fra effekt, fart, lufttetthet og vekt, med antatt rullemotstand på {0} og at {1} av effekten når hjulet. En effektmåler som viser feil, et spor høyt på banen, ryttere uten transponder og luft som andre setter i bevegelse, flytter tallet, ofte med flere prosent.</value></data>
+  <data name="DeadLetters" xml:space="preserve"><value>Uleverte meldinger</value></data>
+  <data name="DeadLettersHelp" xml:space="preserve"><value>Meldinger mellom VeloTime-tjenester som feilet og ble lagt til side (dead-letter). Rett årsaken først, og send dem så på nytt eller slett dem.</value></data>
+  <data name="DeadLettersQueues" xml:space="preserve"><value>Køer</value></data>
+  <data name="DeadLettersQueue" xml:space="preserve"><value>Kø</value></data>
+  <data name="DeadLettersCount" xml:space="preserve"><value>Meldinger</value></data>
+  <data name="DeadLettersOldest" xml:space="preserve"><value>Eldste</value></data>
+  <data name="DeadLettersMessages" xml:space="preserve"><value>Uleverte meldinger</value></data>
+  <data name="DeadLettersMessagesIn" xml:space="preserve"><value>Meldinger i {0}</value></data>
+  <data name="DeadLettersMessage" xml:space="preserve"><value>Melding</value></data>
+  <data name="DeadLettersUnnamed" xml:space="preserve"><value>Ukjent melding</value></data>
+  <data name="DeadLettersReason" xml:space="preserve"><value>Årsak</value></data>
+  <data name="DeadLettersDescription" xml:space="preserve"><value>Beskrivelse</value></data>
+  <data name="DeadLettersEnqueued" xml:space="preserve"><value>Sendt</value></data>
+  <data name="DeadLettersDeliveries" xml:space="preserve"><value>Leveringsforsøk</value></data>
+  <data name="DeadLettersAgent" xml:space="preserve"><value>Agent</value></data>
+  <data name="DeadLettersFromAgent" xml:space="preserve"><value>Agent {0}</value></data>
+  <data name="DeadLettersSession" xml:space="preserve"><value>Sesjon</value></data>
+  <data name="DeadLettersMessageId" xml:space="preserve"><value>Meldings-ID</value></data>
+  <data name="DeadLettersBody" xml:space="preserve"><value>Innhold</value></data>
+  <data name="DeadLettersBodyBinary" xml:space="preserve"><value>Innholdet er ikke tekst og vises som base64.</value></data>
+  <data name="DeadLettersProperties" xml:space="preserve"><value>Egenskaper</value></data>
+  <data name="DeadLettersNone" xml:space="preserve"><value>Ingen uleverte meldinger</value></data>
+  <data name="DeadLettersSelected" xml:space="preserve"><value>{0} valgt</value></data>
+  <data name="DeadLettersSelect" xml:space="preserve"><value>Velg {0} {1}</value></data>
+  <data name="DeadLettersSelectAll" xml:space="preserve"><value>Velg alle meldinger i listen</value></data>
+  <data name="DeadLettersLoadMore" xml:space="preserve"><value>Last inn flere</value></data>
+  <data name="DeadLettersWorking" xml:space="preserve"><value>Behandler meldingene</value></data>
+  <data name="DeadLettersResubmit" xml:space="preserve"><value>Send på nytt</value></data>
+  <data name="DeadLettersDelete" xml:space="preserve"><value>Slett meldinger</value></data>
+  <data name="DeadLettersResubmitConfirm" xml:space="preserve"><value>Sende {0} meldinger til tjenesten sin på nytt? En melding som fortsatt feiler, kommer tilbake hit.</value></data>
+  <data name="DeadLettersDeleteConfirm" xml:space="preserve"><value>Slette {0} meldinger for godt? Dataene i dem går tapt, og dette kan ikke angres.</value></data>
+  <data name="DeadLettersResubmitted" xml:space="preserve"><value>Sendte {0} av {1} meldinger på nytt.</value></data>
+  <data name="DeadLettersDeleted" xml:space="preserve"><value>Slettet {0} av {1} meldinger.</value></data>
+  <data name="DeadLettersGone" xml:space="preserve"><value>Denne meldingen er ikke lenger i køen.</value></data>
+  <data name="DeadLettersUnavailable" xml:space="preserve"><value>Køene er ikke tilgjengelige: {0}</value></data>
+  <data name="DeadLettersLoadFailed" xml:space="preserve"><value>De uleverte meldingene kunne ikke lastes inn.</value></data>
+  <data name="DeadLettersReasonUnknown" xml:space="preserve"><value>Ikke oppgitt</value></data>
+  <data name="DeadLettersReasonMaxDelivery" xml:space="preserve"><value>Feilet ved alle leveringsforsøk</value></data>
+  <data name="DeadLettersReasonExpired" xml:space="preserve"><value>Utløp før den ble behandlet</value></data>
 </root>
