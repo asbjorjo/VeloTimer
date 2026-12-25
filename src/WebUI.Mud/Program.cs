@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.StackExchangeRedis;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using MudBlazor.Extensions;
 using MudBlazor.Services;
@@ -236,8 +237,11 @@ builder.Services
     })
     .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
+builder.Services.AddOptions<FacilityLiveRelayOptions>().BindConfiguration(FacilityLiveRelayOptions.Section)
+    .ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddSingleton(services => new FacilityLiveRelay(services.GetRequiredService<IHttpClientFactory>(),
-    services.GetService<TimeProvider>() ?? TimeProvider.System, services.GetRequiredService<ILogger<FacilityLiveRelay>>()));
+    services.GetService<TimeProvider>() ?? TimeProvider.System,
+    services.GetRequiredService<IOptions<FacilityLiveRelayOptions>>(), services.GetRequiredService<ILogger<FacilityLiveRelay>>()));
 builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 #pragma warning disable EXTEXP0001 // See AgentRegistryTimingClient: registry calls outlast the standard handler's timeouts.
 builder.Services

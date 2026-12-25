@@ -1,10 +1,27 @@
+using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Text.Json;
 using System.Threading.Channels;
+using Microsoft.Extensions.Options;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 
 namespace VeloTime.WebUI.Mud.Services;
+
+/// <summary>Settings of the facility live streams this replica relays to browsers.</summary>
+public sealed class FacilityLiveRelayOptions
+{
+    public const string Section = "FacilityLive";
+
+    /// <summary>
+    /// Streams one client address may hold open on this replica; more are refused with 429. Unset means no limit of its
+    /// own: where the gateway does not see client addresses, everyone would share it. Clusters whose gateway does set it
+    /// with the chart value <c>webui.live.maxStreamsPerAddress</c>. A track's screens and visitors often share one address,
+    /// and one browser on the Facilities map can hold several streams, so not below about 100.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int? MaxStreamsPerAddress { get; set; }
+}
 
 /// <summary>
 /// The facility live streams this replica relays to browsers (docs/live-rider-feed-plan.md "Facility stream",
@@ -13,7 +30,8 @@ namespace VeloTime.WebUI.Mud.Services;
 /// keeps what is on track now, so a browser that joins starts with a snapshot like on a stream of its own. The upstream
 /// request is anonymous: everyone sees what the public sees.
 /// </summary>
-public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider time, ILogger<FacilityLiveRelay> logger) : IDisposable
+public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider time, IOptions<FacilityLiveRelayOptions> options,
+    ILogger<FacilityLiveRelay> logger) : IDisposable
 {
     public const string HttpClientName = "statistics-facility-live";
     /// <summary>Browsers this replica serves at once, over all facilities.</summary>
@@ -28,6 +46,7 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
 
     private readonly Lock gate = new();
     private readonly Dictionary<Guid, Feed> feeds = [];
+    private readonly Dictionary<IPAddress, int> openByAddress = [];
     private int open;
     private bool disposed;
 
@@ -35,19 +54,21 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
     internal int RunningFeeds { get { lock (gate) return feeds.Count; } }
 
     /// <summary>
-    /// Opens one browser's stream, whose first event is a snapshot. Throws <see cref="HttpRequestException"/> with the
-    /// status to answer when there is none: 402 or 403 as the Statistics API refused, 429 at <see cref="MaxViewers"/>, and
-    /// 503 when no snapshot came in time.
+    /// Opens the stream of one browser at <paramref name="address"/>, whose first event is a snapshot. Throws <see cref="HttpRequestException"/> with the
+    /// status to answer when there is none: 402 or 403 as the Statistics API refused, 429 at <see cref="MaxViewers"/>
+    /// or <see cref="FacilityLiveRelayOptions.MaxStreamsPerAddress"/>, and 503 when no snapshot came in time.
     /// </summary>
-    public async Task<FacilityLiveSubscription> OpenAsync(Guid facilityId, CancellationToken cancellationToken)
+    public async Task<FacilityLiveSubscription> OpenAsync(Guid facilityId, IPAddress address, CancellationToken cancellationToken)
     {
         FacilityLiveSubscription viewer;
         lock (gate)
         {
             if (disposed) throw Refused(HttpStatusCode.ServiceUnavailable);
-            if (open >= MaxViewers) throw Refused(HttpStatusCode.TooManyRequests);
+            var mine = openByAddress.GetValueOrDefault(address);
+            if (open >= MaxViewers || mine >= options.Value.MaxStreamsPerAddress) throw Refused(HttpStatusCode.TooManyRequests);
             open++;
-            viewer = new(this, facilityId);
+            openByAddress[address] = mine + 1;
+            viewer = new(this, facilityId, address);
             if (!feeds.TryGetValue(facilityId, out var feed))
             {
                 feeds[facilityId] = feed = new Feed();
@@ -82,6 +103,7 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
         lock (gate)
         {
             open--;
+            if (--openByAddress[viewer.Address] == 0) openByAddress.Remove(viewer.Address);
             if (!feeds.TryGetValue(viewer.FacilityId, out var feed) || !feed.Viewers.Remove(viewer) || feed.Viewers.Count > 0) return;
             feeds.Remove(viewer.FacilityId);
             idle = feed;
@@ -205,7 +227,7 @@ public sealed class FacilityLiveRelay(IHttpClientFactory clients, TimeProvider t
 }
 
 /// <summary>One browser on a facility's live stream. Dispose it to leave.</summary>
-public sealed class FacilityLiveSubscription(FacilityLiveRelay relay, Guid facilityId) : IDisposable
+public sealed class FacilityLiveSubscription(FacilityLiveRelay relay, Guid facilityId, IPAddress address) : IDisposable
 {
     /// <summary>Events a slow browser may fall behind before its stream ends; it gets a fresh snapshot when it reconnects.</summary>
     internal const int MaxPending = 512;
@@ -215,6 +237,7 @@ public sealed class FacilityLiveSubscription(FacilityLiveRelay relay, Guid facil
     private int closed;
 
     public Guid FacilityId { get; } = facilityId;
+    internal IPAddress Address { get; } = address;
     /// <summary>The events, the first one a snapshot. Ends when the facility stops showing live times or the browser falls behind.</summary>
     public ChannelReader<RiderLiveMessage> Events => pending.Reader;
     internal HttpStatusCode? RefusedWith { get; private set; }

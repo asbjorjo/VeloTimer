@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Endpoints;
@@ -17,6 +18,7 @@ namespace VeloTime.Platform.Test;
 public sealed class FacilityLiveRelayTests
 {
     private static readonly Guid Facility = Guid.NewGuid();
+    private static readonly IPAddress Address = IPAddress.Parse("203.0.113.7");
     private static readonly Guid Ada = Guid.NewGuid(), Bea = Guid.NewGuid();
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
 
@@ -37,7 +39,8 @@ public sealed class FacilityLiveRelayTests
             base.CreateTimer(callback, state, dueTime == FacilityLiveRelay.SnapshotTimeout ? TimeSpan.FromMilliseconds(50) : dueTime, period);
     }
 
-    private FacilityLiveRelay Relay(TimeProvider? time = null) => new(new Clients(upstream), time ?? TimeProvider.System, NullLogger<FacilityLiveRelay>.Instance);
+    private FacilityLiveRelay Relay(TimeProvider? time = null) => new(new Clients(upstream), time ?? TimeProvider.System,
+        Options.Create(new FacilityLiveRelayOptions()), NullLogger<FacilityLiveRelay>.Instance);
 
     private static FacilityLiveSampleDTO Sample(Guid session, DateTimeOffset end, Guid? id = null) =>
         new(id ?? Guid.NewGuid(), session, Finish, Sprint, end.AddSeconds(-15), end, TimeSpan.FromSeconds(15), 200, 13.3, Track.LayoutId, 250);
@@ -66,7 +69,7 @@ public sealed class FacilityLiveRelayTests
         FacilityLiveSampleDTO revised = Sample(Ada, Now.AddSeconds(-20)), old = Sample(Ada, Now.AddMinutes(-5)), beas = Sample(Bea, Now.AddSeconds(-9));
         upstream.Opening = Snapshot([new(Ada, "Ada", Now.AddMinutes(-9)), new(Bea, "Bea", Now.AddMinutes(-8))], old, revised, beas);
         using var relay = Relay();
-        using var first = await relay.OpenAsync(Facility, default);
+        using var first = await relay.OpenAsync(Facility, Address, default);
         // The sample from before the window is left out.
         Assert.Equal(2, Read(await Next(first)).Samples.Count);
 
@@ -78,7 +81,7 @@ public sealed class FacilityLiveRelayTests
         foreach (var type in new[] { FacilityLiveEvents.Sample, FacilityLiveEvents.Revised, FacilityLiveEvents.Left, FacilityLiveEvents.Rider })
             Assert.Equal(type, (await Next(first)).EventType);
 
-        using var second = await relay.OpenAsync(Facility, default);
+        using var second = await relay.OpenAsync(Facility, Address, default);
         var snapshot = Read(await Next(second));
         Assert.Equal((Facility, TimeSpan.FromMinutes(2)), (snapshot.FacilityId, snapshot.Window));
         Assert.True(snapshot.AsOfUtc >= Now);
@@ -94,14 +97,14 @@ public sealed class FacilityLiveRelayTests
     {
         upstream.Opening = Snapshot([]);
         using var relay = Relay();
-        var first = await relay.OpenAsync(Facility, default);
-        var second = await relay.OpenAsync(Facility, default);
+        var first = await relay.OpenAsync(Facility, Address, default);
+        var second = await relay.OpenAsync(Facility, Address, default);
         first.Dispose();
         first.Dispose();
         Assert.Equal(1, relay.RunningFeeds);
         second.Dispose();
         Assert.Equal(0, relay.RunningFeeds);
-        using var again = await relay.OpenAsync(Facility, default);
+        using var again = await relay.OpenAsync(Facility, Address, default);
         Assert.Equal(2, upstream.Requests.Count);
     }
 
@@ -110,7 +113,7 @@ public sealed class FacilityLiveRelayTests
     {
         upstream.Opening = Snapshot([new(Ada, "Ada", Now)]);
         using var relay = Relay();
-        using var viewer = await relay.OpenAsync(Facility, default);
+        using var viewer = await relay.OpenAsync(Facility, Address, default);
         Assert.Equal("Ada", Read(await Next(viewer)).Riders.Single().ProfileName);
         upstream.Opening = Snapshot([new(Bea, "Bea", Now)]);
         await upstream.Streams[0].Writer.CompleteAsync();
@@ -125,7 +128,7 @@ public sealed class FacilityLiveRelayTests
     {
         upstream.Opening = Snapshot([]);
         using var relay = Relay();
-        using var watching = await relay.OpenAsync(Facility, default);
+        using var watching = await relay.OpenAsync(Facility, Address, default);
         await Next(watching);
         // Switched off while someone watches: the Statistics API ends the stream and refuses the next one.
         upstream.Status = status;
@@ -133,7 +136,7 @@ public sealed class FacilityLiveRelayTests
         await watching.Events.Completion.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(0, relay.RunningFeeds);
 
-        var refused = await Assert.ThrowsAsync<HttpRequestException>(() => relay.OpenAsync(Facility, default));
+        var refused = await Assert.ThrowsAsync<HttpRequestException>(() => relay.OpenAsync(Facility, Address, default));
         Assert.Equal(status, refused.StatusCode);
     }
 
@@ -142,8 +145,8 @@ public sealed class FacilityLiveRelayTests
     {
         upstream.Opening = Snapshot([new(Ada, "Ada", Now)]);
         using var relay = Relay();
-        using var slow = await relay.OpenAsync(Facility, default);
-        using var other = await relay.OpenAsync(Facility, default);
+        using var slow = await relay.OpenAsync(Facility, Address, default);
+        using var other = await relay.OpenAsync(Facility, Address, default);
         await Next(other);
         for (var i = 0; i < FacilityLiveSubscription.MaxPending + 10; i++)
         {
@@ -163,7 +166,7 @@ public sealed class FacilityLiveRelayTests
         upstream.Opening = Event(FacilityLiveEvents.Snapshot, new FacilityLiveSnapshotDTO(Facility, Now.AddSeconds(-15), TimeSpan.FromMinutes(2),
             [new(Ada, "Ada", Now.AddMinutes(-9))], [sample], []));
         using var relay = Relay();
-        using var viewer = await relay.OpenAsync(Facility, default);
+        using var viewer = await relay.OpenAsync(Facility, Address, default);
         var snapshot = Read(await Next(viewer));
         Assert.True(snapshot.AsOfUtc >= Now);
         Assert.Equal([sample.Id], snapshot.Samples.Select(row => row.Id));
@@ -181,19 +184,19 @@ public sealed class FacilityLiveRelayTests
         upstream.Opening = Snapshot([new(Ada, "Ada", Now)]);
         var time = new Stopped();
         using var relay = Relay(time);
-        using var first = await relay.OpenAsync(Facility, default);
-        using var second = await relay.OpenAsync(Facility, default);
+        using var first = await relay.OpenAsync(Facility, Address, default);
+        using var second = await relay.OpenAsync(Facility, Address, default);
         var shared = (await Next(first)).Data;
         Assert.Same(shared, (await Next(second)).Data);
 
         await upstream.Send(Event(FacilityLiveEvents.Rider, new FacilityLiveRiderDTO(Bea, "Bea", Now)));
         await Next(first);
-        using var third = await relay.OpenAsync(Facility, default);
+        using var third = await relay.OpenAsync(Facility, Address, default);
         var changed = await Next(third);
         Assert.Equal(2, Read(changed).Riders.Count);
 
         time.Now += FacilityLiveRelay.SharedSnapshotAge;
-        using var fourth = await relay.OpenAsync(Facility, default);
+        using var fourth = await relay.OpenAsync(Facility, Address, default);
         Assert.Equal(time.Now, Read(await Next(fourth)).AsOfUtc);
     }
 
@@ -213,13 +216,51 @@ public sealed class FacilityLiveRelayTests
         await using var app = await App();
         var relay = app.Services.GetRequiredService<FacilityLiveRelay>();
         var viewers = new List<FacilityLiveSubscription>();
-        for (var i = 0; i < FacilityLiveRelay.MaxViewers; i++) viewers.Add(await relay.OpenAsync(Facility, default));
+        for (var i = 0; i < FacilityLiveRelay.MaxViewers; i++) viewers.Add(await relay.OpenAsync(Facility, Address, default));
         using var response = await app.GetTestClient().GetAsync($"/bff/facilities/{Facility}/live");
         Assert.Equal((HttpStatusCode.TooManyRequests, TimeSpan.FromSeconds(30)), (response.StatusCode, response.Headers.RetryAfter!.Delta));
         viewers[0].Dispose();
-        using (await relay.OpenAsync(Facility, default)) { }
+        using (await relay.OpenAsync(Facility, Address, default)) { }
         viewers.ForEach(viewer => viewer.Dispose());
         Assert.Equal(0, relay.RunningFeeds);
+    }
+
+    [Fact]
+    public async Task OneAddressIsLimitedOverAllFacilitiesUntilAStreamCloses()
+    {
+        upstream.Opening = Snapshot([]);
+        await using var app = await App(perAddress: 2);
+        var relay = app.Services.GetRequiredService<FacilityLiveRelay>();
+        var first = await relay.OpenAsync(Facility, Address, default);
+        using var second = await relay.OpenAsync(Guid.NewGuid(), Address, default);
+
+        // The same address, written as IPv6.
+        using (var refused = await Get("::ffff:203.0.113.7"))
+            Assert.Equal((HttpStatusCode.TooManyRequests, TimeSpan.FromSeconds(30)), (refused.StatusCode, refused.Headers.RetryAfter!.Delta));
+        using (var other = await Get("203.0.113.8")) Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+
+        first.Dispose();
+        first.Dispose();
+        using (var again = await Get("203.0.113.7")) Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+
+        async Task<HttpResponseMessage> Get(string address)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/bff/facilities/{Facility}/live");
+            request.Headers.Add("X-Test-Address", address);
+            return await app.GetTestClient().SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        }
+    }
+
+    [Fact]
+    public async Task ARefusedStreamDoesNotCountForItsAddress()
+    {
+        upstream.Status = HttpStatusCode.Forbidden;
+        await using var app = await App(perAddress: 1);
+        for (var i = 0; i < 3; i++)
+        {
+            using var response = await app.GetTestClient().GetAsync($"/bff/facilities/{Facility}/live");
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
     }
 
     /// <summary>The system clock, whose timers fire at once; it keeps the waits it was asked for.</summary>
@@ -242,22 +283,28 @@ public sealed class FacilityLiveRelayTests
         var time = new Noting();
         using var relay = Relay(time);
         using var leaving = new CancellationTokenSource();
-        var waiting = relay.OpenAsync(Facility, leaving.Token);
+        var waiting = relay.OpenAsync(Facility, Address, leaving.Token);
         await Until(() => time.Delays.Count >= 5);
         Assert.Equal([2, 4, 8, 16, 30], time.Delays.Take(5).Select(delay => delay.TotalSeconds));
         await leaving.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
     }
 
-    private async Task<WebApplication> App(TimeProvider? time = null)
+    private async Task<WebApplication> App(TimeProvider? time = null, int? perAddress = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton<IHttpClientFactory>(new Clients(upstream));
         builder.Services.AddSingleton(time ?? TimeProvider.System);
+        builder.Services.Configure<FacilityLiveRelayOptions>(options => options.MaxStreamsPerAddress = perAddress);
         builder.Services.AddSingleton<FacilityLiveRelay>();
         builder.Services.AddAuthorization();
         var app = builder.Build();
+        app.Use((http, next) =>
+        {
+            http.Connection.RemoteIpAddress = IPAddress.Parse(http.Request.Headers["X-Test-Address"].FirstOrDefault() ?? "203.0.113.7");
+            return next(http);
+        });
         app.MapFacilityLiveEndpoints();
         await app.StartAsync();
         return app;
