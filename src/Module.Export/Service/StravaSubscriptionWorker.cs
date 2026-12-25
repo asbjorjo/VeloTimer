@@ -14,7 +14,7 @@ public enum StravaSubscriptionOutcome { NotManaged, Busy, Present, Created, Repl
 
 /// <summary>
 /// Keeps the Strava app's one push subscription pointing at this environment when
-/// <see cref="StravaOptions.ManageWebhookSubscription"/> is on (README "Session export"): creates it, or deletes one
+/// <see cref="StravaOptions.ManageWebhookSubscription"/> is on (docs/guides/session-export.md): creates it, or deletes one
 /// that points elsewhere and creates it here. Runs once after startup, when the WebUI can answer Strava's callback
 /// check, and retries with backoff until it succeeds. One replica does it at a time (advisory lock).
 /// </summary>

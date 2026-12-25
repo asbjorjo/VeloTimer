@@ -171,8 +171,8 @@ Chart-managed credentials are rendered into a separate migration-only hook Secre
 the API's Secret remains an ordinary Helm-managed resource. Set
 `migrationJobs.domains.profiles.existingSecret` to a pre-provisioned migration
 Secret to separate schema-changing privileges from runtime privileges.
-Both Secrets use `ConnectionStrings__velotimedb`. See the root
-[Helm schema migration guide](../../README.md#helm-schema-migrations) for
+Both Secrets use `ConnectionStrings__velotimedb`. See the
+[Helm schema migration guide](../../docs/guides/deployment.md#helm-schema-migrations) for
 configuration precedence, hook configuration retention/cleanup, and rollback
 limitations. Existing API pods can remain active during migration, so schema
 changes must remain compatible with the running version.

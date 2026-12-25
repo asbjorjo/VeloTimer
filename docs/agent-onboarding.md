@@ -1,8 +1,8 @@
 # Agent onboarding runbook
 
 How to connect a timing agent (an X2 or P3 decoder PC) to VeloTime, re-install one, and cut one
-off. The design is in [agent-onboarding-plan.md](agent-onboarding-plan.md); the API details are in the README under
-[agent enrollment and tokens](../README.md#agent-enrollment-and-tokens).
+off. The design is in [agent-onboarding-plan.md](agent-onboarding-plan.md); the API details are under
+[agent enrollment and tokens](guides/agents.md#agent-enrollment-and-tokens).
 
 Timing only accepts messages from **enrolled** agents: an installation whose agent status is `Active`. Messages from
 an unknown, pending or revoked agent are dead-lettered on the `timing` and `infrastructure` subscriptions with reason

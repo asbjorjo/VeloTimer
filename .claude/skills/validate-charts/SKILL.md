@@ -47,7 +47,7 @@ Run a single test module with `-p 'test_messagebus_topology.py'`.
 ## Also check
 
 - `values.schema.json` when adding or renaming values.
-- `charts/velotime/README.md` and the README [Helm schema migrations](../../../README.md#helm-schema-migrations) or [topology](../../../README.md#message-bus-topology-deployment) sections when operator-facing behavior changes.
+- `charts/velotime/README.md` and the [Helm schema migrations](../../../docs/guides/deployment.md#helm-schema-migrations) or [topology](../../../docs/guides/message-bus-topology.md) guides when operator-facing behavior changes.
 - `actionlint` after workflow edits and `yamllint` for YAML outside templates.
 
 ## Do not

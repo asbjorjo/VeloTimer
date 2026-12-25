@@ -3,8 +3,8 @@
 Status: approved plan; phases 1 to 5 are implemented: the backend (composition, caching, content endpoint, last
 seen, see [api/displays-contract.md](../api/displays-contract.md#composed-content)), the WebUI screen
 (`/display/{slug}`, `DisplayFrame`, `display.js`), the admin pages (`/admin/displays` and the editor with its live
-preview, see [README](../README.md#info-screens)) and the Bootstrap seeds `sola-laps`, `sola-records` and
-`sola-lap-challenge` (README "Dev seeds"). The phase 5 check on a real screen in the dev cluster remains for the
+preview, see the [info screens guide](guides/info-screens.md)) and the Bootstrap seeds `sola-laps`, `sola-records` and
+`sola-lap-challenge` (its "Dev seeds" section). The phase 5 check on a real screen in the dev cluster remains for the
 owner after deploy. Decisions confirmed by the owner on 2026-11-29.
 
 ## Summary
@@ -95,7 +95,7 @@ Screens are static server-rendered pages with a small polling script, not intera
 
 1. The screen opens `/d/{slug}` in WebUI (short for TV on-screen keyboards; the earlier `/display/{slug}` redirects there). The page is excluded from interactive routing and has no app shell, notification bell or cookie banner; it uses `velotime.css`, the display's theme and language.
 2. `display.js` fetches the current page's HTML fragment from a WebUI BFF route every `RefreshSeconds`, with an ETag, and swaps it in only when it changed. It advances pages on their durations.
-3. WebUI asks the Displays API for the composed snapshot; Displays reads the cache or calls Statistics and Facilities. WebUI output caches the screen, frame and content responses for 10 s in Valkey (README "Output caching"), so many screens on one display cost one Displays read and one render per window.
+3. WebUI asks the Displays API for the composed snapshot; Displays reads the cache or calls Statistics and Facilities. WebUI output caches the screen, frame and content responses for 10 s in Valkey ([output caching](guides/webui.md#output-caching)), so many screens on one display cost one Displays read and one render per window.
 4. If a fetch fails, the screen keeps the last content and shows a small "offline since hh:mm" marker in the footer. It retries with backoff up to 60 s.
 5. The page reloads itself when the display's Version changes (an admin saved) and once a night, to pick up new releases. It also reloads on the frame route's own 404 (`displays.not_found`), never on another 404. Before any reload it probes `/d/{slug}` and reloads only on a 200 or a 404 carrying `X-VeloTime-Display: 1`, so a proxy or ingress error cannot leave a script-less error page on the screen; otherwise it keeps the content, shows offline and tries again later.
 
@@ -104,7 +104,7 @@ Screens are static server-rendered pages with a small polling script, not intera
 after that page's duration (several pages) or `RefreshSeconds` (one page). The clock is the render time and does not
 tick, and there is no offline marker. The screen CSS gives every container unit a viewport-unit fallback and a media
 query for portrait stacking, so browsers without container queries still scale the full-viewport screen. No API or data
-change; see the [README](../README.md#info-screens).
+change; see the [info screens guide](guides/info-screens.md).
 
 A basic screen reloads the whole document on every page turn, so it has no previous content to keep. WebUI therefore
 keeps the last content each slug rendered (screen documents and frames, in process, 12 h, forgotten on a 404) and,
@@ -130,7 +130,7 @@ secret link for sites without one. The rule belongs to the facility, not the scr
 enough. WebUI enforces it because only WebUI sees the viewer's address, ahead of the output cache. Signed-in admins get no
 exception: the script screen polls without credentials, and the editor's preview shows the screen from anywhere. The
 results on the screens are public elsewhere in VeloTime, so this limits the screens, not the data. See the
-[README](../README.md#info-screens).
+[info screens guide](guides/info-screens.md).
 
 ## Admin UI
 

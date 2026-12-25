@@ -21,4 +21,4 @@ These live in the repository:
 - [Building apps on VeloTime live lap times](https://github.com/asbjorjo/VeloTimer/blob/master/docs/app-developer-guide.md)
 - [Agent onboarding](https://github.com/asbjorjo/VeloTimer/blob/master/docs/agent-onboarding.md)
 - [HTTP API contracts](https://github.com/asbjorjo/VeloTimer/tree/master/api)
-- [Operations reference](https://github.com/asbjorjo/VeloTimer/blob/master/README.md)
+- [All guides and runbooks](https://github.com/asbjorjo/VeloTimer/blob/master/docs/README.md)

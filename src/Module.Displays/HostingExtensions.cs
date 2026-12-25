@@ -13,7 +13,7 @@ public static class HostingExtensions
     {
         builder.AddModuleStorage<DisplaysDbContext>(connectionName: "velotimedb");
         builder.Services.AddSingleton(TimeProvider.System);
-        // Composed panels share one Statistics read across screens and replicas (README "Backend cache consistency").
+        // Composed panels share one Statistics read across screens and replicas (docs/guides/caching.md).
         builder.AddModuleCache();
         // Anonymous Statistics and Facilities reads: no access token, the service defaults' resilience and discovery.
         builder.Services.AddStatisticsClient();
