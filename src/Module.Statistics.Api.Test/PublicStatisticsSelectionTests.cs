@@ -30,7 +30,7 @@ public sealed class PublicStatisticsSelectionTests
         host.Points.NameFailure = new HttpRequestException("names must not be requested");
         await host.SeedAsync(selected, unrelated);
         host.Sql.Commands.Clear();
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
 
         using var response = await client.GetAsync(Url(selected));
 
@@ -76,7 +76,7 @@ public sealed class PublicStatisticsSelectionTests
         var url = Url(selected);
         if (invalid == "missing-configuration") url = url.Replace(selected.Id.ToString("D"), Guid.NewGuid().ToString("D"));
         if (invalid == "wrong-item") url = url.Replace(selected.StatisticsItem.Id.ToString("D"), Guid.NewGuid().ToString("D"));
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
 
         using var response = await client.GetAsync(url);
 
@@ -128,7 +128,7 @@ public sealed class PublicStatisticsSelectionTests
         host.Sql.Commands.Clear();
         var url = PublicStatisticsQuery.ResultsPath + "?" + PublicStatisticsDiscoveryTests.SelectionQuery(
             invalid == "missing-item" ? missingId : selected.StatisticsItem.Id, selected.Id);
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
 
         using var response = await client.GetAsync(url);
 
@@ -160,7 +160,7 @@ public sealed class PublicStatisticsSelectionTests
         var url = Url(selected);
         if (invalid == "wrong-facility") url = url.Replace(PublicStatisticsTestHost.Facility.ToString("D"),
             PublicStatisticsTestHost.OtherFacility.ToString("D"));
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
 
         using var response = await client.GetAsync(url);
 
@@ -186,7 +186,7 @@ public sealed class PublicStatisticsSelectionTests
         host.Points.FacilityFailures[simple.CoursePointStart] =
             new HttpRequestException("private upstream detail", null, (HttpStatusCode)status);
         host.Sql.Commands.Clear();
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
 
         using var response = await client.GetAsync(Url(selected));
 

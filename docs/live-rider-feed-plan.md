@@ -88,7 +88,7 @@ each must pass the `RiderView` check.
 ### Facility stream
 
 `GET /api/statistics/public/facilities/{facilityId}/live`: every public rider on track at one facility, in one
-anonymous stream, for a track map, screens and third-party apps
+stream, for a track map, screens and third-party apps. Needs a sign-in from outside the cluster since 2026-12-25
 ([contract](../api/rider-sessions-contract.md#facility-live-stream)).
 
 - **What it sends:** a `snapshot` on connect, then `rider`, `left`, `sample`, `entry` and `revised`. Samples say where a

@@ -194,7 +194,8 @@ Built 2026-12-23 as an info screen panel (kind `trackMap`), the first consumer o
   bare numbers, so that they fit where a name does, and a key below the map, beside the number of riders, says what they are. Where a name
   fits but both lines do not, the name stands alone; the values come back once they have fitted for a moment.
 - **Relay**: `FacilityLiveRelay` in WebUI holds one stream per facility and replica to the Statistics API, however many
-  screens watch, and gives each new browser a snapshot. It is anonymous and ends when the last browser leaves. At most
+  screens watch, and gives each new browser a snapshot. Since 2026-12-25 it is for signed-in users and for screens the
+  viewer may open (`?screen={slug}`), and the Facilities map shows riders only when signed in. A stream ends when the last browser leaves. At most
   1000 streams per replica (429 above that), shared by info screens and visitors to the Facilities map, where one
   browser can hold several. A cluster whose gateway sees client addresses also limits the streams per address
   with the chart value `webui.live.maxStreamsPerAddress` (100, as a whole arena can share one address). By default there

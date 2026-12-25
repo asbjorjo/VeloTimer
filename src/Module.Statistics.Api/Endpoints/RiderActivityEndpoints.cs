@@ -124,7 +124,7 @@ internal static class RiderActivityEndpoints
 
     /// <summary>A local midnight as a UTC instant: a midnight in a daylight saving gap moves to the first valid time
     /// after it, an ambiguous one takes the earlier instant (as WebUI's <c>IanaTimeZones.StartOfDay</c>).</summary>
-    private static DateTimeOffset Instant(DateTime local, TimeZoneInfo zone)
+    internal static DateTimeOffset Instant(DateTime local, TimeZoneInfo zone)
     {
         local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
         var guard = 0;

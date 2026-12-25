@@ -60,6 +60,8 @@ public sealed class FacilityVisibilityEntry
     /// the rider's own views keep them. Null: no opening date. Listed even without Website.
     /// </summary>
     public DateTimeOffset? OfficialFromUtc { get; set; }
+    /// <summary>The facility's IANA time zone, in which its days start. Null from a Facilities release before it was sent.</summary>
+    public string? TimeZone { get; set; }
 }
 
 /// <summary>

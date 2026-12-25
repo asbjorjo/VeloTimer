@@ -134,8 +134,9 @@ Example shareable URL (replace the selection IDs with discovery IDs):
 /statistics/00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002/00000000-0000-0000-0000-000000000003?name=Alice&minTime=00%3A00%3A20.000&maxTime=00%3A01%3A00.000&minSpeed=20&maxSpeed=60
 ```
 
-Anonymous API and browser BFF routes are `GET /api/statistics/public/discovery` and
-`GET /api/statistics/public/results`. Results require `facilityId`, `itemId` and
+`GET /api/statistics/public/discovery` is anonymous on the API and browser BFF.
+`GET /api/statistics/public/results` and the All results pages (`/results/...`) need a signed-in user (any
+account; 401 otherwise, and the pages redirect to sign-in). Results require `facilityId`, `itemId` and
 `configurationId`; the other filter keys match the example. Paging adds URL-encoded
 `cursor=<UTC O timestamp>|<entry UUID>` and `direction=next` or `previous`. Preserve
 all timestamp fractional digits and reset pagination when applying filters/selections.
@@ -453,7 +454,8 @@ existing public profile links, the table is empty.
 
 The reusable `StatisticsTable` component accepts optional `FacilityId`, `From`, and
 `To` parameters. Omit the facility for all facilities and omit time bounds for
-all-time results. Bounds filter result completion time in UTC, with an inclusive
+all-time results; signed-out visitors may only ask for recent whole days
+([contract](api/statistics-public-contract.md#signed-out-callers)). Bounds filter result completion time in UTC, with an inclusive
 `From` and exclusive `To`; a supplied range must have `From < To`. Equal durations
 are resolved by earliest completion time, then result ID. Items without eligible
 results are omitted. The Statistics API exposes the same best-results route and
@@ -472,7 +474,7 @@ WebUI build, so the old and new release never serve each other's markup during a
 | --- | --- | --- | --- |
 | `public-displays` | `/d/{slug}`, `/d/{slug}/b[/{page}]`, `/bff/displays/{slug}/content`, `/bff/displays/{slug}/frame` | 10 s | cached (screens never use the viewer's grants) |
 | `public-display-assets` | `/bff/displays/assets/{id}` | 10 min | cached |
-| `public-live-statistics` | `/api/statistics/public/results`, `/lap-totals`, `/best-results`, `/activity` | 15 s | not cached |
+| `public-live-statistics` | `/api/statistics/lap-totals`, `/best-results`, `/activity` | 15 s | not cached |
 | `public-statistics` | `/api/statistics/hall-of-fame`, `/hall-of-fame/categories`, `/public/discovery` | 60 s | not cached |
 | `public-facilities` | `/api/facilities`, `/facilities/visible`, `/facilities/map`, layouts, `/api/maps/basemaps` | 60 s | not cached |
 
@@ -591,7 +593,7 @@ either (Admin → Info screens → Who can open; stored by Displays, [contract](
 one copy for every viewer. Refused viewers get a `403` page that shows their address and retries every minute, or a
 `403` problem `displays.restricted` for data, on which a running screen reloads onto that page. A change applies within
 10 s; while Displays does not answer, the last known rule stays in force, and a screen without a known rule answers 503.
-Screen images and the facility live stream are not checked: the stream also feeds the public track map.
+Screen images are not checked. The facility live stream is open to signed-in users (the Facilities map) and to screens that pass this rule.
 
 WebUI takes the visitor's address from the entry the gateway appends to `X-Forwarded-For`, so the forwarded headers
 middleware must run exactly once (`UseForwardedHeadersOnce`). Addresses only work where the gateway passes on visitors' own addresses (PROXY protocol from the load balancer, in the
@@ -599,7 +601,7 @@ infrastructure repository). Elsewhere every visitor seems to come from the load 
 screens out, so the editor warns when it sees only a private address. The secret link works everywhere.
 
 **Live track map.** A screen with a `trackMap` panel also loads `display-track.js`, which follows the facility live
-stream at `GET /bff/facilities/{facilityId}/live` (anonymous server-sent events) and moves the riders along the track
+stream at `GET /bff/facilities/{facilityId}/live?screen={slug}` (server-sent events, for signed-in users and screens) and moves the riders along the track
 drawn from the layout outline. WebUI holds one stream per facility and replica to the Statistics API and fans it out
 (`FacilityLiveRelay`); the gateway route has no request timeout. `webui.live.maxStreamsPerAddress` limits the streams per
 client address and replica; set it only where the gateway sees visitors' own addresses. The layout needs an outline

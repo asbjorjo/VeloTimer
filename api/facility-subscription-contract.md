@@ -87,7 +87,11 @@ date at the facility; null or left out means always open, so an update without i
 before it count for the rider but are not official. The snapshot carries `OfficialFromUtc` for every facility with an
 opening date, listed even without Website: local midnight of the date in the facility's time zone, rounded up to a
 whole UTC hour so the hourly statistics rollups split exactly at it (only half-hour offset zones move). Changing the
-date, or the time zone of a facility that has one, evicts the snapshot.
+date or the time zone evicts the snapshot.
+
+`TimeZone` is each listed facility's IANA time zone. Statistics counts whole days in it for
+[signed-out callers](statistics-public-contract.md#signed-out-callers). Null comes from a Facilities release before it was
+sent and counts as the default zone (`Europe/Oslo`).
 
 Statistics applies it at query time (no recompute, so a change shows on the next read): every anonymous read
 (`/public/*`, `/hall-of-fame`, `/best-results`, `/activity`, and through them Today, Results and info screens) leaves out

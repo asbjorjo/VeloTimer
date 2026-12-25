@@ -109,6 +109,45 @@ internal sealed class FacilityGate(IFacilityVisibility visibility, IAccessSnapsh
         }
     }
 
+    /// <summary>How far back a signed-out visitor may start a window: yesterday, with room for clocks and page loads around midnight.</summary>
+    internal static readonly TimeSpan SignedOutReach = TimeSpan.FromDays(3);
+
+    /// <summary>
+    /// Whether the caller may ask who was best between <paramref name="from"/> and <paramref name="to"/>. A free window
+    /// gives a result's exact time away (halve it until the result drops out), so signed-out visitors get only all time,
+    /// or whole local days that started recently, open or up to a later midnight: what Today shows.
+    /// </summary>
+    public async Task<bool> AllowsWindowAsync(Guid? facilityId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken)
+    {
+        if (http.HttpContext is not { } context || !OutsideCallers.IsSignedOutOutside(context)) return true;
+        if (from is null && to is null) return true;
+        if (from is not { } start || start < clock.GetUtcNow() - SignedOutReach) return false;
+        var zones = await DayZonesAsync(facilityId, cancellationToken);
+        return zones.Any(zone => IsMidnight(start, zone) && (to is not { } end || IsMidnight(end, zone)));
+    }
+
+    private static bool IsMidnight(DateTimeOffset instant, TimeZoneInfo zone) =>
+        RiderActivityEndpoints.Instant(TimeZoneInfo.ConvertTime(instant, zone).Date, zone) == instant;
+
+    /// <summary>The zones days are counted in: the facility's own, or those of every visible facility.</summary>
+    private async Task<IReadOnlyList<TimeZoneInfo>> DayZonesAsync(Guid? facilityId, CancellationToken cancellationToken)
+    {
+        IEnumerable<string?> ids = [];
+        try
+        {
+            var now = clock.GetUtcNow();
+            ids = (await visibility.GetAsync(cancellationToken)).Facilities
+                .Where(entry => facilityId is { } id ? entry.FacilityId == id : entry.Has(FacilityFeatures.Website, now))
+                .Select(entry => entry.TimeZone);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Facility visibility could not be read; days are counted in the default time zone.");
+        }
+        return ids.Select(id => FacilityTimeZone.IsValid(id) ? id! : FacilityTimeZone.Default)
+            .DefaultIfEmpty(FacilityTimeZone.Default).Distinct(StringComparer.Ordinal).Select(TimeZoneInfo.FindSystemTimeZoneById).ToList();
+    }
+
     private async Task<bool> IsPlatformAdministratorAsync(ClaimsPrincipal? user, CancellationToken cancellationToken)
     {
         if (user?.Identity?.IsAuthenticated != true) return false;
@@ -122,6 +161,14 @@ internal sealed class FacilityGate(IFacilityVisibility visibility, IAccessSnapsh
             return false;
         }
     }
+}
+
+/// <summary>The answer to a signed-out visitor who asks for a period that is not a recent whole day.</summary>
+internal static class SignedOutWindow
+{
+    public static ProblemHttpResult Problem() => TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+        title: "Sign in to choose a period",
+        detail: "Without a sign-in, ask for all time, or for whole days at the facility from yesterday on: from (and to, when given) at local midnight.");
 }
 
 /// <summary>What live reads may show: the facility scope, minus facilities whose live timing is switched off.</summary>

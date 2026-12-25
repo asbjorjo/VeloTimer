@@ -143,9 +143,8 @@ internal static class FacilityEndpoints
         if (facility is null) return TypedResults.NotFound();
         if (Invalid(request) is { } problem) return problem;
         facility.Name = request.Name.Trim();
-        // The official start follows the opening date and the zone it is read in.
-        var openingChanged = facility.OpeningDate != request.OpeningDate ||
-            request.OpeningDate is not null && facility.TimeZone != request.TimeZone.Trim();
+        // The official start follows the opening date and the zone it is read in; the snapshot also carries the zone itself.
+        var daysChanged = facility.OpeningDate != request.OpeningDate || facility.TimeZone != request.TimeZone.Trim();
         facility.TimeZone = request.TimeZone.Trim();
         facility.OpeningDate = request.OpeningDate;
         var liveTiming = request.LiveTiming ?? facility.LiveTiming;
@@ -158,7 +157,7 @@ internal static class FacilityEndpoints
         await storage.SaveChangesAsync(cancellationToken);
         await FacilitiesOutputCache.InvalidateRelationshipsWithOperationsAsync(cache, output, logger, invalidation);
         // Live streams read the switch, and public statistics the official start, from the visibility snapshot.
-        if (liveTimingChanged || openingChanged) await FacilityVisibilityCache.EvictAsync(cache, logger);
+        if (liveTimingChanged || daysChanged) await FacilityVisibilityCache.EvictAsync(cache, logger);
         return TypedResults.Ok(await ToDtoAsync(storage, clock, facility, cancellationToken));
     }
 

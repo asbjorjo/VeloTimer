@@ -311,8 +311,9 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
 
 ## Facility live stream
 
-`GET /public/facilities/{facilityId}/live` (`StreamPublicFacilityLive`), anonymous, `text/event-stream`: the public
-riders on track at one facility ([docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md#facility-stream)).
+`GET /public/facilities/{facilityId}/live` (`StreamPublicFacilityLive`), `text/event-stream`, for any
+signed-in user, and without a token only inside the cluster
+([signed-out callers](statistics-public-contract.md#signed-out-callers)): the public riders on track at one facility ([docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md#facility-stream)).
 
 | Status | When |
 | --- | --- |
@@ -351,7 +352,9 @@ facility no longer shows live times.
 Contracts are in `VeloTime.Module.Statistics.Interface.Data/FacilityLiveDTO.cs`.
 
 Browsers on VeloTime's own pages use `GET /bff/facilities/{facilityId}/live` on the WebUI host instead: the same events
-and statuses, anonymous, fanned out from one stream per facility and WebUI replica. It also answers 503 with
+and statuses, fanned out from one stream per facility and WebUI replica. It is for signed-in users and for info screens: a
+screen sends its slug in `screen` and its secret key, if any, in `k`, and gets 403 unless it is a screen of that facility
+and the viewer passes the facility's [screen access](displays-contract.md#screen-access). It also answers 503 with
 `Retry-After: 30` when no snapshot arrives within 10 s. Its 429 limits are its own: 1000 streams per
 replica, and `FacilityLive:MaxStreamsPerAddress` per client address over all facilities where the cluster sets it. Its
 `snapshot` can be one the relay composed for a browser that joined later.

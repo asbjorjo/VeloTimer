@@ -133,6 +133,8 @@ public sealed class FacilitySubscriptionService(FacilityDbContext storage, Hybri
         var openings = (await storage.Set<Facility>().AsNoTracking().Where(facility => facility.OpeningDate != null)
                 .Select(facility => new { facility.Id, facility.OpeningDate, facility.TimeZone }).ToListAsync(cancellationToken))
             .ToDictionary(facility => facility.Id, facility => FacilityOpening.OfficialFromUtc(facility.OpeningDate!.Value, facility.TimeZone));
+        var timeZones = await storage.Set<Facility>().AsNoTracking()
+            .ToDictionaryAsync(facility => facility.Id, facility => facility.TimeZone, cancellationToken);
         // Facilities with live timing switched off or an opening date are listed even without Website.
         var groups = rows.GroupBy(row => row.FacilityId).ToDictionary(group => group.Key, group => group.ToList());
         return new FacilityVisibilitySnapshot
@@ -151,6 +153,7 @@ public sealed class FacilitySubscriptionService(FacilityDbContext storage, Hybri
                     DisplaysUntilUtc = displays?.ValidUntilUtc,
                     LiveTimingOff = liveTimingOff.Contains(facilityId),
                     OfficialFromUtc = openings.TryGetValue(facilityId, out var officialFrom) ? officialFrom : null,
+                    TimeZone = timeZones.GetValueOrDefault(facilityId),
                 };
             }).Where(entry => entry.Website || entry.LiveTimingOff || entry.OfficialFromUtc is not null).OrderBy(entry => entry.FacilityId).ToList(),
         };

@@ -24,11 +24,11 @@ public sealed class FacilityScreenAccessService(DisplaysDbContext db, IAdministr
     {
         var display = DisplayRules.IsValidSlug(slug)
             ? await db.Displays.AsNoTracking().Where(d => d.Slug == slug && d.IsEnabled)
-                .Select(d => new { Rule = db.ScreenAccess.Where(a => a.FacilityId == d.FacilityId).Select(a => new { a.Networks, a.Key }).FirstOrDefault() })
+                .Select(d => new { d.FacilityId, Rule = db.ScreenAccess.Where(a => a.FacilityId == d.FacilityId).Select(a => new { a.Networks, a.Key }).FirstOrDefault() })
                 .SingleOrDefaultAsync(ct)
             : null;
         if (display is null) throw new DisplayException(404, DisplayErrorCodes.NotFound);
-        return new(display.Rule?.Networks ?? [], display.Rule?.Key is { } key ? DisplayNetworks.Hash(key) : null);
+        return new(display.Rule?.Networks ?? [], display.Rule?.Key is { } key ? DisplayNetworks.Hash(key) : null, display.FacilityId);
     }
 
     public async Task<FacilityScreenAccessDTO> UpdateAsync(Guid facilityId, UpdateFacilityScreenAccessRequest request, string? author,

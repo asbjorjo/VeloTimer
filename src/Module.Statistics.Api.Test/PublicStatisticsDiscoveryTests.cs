@@ -133,7 +133,7 @@ public sealed class PublicStatisticsDiscoveryTests
     public async Task Results_RejectsMalformedParametersWithProblemResponse(string invalid)
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync();
-        using var client = Anonymous(host);
+        using var client = SignedIn(host);
         var query = invalid.Length == 0 ? "" : SelectionQuery(Guid.NewGuid(), Guid.NewGuid()) + "&" + invalid;
         using var response = await client.GetAsync(PublicStatisticsQuery.ResultsPath + "?" + query);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -150,7 +150,7 @@ public sealed class PublicStatisticsDiscoveryTests
         await using var host = await PublicStatisticsTestHost.CreateAsync();
         var simple = Simple(new StatisticsItem { Id = Guid.NewGuid(), Name = "Lap" });
         await host.SeedAsync(simple);
-        using var client = Anonymous(host);
+        using var client = SignedIn(host);
         foreach (var query in new[]
         {
             SelectionQuery(Guid.NewGuid(), simple.Id),
@@ -159,6 +159,18 @@ public sealed class PublicStatisticsDiscoveryTests
                 PublicStatisticsTestHost.Facility.ToString("D"), PublicStatisticsTestHost.OtherFacility.ToString("D"))
         })
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(PublicStatisticsQuery.ResultsPath + "?" + query)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Results_NeedASignedInUser()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync();
+        var url = PublicStatisticsQuery.ResultsPath + "?" + SelectionQuery(Guid.NewGuid(), Guid.NewGuid());
+        using var anonymous = Anonymous(host);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url)).StatusCode);
+        // Any account gets in, without a grant: the unknown selection is what is refused.
+        using var signedIn = SignedIn(host);
+        Assert.Equal(HttpStatusCode.BadRequest, (await signedIn.GetAsync(url)).StatusCode);
     }
 
     internal static SimpleStatisticsItemConfig Simple(StatisticsItem item) => new()
@@ -172,6 +184,8 @@ public sealed class PublicStatisticsDiscoveryTests
         client.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
         return client;
     }
+    /// <summary>A signed-in user without any role or grant.</summary>
+    internal static HttpClient SignedIn(PublicStatisticsTestHost host) => host.App.CreateClient();
     internal static string SelectionQuery(Guid item, Guid configuration) =>
         $"facilityId={PublicStatisticsTestHost.Facility:D}&itemId={item:D}&configurationId={configuration:D}";
 }

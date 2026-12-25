@@ -12,12 +12,13 @@ namespace VeloTime.Module.Statistics.Api.Live;
 /// <summary>
 /// The public live stream of one facility (docs/live-rider-feed-plan.md "Facility stream",
 /// api/rider-sessions-contract.md "Facility live stream"): every public rider on track, for track maps, screens and
-/// apps. Anonymous like the other <c>/public/facilities</c> reads. Quantities use SI units and times UTC.
+/// apps. Named riders with exact times, so callers from outside the cluster sign in (<see cref="OutsideCallers"/>); the
+/// WebUI relays it to info screens. Quantities use SI units and times UTC.
 /// </summary>
 internal static class FacilityLiveEndpoints
 {
     internal static void MapFacilityLiveEndpoints(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGet("/public/facilities/{facilityId:guid}/live", Stream).AllowAnonymous().WithTags(["FacilityLive"])
+        endpoints.MapGet("/public/facilities/{facilityId:guid}/live", Stream).RequireAuthorization(OutsideCallers.SignedInPolicy).WithTags(["FacilityLive"])
             .WithName("StreamPublicFacilityLive")
             .WithSummary("Stream the public riders on track at a facility as Server-Sent Events (snapshot, rider, left, sample, entry, revised, heartbeat)")
             .WithDescription("Each event's data is JSON: snapshot a FacilityLiveSnapshotDTO, rider a FacilityLiveRiderDTO, left a "
