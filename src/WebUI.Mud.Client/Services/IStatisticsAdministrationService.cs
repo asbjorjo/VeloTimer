@@ -9,6 +9,9 @@ public interface IStatisticsAdministrationService
     Task<IReadOnlyDictionary<Guid, string>> GetCoursePointNamesAsync(IReadOnlyList<Guid> coursePointIds, CancellationToken cancellationToken = default);
     Task<AdminStatisticsEntriesPageDTO> ListEntriesAsync(GetAdminStatisticsEntriesRequest request, CancellationToken cancellationToken = default);
     Task<AdminStatisticsEntryDTO> SetManualInvalidationAsync(Guid id, StatisticsEntryManualInvalidationRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Open manual decision reviews, newest first; never cached.</summary>
+    Task<ManualDecisionReviewsPageDTO> ListManualDecisionReviewsAsync(GetManualDecisionReviewsRequest request, CancellationToken cancellationToken = default);
+    Task ResolveManualDecisionReviewAsync(Guid id, ResolveManualDecisionReviewRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StatisticsItemDTO>> GetItemsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StatisticsConfigurationDTO>> GetConfigurationsAsync(CancellationToken cancellationToken = default);
     /// <summary>Configurations with their facility, layout and course-point names resolved from cached Facilities data.</summary>

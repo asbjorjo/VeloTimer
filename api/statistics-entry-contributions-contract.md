@@ -45,7 +45,8 @@ Successful, 404, and 409 handler responses set `Cache-Control: no-store`.
 ## Entry moderation scope (access-control phase 2)
 
 The `/api/statistics/admin/entries` group (`ListAdminStatisticsEntries`,
-`GetAdminStatisticsEntrySamples`, `SetStatisticsEntryManualInvalidation`) is behind
+`GetAdminStatisticsEntrySamples`, `SetStatisticsEntryManualInvalidation` and the
+[review operations](#manual-decision-reviews)) is behind
 `Statistics.Entries.Moderate`, an entry gate that opens for `entries.moderate` on any
 facility (`facility-admin`, or `platform-admin` / `velotime-admin` on the platform); see
 [access-contract.md](access-contract.md#facility-scope-phase-2). `Statistics.Admin`
@@ -61,6 +62,35 @@ stored `FacilityId`:
   only some facilities, such entries are listed with `statsProfileUserId` and
   `profileName` null and `riderHidden: true` (`AdminStatisticsEntryDTO.RiderHidden`,
   default false). The same masking applies to the manual-invalidation response.
+
+## Manual decision reviews
+
+A recompute that changes or removes a manually invalidated entry records the decision as a review
+([plan §5.4](../docs/replay-safe-statistics-plan.md)). Both operations are in the `/api/statistics/admin/entries`
+group: they need `entries.moderate` on the review's facility and set `Cache-Control: no-store`.
+
+`GET /api/statistics/admin/entries/reviews` (`ListManualDecisionReviews`) returns open reviews, newest first
+(`CreatedAtUtc`, then `Id`, descending), at facilities the caller moderates. Optional filters: `facilityId`,
+`statisticsItemId`, `statisticsItemConfigId`, `transponderId`, and `from` (inclusive) and `to` (exclusive) on the
+reviewed entry's completion time. `pageSize` is 1-100, default 20. Pass `next` as `cursor` for the following page; it is
+null on the last. Invalid values return 400.
+
+- `outcome` is 0 (removed) or 1 (changed). The measurement, `changedByUserId`, `changedAtUtc` and `note` are a snapshot
+  from before the recompute. Item and configuration fields are null when they have been deleted since.
+- `currentEntry` is the entry with the reviewed ID when it still exists, otherwise the entry of the same configuration and
+  transponder that overlaps the reviewed one the longest. It is null when there is none, or when it is at a facility the
+  caller does not moderate.
+
+`PUT /api/statistics/admin/entries/reviews/{id:guid}/resolution` (`ResolveManualDecisionReview`) takes
+`{ resolution, entryId }` and returns 204:
+
+- `0` (dismissed), without `entryId`: closes the review and changes no entry.
+- `1` (re-applied), with the `entryId` the moderator saw: also marks that entry manually invalid, with the original note
+  and the caller as actor, as `SetStatisticsEntryManualInvalidation` does.
+
+It returns 404 for an unknown review, 403 when the review or the entry is at another facility, and 409 when the review is
+already resolved, or the entry no longer replaces the reviewed one or is already manually invalidated. A resolved review
+is kept with its resolution, actor, time and entry, but is no longer listed.
 
 ## Timing passings
 

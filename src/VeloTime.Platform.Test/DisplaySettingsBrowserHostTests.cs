@@ -347,6 +347,11 @@ public sealed class DisplaySettingsBrowserHostTests
             nameof(IStatisticsAdministrationService.GetConfigurationsAsync) => StatisticsDefinitionSamples.Configurations,
             nameof(IStatisticsAdministrationService.GetConfigurationViewsAsync) => StatisticsDefinitionSamples.ConfigurationViews,
             nameof(IStatisticsAdministrationService.GetConfigurationVersionsAsync) => StatisticsDefinitionSamples.Versions((Guid)args[0]!),
+            // Entries (/admin/statistics/entries) with two manual decisions to review.
+            nameof(IStatisticsAdministrationService.ListEntriesAsync) => new Stats.AdminStatisticsEntriesPageDTO([], null, null),
+            nameof(IStatisticsAdministrationService.GetCoursePointNamesAsync) => StatisticsDefinitionSamples.PointNames,
+            nameof(IStatisticsAdministrationService.ListManualDecisionReviewsAsync) => new Stats.ManualDecisionReviewsPageDTO(StatisticsDefinitionSamples.Reviews, null),
+            nameof(IStatisticsAdministrationService.ResolveManualDecisionReviewAsync) => null,
             nameof(IStatisticsAdministrationService.SaveItemAsync) or nameof(IStatisticsAdministrationService.SaveConfigurationAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         }));
@@ -1740,6 +1745,25 @@ public sealed class DisplaySettingsBrowserHostTests
                 {
                     FacilityId = FacilityId, FacilityName = "Harness Arena", LayoutId = LayoutId, PointId = point.Item1, PointName = point.Item2
                 }).ToArray());
+
+        internal static IReadOnlyDictionary<Guid, string> PointNames { get; } = Segments.ToDictionary(segment => segment.Start, segment => segment.StartName);
+
+        internal static IReadOnlyList<Stats.ManualDecisionReviewDTO> Reviews
+        {
+            get
+            {
+                var at = new DateTimeOffset(2026, 12, 20, 17, 42, 10, TimeSpan.Zero);
+                Stats.ManualDecisionReviewDTO Review(Stats.ManualDecisionReviewOutcome outcome, double seconds, string? note, Stats.ManualDecisionReviewEntryDTO? now) =>
+                    new(Guid.NewGuid(), outcome, Guid.NewGuid(), LapItem, "Lap 250 m", LapConfig, Stats.StatisticsConfigurationType.Simple, FacilityId,
+                        Guid.NewGuid(), at, at.AddSeconds(seconds), TimeSpan.FromSeconds(seconds), 250, UserId, at.AddHours(3), note, at.AddDays(2), now);
+                return
+                [
+                    Review(Stats.ManualDecisionReviewOutcome.Changed, 9.412, "Loop fault, far too fast for this rider",
+                        new(Guid.NewGuid(), FacilityId, at, at.AddSeconds(16.87), TimeSpan.FromSeconds(16.87), 250, true, null)),
+                    Review(Stats.ManualDecisionReviewOutcome.Removed, 31.204, null, null),
+                ];
+            }
+        }
 
         internal static IReadOnlyList<Stats.StatisticsConfigurationVersionDTO> Versions(Guid configurationId)
         {
