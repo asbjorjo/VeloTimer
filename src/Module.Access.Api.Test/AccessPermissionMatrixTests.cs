@@ -32,14 +32,14 @@ public sealed class AccessPermissionMatrixTests
         "Facilities.Admin", "Timing.Admin", "Statistics.Admin", "Displays.Admin", "CoursePointTimingLink.Write",
         "Administration.References", "Timing.Ownership.Read", "Transponder.Status.Admin", "Notifications.Admin", "Access.Admin",
         "Timing.Installations.Admin", "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Facilities.Subscriptions.Admin",
-        "Notifications.Send", "Facility.Overview", "Statistics.Sessions.Export"
+        "Notifications.Send", "Facility.Overview", "Statistics.Sessions.Export", "Messaging.Admin"
     ];
 
     private static readonly string[] Permissions =
     [
         "access.manage", "facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view",
         "entries.moderate", "statistics.definitions.manage", "statistics.recompute", "notifications.manage", "rider.view",
-        "timing.ownership.read", "facility.subscription.manage", "notifications.send", "statistics.sessions.export"
+        "timing.ownership.read", "facility.subscription.manage", "notifications.send", "statistics.sessions.export", "messaging.manage"
     ];
 
     private static readonly string[] FacilityAdminPermissions =

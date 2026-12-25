@@ -17,5 +17,6 @@ internal static class TimingEndpoints
         timing.MapLoopHealthEndpoints();
         timing.MapTranspondersSeenEndpoints();
         timing.MapAgentEndpoints();
+        timing.MapDeadLetterEndpoints();
     }
 }
