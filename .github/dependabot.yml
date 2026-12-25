@@ -29,6 +29,19 @@ updates:
       prefix: "build"
       include: "scope"
 
+  # The API viewer of the reference site. Only its prebuilt bundle is published, so updates to
+  # the packages it was built from would change nothing.
+  - package-ecosystem: "npm"
+    directory: "/docs/reference"
+    target-branch: "develop"
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-type: "direct"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
   # Images in the shared agent compose file (agent/deploy/docker-compose.yml). Dependabot
   # only reads plain `image: name:tag` lines, so pin versions there rather than behind
   # ${VAR:-default}. A new PostgreSQL major needs a data upgrade, so only minor bumps.

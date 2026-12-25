@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VeloTime HTTP API</title>
+  <link rel="icon" href="../favicon.ico">
+  <style>
+    :root { --scalar-custom-header-height: 48px; }
+    body { margin: 0; }
+    .site-bar {
+      position: sticky; top: 0; z-index: 100; box-sizing: border-box; height: 48px; padding: 0 16px;
+      display: flex; align-items: center; gap: 12px; white-space: nowrap;
+      font: 14px system-ui, sans-serif; color: var(--scalar-color-1); background: var(--scalar-background-1);
+      border-bottom: 1px solid var(--scalar-border-color);
+    }
+    .site-bar img { height: 24px; display: block; }
+    .dark-mode .site-bar img { filter: invert(1); }
+    .site-bar a { color: inherit; }
+  </style>
+</head>
+<body>
+  <header class="site-bar">
+    <img src="../favicon.png" alt="">
+    <strong>VeloTime HTTP API</strong>
+    <a href="../index.html">Code reference</a>
+  </header>
+  <div id="reference"></div>
+  <noscript>The API pages need JavaScript. The OpenAPI documents are in the repository's api directory.</noscript>
+  <script src="standalone.js"></script>
+  <script>
+    // One entry per service; ReferenceSiteTests checks that every Module.*.Api project is here.
+    const services = ['Access', 'Conditions', 'Displays', 'Export', 'Facilities', 'Notifications', 'Profiles', 'Statistics', 'Timing'];
+    Scalar.createApiReference('#reference', {
+      sources: services.map(name => ({
+        title: name,
+        slug: name.toLowerCase(),
+        url: `VeloTime.Module.${name}.Api.json`,
+        default: name === 'Statistics',
+        agent: { disabled: true }
+      })),
+      // A static reference: the site has no API host to send requests to.
+      hideTestRequestButton: true,
+      hideClientButton: true,
+      hiddenClients: true,
+      // Not every operation has a summary, so the menu lists paths.
+      operationTitleSource: 'path',
+      showDeveloperTools: 'never',
+      telemetry: false,
+      documentDownloadType: 'direct'
+    });
+  </script>
+</body>
+</html>

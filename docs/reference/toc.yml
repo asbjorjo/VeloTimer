@@ -4,3 +4,5 @@
   href: services/
 - name: Web and MCP
   href: web/
+- name: HTTP API
+  href: api/index.html
