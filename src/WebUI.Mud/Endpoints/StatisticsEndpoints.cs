@@ -9,7 +9,8 @@ internal static class StatisticsEndpoints
     internal static void MapStatisticsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/statistics/public/discovery", GetPublicDiscovery).AllowAnonymous().CacheOutput(PublicOutputCache.Statistics);
-        endpoints.MapGet("/statistics/public/results", GetPublicResults).AllowAnonymous().CacheOutput(PublicOutputCache.LiveStatistics);
+        // The All results page is for signed-in users; not output cached, since that store holds anonymous responses only.
+        endpoints.MapGet("/statistics/public/results", GetPublicResults).RequireAuthorization();
         endpoints.MapGet("/statistics/hall-of-fame", GetHallOfFame).AllowAnonymous().CacheOutput(PublicOutputCache.Statistics);
         endpoints.MapGet("/statistics/hall-of-fame/categories", GetHallOfFameCategories).AllowAnonymous().CacheOutput(PublicOutputCache.Statistics);
         endpoints.MapGet("/statistics/lap-totals", GetLapTotals).AllowAnonymous().CacheOutput(PublicOutputCache.LiveStatistics);

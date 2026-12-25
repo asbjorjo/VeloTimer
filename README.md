@@ -134,8 +134,9 @@ Example shareable URL (replace the selection IDs with discovery IDs):
 /statistics/00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002/00000000-0000-0000-0000-000000000003?name=Alice&minTime=00%3A00%3A20.000&maxTime=00%3A01%3A00.000&minSpeed=20&maxSpeed=60
 ```
 
-Anonymous API and browser BFF routes are `GET /api/statistics/public/discovery` and
-`GET /api/statistics/public/results`. Results require `facilityId`, `itemId` and
+`GET /api/statistics/public/discovery` is anonymous on the API and browser BFF.
+`GET /api/statistics/public/results` and the All results pages (`/results/...`) need a signed-in user (any
+account; 401 otherwise, and the pages redirect to sign-in). Results require `facilityId`, `itemId` and
 `configurationId`; the other filter keys match the example. Paging adds URL-encoded
 `cursor=<UTC O timestamp>|<entry UUID>` and `direction=next` or `previous`. Preserve
 all timestamp fractional digits and reset pagination when applying filters/selections.
@@ -472,7 +473,7 @@ WebUI build, so the old and new release never serve each other's markup during a
 | --- | --- | --- | --- |
 | `public-displays` | `/d/{slug}`, `/d/{slug}/b[/{page}]`, `/bff/displays/{slug}/content`, `/bff/displays/{slug}/frame` | 10 s | cached (screens never use the viewer's grants) |
 | `public-display-assets` | `/bff/displays/assets/{id}` | 10 min | cached |
-| `public-live-statistics` | `/api/statistics/public/results`, `/lap-totals`, `/best-results`, `/activity` | 15 s | not cached |
+| `public-live-statistics` | `/api/statistics/lap-totals`, `/best-results`, `/activity` | 15 s | not cached |
 | `public-statistics` | `/api/statistics/hall-of-fame`, `/hall-of-fame/categories`, `/public/discovery` | 60 s | not cached |
 | `public-facilities` | `/api/facilities`, `/facilities/visible`, `/facilities/map`, layouts, `/api/maps/basemaps` | 60 s | not cached |
 

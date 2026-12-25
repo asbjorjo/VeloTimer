@@ -10,7 +10,7 @@ namespace VeloTime.Module.Statistics.Api.Test;
 /// <summary>
 /// A facility's opening date (Facilities' official start): times ridden before it stay out of every public and
 /// official read, for anonymous callers and platform admins alike, while other facilities are untouched. The sweep
-/// calls every anonymous Statistics route; <see cref="EveryAnonymousRouteIsSwept"/> fails when a new one is added
+/// calls every anonymous Statistics route and the signed-in results page; <see cref="EveryAnonymousRouteIsSwept"/> fails when a new one is added
 /// without joining it.
 /// </summary>
 public sealed class FacilityOpeningDateTests
@@ -25,7 +25,7 @@ public sealed class FacilityOpeningDateTests
     private static readonly string[] Swept =
     [
         "/api/statistics/activity", "/api/statistics/best-results", "/api/statistics/hall-of-fame",
-        "/api/statistics/hall-of-fame/categories", "/api/statistics/public/discovery", "/api/statistics/public/results",
+        "/api/statistics/hall-of-fame/categories", "/api/statistics/public/discovery",
         "/api/statistics/public/facilities/{facilityId}/latest", "/api/statistics/public/facilities/{facilityId}/leaderboard",
         "/api/statistics/public/facilities/{facilityId}/lap-totals", "/api/statistics/public/lap-totals",
         "/api/statistics/public/facilities/{facilityId:guid}/busy-hours",
@@ -140,9 +140,12 @@ public sealed class FacilityOpeningDateTests
         // Results pages compare (time, id) tuples, which only PostgreSQL translates.
         if (postgres)
         {
+        // They need a sign-in.
+        client.DefaultRequestHeaders.Remove("X-Test-Anonymous");
         var results = await Get<PublicStatisticsResultsPageDTO>(
             $"/api/statistics/public/results?{PublicStatisticsDiscoveryTests.SelectionQuery(sprint.StatisticsItem.Id, sprint.Id)}");
         Assert.Equal(["Official rider"], results.Items.Select(item => item.ProfileName));
+        if (!admin) client.DefaultRequestHeaders.Add("X-Test-Anonymous", "true");
         }
 
         Assert.All(bodies, body => Assert.DoesNotContain("Early bird", body));

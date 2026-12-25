@@ -15,7 +15,7 @@ public sealed class EndpointAuthorizationTests
         "* /health",
         // The OpenAPI document: Development, and wherever OpenApi:Enabled is true (the dev cluster).
         "GET /api/statistics/openapi/v1.json",
-        // Public statistics: activity, best results, hall of fame and the public results pages.
+        // Public statistics: activity, best results, hall of fame and the selections that have results.
         "GET /api/statistics/activity",
         "GET /api/statistics/best-results",
         "GET /api/statistics/hall-of-fame",
@@ -25,7 +25,6 @@ public sealed class EndpointAuthorizationTests
         "GET /api/statistics/public/lap-totals",
         "GET /api/statistics/public/facilities/{facilityId}/latest",
         "GET /api/statistics/public/facilities/{facilityId}/leaderboard",
-        "GET /api/statistics/public/results",
         // Busy hours and air density at published facilities, counts only (api/statistics-public-patterns-contract.md).
         "GET /api/statistics/public/facilities/{facilityId:guid}/busy-hours",
         "GET /api/statistics/public/facilities/{facilityId:guid}/conditions-profile",

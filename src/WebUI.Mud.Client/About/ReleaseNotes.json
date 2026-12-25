@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-25",
+      "title": {
+        "en": "All results needs a sign-in",
+        "nb": "Alle resultater krever innlogging"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Sign in to open All results. Today, the Hall of Fame and the list of facilities are still open to everyone.",
+          "nb": "Logg inn for å åpne Alle resultater. I dag, Æresgalleriet og listen over anlegg er fortsatt åpne for alle."
+        }
+      ]
+    },
+    {
       "date": "2026-12-24",
       "title": {
         "en": "Your name from the start",

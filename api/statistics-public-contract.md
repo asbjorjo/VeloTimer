@@ -312,14 +312,15 @@ owner at the service boundary, including invariant TimeSpan parsing and lossless
 timestamps. Both methods are now abstract and implemented on server/browser services;
 the gate's temporary throwing default bodies have been removed without signature changes.
 
-## Anonymous routes
+## Discovery and results routes
 
 Both the Statistics API and WebUI BFF expose:
 
 - `GET /api/statistics/public/discovery` → `PublicStatisticsDiscoveryDTO`
-  (no request parameters).
+  (anonymous; no request parameters).
 - `GET /api/statistics/public/results` → `PublicStatisticsResultsPageDTO`,
-  with the query parameters below.
+  with the query parameters below. Needs a signed-in user (any account), else 401. It still returns
+  public riders only.
 
 OpenAPI operation IDs: `GetPublicStatisticsDiscovery` and
 `GetPublicStatisticsResults`. Existing `/api/statistics/admin/...` groups retain

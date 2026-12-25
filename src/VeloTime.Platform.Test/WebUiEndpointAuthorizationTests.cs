@@ -25,9 +25,6 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /access-denied", "POST /access-denied",
         "GET /hall-of-fame", "POST /hall-of-fame",
         "GET /facilities", "POST /facilities",
-        "GET /results", "POST /results",
-        "GET /results/{FacilityId}/{ItemId}", "POST /results/{FacilityId}/{ItemId}",
-        "GET /results/{FacilityId}/{ItemId}/{ConfigurationId}", "POST /results/{FacilityId}/{ItemId}/{ConfigurationId}",
         // Old rider page paths answer 308 to their place under /me (docs/rider-overview-plan.md "Redirects").
         "GET /sessions", "GET /sessions/{id:guid}", "GET /personal-bests", "GET /live", "GET /live/squad", "GET /transponders",
         "GET /transponders/{id:guid}", "GET /profile",
@@ -58,7 +55,6 @@ public sealed class WebUiEndpointAuthorizationTests
         "GET /api/statistics/hall-of-fame", "GET /api/statistics/hall-of-fame/categories",
         "GET /api/statistics/lap-totals",
         "GET /api/statistics/public/discovery",
-        "GET /api/statistics/public/results",
         // Notices: anyone reads the banner and hides a notice (a cookie when signed out, the API when signed in).
         "GET /api/notifications/active",
         "PUT /api/notifications/{id:guid}/hide",

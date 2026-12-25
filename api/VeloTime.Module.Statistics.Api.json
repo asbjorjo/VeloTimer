@@ -1032,7 +1032,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/public/facilities/{facilityId}/latest": {
