@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="@documentLanguage" data-vt-theme="@(initialDarkMode ? "dark" : "light")" data-vt-sport="@(site.Skating ? "skating" : "cycling")">
 
 <head>
@@ -21,7 +21,6 @@
     <Routes @rendermode="PageRenderMode" InitialDarkMode="@initialDarkMode" Sport="@site.Sport" HostSport="@site.HostSport" />
     <script src=@Assets["_framework/blazor.web.js"] autostart="false"></script>
     <script src=@Assets["_content/MudBlazor/MudBlazor.min.js"]></script>
-    <script src=@Assets["_content/Extensions.MudBlazor.StaticInput/NavigationObserver.js"]></script>
     <script src=@Assets["language.js"]></script>
     <script src=@Assets["sport.js"]></script>
     <script>
