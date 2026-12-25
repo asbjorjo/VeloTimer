@@ -114,7 +114,7 @@ It covers every subscription in `topology.json`, of all services. The per-agent 
 an old pause or replay command must not reach an agent again.
 
 - **Reviewing** only peeks. The list gives message, origin, reason and time; opening a message shows its body, its
-  properties and the full error description. Counts stop at 100 ("100+").
+  properties and the full error description. Counts stop at 50 ("50+").
 - **Resubmit** sends the message to its topic again with the same ID, session and properties, then removes it from the
   dead-letter queue. Every subscription whose filter matches gets it, not only the one that failed; the handlers are
   idempotent, so that is safe. Fix the cause first, otherwise the message comes back.

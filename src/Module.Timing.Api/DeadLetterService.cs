@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
+using Azure.Identity;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Logging;
 using VeloTime.Agent.Interface;
@@ -37,18 +38,20 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
     ];
 
     // Service Bus Standard throttles the whole namespace, live timing included, above 1,000 credits a second, and every
-    // message peeked, received or given back costs one. These limits keep one operator well below that.
-    public const int CountLimit = 100;
+    // message peeked, received or settled costs one. Opening the page costs at most about 500 (the counts and one page), an
+    // action about twice its search limit, spread over its round trips.
+    public const int CountLimit = 50;
     public const int MaxPageSize = 100;
     /// <summary>Most messages one resubmit or delete reads from the front of the queue to find the ones it wants.</summary>
     public const int SearchLimit = 300;
     private const int Batch = 100;
     private const int Parallelism = 8;
+    private const int CountParallelism = 2;
 
     /// <summary>
     /// How long a read may take, and how long one resubmit or delete looks for its messages, acts on them, and gives the
-    /// others back. They stay below the callers' 10-second attempt timeout, so a long queue or a throttling broker (the
-    /// client library then waits 10 seconds by itself) gets an answer instead of being cut off.
+    /// others back: under 10 seconds together, so an operator gets an answer even when the broker throttles (the client
+    /// library then waits 10 seconds by itself).
     /// </summary>
     private static readonly TimeSpan ReadBudget = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan SearchBudget = TimeSpan.FromSeconds(5);
@@ -69,38 +72,38 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
         Subscriptions.FirstOrDefault(s => s.Topic == topic && s.Subscription == subscription);
 
     /// <summary>Every declared subscription with its dead-letter count. A subscription the namespace lacks counts as empty.</summary>
-    public Task<IReadOnlyList<DeadLetterQueueDTO>> GetQueuesAsync(CancellationToken cancellationToken) => Guard<IReadOnlyList<DeadLetterQueueDTO>>(async () =>
-        await Task.WhenAll(Subscriptions.Select(async subscription =>
+    public Task<IReadOnlyList<DeadLetterQueueDTO>> GetQueuesAsync(CancellationToken cancellationToken) => Read<IReadOnlyList<DeadLetterQueueDTO>>(async token =>
+    {
+        var queues = new DeadLetterQueueDTO[Subscriptions.Count];
+        await Parallel.ForAsync(0, queues.Length, new ParallelOptions { MaxDegreeOfParallelism = CountParallelism, CancellationToken = token }, async (index, _) =>
         {
-            try
-            {
-                var messages = await PeekAsync(subscription, 0, CountLimit, cancellationToken);
-                return new DeadLetterQueueDTO(subscription.Topic, subscription.Subscription, messages.Count, messages.Count == CountLimit,
-                    messages.Count == 0 ? null : messages.Min(m => m.EnqueuedTime.UtcDateTime));
-            }
-            catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessagingEntityNotFound)
-            {
-                return new DeadLetterQueueDTO(subscription.Topic, subscription.Subscription, 0, false, null);
-            }
-        })));
+            var subscription = Subscriptions[index];
+            IReadOnlyList<ServiceBusReceivedMessage> messages = [];
+            try { messages = await PeekAsync(subscription, 0, CountLimit, token); }
+            catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessagingEntityNotFound) { }
+            queues[index] = new DeadLetterQueueDTO(subscription.Topic, subscription.Subscription, messages.Count, messages.Count == CountLimit,
+                messages.Count == 0 ? null : messages.Min(m => m.EnqueuedTime.UtcDateTime));
+        });
+        return queues;
+    }, cancellationToken);
 
-    public Task<DeadLetterPage> GetPageAsync(DeadLetterSubscription subscription, long from, int take, CancellationToken cancellationToken) => Guard(async () =>
+    public Task<DeadLetterPage> GetPageAsync(DeadLetterSubscription subscription, long from, int take, CancellationToken cancellationToken) => Read(async token =>
     {
         // One more than asked for tells whether there is another page.
-        var messages = await PeekAsync(subscription, from, take + 1, cancellationToken);
+        var messages = await PeekAsync(subscription, from, take + 1, token);
         return new DeadLetterPage(messages.Take(take).Select(ToDto).ToList(), messages.Count > take ? messages[take].SequenceNumber : null);
-    });
+    }, cancellationToken);
 
-    public Task<DeadLetterDetailDTO?> GetAsync(DeadLetterSubscription subscription, long sequenceNumber, CancellationToken cancellationToken) => Guard(async () =>
+    public Task<DeadLetterDetailDTO?> GetAsync(DeadLetterSubscription subscription, long sequenceNumber, CancellationToken cancellationToken) => Read(async token =>
     {
-        var message = (await PeekAsync(subscription, sequenceNumber, 1, cancellationToken)).FirstOrDefault();
+        var message = (await PeekAsync(subscription, sequenceNumber, 1, token)).FirstOrDefault();
         if (message?.SequenceNumber != sequenceNumber) return null;
         var (body, base64) = ReadBody(message.Body);
         return new DeadLetterDetailDTO(ToDto(message), message.ContentType, body, base64, message.ApplicationProperties
             .Where(property => !DeadLetterProperties.Contains(property.Key))
             .OrderBy(property => property.Key, StringComparer.Ordinal)
             .ToDictionary(property => property.Key, property => Convert.ToString(property.Value, CultureInfo.InvariantCulture) ?? ""));
-    });
+    }, cancellationToken);
 
     /// <summary>
     /// Sends the messages to their topic again with the same id, session and properties, and removes each from the
@@ -125,13 +128,13 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
         var wanted = sequenceNumbers.ToHashSet();
         var remaining = new ConcurrentDictionary<long, byte>(wanted.Select(number => KeyValuePair.Create(number, (byte)0)));
         var completed = 0;
-        var others = new List<ServiceBusReceivedMessage>();
+        var others = new ConcurrentBag<ServiceBusReceivedMessage>();
         var started = time.GetTimestamp();
         // Not the caller's token: a message that was sent must also be removed, even when the caller has gone.
-        using var finish = new CancellationTokenSource(FinishBudget);
+        using var finish = new CancellationTokenSource(FinishBudget, time);
         // A receive may outlast its wait time when the broker throttles.
-        using var search = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        search.CancelAfter(SearchBudget + TimeSpan.FromSeconds(1));
+        using var searchLimit = new CancellationTokenSource(SearchBudget + TimeSpan.FromSeconds(1), time);
+        using var search = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, searchLimit.Token);
         var receiver = CreateReceiver(subscription);
         var sender = resubmit ? Client.CreateSender(subscription.Topic) : null;
         try
@@ -139,9 +142,9 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
             for (var read = 0; wanted.Count > 0 && read < SearchLimit && SearchBudget - time.GetElapsedTime(started) is var left && left > TimeSpan.Zero;)
             {
                 IReadOnlyList<ServiceBusReceivedMessage> batch;
-                try { batch = await receiver.ReceiveMessagesAsync(Batch, left < ReceiveWait ? left : ReceiveWait, search.Token); }
+                try { batch = await receiver.ReceiveMessagesAsync(Math.Min(Batch, SearchLimit - read), left < ReceiveWait ? left : ReceiveWait, search.Token); }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { break; }
-                catch (ServiceBusException exception) when (completed > 0)
+                catch (Exception exception) when (completed > 0 && IsBrokerFailure(exception))
                 {
                     // Report what was done; the rest is returned as remaining.
                     logger.LogWarning(exception, "Receiving more dead letters failed on {Topic}/{Subscription}", subscription.Topic, subscription.Subscription);
@@ -150,10 +153,14 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
                 if (batch.Count == 0) break;
                 read += batch.Count;
                 var matches = batch.Where(message => wanted.Remove(message.SequenceNumber)).ToList();
-                others.AddRange(batch.Except(matches));
+                foreach (var message in batch.Except(matches)) others.Add(message);
                 await Parallel.ForEachAsync(matches, new ParallelOptions { MaxDegreeOfParallelism = Parallelism }, async (message, _) =>
                 {
-                    if (!await FinishAsync(receiver, sender, subscription, message, userId, finish.Token)) return;
+                    if (finish.IsCancellationRequested || !await FinishAsync(receiver, sender, subscription, message, userId, finish.Token))
+                    {
+                        others.Add(message);
+                        return;
+                    }
                     remaining.TryRemove(message.SequenceNumber, out byte _);
                     Interlocked.Increment(ref completed);
                 });
@@ -162,7 +169,7 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
         finally
         {
             // Without this they stay locked, and hidden from the next request, until their lock runs out.
-            using var giveBack = new CancellationTokenSource(GiveBackBudget);
+            using var giveBack = new CancellationTokenSource(GiveBackBudget, time);
             await Parallel.ForEachAsync(others, new ParallelOptions { MaxDegreeOfParallelism = Parallelism },
                 async (message, _) => await GiveBackAsync(receiver, message, giveBack.Token));
             await CloseAsync(receiver.CloseAsync);
@@ -184,12 +191,10 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
                 action, userId, subscription.Topic, subscription.Subscription, MessageName(message), message.MessageId, message.SequenceNumber);
             return true;
         }
-        catch (Exception exception) when (exception is ServiceBusException or UnauthorizedAccessException or TimeoutException or OperationCanceledException)
+        catch (Exception exception) when (IsBrokerFailure(exception))
         {
             logger.LogWarning(exception, "Dead letter {Action} failed on {Topic}/{Subscription}: {MessageName} {MessageId} (sequence {SequenceNumber})",
                 action, subscription.Topic, subscription.Subscription, MessageName(message), message.MessageId, message.SequenceNumber);
-            using var giveBack = new CancellationTokenSource(CloseBudget);
-            await GiveBackAsync(receiver, message, giveBack.Token);
             return false;
         }
     }
@@ -197,7 +202,7 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
     private async Task GiveBackAsync(ServiceBusReceiver receiver, ServiceBusReceivedMessage message, CancellationToken cancellationToken)
     {
         try { await receiver.AbandonMessageAsync(message, cancellationToken: cancellationToken); }
-        catch (Exception exception) when (exception is ServiceBusException or UnauthorizedAccessException or TimeoutException or OperationCanceledException)
+        catch (Exception exception) when (IsBrokerFailure(exception))
         {
             logger.LogDebug(exception, "Dead letter {SequenceNumber} stays locked until its lock expires", message.SequenceNumber);
         }
@@ -209,9 +214,9 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
     /// </summary>
     private async Task CloseAsync(Func<CancellationToken, Task> close)
     {
-        using var limit = new CancellationTokenSource(CloseBudget);
+        using var limit = new CancellationTokenSource(CloseBudget, time);
         try { await close(limit.Token); }
-        catch (Exception exception) when (exception is ServiceBusException or TimeoutException or OperationCanceledException)
+        catch (Exception exception) when (IsBrokerFailure(exception))
         {
             logger.LogDebug(exception, "Closing a dead-letter link failed");
         }
@@ -219,24 +224,18 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
 
     private async Task<List<ServiceBusReceivedMessage>> PeekAsync(DeadLetterSubscription subscription, long from, int limit, CancellationToken cancellationToken)
     {
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(ReadBudget);
         var receiver = CreateReceiver(subscription);
         try
         {
             var messages = new List<ServiceBusReceivedMessage>();
             while (messages.Count < limit)
             {
-                var batch = await receiver.PeekMessagesAsync(Math.Min(Batch, limit - messages.Count), from, budget.Token);
+                var batch = await receiver.PeekMessagesAsync(Math.Min(Batch, limit - messages.Count), from, cancellationToken);
                 if (batch.Count == 0) break;
                 messages.AddRange(batch);
                 from = batch[^1].SequenceNumber + 1;
             }
             return messages;
-        }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new TimeoutException("Service Bus did not answer in time.", exception);
         }
         finally { await CloseAsync(receiver.CloseAsync); }
     }
@@ -246,6 +245,21 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
     private ServiceBusReceiver CreateReceiver(DeadLetterSubscription subscription) => Client.CreateReceiver(subscription.Topic, subscription.Subscription,
         new ServiceBusReceiverOptions { SubQueue = SubQueue.DeadLetter, ReceiveMode = ServiceBusReceiveMode.PeekLock });
 
+    private static bool IsBrokerFailure(Exception exception) => exception is ServiceBusException or UnauthorizedAccessException
+        or AuthenticationFailedException or TimeoutException or OperationCanceledException;
+
+    /// <summary>A read, however many queues it covers, within <see cref="ReadBudget"/>.</summary>
+    private Task<T> Read<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken) => Guard(async () =>
+    {
+        using var limit = new CancellationTokenSource(ReadBudget, time);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        try { return await read(budget.Token); }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("Service Bus did not answer in time.", exception);
+        }
+    });
+
     private async Task<T> Guard<T>(Func<Task<T>> action)
     {
         try { return await action(); }
@@ -253,6 +267,11 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
         {
             logger.LogWarning(exception, "Service Bus refused the Timing API access to a dead-letter queue");
             throw new DeadLettersUnavailableException("The Timing API may not read Service Bus. Its identity needs the Azure Service Bus Data Receiver role.", exception);
+        }
+        catch (AuthenticationFailedException exception)
+        {
+            logger.LogWarning(exception, "The Timing API could not sign in to Azure for a dead-letter request");
+            throw new DeadLettersUnavailableException("The Timing API could not sign in to Azure. Try again shortly.", exception);
         }
         catch (Exception exception) when (exception is ServiceBusException or TimeoutException)
         {

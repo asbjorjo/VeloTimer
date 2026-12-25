@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Azure.Identity;
 using Azure.Messaging.ServiceBus;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -164,6 +165,36 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
     }
 
     [Fact]
+    public async Task Act_AnswersInTime_WhenTheBrokerStalls()
+    {
+        var clock = new FastClock();
+        var broker = new FakeBroker { StallAfterReceive = true };
+        broker.Add("velotime-agent/timing", 100);
+        var service = new DeadLetterService(broker, NullLogger<DeadLetterService>.Instance, clock);
+        var started = clock.GetTimestamp();
+
+        var result = await service.ResubmitAsync(DeadLetterService.Subscriptions[0], [.. Enumerable.Range(1, 100).Select(n => (long)n)], null, default);
+
+        // 7 s to act and 1.5 s to give back, however many messages are left.
+        Assert.InRange(clock.GetElapsedTime(started), TimeSpan.Zero, TimeSpan.FromSeconds(11));
+        Assert.Equal((0, 100), (result.Completed, result.Remaining.Count));
+        Assert.Empty(broker.Sent);
+    }
+
+    [Fact]
+    public async Task Resubmit_KeepsTheMessages_WhenTheAzureSignInFails()
+    {
+        var broker = new FakeBroker { SendFailure = new CredentialUnavailableException("no token") };
+        broker.Add("velotime-agent/timing", 2);
+        using var client = Client(broker);
+
+        var result = await Act(client, "resubmit", 1, 2);
+
+        Assert.Equal((0, 2), (result.Completed, result.Remaining.Count));
+        Assert.Equal([1, 2], broker.Abandoned.Order());
+    }
+
+    [Fact]
     public async Task InvalidRequestsAreRefused()
     {
         var broker = new FakeBroker();
@@ -186,6 +217,8 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         await AssertUnavailable(await refused.GetAsync("/api/timing/dead-letters"), "Data Receiver");
         using var busy = Client(new FakeBroker { PeekFailure = new ServiceBusException("busy", ServiceBusFailureReason.ServiceBusy) });
         await AssertUnavailable(await busy.GetAsync(Queue), "Try again shortly");
+        using var signIn = Client(new FakeBroker { PeekFailure = new CredentialUnavailableException("no token") });
+        await AssertUnavailable(await signIn.GetAsync("/api/timing/dead-letters"), "could not sign in to Azure");
         using var none = Client(null);
         await AssertUnavailable(await none.GetAsync(Queue), "not configured");
 
@@ -235,6 +268,14 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         return (await response.Content.ReadFromJsonAsync<DeadLetterActionResult>())!;
     }
 
+    /// <summary>Real time, four times as fast.</summary>
+    private sealed class FastClock : TimeProvider
+    {
+        public override long GetTimestamp() => base.GetTimestamp() * 4;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            base.CreateTimer(callback, state, dueTime > TimeSpan.Zero ? dueTime / 4 : dueTime, period);
+    }
+
     /// <summary>Dead-letter queues in memory. A received message stays hidden from the same receiver, as a locked one does.</summary>
     private sealed class FakeBroker : ServiceBusClient
     {
@@ -248,6 +289,10 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         public string? RefusedMessageId { get; init; }
         public int FailReceiveAfter { get; init; } = int.MaxValue;
         public Exception? PeekFailure { get; init; }
+        public Exception? SendFailure { get; init; }
+        /// <summary>Sends and settlements hang until they are cancelled, as when the broker throttles.</summary>
+        public bool StallAfterReceive { get; init; }
+        private Task Stall(CancellationToken cancellationToken) => StallAfterReceive ? Task.Delay(Timeout.Infinite, cancellationToken) : Task.CompletedTask;
 
         public void Add(string queue, int count) => Queues[queue] = [.. Enumerable.Range(1, count).Select(n => Message(n, new BinaryData($"{{\"n\":{n}}}")))];
 
@@ -293,17 +338,17 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
                 return Task.FromResult<IReadOnlyList<ServiceBusReceivedMessage>>(batch);
             }
 
-            public override Task CompleteMessageAsync(ServiceBusReceivedMessage message, CancellationToken cancellationToken = default)
+            public override async Task CompleteMessageAsync(ServiceBusReceivedMessage message, CancellationToken cancellationToken = default)
             {
+                await broker.Stall(cancellationToken);
                 lock (broker.gate) Messages.Remove(message);
-                return Task.CompletedTask;
             }
 
-            public override Task AbandonMessageAsync(ServiceBusReceivedMessage message, IDictionary<string, object>? propertiesToModify = null,
+            public override async Task AbandonMessageAsync(ServiceBusReceivedMessage message, IDictionary<string, object>? propertiesToModify = null,
                 CancellationToken cancellationToken = default)
             {
+                await broker.Stall(cancellationToken);
                 lock (broker.gate) broker.Abandoned.Add(message.SequenceNumber);
-                return Task.CompletedTask;
             }
 
             public override Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -311,11 +356,12 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
 
         private sealed class Sender(FakeBroker broker, string topic) : ServiceBusSender
         {
-            public override Task SendMessageAsync(ServiceBusMessage message, CancellationToken cancellationToken = default)
+            public override async Task SendMessageAsync(ServiceBusMessage message, CancellationToken cancellationToken = default)
             {
+                await broker.Stall(cancellationToken);
+                if (broker.SendFailure is { } failure) throw failure;
                 if (message.MessageId == broker.RefusedMessageId) throw new ServiceBusException("busy", ServiceBusFailureReason.ServiceBusy);
                 lock (broker.gate) broker.Sent.Add((topic, message));
-                return Task.CompletedTask;
             }
 
             public override Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
