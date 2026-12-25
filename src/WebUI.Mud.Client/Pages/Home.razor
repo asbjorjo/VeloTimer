@@ -5,6 +5,7 @@
 @using VeloTime.Module.Facilities.Interface.Sports
 @using VeloTime.WebUI.Mud.Client.ViewModel
 @using VeloTime.WebUI.Mud.Client.Conditions
+@using VeloTime.Module.Facilities.Interface
 @inject IStatisticsService Statistics
 @inject IFacilityService Facilities
 @inject IHomeFacilityService HomeFacility
@@ -144,6 +145,7 @@
         if (_lifetime.IsCancellationRequested) return;
         if (!_homeFacilityLoaded) await LoadHomeFacilityAsync();
         if (_lifetime.IsCancellationRequested) return;
+        _signedOut = AuthenticationState is not null && (await AuthenticationState).User.Identity?.IsAuthenticated != true;
         _facilityId = Guid.TryParse(FacilityQuery, out var id) && id != Guid.Empty ? id
             : string.Equals(FacilityQuery, AllFacilities, StringComparison.OrdinalIgnoreCase) ? null
             : _homeFacilityId;
@@ -173,21 +175,25 @@
 
     /// <summary>
     /// The zone "today" is counted in: the selected facility's zone, so a facility's day starts at its local
-    /// midnight wherever the visitor is; with all facilities, the visitor's display zone.
+    /// midnight wherever the visitor is; with all facilities, the visitor's display zone (<see cref="SignedOutZone"/> when signed out).
     /// </summary>
-    private TimeZoneInfo? DayZone => (_facilityId is { } id ? IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == id)?.TimeZone) : AllFacilitiesZone) ?? Display.Zone;
+    private TimeZoneInfo? DayZone => (_facilityId is { } id ? IanaTimeZones.Find(_facilities.FirstOrDefault(f => f.Id == id)?.TimeZone) : null)
+        ?? (_signedOut ? SignedOutZone : null) ?? Display.Zone;
+
+    private bool _signedOut;
 
     /// <summary>
     /// The visitor's zone when a facility's day starts at the same moment, else the first facility's: signed-out visitors
-    /// may only read whole days at a facility (api/statistics-public-contract.md "Signed-out callers").
+    /// may only read whole days at a facility (api/statistics-public-contract.md "Signed-out callers"). Without the facility list, facilities count as in the default zone.
     /// </summary>
-    private TimeZoneInfo? AllFacilitiesZone
+    private TimeZoneInfo? SignedOutZone
     {
         get
         {
             if (Display.Zone is not { } own) return null;
             var now = DateTimeOffset.UtcNow;
             var zones = _facilities.Select(f => IanaTimeZones.Find(f.TimeZone)).OfType<TimeZoneInfo>().ToList();
+            if (zones.Count == 0 && IanaTimeZones.Find(FacilityTimeZone.Default) is { } standard) zones.Add(standard);
             return zones.Count == 0 || zones.Any(zone => IanaTimeZones.StartOfDay(now, zone) == IanaTimeZones.StartOfDay(now, own)) ? own : zones[0];
         }
     }
