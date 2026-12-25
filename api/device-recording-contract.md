@@ -30,18 +30,14 @@ file, and the file itself, are discarded after parsing.
   Records inside a session are picked out in memory: `time_start`/`time_end` of the recording narrow the query, no SQL
   looks inside the arrays.
 
-`statistics.device_sample` is no longer used. The migration that added `device_recording_data` copied it and left it in
-place for the release before, which still uses it during the rollout. The release after drops it, running the same copy
-(`DeviceRecordingDataCopyV1`) once more first. While old and new pods run side by side, each sees only what
-its own kind stored:
+`statistics.device_sample` is gone. 2.15.0 copied it to `device_recording_data` and left it in place for the release
+before, which still used it during that rollout. 2.16.0 (migration `DropDeviceSample`) runs the same copy
+(`DeviceRecordingDataCopyV1`) once more, for what the old pods stored after the first one, and drops the table:
 
-- What an old pod stores after the first copy (a new file, or records added to a copied recording) shows on new pods
-  after the second copy, or once the file is uploaded again.
-- The second copy must be followed by `UPDATE statistics.session_power SET computed_at = '1970-01-01Z'`, so the sweep works
-  the [power bests](#power-bests) out again with the records it brought.
-- A file uploaded to a new pod shows no data on old pods, until the rollout ends.
-- The second copy replaces a recording when `device_sample` has more records of it. Should old and new pods both have
-  added different records to the same recording, the smaller addition needs the file uploaded again.
+- The second copy replaces a recording when `device_sample` has more records of it. Where old and new pods both added
+  different records to the same recording, the smaller addition needs the file uploaded again.
+- It then sets `computed_at` of every `session_power` row to 1970, so the sweep works the [power bests](#power-bests) out
+  again with the records the copy brought. Until then the earlier bests are shown.
 
 - `statistics.session_power`: the [power bests](#power-bests) of one riding session: `session_id` (primary key, no FK),
   `user_id`, `time_start`, `time_end` (the session's window they were worked out for), `computed_at`, and the arrays
