@@ -1,13 +1,13 @@
 # VeloTime
 
-[![Stable release build](https://img.shields.io/github/actions/workflow/status/asbjorjo/VeloTimer/production-release.yml?style=flat-square&branch=master&label=stable)](https://github.com/asbjorjo/VeloTimer/actions/workflows/production-release.yml)
-[![Development release build](https://img.shields.io/github/actions/workflow/status/asbjorjo/VeloTimer/development-release.yml?style=flat-square&branch=develop&label=development)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
-[![Contributors](https://img.shields.io/github/contributors/asbjorjo/VeloTimer?style=flat-square&color=%23512BD4)](https://github.com/asbjorjo/VeloTimer/graphs/contributors)
-[![Forks](https://img.shields.io/github/forks/asbjorjo/VeloTimer?style=flat-square&color=%23512BD4)](https://github.com/asbjorjo/VeloTimer/network/members)
-[![Stars](https://img.shields.io/github/stars/asbjorjo/VeloTimer?style=flat-square&color=%23512BD4)](https://github.com/asbjorjo/VeloTimer/stargazers)
-[![Issues](https://img.shields.io/github/issues/asbjorjo/VeloTimer?style=flat-square&color=%232EA043)](https://github.com/asbjorjo/VeloTimer/issues)
-[![License](https://img.shields.io/github/license/asbjorjo/VeloTimer?style=flat-square&color=%230b0)](#license)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-asbjorjo-blue?style=flat-square)](https://linkedin.com/in/asbjorjo)
+[![Stable release build](https://img.shields.io/github/actions/workflow/status/asbjorjo/VeloTimer/production-release.yml?style=flat&branch=master&label=stable)](https://github.com/asbjorjo/VeloTimer/actions/workflows/production-release.yml)
+[![Development release build](https://img.shields.io/github/actions/workflow/status/asbjorjo/VeloTimer/development-release.yml?style=flat&branch=develop&label=development)](https://github.com/asbjorjo/VeloTimer/actions/workflows/development-release.yml)
+[![Contributors](https://img.shields.io/github/contributors/asbjorjo/VeloTimer?style=flat&color=%231F4FE0)](https://github.com/asbjorjo/VeloTimer/graphs/contributors)
+[![Forks](https://img.shields.io/github/forks/asbjorjo/VeloTimer?style=flat&color=%2312A5D6)](https://github.com/asbjorjo/VeloTimer/network/members)
+[![Stars](https://img.shields.io/github/stars/asbjorjo/VeloTimer?style=flat&color=%23E8B931)](https://github.com/asbjorjo/VeloTimer/stargazers)
+[![Issues](https://img.shields.io/github/issues/asbjorjo/VeloTimer?style=flat&color=%23C98A4B)](https://github.com/asbjorjo/VeloTimer/issues)
+[![License](https://img.shields.io/github/license/asbjorjo/VeloTimer?style=flat&color=%235B6475)](#license)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-asbjorjo-1F4FE0?style=flat)](https://linkedin.com/in/asbjorjo)
 
 VeloTime turns the passings recorded by a track's timing system into lap times and statistics for riders, coaches and
 the people who run the track. It is made for velodromes first, and also supports speed skating tracks.
