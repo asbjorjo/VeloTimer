@@ -394,11 +394,17 @@ default branch, where GitHub evaluates its `workflow_run` trigger.
 ### Code reference site
 
 The [Code Reference workflow](.github/workflows/code-reference.yml) turns the C# doc comments into a
-website with [docfx](https://dotnet.github.io/docfx/) and publishes it to GitHub Pages at
+website with [docfx](https://dotnet.github.io/docfx/), adds an [HTTP API page](https://asbjorjo.github.io/VeloTimer/api/)
+for browsing the endpoints and models of every service, and publishes it to GitHub Pages at
 <https://asbjorjo.github.io/VeloTimer/> on every push to `master`, so it describes the latest stable
 release. It covers public types only; [docs/reference/](docs/reference/) holds the project list, the
 exclusions (migrations, generated clients) and the front page. Pull requests that change that setup
 build the site without publishing it.
+
+The HTTP API page ([docs/reference/api/index.html](docs/reference/api/index.html)) shows the OpenAPI documents that the
+Release build writes to `api/` with [Scalar](https://github.com/scalar/scalar), pinned in
+[docs/reference/package.json](docs/reference/package.json). It is read-only: it sends no requests. Add a new service to
+the list in that page; `ReferenceSiteTests` checks it.
 
 One-time setup: **Settings > Pages > Source: GitHub Actions**. Until then the deploy job fails; no
 release depends on it.
@@ -408,6 +414,7 @@ and leaves out the "view source" links when run from a Git worktree:
 
 ```shell
 dotnet tool restore
+npm ci --ignore-scripts --prefix docs/reference
 OIDC_AUDIENCE=https://build.invalid dotnet build VeloTimer.Release.slnf --configuration Release
 dotnet tool run docfx -- docs/reference/docfx.json --serve
 ```

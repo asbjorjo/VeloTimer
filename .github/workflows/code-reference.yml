@@ -1,7 +1,7 @@
 name: Code Reference
 
-# The code reference site: docfx turns the C# doc comments into pages (docs/reference/) and
-# GitHub Pages serves them. A push to master publishes, so the site describes the latest stable
+# The reference site: docfx turns the C# doc comments into pages (docs/reference/), the HTTP API
+# page shows the OpenAPI documents the build writes to api/, and GitHub Pages serves them. A push to master publishes, so the site describes the latest stable
 # release. Pull requests that change the site's own setup only build it.
 #
 # Needs Settings > Pages > Source set to "GitHub Actions" once. The github-pages environment
@@ -47,6 +47,10 @@ jobs:
 
       - name: Restore .NET tools
         run: dotnet tool restore
+
+      # The API reference viewer. Only its prebuilt browser bundle is used, so no install scripts.
+      - name: Install the API viewer
+        run: npm ci --ignore-scripts --prefix docs/reference
 
       # docfx reads the projects with the NSwag clients the build generates, in Release like here.
       # The test projects are not part of the reference.
