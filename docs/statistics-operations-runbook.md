@@ -163,16 +163,14 @@ The table is filled as each transponder is recomputed. **After deploying the rel
 
 ### Manual decision reviews
 
-When a recompute changes or removes an entry that an administrator invalidated, the decision is kept in `statistics.manual_decision_review`. There is no admin page for these yet ([#144](https://github.com/asbjorjo/VeloTimer/issues/144)). Until there is, review them in the database:
+When a recompute changes or removes an entry that an administrator invalidated, the decision is kept in `statistics.manual_decision_review` instead of being moved to another entry. Open reviews show above the table on **Admin → Statistics entries**, for the page's facility, item, configuration and transponder filters, newest first. Facility moderators see their own facilities' reviews.
 
-```sql
-SELECT r.created_at_utc, r.outcome, r.transponder_id, i.name AS item, r.time_start, r.time_end, r.duration, r.note, r.changed_by_user_id
-FROM statistics.manual_decision_review AS r
-JOIN statistics.statistics_item AS i ON i.key = r.statistics_item_key
-ORDER BY r.created_at_utc;
-```
+Each review shows the result as it was marked, the decision (who, when, note) and the result that is there now: the same entry when it still exists, otherwise the entry of the same configuration and transponder that overlaps it the longest.
 
-Re-apply the invalidation to the replacing entry on *Statistics entries* if it still applies, then delete the review row.
+- **Mark current result as invalid** applies the decision to that entry, with the original note and you as the actor, and closes the review. It is not offered when there is no such entry or it is already marked.
+- **Dismiss** closes the review and changes no entry. When the decision belongs to another entry than the one shown, for example one of several results a late passing split it into, mark that entry in the table first, then dismiss.
+
+Resolved reviews stay in the table with `resolution`, `resolved_by_user_id`, `resolved_at_utc` and `resolved_entry_id`. The backlog metrics and the recompute page count open reviews only.
 
 ### Replay passings
 
