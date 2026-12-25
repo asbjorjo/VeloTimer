@@ -29,7 +29,8 @@ public sealed class AgentCapabilityEndpointTests(TimingApiFactory factory) : ICl
                     Name = "passing-replay",
                     PassingReplay = new PassingReplayCapabilityEntry
                     {
-                        Mode = "AgentStore", OldestAvailableUtc = oldest, MaxRangeSeconds = TimeSpan.FromDays(30).TotalSeconds
+                        Mode = "AgentStore", OldestAvailableUtc = oldest, MaxRangeSeconds = TimeSpan.FromDays(30).TotalSeconds,
+                        Loops = [new PassingReplayLoopEntry { LoopId = "L1", Available = true, OldestAvailableUtc = oldest }, new PassingReplayLoopEntry { LoopId = "L2" }]
                     }
                 },
                 new AgentCapabilityEntry { Name = "future.capability" }
@@ -54,6 +55,8 @@ public sealed class AgentCapabilityEndpointTests(TimingApiFactory factory) : ICl
         Assert.Equal(oldest, replay.OldestAvailableUtc!.Value.ToUniversalTime());
         Assert.Equal(30 * 86400d, replay.MaxRangeSeconds);
         Assert.False(replay.SupportsLoopFilter);
+        Assert.Equal([("L1", true, oldest), ("L2", false, null)],
+            replay.Loops!.Select(l => (l.LoopId, l.Available, l.OldestAvailableUtc?.ToUniversalTime())));
         Assert.Null(report.Capabilities[1].PassingReplay);
 
         var none = await client.GetFromJsonAsync<InstallationDTO>($"/api/timing/installations/{silent.Id}");

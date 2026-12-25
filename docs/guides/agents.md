@@ -154,7 +154,13 @@ the range is covered (with its own idle timeout if the decoder has no end signal
 the library cancels it after `Agent:Replay:SourceMaxDuration` (default 6 hours) and
 fails the replay as `Timeout`. Throw `PassingReplaySourceUnavailableException` when
 the decoder or server drops, so the replay fails as `SourceUnavailable` rather than
-with a generic error. Passings read before a failure are always published. The dummy agent's fake
+with a generic error. Passings read before a failure are always published. An agent
+with several sources, such as one decoder per loop, lists every configured loop in
+`PassingReplayCapability.Loops` with its availability and, if they differ, its oldest
+time. `Source` then stays advertised while any loop can be replayed, and a request that
+covers an unavailable loop, or names no loops while one is unavailable, is rejected as
+`LoopUnavailable`; one for several loops that starts before the oldest time of any of
+them is rejected as `LoopsNotCovered`. The dummy agent's fake
 source (`Dummy:ReplaySource:Enabled`, on in Development) shows both modes locally.
 
 ## Agent Enrollment and Tokens

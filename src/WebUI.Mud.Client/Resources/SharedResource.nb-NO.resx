@@ -861,6 +861,7 @@
   <data name="ReplayMaxRangeUnlimited" xml:space="preserve"><value>ingen grense for periode</value></data>
   <data name="ReplayLoopFilter" xml:space="preserve"><value>kan filtrere på sløyfe</value></data>
   <data name="ReplayNoLoopFilter" xml:space="preserve"><value>bare alle sløyfer</value></data>
+  <data name="ReplayLoopsUnavailable" xml:space="preserve"><value>ikke tilgjengelig nå: {0}</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} dager</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} timer</value></data>
   <data name="CapabilityReportRequested" xml:space="preserve"><value>Rapport bedt om. Den vises her når agenten svarer; last siden på nytt om litt.</value></data>
@@ -871,6 +872,7 @@
   <data name="ReplayMode" xml:space="preserve"><value>Kilde</value></data>
   <data name="ReplayLoops" xml:space="preserve"><value>Sløyfer</value></data>
   <data name="ReplayLoopsHelp" xml:space="preserve"><value>La stå tomt for alle sløyfer.</value></data>
+  <data name="ReplayLoopUnavailable" xml:space="preserve"><value>{0} (ikke tilgjengelig nå)</value></data>
   <data name="ReplayNote" xml:space="preserve"><value>Merknad</value></data>
   <data name="RequestReplay" xml:space="preserve"><value>Be om ny sending</value></data>
   <data name="ReplayRequested" xml:space="preserve"><value>Bedt om</value></data>
@@ -895,6 +897,8 @@
   <data name="ReplayReasonRangeTooLong" xml:space="preserve"><value>Perioden er lengre enn agenten tillater i én forespørsel.</value></data>
   <data name="ReplayReasonOutOfRetention" xml:space="preserve"><value>Agenten har ikke lenger så gamle passeringer.</value></data>
   <data name="ReplayReasonLoopFilterUnsupported" xml:space="preserve"><value>Denne kilden kan ikke filtrere på sløyfe.</value></data>
+  <data name="ReplayReasonLoopUnavailable" xml:space="preserve"><value>Én eller flere av sløyfene kan ikke sendes på nytt akkurat nå. Velg bare sløyfene som er tilgjengelige.</value></data>
+  <data name="ReplayReasonLoopsNotCovered" xml:space="preserve"><value>Ikke alle sløyfene har passeringer for hele perioden. Start senere, eller send sløyfene hver for seg.</value></data>
   <data name="ReplayReasonBusy" xml:space="preserve"><value>En ny sending kjører allerede for denne agenten.</value></data>
   <data name="ReplayReasonPaused" xml:space="preserve"><value>Agenten er satt på pause. Den sender ingen passeringer på nytt før den gjenopptas.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>Agenten mottok forespørselen etter at den var utløpt.</value></data>
