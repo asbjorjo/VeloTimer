@@ -1,0 +1,34 @@
+# Lint rules for the API contracts in api/specs: `npx @redocly/cli lint` in the CI checks job.
+telemetry: off
+
+apis:
+  access: { root: api/specs/access.yaml }
+  conditions: { root: api/specs/conditions.yaml }
+  displays: { root: api/specs/displays.yaml }
+  export: { root: api/specs/export.yaml }
+  facilities: { root: api/specs/facilities.yaml }
+  notifications: { root: api/specs/notifications.yaml }
+  profiles: { root: api/specs/profiles.yaml }
+  statistics: { root: api/specs/statistics.yaml }
+  timing: { root: api/specs/timing.yaml }
+
+extends:
+  - recommended
+
+rules:
+  # Not part of these contracts: the APIs share the product's licence, and the gateway decides their address.
+  info-license: off
+  no-empty-servers: off
+  operation-4xx-response: off
+  operation-summary: off
+  # /displays/{id}/duplicate and /displays/assets/{id} never collide: routing only takes a UUID for the id.
+  no-ambiguous-paths: off
+  # The generated client names its methods after the operation ids.
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-operationId-url-safe: error
+  # Every operation says who may call it; an anonymous one says "security: []".
+  security-defined: error
+  no-unused-components: error
+  operation-2xx-response: error
+  no-illogical-composition-keywords: error

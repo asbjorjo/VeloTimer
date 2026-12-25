@@ -26,7 +26,7 @@
     <a href="../index.html">Code reference</a>
   </header>
   <div id="reference"></div>
-  <noscript>The API pages need JavaScript. The OpenAPI documents are in the repository's api directory.</noscript>
+  <noscript>The API pages need JavaScript. The OpenAPI specifications are in the repository's api/specs directory.</noscript>
   <script src="standalone.js"></script>
   <script>
     // One entry per service; ReferenceSiteTests checks that every Module.*.Api project is here.
@@ -35,7 +35,7 @@
       sources: services.map(name => ({
         title: name,
         slug: name.toLowerCase(),
-        url: `VeloTime.Module.${name}.Api.json`,
+        url: `${name.toLowerCase()}.yaml`,
         default: name === 'Statistics',
         agent: { disabled: true }
       })),

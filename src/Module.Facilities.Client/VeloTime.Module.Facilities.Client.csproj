@@ -20,8 +20,8 @@
 	<ProjectReference Include="..\Module.Facilities.Interface\VeloTime.Module.Facilities.Interface.csproj" />
   </ItemGroup>
   <ItemGroup>
-	<OpenApiProjectReference Include="..\Module.Facilities.Api\VeloTime.Module.Facilities.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Facilities.Client" ClassName="FacilitiesClient">
+	<OpenApiReference Include="..\..\api\specs\facilities.yaml" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Facilities.Client" ClassName="FacilitiesClient">
 	  <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /GenerateOptionalParameters:true /ParameterDateTimeFormat:o</Options>
-	</OpenApiProjectReference>
+	</OpenApiReference>
   </ItemGroup>
 </Project>

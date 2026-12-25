@@ -47,7 +47,7 @@ public sealed class SessionLapPointsTests
         };
         var facilities = PlatformServiceTests.TestProxy.Create<Facilities.IFacilitiesClient>((method, arguments) =>
         {
-            if (method.Name != nameof(Facilities.IFacilitiesClient.LayoutsAllAsync)) throw new NotSupportedException(method.Name);
+            if (method.Name != nameof(Facilities.IFacilitiesClient.ListFacilityLayoutsAsync)) throw new NotSupportedException(method.Name);
             asked = (DateTimeOffset?)arguments[1];
             return new List<Facilities.CourseLayoutDTO>
             {

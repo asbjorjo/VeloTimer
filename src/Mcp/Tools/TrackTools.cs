@@ -18,7 +18,7 @@ public sealed class TrackTools(VeloTimeApis apis)
     [McpServerTool(Name = "list_facilities", ReadOnly = true, OpenWorld = false, Idempotent = true)]
     [Description("The tracks (facilities) VeloTime publishes, ordered by name: id, name, IANA time zone for local times, current sport, and location details.")]
     public Task<string> ListFacilities(CancellationToken cancellationToken) =>
-        McpCalls.Json(() => apis.FacilitiesPublic.FacilityAllAsync("website", cancellationToken));
+        McpCalls.Json(() => apis.FacilitiesPublic.ListFacilitiesAsync("website", cancellationToken));
 
     [McpServerTool(Name = "get_facility", ReadOnly = true, OpenWorld = false, Idempotent = true)]
     [Description("One track and its course layouts as they are now: segments in track order with their length in metres and their start and end timing points (course points). Samples in sessions refer to these course point ids.")]
@@ -26,8 +26,8 @@ public sealed class TrackTools(VeloTimeApis apis)
         [Description("The facility id from list_facilities.")] Guid facilityId,
         CancellationToken cancellationToken = default)
     {
-        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.Facility2Async(facilityId, cancellationToken));
-        var layouts = await McpCalls.Required(() => apis.FacilitiesPublic.LayoutsAllAsync(facilityId, null, cancellationToken));
+        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.GetFacilityAsync(facilityId, cancellationToken));
+        var layouts = await McpCalls.Required(() => apis.FacilitiesPublic.ListFacilityLayoutsAsync(facilityId, null, cancellationToken));
         return McpJson.Write(new { facility, layouts });
     }
 
@@ -118,7 +118,7 @@ public sealed class TrackTools(VeloTimeApis apis)
         [Description("Whole weeks to average over, 4 to 26 (default 8).")] int? weeks = null,
         CancellationToken cancellationToken = default)
     {
-        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.Facility2Async(facilityId, cancellationToken));
+        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.GetFacilityAsync(facilityId, cancellationToken));
         var busyHours = await McpCalls.Required(() => apis.Public.GetPublicFacilityBusyHoursAsync(facilityId,
             Math.Clamp(weeks ?? 8, 4, 26), facility.TimeZone, cancellationToken));
         var now = await McpCalls.Required(() => apis.Public.GetActivitySummaryAsync(
@@ -134,7 +134,7 @@ public sealed class TrackTools(VeloTimeApis apis)
         [Description("End of the period, UTC ISO 8601; now when left out. At most 400 days after from.")] DateTimeOffset? to = null,
         CancellationToken cancellationToken = default)
     {
-        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.Facility2Async(facilityId, cancellationToken));
+        var facility = await McpCalls.Required(() => apis.FacilitiesPublic.GetFacilityAsync(facilityId, cancellationToken));
         return await McpCalls.Json(() => apis.Public.GetPublicFacilityConditionsProfileAsync(facilityId, from, to, facility.TimeZone, cancellationToken));
     }
 }

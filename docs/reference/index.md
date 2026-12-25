@@ -12,7 +12,7 @@ the public types and HTTP endpoints of the latest stable release.
 | [Agents and contracts](contracts/VeloTime.Agent.yml) | The `VeloTime.Agent` library for building timing agents, and the DTOs, events and commands the services share |
 | [Services](services/VeloTime.Module.Common.yml) | The domain services (Timing, Statistics, Facilities and the others), their APIs and processors, and the shared infrastructure |
 | [Web and MCP](web/VeloTime.WebUI.Mud.Client.Services.yml) | The Blazor web app, its backend-for-frontend, the design tokens and the MCP server |
-| [HTTP API](api/index.html) | The endpoints and models of every service, from their OpenAPI documents |
+| [HTTP API](api/index.html) | The endpoints and models of every service, from their OpenAPI specifications |
 
 ## Guides
 

@@ -18,9 +18,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <OpenApiProjectReference Include="..\Module.Profiles.Api\VeloTime.Module.Profiles.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Profiles.Client" ClassName="ProfilesClient">
+    <OpenApiReference Include="..\..\api\specs\profiles.yaml" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Profiles.Client" ClassName="ProfilesClient">
       <Options>/UseBaseUrl:false /GenerateClientInterfaces:true</Options>
-    </OpenApiProjectReference>
+    </OpenApiReference>
   </ItemGroup>
 
 </Project>
