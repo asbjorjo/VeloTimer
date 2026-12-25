@@ -112,6 +112,25 @@ class TopologyTests(unittest.TestCase):
         )
 
 
+class ContractTests(unittest.TestCase):
+    def change(self, level):
+        return {"level": level, "operation": "GET", "path": "/api/x", "text": "removed `a`", "revisionSource": {"line": 7}}
+
+    def test_breaking_change_is_flagged_where_it_is(self):
+        self.assertEqual(
+            compat.contract_findings("api/specs/x.yaml", [self.change(3)]),
+            [compat.Finding("api/specs/x.yaml", 7, "GET /api/x: removed `a`")],
+        )
+
+    def test_uncertain_change_only_warns(self):
+        findings = compat.contract_findings("api/specs/x.yaml", [self.change(2), self.change(1)])
+        self.assertEqual([finding.warning_only for finding in findings], [True])
+
+    def test_removed_operation_has_no_line_in_the_new_contract(self):
+        change = {"level": 3, "operation": "GET", "path": "/api/x", "text": "api removed"}
+        self.assertEqual(compat.contract_findings("api/specs/x.yaml", [change])[0].line, 1)
+
+
 class AcknowledgementTests(unittest.TestCase):
     def test_ticked_boxes_acknowledge(self):
         self.assertTrue(compat.ACKNOWLEDGEMENT.search("- [x] **Contract step**: drops x"))

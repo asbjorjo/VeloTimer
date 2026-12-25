@@ -11,7 +11,10 @@ This check lists, for the changes between the merge base and HEAD:
 
 - new EF migrations whose Up() drops or renames a table, column or schema, makes a
   column NOT NULL, or runs raw SQL that does;
-- topology.json subscriptions or rules that were removed or whose filter changed.
+- topology.json subscriptions or rules that were removed or whose filter changed;
+- API contracts (api/specs) that were removed, or changed so that existing callers break.
+  oasdiff compares them; it must be on the PATH. The changes it is unsure about are
+  printed as warnings and need no tick.
 
 When it finds any, the pull request description must tick one of the
 "Release compatibility" boxes from the pull request template. The description is read
@@ -26,8 +29,14 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 TOPOLOGY_PATH = "src/MessageBus.Topology/topology.json"
+SPECS_PATH = "api/specs"
+
+# oasdiff's levels: 3 breaks callers, 2 may break them, 1 is for information.
+BREAKING = 3
+MAY_BREAK = 2
 
 ACKNOWLEDGEMENT = re.compile(
     r"^\s*[-*]\s*\[[xX]\]\s*\*\*(Contract step|Maintenance release)\*\*", re.MULTILINE
@@ -54,6 +63,7 @@ class Finding:
     path: str
     line: int
     message: str
+    warning_only: bool = False
 
 
 def is_migration(path):
@@ -172,6 +182,30 @@ def topology_findings(base_document, head_document):
     return findings
 
 
+def contract_findings(path, changes):
+    """Findings for one contract from the output of `oasdiff breaking --format json`."""
+    return [
+        Finding(
+            path,
+            (change.get("revisionSource") or {}).get("line", 1),
+            f"{change.get('operation', '')} {change.get('path', '')}: {change['text']}".strip(),
+            warning_only=change["level"] < BREAKING,
+        )
+        for change in changes
+        if change["level"] >= MAY_BREAK
+    ]
+
+
+def compare_contracts(base_source, path):
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml", encoding="utf-8") as base:
+        base.write(base_source)
+        base.flush()
+        output = subprocess.run(
+            ["oasdiff", "breaking", base.name, path, "--format", "json"], check=True, stdout=subprocess.PIPE, text=True
+        ).stdout
+    return json.loads(output or "null") or []
+
+
 def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
@@ -193,6 +227,12 @@ def collect(base_ref):
         with open(TOPOLOGY_PATH, encoding="utf-8") as handle:
             head_topology = json.load(handle)
         findings.extend(topology_findings(json.loads(base_topology), head_topology))
+    changed = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", merge_base, "HEAD", "--", SPECS_PATH)
+    for path in changed.splitlines():
+        if os.path.exists(path):
+            findings.extend(contract_findings(path, compare_contracts(git_show(merge_base, path), path)))
+        else:
+            findings.append(Finding(path, 1, "removes the API contract"))
     return findings
 
 
@@ -204,8 +244,12 @@ def main(argv):
     acknowledged = bool(ACKNOWLEDGEMENT.search(os.environ.get("PR_BODY") or ""))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
 
+    for finding in findings:
+        if finding.warning_only:
+            print(f"::warning file={finding.path},line={finding.line}::{finding.message}")
+    findings = [finding for finding in findings if not finding.warning_only]
     if not findings:
-        print("No destructive migrations or removed topology rules.")
+        print("No destructive migrations, removed topology rules or breaking API changes.")
         return 0
 
     level = "warning" if acknowledged else "error"
@@ -219,7 +263,7 @@ def main(argv):
         print("Acknowledged in the pull request description.")
     else:
         message = (
-            "The previous release cannot run against these changes. Split them over two releases "
+            "The previous release, or an app built on the API, cannot run against these changes. Split them over two releases "
             "(expand/contract) and tick **Contract step**, or tick **Maintenance release**, under "
             "Release compatibility in the pull request description. "
             "See docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology."
