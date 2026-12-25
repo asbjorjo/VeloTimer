@@ -133,7 +133,7 @@ Each **domain service** consists of:
    - Minimal APIs grouped by `MapGroup(...)`, with `static` handlers returning `TypedResults.*`
    - Dependency injection via handler parameters
    - Implements the contract in `api/specs/{domain}.yaml`: every endpoint has `WithName(...)` equal to its `operationId`, and `AddOpenApi` calls [UseModuleConventions](src/Module.Common/ModuleOpenApi.cs)
-   - Build writes the document the host describes itself with to `artifacts/openapi/` (ignored); [ApiContractTests](src/VeloTime.Platform.Test/ApiContracts/ApiContractTests.cs) compares it with the specification
+   - Build writes the document the host describes itself with to `artefacts/openapi/` (ignored); [ApiContractTests](src/VeloTime.Platform.Test/ApiContracts/ApiContractTests.cs) compares it with the specification
 
 3. **`Module.{Domain}.Interface`**: service contracts published to consumers
    - DTOs, event messages, constants; **no implementation dependencies**

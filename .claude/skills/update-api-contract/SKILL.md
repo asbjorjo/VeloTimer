@@ -8,7 +8,7 @@ description: Change a VeloTimer HTTP API contract (endpoint, route, request/resp
 The specification `api/specs/{domain}.yaml` is the contract and is written by hand. A change flows: **`api/specs/*.yaml` → generated client → host → consumers**, and all of it belongs in one commit.
 
 - `Module.{Domain}.Client` generates its NSwag client from the specification (`OpenApiReference`).
-- The host is hand-written. Building it writes the document it describes itself with to `artifacts/openapi/` (ignored by git), and `ApiContractTests` compares that with the specification: routes, operation IDs, parameters, bodies, statuses, schemas, and which operations need a token. Prose, tags, and ordering are not compared.
+- The host is hand-written. Building it writes the document it describes itself with to `artefacts/openapi/` (ignored by git), and `ApiContractTests` compares that with the specification: routes, operation IDs, parameters, bodies, statuses, schemas, and which operations need a token. Prose, tags, and ordering are not compared.
 - `UseModuleConventions` (`src/Module.Common/ModuleOpenApi.cs`) makes the host describe numbers, enums, and authorization the way the specifications do.
 
 ## Consumers of each generated client

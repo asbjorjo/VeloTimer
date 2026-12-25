@@ -13,7 +13,7 @@
 	<Version>2.16.2</Version>
 	<ContainerRepository>asbjorjo/velotime-module-statistics-api</ContainerRepository>
 	<ContainerImageTag>$(Version)</ContainerImageTag>
-	<OpenApiDocumentsDirectory>..\..\artifacts\openapi</OpenApiDocumentsDirectory>
+	<OpenApiDocumentsDirectory>..\..\artefacts\openapi</OpenApiDocumentsDirectory>
   </PropertyGroup>
 
   <ItemGroup>

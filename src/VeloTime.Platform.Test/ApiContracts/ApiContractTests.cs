@@ -19,7 +19,7 @@ public sealed class ApiContractTests
     public void Host_MatchesItsSpecification(string service)
     {
         var specification = Path.Combine(RepositoryRoot(), "api", "specs", $"{service.ToLowerInvariant()}.yaml");
-        var host = Path.Combine(RepositoryRoot(), "artifacts", "openapi", $"VeloTime.Module.{service}.Api.json");
+        var host = Path.Combine(RepositoryRoot(), "artefacts", "openapi", $"VeloTime.Module.{service}.Api.json");
         Assert.True(File.Exists(specification), $"{specification} is missing: every API needs a specification.");
         Assert.True(File.Exists(host), $"{host} is missing: build src/Module.{service}.Api, which writes it.");
 
