@@ -556,7 +556,11 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
             PassingReplay = capability.PassingReplay is not { } replay ? null : new Timing.PassingReplayCapabilityDTO
             {
                 Mode = replay.Mode ?? "", OldestAvailableUtc = replay.OldestAvailableUtc?.UtcDateTime,
-                MaxRangeSeconds = replay.MaxRangeSeconds, SupportsLoopFilter = replay.SupportsLoopFilter
+                MaxRangeSeconds = replay.MaxRangeSeconds, SupportsLoopFilter = replay.SupportsLoopFilter,
+                Loops = replay.Loops?.Where(loop => loop is not null).Select(loop => new Timing.PassingReplayLoopCapabilityDTO
+                {
+                    LoopId = loop.LoopId ?? "", Available = loop.Available, OldestAvailableUtc = loop.OldestAvailableUtc?.UtcDateTime
+                }).ToList()
             }
         }).ToList()
     };

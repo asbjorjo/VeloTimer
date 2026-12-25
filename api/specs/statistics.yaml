@@ -3672,6 +3672,102 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/ConflictProblem'
+  /api/statistics/admin/entries/reviews:
+    get:
+      operationId: ListManualDecisionReviews
+      tags: [StatisticsEntries]
+      summary: List manual invalidations a recompute could not keep, newest first
+      description: Open reviews only. from (inclusive) and to (exclusive) are UTC bounds on the reviewed entry's completion
+        time. Pass next as cursor for the following page. Quantities use SI units. Responses are no-store.
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: statisticsItemId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: statisticsItemConfigId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: transponderId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 20
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManualDecisionReviewsPageDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/statistics/admin/entries/reviews/{id}/resolution:
+    put:
+      operationId: ResolveManualDecisionReview
+      tags: [StatisticsEntries]
+      summary: Dismiss a manual decision review or re-apply its invalidation to the current entry
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveManualDecisionReviewRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
   /api/statistics/admin/recompute:
     get:
       operationId: GetStatisticsRecomputeOverview
@@ -4706,6 +4802,139 @@ components:
     IFormFile:
       type: string
       format: binary
+    ManualDecisionReviewDTO:
+      type: object
+      required:
+        - id
+        - outcome
+        - entryId
+        - statisticsItemId
+        - statisticsItemName
+        - statisticsItemConfigId
+        - statisticsItemConfigType
+        - facilityId
+        - transponderId
+        - timeStart
+        - timeEnd
+        - duration
+        - distanceMetres
+        - changedByUserId
+        - changedAtUtc
+        - note
+        - createdAtUtc
+        - currentEntry
+      properties:
+        id:
+          type: string
+          format: uuid
+        outcome:
+          $ref: '#/components/schemas/ManualDecisionReviewOutcome'
+        entryId:
+          type: string
+          format: uuid
+        statisticsItemId:
+          type: ['null', string]
+          format: uuid
+        statisticsItemName:
+          type: ['null', string]
+        statisticsItemConfigId:
+          type: ['null', string]
+          format: uuid
+        statisticsItemConfigType:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/StatisticsConfigurationType'
+        facilityId:
+          type: string
+          format: uuid
+        transponderId:
+          type: string
+          format: uuid
+        timeStart:
+          type: string
+          format: date-time
+        timeEnd:
+          type: string
+          format: date-time
+        duration:
+          type: string
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        distanceMetres:
+          type: ['null', number]
+          format: double
+        changedByUserId:
+          type: ['null', string]
+          format: uuid
+        changedAtUtc:
+          type: ['null', string]
+          format: date-time
+        note:
+          type: ['null', string]
+        createdAtUtc:
+          type: string
+          format: date-time
+        currentEntry:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ManualDecisionReviewEntryDTO'
+    ManualDecisionReviewEntryDTO:
+      type: object
+      required:
+        - id
+        - facilityId
+        - timeStart
+        - timeEnd
+        - duration
+        - distanceMetres
+        - isValid
+        - invalidReason
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        timeStart:
+          type: string
+          format: date-time
+        timeEnd:
+          type: string
+          format: date-time
+        duration:
+          type: string
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        distanceMetres:
+          type: ['null', number]
+          format: double
+        isValid:
+          type: boolean
+        invalidReason:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/StatisticsEntryInvalidReason'
+    ManualDecisionReviewOutcome:
+      type: integer
+      description: 0 = Removed, 1 = Changed.
+      x-enum-values:
+        Removed: 0
+        Changed: 1
+    ManualDecisionReviewResolution:
+      type: integer
+      description: 0 = Dismissed, 1 = Reapplied.
+      x-enum-values:
+        Dismissed: 0
+        Reapplied: 1
+    ManualDecisionReviewsPageDTO:
+      type: object
+      required: [items, next]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManualDecisionReviewDTO'
+        next:
+          type: ['null', string]
     OwnerProfileDTO:
       type: object
       required: [userId, profileName]
@@ -5501,6 +5730,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RecomputeJobDTO'
+    ResolveManualDecisionReviewRequest:
+      type: object
+      required: [resolution]
+      properties:
+        resolution:
+          $ref: '#/components/schemas/ManualDecisionReviewResolution'
+        entryId:
+          type: ['null', string]
+          format: uuid
     ResolveOwnerProfilesRequest:
       type: object
       required: [userIds]

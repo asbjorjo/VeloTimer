@@ -70,6 +70,7 @@ public class StatisticsDbContext : BaseDbContext
         {
             e.Property(r => r.Outcome).HasConversion<string>().HasMaxLength(32);
             e.Property(r => r.Note).HasMaxLength(500);
+            e.Property(r => r.Resolution).HasConversion<string>().HasMaxLength(32);
             e.HasIndex(r => new { r.CreatedAtUtc, r.Id }).HasDatabaseName("ix_manual_decision_review_created_id");
             e.HasIndex(r => r.EntryId).HasDatabaseName("ix_manual_decision_review_entry");
         });

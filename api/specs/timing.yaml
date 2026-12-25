@@ -2649,6 +2649,20 @@ components:
           format: double
         supportsLoopFilter:
           type: boolean
+        loops:
+          type: ['null', array]
+          items:
+            $ref: '#/components/schemas/PassingReplayLoopCapabilityDTO'
+    PassingReplayLoopCapabilityDTO:
+      type: object
+      properties:
+        loopId:
+          type: string
+        available:
+          type: boolean
+        oldestAvailableUtc:
+          type: ['null', string]
+          format: date-time
     PassingReplayRejectReasonDTO:
       type: object
       properties:

@@ -53,6 +53,16 @@ public static class PassingReplayRejectionReasons
     /// <summary>Loop IDs were given but the mode does not support a loop filter.</summary>
     public const string LoopFilterUnsupported = "LoopFilterUnsupported";
     /// <summary>
+    /// The request covers a loop whose source is away (<see cref="Messages.Events.PassingReplayLoopCapability"/>), either
+    /// named in <c>LoopIds</c> or because no loops were named. Ask again for only the loops that are available.
+    /// </summary>
+    public const string LoopUnavailable = "LoopUnavailable";
+    /// <summary>
+    /// The request covers several loops and starts before the oldest passing one of them can replay
+    /// (<see cref="Messages.Events.PassingReplayLoopCapability.OldestAvailableUtc"/>). Start later, or replay the loops separately.
+    /// </summary>
+    public const string LoopsNotCovered = "LoopsNotCovered";
+    /// <summary>
     /// The agent is paused (<see cref="Messages.Control.PauseAgentCommand"/>), so it sends no replayed passings. Also
     /// set on a <c>Running</c> status while a replay that was already running holds for the pause.
     /// </summary>
