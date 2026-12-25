@@ -14,6 +14,8 @@ connected account. A token without a user id gets 403.
 | --- | --- | --- |
 | `GET /api/export/me/connections` | user | `ExportConnectionDTO[]`, one per set-up service: `provider`, `status` (`not_connected`, `connected`, `reconnect_needed`), `connectedAt`, `remoteAccountId`, `autoExport`, `autoExportAvailable` (this deployment receives session events). Empty when no service is set up. `Cache-Control: no-store` |
 | `PUT /api/export/me/connections/{provider}/auto-export` | user | `ExportConnectionDTO`; body `UpdateAutoExportRequest(enabled, text?)`. Turning it on needs `text` (`ExportTextSettings(language en/nb-NO, numberLocale, distanceUnit m/ft, speedUnit km/h/mph/m/s)`) and counts from now: sessions that started earlier are not sent. 409 `not_connected`, 409 `not_configured` (no message bus here), 400 `invalid` |
+| `GET /api/export/me/lap-points` | user | `ExportLapPointsDTO(facilityId, coursePointIds)[]`: the facilities the rider saved [lap points](#laps) for. `Cache-Control: no-store` |
+| `PUT /api/export/me/lap-points/{facilityId}` | user | `ExportLapPointsDTO`; body `UpdateExportLapPointsRequest(coursePointIds)` replaces the choice, an empty list removes it. Needs no connection. 400 `invalid`: over 20 points, an empty id, or over 100 facilities. The points are not checked against the course |
 | `POST /api/export/me/connections/{provider}/authorize` | user | `ExportAuthorizeDTO(authorizeUrl)`; body `StartExportConnectionRequest(returnPath?)`. The URL carries a state bound to the user, the provider and the return path, valid 10 minutes. 404 when the provider is not set up |
 | `POST /api/export/me/connections/{provider}/complete` | user | `ExportConnectionCompletedDTO(connection, returnPath)`; body `CompleteExportConnectionRequest(code, state, scope, error)` as the consent page returned them. 400 `invalid_state` (expired, another user or provider), `declined`, `scope_missing` (`activity:write` not granted); 502 `service_failed`. Once the state checks out, these problems carry `returnPath` too, so the rider returns to the page they started from |
 | `DELETE /api/export/me/connections/{provider}` | user | 204 after revoking the grant at the service (best effort), deleting the tokens and failing waiting exports; 404 when not connected |
@@ -30,6 +32,7 @@ Problems use `ProblemDetails` with a `code` extension. The WebUI BFF keeps the c
 | --- | --- | --- |
 | `GET /api/me/export/connections`, `POST …/{provider}/authorize`, `DELETE …/{provider}` | cookie, antiforgery on writes | Account › Security (`/me/account?tab=security`) connections |
 | `PUT /api/me/export/connections/{provider}/auto-export` | cookie, antiforgery | Account › Security auto-export switch; passes `UpdateAutoExportRequest` through |
+| `GET /api/me/export/lap-points`, `PUT …/{facilityId}` | cookie, antiforgery on writes | The saved lap points, for the session page and Account › Security |
 | `POST /api/me/sessions/{id}/exports` | cookie, antiforgery | Body `SendSessionRequest(provider, name, description?, again=false, text?, lapPoints?)`; the BFF builds the FIT file from the rider's own session |
 | `GET /api/me/sessions/{id}/exports` | cookie | Job status for the session page |
 | `GET /export/strava/callback` | cookie | Strava's redirect URI: completes the connection and redirects to the local return path with `?export=connected` or the problem code |
@@ -76,10 +79,18 @@ notice to the rider (`PUT /api/system/notifications/{id}`, 14 days), retrying 8 
 A lap in an activity file starts and ends where the rider passes a **lap point**, one of the layout's course points.
 
 - **Default**: the layout's lap line, where its first segment starts in the revision in effect when the sample started.
-  Automatic Strava uploads always use it.
 - **Chosen points**: the rider (or coach, for downloads) picks up to 20 on the session page. Every passing of any of
   them starts a new lap: 200 m and Finish give each sprint as a lap and the way round to the next as another; Red alone
   gives red to red.
+- **Saved choice**: the rider can save the chosen points for a facility (`export.lap_point_choice`, one row per rider and
+  facility). It is saved only when they ask, so a one-off export changes nothing later. Their session pages at the
+  facility start with it, and automatic Strava uploads use it when they build the file. Without one, both use the
+  default. Account › Security lists the saved choices beside the auto-export switch, with a way back to the lap line.
+  Coaches start at the lap line and can't read or change the rider's choice.
+- **Chosen points the session never passed** (another layout, a loop that is gone): when none of them was, the laps are
+  the default ones. The session page likewise starts at the lap line when none of the saved points can be chosen. It says
+  when some saved points are not timed in the session, since saving there replaces the whole choice, and when the saved
+  points could not be read.
 - The stretch before the first lap point of a set and the one after the last are laps of their own, so the laps add up to
   the riding. A track exit of 2 minutes or more always ends the lap.
 - Only recorded passings count: a lap point the timing missed is not made up. With chosen points that lap runs on to the
@@ -91,7 +102,7 @@ A lap in an activity file starts and ends where the rider passes a **lap point**
 - A lap point recorded only as the start of a sample (Statistics left out the one before) ends the lap at the end of the
   sample before it.
 - Lap points change only the laps, not records, totals or the content hash, so another choice never flags an export out of
-  date. The choice is not stored.
+  date. Strava can't replace an uploaded file: a new choice applies to later uploads and **Send again**.
 
 `GET /api/facilities/{facilityId}/lap-points?at={instant}` (BFF, signed in) lists the points to choose from: the timed
 points of the closed layouts the facility ran then, as `SessionLapPointView(id, name, isLapLine)` in riding order.

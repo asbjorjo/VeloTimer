@@ -30,6 +30,16 @@ public sealed class SessionLapPointsTests
     }
 
     [Fact]
+    public void Start_UsesTheSavedPointsThatCanBeChosenElseTheLapLine()
+    {
+        SessionLapPointView[] points = [Line, Red, Sprint];
+
+        Assert.Equal([Line.Id], SessionLapPoints.Start(points, []));
+        Assert.Equal([Red.Id, Sprint.Id], SessionLapPoints.Start(points, [Sprint.Id, Red.Id, Guid.NewGuid()]));
+        Assert.Equal([Line.Id], SessionLapPoints.Start(points, [Guid.NewGuid()]));
+    }
+
+    [Fact]
     public async Task Service_ListsTheTimedPointsOfTheClosedLayoutsRunThen()
     {
         var at = new DateTimeOffset(2026, 11, 28, 17, 0, 0, TimeSpan.Zero);
@@ -121,6 +131,33 @@ public sealed partial class WebUiBffTests
         Assert.Equal(FitActivityWriter.Write(ExportActivityBuilder.Build(ExportSummary(), LapSamples(), lapPoints: [LapRed])), queued[1].File);
         Assert.NotEqual(queued[0].File, queued[1].File);
         Assert.Equal(queued[0].ContentHash, queued[1].ContentHash);
+    }
+
+    [Fact]
+    public async Task ExportLaps_SavedPointsRoundTripThroughTheBff()
+    {
+        var saved = new Dictionary<Guid, IReadOnlyList<Guid>>();
+        var client = PlatformServiceTests.TestProxy.Create<ExportWire.IExportClient>((method, args) => method.Name switch
+        {
+            nameof(ExportWire.IExportClient.ListOwnExportLapPointsAsync) =>
+                saved.Select(choice => new ExportLapPointsDTO(choice.Key, choice.Value)).ToList(),
+            nameof(ExportWire.IExportClient.SetOwnExportLapPointsAsync) => new ExportLapPointsDTO((Guid)args[0]!,
+                saved[(Guid)args[0]!] = ((UpdateExportLapPointsRequest)args[1]!).CoursePointIds),
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var app = await CreateAppAsync(export: new ExportService(client, LapSessions()));
+        using var http = CreateClient(app);
+        using var anonymous = await http.GetAsync(ExportRoutes.LapPoints);
+        Assert.NotEqual(HttpStatusCode.OK, anonymous.StatusCode);
+        await http.GetAsync("signin");
+        var browser = new ExportHttpService(http);
+
+        Assert.Equal([LapRed], (await browser.SaveLapPointsAsync(ResourceId, [LapRed])).CoursePointIds);
+        var choice = Assert.Single(await browser.GetLapPointsAsync());
+        Assert.Equal(ResourceId, choice.FacilityId);
+        Assert.Equal([LapRed], choice.CoursePointIds);
+        var invalid = await Assert.ThrowsAsync<ExportFailure>(() => browser.SaveLapPointsAsync(ResourceId, [Guid.Empty]));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
     [Fact]

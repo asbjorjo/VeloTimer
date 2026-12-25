@@ -24,6 +24,11 @@
           "nb": "KI-assistenter som er koblet til uten innlogging, får ikke lenger ledertavler og siste resultater. Koble til med VeloTime-kontoen din for å bruke dem."
         },
         {
+          "audience": "riders",
+          "en": "Save where laps start in your exported sessions, for each track. Choose the points on a session page, and automatic Strava uploads follow them too.",
+          "nb": "Lagre hvor rundene starter i øktene du eksporterer, for hver bane. Velg punktene på siden til en økt, så følger automatiske opplastinger til Strava dem også."
+        },
+        {
           "audience": "admins",
           "en": "When a recalculation changes or removes a result you marked as invalid, Statistics entries now shows it for review. Mark the result that is there now, or dismiss it.",
           "nb": "Når en ny beregning endrer eller fjerner et resultat du har merket som ugyldig, vises det nå til gjennomgang under Statistikkoppføringer. Merk resultatet som finnes nå, eller avvis."

@@ -38,6 +38,13 @@ public static class ExportEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status401Unauthorized);
+        me.MapGet("/lap-points", ListLapPoints).WithName("ListOwnExportLapPoints")
+            .WithSummary("List the facilities the signed-in rider saved lap points for (laps start at the lap line elsewhere)")
+            .Produces(StatusCodes.Status401Unauthorized);
+        me.MapPut("/lap-points/{facilityId:guid}", SaveLapPoints).WithName("SetOwnExportLapPoints")
+            .WithSummary("Save the course points laps of the signed-in rider's exports start at for a facility; none for the lap line")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized);
         me.MapPost("/sessions/{sessionId:guid}/exports", Queue).WithName("QueueOwnSessionExport")
             .WithSummary("Send an activity file of one of the signed-in rider's sessions to their connected service")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -116,6 +123,29 @@ public static class ExportEndpoints
         catch (ExportConnectionException exception)
         {
             return Problem(StatusCodes.Status409Conflict, Code(exception.Error), exception.Message);
+        }
+        catch (ArgumentException exception)
+        {
+            return Problem(StatusCodes.Status400BadRequest, "invalid", exception.Message);
+        }
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<ExportLapPointsDTO>>, ForbidHttpResult>> ListLapPoints(
+        ClaimsPrincipal user, HttpContext http, ExportLapPointService lapPoints, CancellationToken cancellationToken)
+    {
+        if (AdministrationAuthorization.UserId(user) is not { } rider) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        return TypedResults.Ok(await lapPoints.ListAsync(rider, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<ExportLapPointsDTO>, ProblemHttpResult, ForbidHttpResult>> SaveLapPoints(
+        Guid facilityId, UpdateExportLapPointsRequest request, ClaimsPrincipal user, ExportLapPointService lapPoints,
+        CancellationToken cancellationToken)
+    {
+        if (AdministrationAuthorization.UserId(user) is not { } rider) return TypedResults.Forbid();
+        try
+        {
+            return TypedResults.Ok(await lapPoints.SaveAsync(rider, facilityId, request, cancellationToken));
         }
         catch (ArgumentException exception)
         {

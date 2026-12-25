@@ -155,6 +155,55 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /api/export/me/lap-points:
+    get:
+      operationId: ListOwnExportLapPoints
+      tags: [Export]
+      summary: List the facilities the signed-in rider saved lap points for (laps start at the lap line elsewhere)
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportLapPointsDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/export/me/lap-points/{facilityId}:
+    put:
+      operationId: SetOwnExportLapPoints
+      tags: [Export]
+      summary: Save the course points laps of the signed-in rider's exports start at for a facility; none for the lap line
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExportLapPointsRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportLapPointsDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/export/me/sessions/{sessionId}/exports:
     post:
       operationId: QueueOwnSessionExport
@@ -371,6 +420,18 @@ components:
     ExportJobStatus:
       type: string
       enum: [queued, processing, done, duplicate, failed, deleted]
+    ExportLapPointsDTO:
+      type: object
+      required: [facilityId, coursePointIds]
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        coursePointIds:
+          type: array
+          items:
+            type: string
+            format: uuid
     ExportTextSettings:
       type: object
       required: [language, numberLocale, distanceUnit, speedUnit]
@@ -461,3 +522,12 @@ components:
           oneOf:
             - type: 'null'
             - $ref: '#/components/schemas/ExportTextSettings'
+    UpdateExportLapPointsRequest:
+      type: object
+      required: [coursePointIds]
+      properties:
+        coursePointIds:
+          type: array
+          items:
+            type: string
+            format: uuid

@@ -7,7 +7,7 @@ using VeloTime.Module.Export.Model;
 
 namespace VeloTime.Module.Export.Storage;
 
-/// <summary>The <c>export</c> schema: service connections, export jobs, shared rate-limit pauses and the Data Protection key ring.</summary>
+/// <summary>The <c>export</c> schema: service connections, export jobs, riders' lap points, shared rate-limit pauses and the Data Protection key ring.</summary>
 public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) : BaseDbContext(options), IDataProtectionKeyContext
 {
     public DbSet<ExportConnection> Connections => Set<ExportConnection>();
@@ -15,6 +15,7 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
     public const string LiveJobIndex = "ux_job_live";
     public DbSet<ExportRateLimit> RateLimits => Set<ExportRateLimit>();
     public DbSet<ExportSessionWatch> SessionWatches => Set<ExportSessionWatch>();
+    public DbSet<ExportLapPointChoice> LapPointChoices => Set<ExportLapPointChoice>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -72,6 +73,12 @@ public sealed class ExportDbContext(DbContextOptions<ExportDbContext> options) :
             entity.Property(w => w.LastError).HasMaxLength(500);
             entity.HasIndex(w => w.DueAt);
             entity.HasIndex(w => w.UserId);
+        });
+
+        modelBuilder.Entity<ExportLapPointChoice>(entity =>
+        {
+            entity.ToTable("lap_point_choice");
+            entity.HasKey(c => new { c.UserId, c.FacilityId });
         });
 
         modelBuilder.Entity<ExportRateLimit>(entity =>

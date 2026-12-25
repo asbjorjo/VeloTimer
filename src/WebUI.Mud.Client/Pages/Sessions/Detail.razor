@@ -8,6 +8,7 @@
 @using VeloTime.WebUI.Mud.Client.Conditions
 @inject IRiderSessionService Sessions
 @inject IFacilityService Facilities
+@inject IExportService Export
 @implements IDisposable
 
 <PageTitle>@L["SessionTitle"]</PageTitle>
@@ -66,10 +67,32 @@
                             CheckMark="true" Size="Size.Small" aria-labelledby="export-lap-points-label" aria-describedby="export-lap-points-help">
                     @foreach (var point in _lapPoints)
                     {
-                        <MudChip T="Guid" Value="point.Id" SelectedColor="Color.Primary" Text="@(point.IsLapLine ? L["ExportLapPointLine", point.Name].Value : point.Name)" />
+                        <MudChip T="Guid" Value="point.Id" SelectedColor="Color.Primary" Text="@(point.IsLapLine ? L["ExportLapPointLine", point.Name].Value : point.Name)" data-testid="@($"lap-point-{point.Name}")" />
                     }
                 </MudChipSet>
                 <MudText Typo="Typo.caption" Class="vt-muted d-block" id="export-lap-points-help">@L[_lapPointsChosen.Count > 0 ? "ExportLapPointsHelp" : _lapPoints.Any(point => point.IsLapLine) ? "ExportLapPointsNone" : "ExportLapPointsNoLine"]</MudText>
+                @if (_lapPointsUnread)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-warning-text d-block" role="status" data-testid="export-lap-points-unread">@L["ExportLapPointsUnread"]</MudText>
+                }
+                @if (LapPointsUnsaved)
+                {
+                    @if (LapPointsHidden)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-warning-text d-block" role="status" data-testid="export-lap-points-hidden">@L["ExportLapPointsHidden"]</MudText>
+                    }
+                    <MudButton OnClick="SaveLapPointsAsync" StartIcon="@Icons.Material.Filled.Save" Variant="Variant.Text" Size="Size.Small" Disabled="_lapPointsSaving"
+                               aria-describedby="export-lap-points-save-help" data-testid="export-lap-points-save">@L["ExportLapPointsSave"]</MudButton>
+                    <MudText Typo="Typo.caption" Class="vt-muted d-block" id="export-lap-points-save-help">@L["ExportLapPointsSaveHelp"]</MudText>
+                }
+                else if (_lapPointsSaved is { Count: > 0 } || _lapPointsJustSaved)
+                {
+                    <MudText Typo="Typo.caption" Class="vt-muted d-block" role="status" data-testid="export-lap-points-saved">@L[_lapPointsSaved is { Count: > 0 } ? "ExportLapPointsSaved" : "ExportLapPointsSavedLine"]</MudText>
+                }
+                @if (_lapPointsSaveFailed)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-error-text d-block" role="alert">@L["ExportLapPointsSaveFailed"]</MudText>
+                }
             </div>
         }
         @if (_rider is null && _deviceData is { Recordings.Count: > 0 })
@@ -583,10 +606,21 @@
     /// <summary>The device's power, averaged per result, part and passing pair; without any the tables have no power column.</summary>
     private DevicePower _power = DevicePower.None;
     private (Guid? Rider, Guid Session)? _deviceFor;
-    /// <summary>The timed points laps in the exported files can start at, and those chosen (the lap line at first).</summary>
+    /// <summary>The timed points laps in the exported files can start at, and those chosen (the rider's saved ones or the lap line at first).</summary>
     private IReadOnlyList<SessionLapPointView> _lapPoints = [];
     private IReadOnlyCollection<Guid> _lapPointsChosen = [];
     private IReadOnlyList<Guid> LapPoints => SessionLapPoints.Request(_lapPoints, _lapPointsChosen);
+    /// <summary>All the rider's saved points for this facility, also ones that can't be chosen here; empty for the lap line.
+    /// Null for coaches and when they could not be read, so there is nothing to save over.</summary>
+    private IReadOnlyList<Guid>? _lapPointsSaved;
+    private bool _lapPointsSaving, _lapPointsJustSaved, _lapPointsSaveFailed, _lapPointsUnread;
+    /// <summary>Compared as this session would ask for them: a saved point that is the lap line here is no change.</summary>
+    private bool LapPointsUnsaved => _lapPointsSaved is { } saved
+        && (LapPointsHidden || !SessionLapPoints.Request(_lapPoints, saved).SequenceEqual(LapPoints));
+    /// <summary>Saved points this session's course doesn't time: saving here would replace them unseen.</summary>
+    private bool LapPointsHidden => _lapPointsSaved is { } saved && saved.Any(id => _lapPoints.All(point => point.Id != id));
+    /// <summary>Whether the page still shows this session: <c>_detail</c> is the old one until the new one is read.</summary>
+    private bool Showing(Guid session, Guid? rider) => Id == session && RiderId == rider;
     private string? _error;
     private bool _speedExpanded = true;
     private bool _notFound, _entriesError, _saveFailed, _setsError, _setsTruncated;
@@ -653,6 +687,8 @@
         // Another session's points must not end up in this one's export links while it loads.
         _lapPoints = [];
         _lapPointsChosen = [];
+        _lapPointsSaved = null;
+        _lapPointsJustSaved = _lapPointsSaveFailed = _lapPointsUnread = false;
         try
         {
             _detail = await Sessions.GetAsync(_rider, Id, _lifetime.Token);
@@ -690,17 +726,61 @@
     /// <summary>Without the course the exports keep their default laps, so the choice is only left out.</summary>
     private async Task LoadLapPointsAsync(RiderSessionSummaryDTO session)
     {
+        var rider = _rider;
         try
         {
-            _lapPoints = await Facilities.GetLapPointsAsync(session.FacilityId, session.TimeStart, _lifetime.Token);
-            _lapPointsChosen = _lapPoints.Where(point => point.IsLapLine).Select(point => point.Id).ToList();
+            var saving = LoadSavedLapPointsAsync(session.FacilityId);
+            var points = await Facilities.GetLapPointsAsync(session.FacilityId, session.TimeStart, _lifetime.Token);
+            var saved = await saving;
+            if (!Showing(session.Id, rider)) return; // Another session was opened meanwhile.
+            _lapPoints = points;
+            _lapPointsChosen = SessionLapPoints.Start(points, saved ?? []);
+            _lapPointsSaved = saved;
+            _lapPointsUnread = saved is null && rider is null;
         }
         // Whatever failed, the rest of the page works without the choice.
         catch (Exception) when (!_lifetime.IsCancellationRequested) { }
         catch (OperationCanceledException) { }
     }
 
-    private void LapPointsChanged(IReadOnlyCollection<Guid>? values) => _lapPointsChosen = values?.ToList() ?? [];
+    /// <summary>The rider's own saved points for the facility; null for coaches, who start at the lap line, and when they can't
+    /// be read.</summary>
+    private async Task<IReadOnlyList<Guid>?> LoadSavedLapPointsAsync(Guid facilityId)
+    {
+        if (_rider is not null) return null;
+        try
+        {
+            return (await Export.GetLapPointsAsync(_lifetime.Token)).FirstOrDefault(choice => choice.FacilityId == facilityId)?.CoursePointIds ?? [];
+        }
+        catch (Exception) { return null; } // The page works without it, starting at the lap line.
+    }
+
+    private void LapPointsChanged(IReadOnlyCollection<Guid>? values)
+    {
+        _lapPointsChosen = values?.ToList() ?? [];
+        _lapPointsJustSaved = _lapPointsSaveFailed = false;
+    }
+
+    private async Task SaveLapPointsAsync()
+    {
+        if (_detail is not { } detail) return;
+        var (points, rider) = (LapPoints, _rider);
+        _lapPointsSaving = true;
+        _lapPointsSaveFailed = false;
+        try
+        {
+            await Export.SaveLapPointsAsync(detail.Session.FacilityId, points, _lifetime.Token);
+            if (!Showing(detail.Session.Id, rider)) return;
+            _lapPointsSaved = points;
+            _lapPointsJustSaved = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException) // A timeout cancels.
+        {
+            _lapPointsSaveFailed = Showing(detail.Session.Id, rider);
+        }
+        finally { _lapPointsSaving = false; }
+    }
 
     private void DeviceDataLoaded(SessionDeviceDataDTO data)
     {
