@@ -90,6 +90,33 @@
           "favicon.ico",
           "favicon.png"
         ]
+      },
+      {
+        "files": [
+          "api/index.html"
+        ]
+      },
+      {
+        "src": "../../api",
+        "files": [
+          "VeloTime.Module.*.Api.json"
+        ],
+        "dest": "api"
+      },
+      {
+        "src": "node_modules/@scalar/api-reference/dist/browser",
+        "files": [
+          "standalone.js"
+        ],
+        "dest": "api"
+      },
+      {
+        "src": "node_modules/@scalar/api-reference",
+        "files": [
+          "LICENSE",
+          "THIRD_PARTY_NOTICES"
+        ],
+        "dest": "api/scalar"
       }
     ]
   }

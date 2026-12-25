@@ -16,4 +16,4 @@ say what it covers. See docs/production-cluster-plan.md#compatibility-rule-for-m
 -->
 
 - [ ] **Contract step**: removes only what the release before already stopped using
-- [ ] **Maintenance release**: needs downtime; announce it and follow README.md#maintenance-releases
+- [ ] **Maintenance release**: needs downtime; announce it and follow docs/guides/deployment.md#maintenance-releases

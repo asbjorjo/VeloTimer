@@ -10,7 +10,7 @@ using VeloTime.WebUI.Mud.Caching;
 
 namespace VeloTime.Platform.Test;
 
-/// <summary>Output caching of the busy public reads (README "WebUI Backend for Frontend", "Output caching").</summary>
+/// <summary>Output caching of the busy public reads (docs/guides/webui.md, "Output caching").</summary>
 public sealed class PublicOutputCacheTests
 {
     private static int ContentReads(DisplaySamples.FakeDisplaysApi api)

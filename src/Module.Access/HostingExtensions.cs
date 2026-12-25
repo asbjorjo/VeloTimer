@@ -11,7 +11,7 @@ public static class HostingExtensions
     {
         builder.AddModuleStorage<AccessDbContext>(connectionName: "velotimedb");
         builder.Services.AddSingleton(TimeProvider.System);
-        // Snapshots live in the shared module cache; writes evict them for every service (README "Backend cache consistency").
+        // Snapshots live in the shared module cache; writes evict them for every service (docs/guides/caching.md).
         builder.AddModuleCache();
         builder.Services.AddScoped<AccessService>();
         builder.Services.AddScoped<PersonalTokenService>();

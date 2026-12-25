@@ -1,0 +1,9 @@
+{
+  "name": "velotime-reference-assets",
+  "private": true,
+  "description": "Browser library for the HTTP API pages of the reference site. docfx.json copies it from node_modules into the site; Dependabot keeps it up to date.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@scalar/api-reference": "1.89.0"
+  }
+}

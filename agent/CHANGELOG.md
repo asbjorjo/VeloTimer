@@ -2,6 +2,9 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.10.0"></a>
+## [2.10.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0) (2026-12-25)
+
 <a name="2.10.0-alpha.3"></a>
 ## [2.10.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0-alpha.3) (2026-12-23)
 

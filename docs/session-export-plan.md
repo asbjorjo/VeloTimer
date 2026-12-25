@@ -170,7 +170,7 @@ Phase 3 notes:
    encrypted tokens and refresh, upload worker with rate limiting, job status on the session page, deauthorization
    webhook and privacy page. Infra: Strava client ID and secret, webhook verify token, webhook route through the
    WebUI. No message bus topology. Left for the owner: the vault secrets. The Export API creates the push subscription itself in
-   production only (`manageWebhookSubscription`, README "Session export"). One Strava app serves sign-in and export.
+   production only (`manageWebhookSubscription`, [session export guide](guides/session-export.md)). One Strava app serves sign-in and export.
 3. **Auto-export and re-export (in progress).** `RidingSessionChanged`, settled-session rule, auto-export toggle,
    out-of-date flag with title and description updates, reconnect notice (see phase 3 notes). Infra: topic and
    subscription, Keycloak client `velotime.export.api`, the Export API's bus connection and client secret. Backfill

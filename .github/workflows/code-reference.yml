@@ -1,8 +1,9 @@
 name: Code Reference
 
-# The code reference site: docfx turns the C# doc comments into pages (docs/reference/) and
-# GitHub Pages serves them. A push to master publishes, so the site describes the latest stable
-# release. Pull requests that change the site's own setup only build it.
+# The reference site: docfx turns the C# doc comments into pages (docs/reference/), the HTTP API
+# page shows the OpenAPI documents the build writes to api/, and GitHub Pages serves them. A push
+# to master publishes, so the site describes the latest stable release. Pull requests that change
+# the site's own setup only build it.
 #
 # Needs Settings > Pages > Source set to "GitHub Actions" once. The github-pages environment
 # that creates accepts deployments from the default branch (master) only.
@@ -48,6 +49,10 @@ jobs:
       - name: Restore .NET tools
         run: dotnet tool restore
 
+      # The API reference viewer. Only its prebuilt browser bundle is used, so no install scripts.
+      - name: Install the API viewer
+        run: npm ci --ignore-scripts --prefix docs/reference
+
       # docfx reads the projects with the NSwag clients the build generates, in Release like here.
       # The test projects are not part of the reference.
       - name: Build
@@ -55,6 +60,16 @@ jobs:
 
       - name: Generate the site
         run: dotnet tool run docfx -- docs/reference/docfx.json
+
+      # docfx passes when a resource pattern matches nothing, which would publish a blank API page.
+      - name: Check the API page's files
+        run: |
+          missing=0
+          for file in standalone.js scalar/LICENSE scalar/THIRD_PARTY_NOTICES \
+              $(basename -a src/Module.*.Api | sed 's/.*/VeloTime.&.json/'); do
+            [ -s "docs/reference/_site/api/$file" ] || { echo "::error::Not in the site: api/$file"; missing=1; }
+          done
+          exit $missing
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v4

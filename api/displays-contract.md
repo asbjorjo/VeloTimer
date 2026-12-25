@@ -151,7 +151,7 @@ One rule per facility (`displays.facility_screen_access`) says who may open its 
 - Without networks and without a key everyone may open the screens. Otherwise a viewer needs an allowed address **or** the key.
 
 The Displays API does not see viewers, so it does not enforce the rule: WebUI does, on every public screen route
-([README](../README.md#info-screens)). That is why `slug/{slug}/access` is anonymous and holds the key's SHA-256 only, and
+([info screens guide](../docs/guides/info-screens.md)). That is why `slug/{slug}/access` is anonymous and holds the key's SHA-256 only, and
 why the anonymous routes here must stay without a gateway route.
 
 ## Assets
@@ -263,7 +263,7 @@ stable and unique within the draft. Ids the draft carries are kept.
 
 WebUI renders it at `/display/{slug}` (reading the content and asset routes anonymously and passing ETags through),
 one page per document without script at `/display/{slug}/basic` and `/display/{slug}/basic/{page}`, and with the same
-`DisplayFrame` component in the admin preview; see [README](../README.md#info-screens).
+`DisplayFrame` component in the admin preview; see [info screens guide](../docs/guides/info-screens.md).
 
 ### Periods
 

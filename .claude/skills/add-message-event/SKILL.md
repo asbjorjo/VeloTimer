@@ -29,7 +29,7 @@ Current topics and subscriptions (from [topology.json](../../../src/MessageBus.T
    - `dotnet build` the producer and consumer projects.
    - `python3 -m unittest discover -s charts/tests -v`, which includes `test_chart_defaults_match_bundled_provisioner_topology`.
    - Targeted tests in `src/VeloTime.Workers.Test/` (for example `MessageBusTopologyReconcilerTests`, `*ProcessorRegistrationTests`) or the module test project. Add consumer tests for duplicate delivery, out-of-order delivery, and failure.
-6. **Document.** Update [README.md](../../../README.md#agent-messaging-and-outage-recovery) or the relevant `docs/` record when delivery semantics change.
+6. **Document.** Update the [agent guide](../../../docs/guides/agents.md#agent-messaging-and-outage-recovery) or the relevant `docs/` record when delivery semantics change.
 
 ## Deployment note
 
