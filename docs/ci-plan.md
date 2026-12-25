@@ -55,7 +55,7 @@ Jobs:
 
 | Job | Runs when | Contents | Est. time |
 | --- | --- | --- | --- |
-| `checks` | always | Version consistency (below), `actionlint`, PR title check (Conventional Commit with a scope, no `!`/`BREAKING CHANGE`) | < 1 min |
+| `checks` | always | Version consistency (below), `actionlint`, the API contract lint ([redocly.yaml](../redocly.yaml)), PR title check (Conventional Commit with a scope, no `!`/`BREAKING CHANGE`) | < 1 min |
 | `unit` | always | `dotnet test VeloTimer.sln` with no database variables, plus the Node tests. Uploads TRX and writes the job summary. | ~5 min |
 | `charts` | `charts/**` or `topology.json` changed (paths filter inside the job, not on the trigger) | Today's `charts-ci.yml` steps, for `develop` PRs too | ~1 min |
 | `integration` | base or ref is `develop`/`master`, PR not draft; or `workflow_call`/dispatch | PostgreSQL 18 (the UpCloud version, `terraform/database` in velotime-infra) + Valkey service containers, every test variable set, `VELOTIME_TEST_REQUIRE_INTEGRATION=true`, full `dotnet test` minus the publish test. Skip audit (below). | ~6-8 min |

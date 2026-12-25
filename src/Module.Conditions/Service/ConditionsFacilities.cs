@@ -45,7 +45,7 @@ public sealed class ConditionsFacilities(IFacilitiesClient facilities, HybridCac
     public async Task<IReadOnlyList<ConditionsFacility>> GetAsync(CancellationToken cancellationToken) =>
         (await cache.GetOrCreateAsync(Key, facilities, static async (client, token) => new ConditionsFacilityList
         {
-            Facilities = (await client.FacilityAllAsync(cancellationToken: token)).Where(facility => facility is not null)
+            Facilities = (await client.ListFacilitiesAsync(cancellationToken: token)).Where(facility => facility is not null)
                 .Select(facility => new ConditionsFacility
                 {
                     Id = facility.Id,

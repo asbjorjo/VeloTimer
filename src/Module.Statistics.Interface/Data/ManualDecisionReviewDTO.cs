@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace VeloTime.Module.Statistics.Interface.Data;
 
 /// <summary>Why a recompute could not keep a manual invalidation.</summary>
@@ -81,5 +83,6 @@ public sealed record GetManualDecisionReviewsRequest(
 /// <summary>
 /// Resolves a review. EntryId names the entry to invalidate: required for <see cref="ManualDecisionReviewResolution.Reapplied"/>
 /// (the CurrentEntry the moderator saw) and not allowed for <see cref="ManualDecisionReviewResolution.Dismissed"/>.
+/// Resolution must be present in the JSON: a missing one would otherwise read as 0, a dismissal.
 /// </summary>
-public sealed record ResolveManualDecisionReviewRequest(ManualDecisionReviewResolution Resolution, Guid? EntryId = null);
+public sealed record ResolveManualDecisionReviewRequest([property: JsonRequired] ManualDecisionReviewResolution Resolution, Guid? EntryId = null);

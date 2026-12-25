@@ -1,0 +1,737 @@
+# The contract of the Access API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Access API
+  description: Roles, invitations, role snapshots and personal access tokens.
+  version: 1.0.0
+tags:
+  - name: Access
+    description: Roles, invitations, role snapshots and personal access tokens.
+paths:
+  /api/access/me/snapshot:
+    get:
+      operationId: GetMyAccessSnapshot
+      tags: [Access]
+      summary: The caller's grant-based permissions; services merge the token's realm roles themselves
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessSnapshotDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/access/me/token:
+    get:
+      operationId: GetMyPersonalToken
+      tags: [Access]
+      summary: 'With a personal access token as the bearer: the token''s id, owner, scopes and end. Services resolve presented
+        tokens through it'
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalTokenIdentityDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/access/me/tokens:
+    get:
+      operationId: ListMyPersonalTokens
+      tags: [Access]
+      summary: The caller's personal access tokens, newest first, revoked ones included
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PersonalTokenDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: CreateMyPersonalToken
+      tags: [Access]
+      summary: Creates a personal access token for the caller; its value is returned only here
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePersonalTokenRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalTokenCreatedDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/access/me/tokens/{id}:
+    delete:
+      operationId: RevokeMyPersonalToken
+      tags: [Access]
+      summary: Revokes one of the caller's personal access tokens; it stops working at once
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalTokenDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/access/grants:
+    get:
+      operationId: ListAccessGrants
+      tags: [Access]
+      summary: Grants on one object (objectType, objectId), or the caller's own live grants with mine=true
+      security:
+        - Bearer: []
+      parameters:
+        - name: objectType
+          in: query
+          schema:
+            type: string
+        - name: objectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: mine
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: includeRevoked
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessGrantDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: CreateAccessGrant
+      tags: [Access]
+      summary: Grants a role to a user id directly (managers of the object, the same callers who may invite)
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccessGrantRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrantDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/access/grants/{id}:
+    delete:
+      operationId: RevokeAccessGrant
+      tags: [Access]
+      summary: Revokes a grant; holders may drop their own
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrantDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/access/audit:
+    get:
+      operationId: ListAccessAudit
+      tags: [Access]
+      summary: 'Changes to the access on one object (objectType, objectId), newest first: grants made, revoked or left and
+        invites created, revoked or accepted'
+      security:
+        - Bearer: []
+      parameters:
+        - name: objectType
+          in: query
+          schema:
+            type: string
+        - name: objectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 100
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessAuditEventDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/access/invites:
+    get:
+      operationId: ListAccessInvites
+      tags: [Access]
+      security:
+        - Bearer: []
+      parameters:
+        - name: objectType
+          in: query
+          schema:
+            type: string
+        - name: objectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessInviteDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: CreateAccessInvite
+      tags: [Access]
+      summary: Creates a single-use invite valid for seven days; the token is returned only here
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccessInviteRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessInviteCreatedDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/access/invites/{id}:
+    delete:
+      operationId: RevokeAccessInvite
+      tags: [Access]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessInviteDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/access/invites/preview:
+    post:
+      operationId: PreviewAccessInvite
+      tags: [Access]
+      summary: What an invite offers, for the invitee to confirm
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessInviteTokenRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessInvitePreviewDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/access/invites/accept:
+    post:
+      operationId: AcceptAccessInvite
+      tags: [Access]
+      summary: Accepts an open invite as the caller
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessInviteTokenRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrantDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Bad Request
+    UnauthorizedProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Unauthorized
+    ForbiddenProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Forbidden
+    NotFoundProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Not Found
+    ConflictProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Conflict
+  schemas:
+    AccessAuditEventDTO:
+      type: object
+      required:
+        - at
+        - kind
+        - role
+        - objectType
+        - objectId
+        - actorId
+        - subjectUserId
+        - subjectName
+        - grantId
+        - inviteId
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+        role:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: ['null', string]
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        subjectUserId:
+          type: ['null', string]
+          format: uuid
+        subjectName:
+          type: ['null', string]
+        grantId:
+          type: ['null', string]
+          format: uuid
+        inviteId:
+          type: ['null', string]
+          format: uuid
+        tokenId:
+          type: ['null', string]
+          format: uuid
+        tokenName:
+          type: ['null', string]
+    AccessGrantDTO:
+      type: object
+      required:
+        - id
+        - userId
+        - role
+        - objectType
+        - objectId
+        - grantedBy
+        - grantedAt
+        - expiresAt
+        - revokedAt
+        - revokedBy
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: ['null', string]
+          format: uuid
+        grantedBy:
+          type: string
+          format: uuid
+        grantedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: ['null', string]
+          format: date-time
+        revokedAt:
+          type: ['null', string]
+          format: date-time
+        revokedBy:
+          type: ['null', string]
+          format: uuid
+        subjectName:
+          type: ['null', string]
+    AccessInviteCreatedDTO:
+      type: object
+      required: [invite, token]
+      properties:
+        invite:
+          $ref: '#/components/schemas/AccessInviteDTO'
+        token:
+          type: string
+    AccessInviteDTO:
+      type: object
+      required:
+        - id
+        - role
+        - objectType
+        - objectId
+        - createdBy
+        - createdAt
+        - expiresAt
+        - grantExpiresAt
+        - acceptedBy
+        - acceptedAt
+        - revokedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: ['null', string]
+          format: uuid
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        grantExpiresAt:
+          type: ['null', string]
+          format: date-time
+        acceptedBy:
+          type: ['null', string]
+          format: uuid
+        acceptedAt:
+          type: ['null', string]
+          format: date-time
+        revokedAt:
+          type: ['null', string]
+          format: date-time
+    AccessInvitePreviewDTO:
+      type: object
+      required: [role, objectType, objectId, expiresAt, status]
+      properties:
+        role:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: ['null', string]
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+    AccessInviteTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    AccessPermissionEntry:
+      type: object
+      properties:
+        permission:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: ['null', string]
+          format: uuid
+    AccessSnapshotDTO:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        platformAdministrator:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessPermissionEntry'
+        hasAny:
+          type: boolean
+    CreateAccessGrantRequest:
+      type: object
+      required: [userId, role, objectType, objectId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: ['null', string]
+          format: uuid
+        expiresAt:
+          type: ['null', string]
+          format: date-time
+        subjectName:
+          type: ['null', string]
+    CreateAccessInviteRequest:
+      type: object
+      required: [role, objectType, objectId]
+      properties:
+        role:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: ['null', string]
+          format: uuid
+        grantExpiresAt:
+          type: ['null', string]
+          format: date-time
+    CreatePersonalTokenRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        expiresAt:
+          type: ['null', string]
+          format: date-time
+        scopes:
+          type: ['null', array]
+          items:
+            type: string
+    PersonalTokenCreatedDTO:
+      type: object
+      required: [token, value]
+      properties:
+        token:
+          $ref: '#/components/schemas/PersonalTokenDTO'
+        value:
+          type: string
+    PersonalTokenDTO:
+      type: object
+      required: [id, name, scopes, createdAt, expiresAt, lastUsedAt, revokedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: ['null', string]
+          format: date-time
+        lastUsedAt:
+          type: ['null', string]
+          format: date-time
+        revokedAt:
+          type: ['null', string]
+          format: date-time
+    PersonalTokenIdentityDTO:
+      type: object
+      required: [tokenId, userId, scopes, expiresAt]
+      properties:
+        tokenId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        scopes:
+          type: array
+          items:
+            type: string
+        expiresAt:
+          type: ['null', string]
+          format: date-time
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        code:
+          type: string

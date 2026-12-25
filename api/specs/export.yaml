@@ -1,0 +1,533 @@
+# The contract of the Export API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Export API
+  description: Session export to files and connected services.
+  version: 1.0.0
+tags:
+  - name: Export
+    description: A rider's export connections and session exports.
+  - name: ExportWebhooks
+    description: Callbacks from the connected services.
+paths:
+  /api/export/me/connections:
+    get:
+      operationId: ListOwnExportConnections
+      tags: [Export]
+      summary: List the export services that are set up and the signed-in rider's connection to each
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportConnectionDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/export/me/connections/{provider}/authorize:
+    post:
+      operationId: AuthorizeOwnExportConnection
+      tags: [Export]
+      summary: 'Start connecting a service: returns its consent page with a state bound to the signed-in rider (10 minutes)'
+      security:
+        - Bearer: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartExportConnectionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportAuthorizeDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/export/me/connections/{provider}/complete:
+    post:
+      operationId: CompleteOwnExportConnection
+      tags: [Export]
+      summary: Finish connecting a service with the code and state its consent page returned
+      security:
+        - Bearer: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteExportConnectionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportConnectionCompletedDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          description: Bad Gateway
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/export/me/connections/{provider}:
+    delete:
+      operationId: DeleteOwnExportConnection
+      tags: [Export]
+      summary: 'Disconnect a service: revokes the grant there, deletes the stored tokens and ends waiting exports'
+      security:
+        - Bearer: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/export/me/connections/{provider}/auto-export:
+    put:
+      operationId: SetOwnExportAutoExport
+      tags: [Export]
+      summary: Turn sending new sessions automatically once they close on or off (sessions that started earlier are not sent)
+      security:
+        - Bearer: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAutoExportRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportConnectionDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/export/me/lap-points:
+    get:
+      operationId: ListOwnExportLapPoints
+      tags: [Export]
+      summary: List the facilities the signed-in rider saved lap points for (laps start at the lap line elsewhere)
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportLapPointsDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/export/me/lap-points/{facilityId}:
+    put:
+      operationId: SetOwnExportLapPoints
+      tags: [Export]
+      summary: Save the course points laps of the signed-in rider's exports start at for a facility; none for the lap line
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExportLapPointsRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportLapPointsDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/export/me/sessions/{sessionId}/exports:
+    post:
+      operationId: QueueOwnSessionExport
+      tags: [Export]
+      summary: Send an activity file of one of the signed-in rider's sessions to their connected service
+      security:
+        - Bearer: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueSessionExportRequest'
+        required: true
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportJobDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    get:
+      operationId: ListOwnSessionExports
+      tags: [Export]
+      summary: List the signed-in rider's exports of a session, newest first (at most 20)
+      security:
+        - Bearer: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExportJobDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/export/webhooks/strava/{key}:
+    get:
+      operationId: VerifyStravaWebhook
+      tags: [ExportWebhooks]
+      summary: 'Strava push subscription validation: echoes hub.challenge when the key and hub.verify_token match'
+      security: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: hub.mode
+          in: query
+          schema:
+            type: string
+        - name: hub.verify_token
+          in: query
+          schema:
+            type: string
+        - name: hub.challenge
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+    post:
+      operationId: ReceiveStravaWebhook
+      tags: [ExportWebhooks]
+      summary: 'Strava push events: deauthorizations and deleted activities; 404 without the right key'
+      security: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StravaWebhookEvent'
+        required: true
+      responses:
+        '200':
+          description: OK
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Bad Request
+    Unauthorized:
+      description: Unauthorized
+    NotFound:
+      description: Not Found
+  schemas:
+    CompleteExportConnectionRequest:
+      type: object
+      required: [code, state, scope, error]
+      properties:
+        code:
+          type: ['null', string]
+        state:
+          type: ['null', string]
+        scope:
+          type: ['null', string]
+        error:
+          type: ['null', string]
+    ExportAuthorizeDTO:
+      type: object
+      required: [authorizeUrl]
+      properties:
+        authorizeUrl:
+          type: string
+    ExportConnectionCompletedDTO:
+      type: object
+      required: [connection, returnPath]
+      properties:
+        connection:
+          $ref: '#/components/schemas/ExportConnectionDTO'
+        returnPath:
+          type: string
+    ExportConnectionDTO:
+      type: object
+      required: [provider, status, connectedAt, remoteAccountId]
+      properties:
+        provider:
+          type: string
+        status:
+          $ref: '#/components/schemas/ExportConnectionStatus'
+        connectedAt:
+          type: ['null', string]
+          format: date-time
+        remoteAccountId:
+          type: ['null', string]
+        autoExport:
+          type: boolean
+          default: false
+        autoExportAvailable:
+          type: boolean
+          default: false
+    ExportConnectionStatus:
+      type: string
+      enum: [not_connected, connected, reconnect_needed]
+    ExportJobDTO:
+      type: object
+      required: [id, sessionId, provider, status, remoteUrl, error, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        status:
+          $ref: '#/components/schemas/ExportJobStatus'
+        remoteUrl:
+          type: ['null', string]
+        error:
+          type: ['null', string]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        automatic:
+          type: boolean
+          default: false
+        outOfDate:
+          type: boolean
+          default: false
+    ExportJobStatus:
+      type: string
+      enum: [queued, processing, done, duplicate, failed, deleted]
+    ExportLapPointsDTO:
+      type: object
+      required: [facilityId, coursePointIds]
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        coursePointIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    ExportTextSettings:
+      type: object
+      required: [language, numberLocale, distanceUnit, speedUnit]
+      properties:
+        language:
+          type: string
+        numberLocale:
+          type: string
+        distanceUnit:
+          type: string
+        speedUnit:
+          type: string
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        code:
+          type: string
+    QueueSessionExportRequest:
+      type: object
+      required: [provider, format, file, name, description, contentHash]
+      properties:
+        provider:
+          type: string
+        format:
+          type: string
+        file:
+          type: string
+          format: byte
+        name:
+          type: string
+        description:
+          type: ['null', string]
+        contentHash:
+          type: string
+        hasPositions:
+          type: boolean
+          default: false
+        again:
+          type: boolean
+          default: false
+        text:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ExportTextSettings'
+    StartExportConnectionRequest:
+      type: object
+      required: [returnPath]
+      properties:
+        returnPath:
+          type: ['null', string]
+    StravaWebhookEvent:
+      type: object
+      required: [object_type, object_id, aspect_type, owner_id, subscription_id, updates]
+      properties:
+        object_type:
+          type: ['null', string]
+        object_id:
+          type: ['null', integer]
+          format: int64
+        aspect_type:
+          type: ['null', string]
+        owner_id:
+          type: ['null', integer]
+          format: int64
+        subscription_id:
+          type: ['null', integer]
+          format: int64
+        updates:
+          type: ['null', object]
+    UpdateAutoExportRequest:
+      type: object
+      required: [enabled, text]
+      properties:
+        enabled:
+          type: boolean
+        text:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ExportTextSettings'
+    UpdateExportLapPointsRequest:
+      type: object
+      required: [coursePointIds]
+      properties:
+        coursePointIds:
+          type: array
+          items:
+            type: string
+            format: uuid

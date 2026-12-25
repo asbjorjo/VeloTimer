@@ -1,7 +1,7 @@
 # Export API contract
 
-Phase 2 (Strava manual export) of [docs/session-export-plan.md](../docs/session-export-plan.md). The OpenAPI document
-is [VeloTime.Module.Export.Api.json](VeloTime.Module.Export.Api.json); the NSwag client is `Module.Export.Client`
+Phase 2 (Strava manual export) of [docs/session-export-plan.md](../docs/session-export-plan.md). The OpenAPI specification
+is [specs/export.yaml](specs/export.yaml); the NSwag client is `Module.Export.Client`
 (`AddExportClient()`, service `module-export-api`). DTOs and enums live in `Module.Export.Interface`
 (`ExportContract.cs`), and the generated client uses them directly. Enums travel as snake_case codes.
 

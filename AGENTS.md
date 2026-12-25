@@ -11,7 +11,7 @@ VeloTimer is a competitive cycling race timing system built as .NET 10 microserv
 - **Entity Framework Core** with PostgreSQL
 - **Blazor Server** for UI (with MudBlazor components)
 - **SlimMessageBus** over **Azure Service Bus** for async messaging, with a PostgreSQL outbox
-- **NSwag** clients generated from build-time OpenAPI documents
+- **OpenAPI** specifications in `api/specs` as the API contracts, with **NSwag** clients generated from them
 - **Keycloak** for authentication (OIDC)
 - **OpenTelemetry** for observability
 - **Helm** charts for Kubernetes deployment
@@ -22,7 +22,7 @@ VeloTimer is a competitive cycling race timing system built as .NET 10 microserv
 - Test projects: `src/VeloTime.Module.Timing.Test/`, `src/VeloTime.Module.Facilities.Test/`, `src/VeloTime.Module.Statistics.Test/`, `src/Module.Timing.Api.Test/`, `src/Module.Facilities.Api.Test/`, `src/Module.Statistics.Api.Test/`, `src/Module.Profiles.Api.Test/`, `src/Module.Notifications.Api.Test/`, `src/Module.Displays.Api.Test/`, `src/Module.Access.Api.Test/`, `src/Module.Conditions.Api.Test/`, `src/Mcp.Test/`, `src/WebUI.Publish.Test/` (the release-publish CI job), `src/VeloTime.Platform.Test/`, and `src/VeloTime.Workers.Test/`. Start with targeted checks; use [TransponderTest.cs](src/VeloTime.Module.Timing.Test/TransponderTest.cs) for a domain-test example. The JavaScript tests are `node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs src/VeloTime.Platform.Test/DisplayTrack.test.mjs src/VeloTime.Platform.Test/TrackMapLive.test.mjs src/VeloTime.Platform.Test/BootResources.test.mjs`. CI test runs need `OIDC_AUDIENCE=https://build.invalid`; PostgreSQL is required for tests that exercise database integration.
 - For concrete implementations, follow [TimingEndpoints.cs](src/Module.Timing.Api/Endpoints/TimingEndpoints.cs) for route grouping, [TransponderEndpoints.cs](src/Module.Timing.Api/Endpoints/TransponderEndpoints.cs) for typed results, [PassingObservedHandler.cs](src/Module.Timing.Processor/Handlers/PassingObservedHandler.cs) for message consumers, [InstallationMapper.cs](src/Module.Timing/Mapping/InstallationMapper.cs) for entity-to-contract mapping, and [Module.Timing/HostingExtensions.cs](src/Module.Timing/HostingExtensions.cs) for module registration.
 - Package versions are centrally managed in [Directory.Packages.props](Directory.Packages.props); avoid adding per-project versions unless a project has an established exception.
-- Design and contract records live in [api/](api/) (`*-contract.md`, OpenAPI documents), [docs/](docs/) (`*-plan.md`), and [docs/research/](docs/research/). Read the relevant record before changing a feature it covers, and update it in the same change when behavior or contracts move.
+- Design and contract records live in [api/](api/) (`specs/*.yaml` are the OpenAPI specifications, `*-contract.md` the notes around them), [docs/](docs/) (`*-plan.md`), and [docs/research/](docs/research/). Read the relevant record before changing a feature it covers, and update it in the same change when behavior or contracts move.
 - [docs/README.md](docs/README.md) indexes the guides, runbooks and design records; [docs/guides/](docs/guides/) is the operations reference. Read the relevant guide rather than guessing: [WebUI BFF](docs/guides/webui.md#webui-backend-for-frontend), [agent messaging and outage recovery](docs/guides/agents.md#agent-messaging-and-outage-recovery), [access-token audience](docs/guides/access-control.md#access-token-audience-configuration), [Helm schema migrations](docs/guides/deployment.md#helm-schema-migrations), [message bus topology](docs/guides/message-bus-topology.md), [backend cache consistency](docs/guides/caching.md), [access control](docs/guides/access-control.md), and [publishing](docs/guides/releasing.md). Keep operations and feature details in the guides, not in the root [README.md](README.md).
 
 ### Generated and coupled artifacts
@@ -31,7 +31,7 @@ These files change together; keep them in one commit.
 
 | When you change | Also update |
 | --- | --- |
-| Endpoints, request/response DTOs, or OpenAPI metadata in `Module.{Domain}.Api` | Build the Api project and commit the regenerated `api/VeloTime.Module.{Domain}.Api.json`. The NSwag `Module.{Domain}.Client` regenerates from it on build; fix its consumers. Update any matching `api/*-contract.md`. |
+| Endpoints, request/response DTOs, statuses, or who may call them in `Module.{Domain}.Api` | The authored specification `api/specs/{domain}.yaml`, first. The NSwag `Module.{Domain}.Client` is generated from it on build; fix its consumers. `ApiContractTests` fails until the host matches. Update any matching `api/*-contract.md`. |
 | A message published on Azure Service Bus (new event, subscription, or filter) | Add the subscription rule to [topology.json](src/MessageBus.Topology/topology.json) **and** `messageBusTopology` in [values.yaml](charts/velotime/values.yaml); a chart test keeps them identical. |
 | An EF entity or `DbContext` | Add a migration in `src/Module.{Domain}/Migrations/` with `dotnet ef migrations add` and commit the updated model snapshot. |
 | User-visible strings in `WebUI.Mud.Client` | Add the key to both [SharedResource.resx](src/WebUI.Mud.Client/Resources/SharedResource.resx) and [SharedResource.nb-NO.resx](src/WebUI.Mud.Client/Resources/SharedResource.nb-NO.resx). |
@@ -96,8 +96,8 @@ The system is organized as **independent domain services with vertical slices**.
 ```text
 src/
 ├── Module.{Domain}/             # Core: domain logic, EF model, DbContext, and Migrations/
-├── Module.{Domain}.Api/         # Service: Minimal API endpoints; emits api/VeloTime.Module.{Domain}.Api.json on build
-├── Module.{Domain}.Client/      # Client: NSwag client generated from the Api project
+├── Module.{Domain}.Api/         # Service: Minimal API endpoints implementing api/specs/{domain}.yaml
+├── Module.{Domain}.Client/      # Client: NSwag client generated from api/specs/{domain}.yaml
 ├── Module.{Domain}.Interface/   # Contracts: shared DTOs and messages consumed by other services
 ├── Module.{Domain}.Processor/   # Service: background worker consuming events
 ├── Module.{Domain}.Migration/   # Runner: applies Module.{Domain}/Migrations at startup
@@ -132,7 +132,8 @@ Each **domain service** consists of:
 2. **`Module.{Domain}.Api`**: REST service exposing domain operations
    - Minimal APIs grouped by `MapGroup(...)`, with `static` handlers returning `TypedResults.*`
    - Dependency injection via handler parameters
-   - Build writes the OpenAPI document to `api/VeloTime.Module.{Domain}.Api.json`
+   - Implements the contract in `api/specs/{domain}.yaml`: every endpoint has `WithName(...)` equal to its `operationId`, and `AddOpenApi` calls [UseModuleConventions](src/Module.Common/ModuleOpenApi.cs)
+   - Build writes the document the host describes itself with to `artefacts/openapi/` (ignored); [ApiContractTests](src/VeloTime.Platform.Test/ApiContracts/ApiContractTests.cs) compares it with the specification
 
 3. **`Module.{Domain}.Interface`**: service contracts published to consumers
    - DTOs, event messages, constants; **no implementation dependencies**
@@ -142,7 +143,7 @@ Each **domain service** consists of:
    - May publish derived events downstream; runs as a separate hosted service/container
 
 5. **`Module.{Domain}.Client`**: typed HTTP client
-   - Generated by NSwag from the Api project (`OpenApiProjectReference`)
+   - Generated by NSwag from `api/specs/{domain}.yaml` (`OpenApiReference`)
    - Registered by consumers with service discovery, for example `.AddFacilitiesClient().AddDefaultAccessTokenResiliency()`
 
 6. **`Module.{Domain}.Migration`**: migration runner host
@@ -183,7 +184,7 @@ Each **domain service** consists of:
 - **Schemas**: each module owns a default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `access`, `export`, `conditions`, `agent`); EF history is kept in `ef.__ef_migrations_history`
 - **Migrations path**: `src/Module.{Domain}/Migrations/`. The `src/Module.{Domain}.Migration/` projects only run them.
 - Migration runners apply pending migrations at startup through `MigrateAsync()`; see [MigrationWorker.cs](src/Module.Common/MigrationWorker.cs).
-- **Releases overlap**: the previous release keeps serving against new migrations and topology during a rollout. Expand in one release and contract in the next: drop or rename a column or table, make a column `NOT NULL`, or remove a topology rule only once the release before stopped using it. The `release-compat` check flags these; tick **Contract step** or **Maintenance release** in the PR description. See [the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology) and [maintenance releases](docs/guides/deployment.md#maintenance-releases).
+- **Releases overlap**: the previous release keeps serving against new migrations and topology during a rollout. Expand in one release and contract in the next: drop or rename a column or table, make a column `NOT NULL`, remove a topology rule, or break an API contract in `api/specs` only once the release before stopped using it. The `release-compat` check flags these; tick **Contract step** or **Maintenance release** in the PR description. See [the compatibility rule](docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology) and [maintenance releases](docs/guides/deployment.md#maintenance-releases).
 
 ## Agent Infrastructure
 

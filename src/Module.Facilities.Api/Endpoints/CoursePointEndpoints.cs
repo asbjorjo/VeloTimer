@@ -16,15 +16,15 @@ internal static class CoursePointEndpoints
 
         // These projections depend on effective time. Bypass both mapping and output caches so a
         // scheduled boundary cannot leave a stale current mapping behind.
-        coursePoints.MapGet("{id}", GetCoursePointById);
-        coursePoints.MapGet("{id}/facility", GetFacilityByCoursePointId).CacheOutput(FacilitiesOutputCache.PolicyName);
-        coursePoints.MapGet("{start}/distance/{end}", DistanceBetweenCoursePoints);
+        coursePoints.MapGet("{id}", GetCoursePointById).WithName("GetCoursePoint");
+        coursePoints.MapGet("{id}/facility", GetFacilityByCoursePointId).WithName("GetCoursePointFacility").CacheOutput(FacilitiesOutputCache.PolicyName);
+        coursePoints.MapGet("{start}/distance/{end}", DistanceBetweenCoursePoints).WithName("GetCoursePointDistance");
 
         var timingPoints = endpoints.MapGroup("timingpoint");
-        timingPoints.MapGet("{id}", GetCoursePointByTimingPoint);
+        timingPoints.MapGet("{id}", GetCoursePointByTimingPoint).WithName("GetTimingPointCoursePoint");
         // Typed results describe 200 CoursePointDistance and 404; 422 is the incompatible-path
         // problem and 400 an unparseable startAt/endAt (bare, from parameter binding).
-        timingPoints.MapGet("{start:guid}/distance/{end:guid}", DistanceBetweenTimingPoints)
+        timingPoints.MapGet("{start:guid}/distance/{end:guid}", DistanceBetweenTimingPoints).WithName("GetTimingPointDistance")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .Produces(StatusCodes.Status400BadRequest);
     }

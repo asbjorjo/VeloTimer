@@ -178,7 +178,8 @@
             Snackbar.Add(L[message], Severity.Success);
             // The first page again: other reviews can now show the entry that was just marked.
             await LoadAsync(null);
-            return true;
+            // The page may be gone by now; its callback must not run then.
+            return !_lifetime.IsCancellationRequested;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) { _error = ErrorFor(exception); }

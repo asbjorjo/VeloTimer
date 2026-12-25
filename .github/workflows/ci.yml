@@ -51,6 +51,15 @@ jobs:
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
           ./actionlint -color
 
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Rules in redocly.yaml. That each host matches its contract is ApiContractTests' job, in the unit job.
+      - name: Lint API contracts
+        run: npx --yes @redocly/cli@2.99.0 lint --format=github-actions
+
       - name: Setup .NET 10.0
         uses: actions/setup-dotnet@v4
         with:

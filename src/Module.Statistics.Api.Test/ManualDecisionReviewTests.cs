@@ -53,6 +53,18 @@ public sealed partial class StatisticsManualInvalidationTests
     }
 
     [PublicStatisticsPostgreSqlFact]
+    public async Task ABodyWithoutAResolutionIsRejectedAndKeepsTheReviewOpen()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var entry = Entry(Config(), 1);
+        await host.SeedAsync(entry);
+        await host.SeedAsync(Review(entry, 1, Completed));
+        using var client = Admin(host);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"{Reviews}/{ReviewId(1)}/resolution", new { })).StatusCode);
+        Assert.Single((await ReviewPage(client)).Items);
+    }
+
+    [PublicStatisticsPostgreSqlFact]
     public async Task ReviewsPageNewestFirstAndFilterByItemConfigurationTransponderFacilityAndTime()
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
