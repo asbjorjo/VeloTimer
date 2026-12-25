@@ -713,6 +713,28 @@
   <data name="StatisticsManualSaved" xml:space="preserve"><value>Manuell valideringstilstand er lagret.</value></data>
   <data name="StatisticsSpeedUnavailable" xml:space="preserve"><value>Hastighet utilgjengelig</value></data>
   <data name="StatisticsEntryChanged" xml:space="preserve"><value>Oppføringen er endret eller ikke lenger tilgjengelig. Oppdater før du prøver igjen.</value></data>
+  <data name="ManualReviews" xml:space="preserve"><value>Manuelle avgjørelser til gjennomgang</value></data>
+  <data name="ManualReviewsHelp" xml:space="preserve"><value>Disse resultatene ble merket som ugyldige manuelt, men en ny beregning har siden endret eller fjernet dem, så merkingen ble opphevet. Merk resultatet som finnes nå, eller avvis.</value></data>
+  <data name="ManualReviewsCount" xml:space="preserve"><value>{0} åpne</value></data>
+  <data name="ManualReviewsCountMore" xml:space="preserve"><value>Flere enn {0} åpne</value></data>
+  <data name="ManualReviewsMore" xml:space="preserve"><value>Vis flere</value></data>
+  <data name="ManualReviewOutcomeChanged" xml:space="preserve"><value>Resultatet er endret</value></data>
+  <data name="ManualReviewOutcomeRemoved" xml:space="preserve"><value>Resultatet er fjernet</value></data>
+  <data name="ManualReviewBefore" xml:space="preserve"><value>Merket som ugyldig</value></data>
+  <data name="ManualReviewNow" xml:space="preserve"><value>Resultat nå</value></data>
+  <data name="ManualReviewNoEntry" xml:space="preserve"><value>Ingen resultater dekker dette tidsrommet nå.</value></data>
+  <data name="ManualReviewDecision" xml:space="preserve"><value>Avgjørelse</value></data>
+  <data name="ManualReviewDeletedItem" xml:space="preserve"><value>Slettet statistikk</value></data>
+  <data name="ManualReviewDismiss" xml:space="preserve"><value>Avvis</value></data>
+  <data name="ManualReviewDismissEntry" xml:space="preserve"><value>Avvis gjennomgangen av {0}</value></data>
+  <data name="ManualReviewReapply" xml:space="preserve"><value>Merk gjeldende resultat som ugyldig</value></data>
+  <data name="ManualReviewReapplyEntry" xml:space="preserve"><value>Merk gjeldende resultat som ugyldig for {0}</value></data>
+  <data name="ManualReviewDismissQuestion" xml:space="preserve"><value>Avvise denne gjennomgangen?</value></data>
+  <data name="ManualReviewDismissConfirm" xml:space="preserve"><value>Gjeldende resultat blir stående som det er, og gjennomgangen forsvinner fra listen. Du kan fortsatt merke resultater som ugyldige i tabellen under.</value></data>
+  <data name="ManualReviewDismissed" xml:space="preserve"><value>Gjennomgangen er avvist.</value></data>
+  <data name="ManualReviewReapplied" xml:space="preserve"><value>Gjeldende resultat er merket som ugyldig.</value></data>
+  <data name="ManualReviewStale" xml:space="preserve"><value>Gjennomgangen eller resultatet er endret. Oppdater før du prøver igjen.</value></data>
+  <data name="ManualReviewsFailed" xml:space="preserve"><value>Kunne ikke laste eller lagre gjennomgangene. Prøv igjen.</value></data>
   <data name="StatisticsEntriesFailed" xml:space="preserve"><value>Kunne ikke fullføre forespørselen. Kontroller tilkoblingen og prøv igjen med Oppdater.</value></data>
   <data name="StatisticsInvalidReasonNonPositiveDuration" xml:space="preserve"><value>Varigheten er null eller negativ</value></data>
   <data name="StatisticsInvalidReasonInvalidContributor" xml:space="preserve"><value>En underliggende oppføring er ugyldig</value></data>

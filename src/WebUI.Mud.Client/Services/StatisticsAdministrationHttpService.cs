@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using VeloTime.Module.Statistics.Interface.Data;
 
@@ -30,6 +31,28 @@ public sealed class StatisticsAdministrationHttpService(HttpClient client) : ISt
         return await response.Content.ReadFromJsonAsync<AdminStatisticsEntryDTO>(cancellationToken)
             ?? throw new InvalidDataException("The statistics entry is missing.");
     }
+
+    public async Task<ManualDecisionReviewsPageDTO> ListManualDecisionReviewsAsync(GetManualDecisionReviewsRequest request, CancellationToken cancellationToken = default)
+    {
+        var query = new List<string> { $"pageSize={request.PageSize.ToString(CultureInfo.InvariantCulture)}" };
+        Add("facilityId", request.FacilityId?.ToString("D"));
+        Add("statisticsItemId", request.StatisticsItemId?.ToString("D"));
+        Add("statisticsItemConfigId", request.StatisticsItemConfigId?.ToString("D"));
+        Add("transponderId", request.TransponderId?.ToString("D"));
+        Add("from", request.From?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        Add("to", request.To?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        Add("cursor", request.Cursor);
+        return await client.GetFromJsonAsync<ManualDecisionReviewsPageDTO>($"{Root}/entries/reviews?{string.Join('&', query)}", cancellationToken)
+            ?? throw new InvalidDataException("The manual decision review page is missing.");
+
+        void Add(string name, string? value)
+        {
+            if (value is not null) query.Add($"{name}={Uri.EscapeDataString(value)}");
+        }
+    }
+
+    public Task ResolveManualDecisionReviewAsync(Guid id, ResolveManualDecisionReviewRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Put, $"{Root}/entries/reviews/{id:D}/resolution", request, cancellationToken);
 
     public async Task<IReadOnlyList<StatisticsItemDTO>> GetItemsAsync(CancellationToken cancellationToken = default) =>
         await client.GetFromJsonAsync<List<StatisticsItemDTO>>($"{Root}/items", cancellationToken) ?? throw new InvalidDataException("The statistics definition list is missing.");

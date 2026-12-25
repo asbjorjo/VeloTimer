@@ -1,0 +1,212 @@
+@* Manual invalidations a recompute could not keep (docs/replay-safe-statistics-plan.md §5.4), on the entries page.
+   Hidden while there are none for the page's filters. *@
+@inherits PresentationComponentBase
+@using System.Net
+@using VeloTime.Module.Statistics.Interface.Data
+@inject IStatisticsAdministrationService Administration
+@inject IAdminLookupService Lookups
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+@if (_error is not null) { <ErrorState Message="@_error" OnRetry="ReloadAsync" Retrying="_loading" /> }
+@if (_reviews.Count > 0)
+{
+    <PageSection Title="@L["ManualReviews"]" Subtitle="@L["ManualReviewsHelp"]" TestId="manual-decision-reviews" Class="mb-4" @bind-Expanded="_expanded">
+        <Actions><StatusChip Tone="StatusTone.Warning" Text="@L[_next is null ? "ManualReviewsCount" : "ManualReviewsCountMore", _reviews.Count]" /></Actions>
+        <ChildContent>
+            <ul class="manual-reviews">
+                @foreach (var review in _reviews)
+                {
+                    <li @key="review.Id" class="manual-review" aria-label="@Name(review)">
+                        <div class="manual-review-head">
+                            <div class="manual-review-title">
+                                <MudText Typo="Typo.subtitle1">@(review.StatisticsItemName ?? L["ManualReviewDeletedItem"].Value)</MudText>
+                                @if (review is { StatisticsItemConfigId: { } config, StatisticsItemConfigType: { } type })
+                                {
+                                    <MudText Typo="Typo.caption" Class="vt-muted">@L["Configuration"]: @ConfigurationName(config, type)</MudText>
+                                }
+                                <MudText Typo="Typo.caption" Class="vt-muted">@L["Transponder"]: @TransponderName(review.TransponderId) · @FacilityName(review.FacilityId)</MudText>
+                            </div>
+                            <StatusChip Tone="StatusTone.Neutral" Text="@L[$"ManualReviewOutcome{review.Outcome}"]" />
+                        </div>
+                        <div class="manual-review-results">
+                            <div>
+                                <MudText Typo="Typo.overline">@L["ManualReviewBefore"]</MudText>
+                                <MudText>@Measurement(review.Duration, review.DistanceMetres)</MudText>
+                                <MudText Typo="Typo.caption">@Display.Timestamp(review.TimeStart)<br />@Display.Timestamp(review.TimeEnd)</MudText>
+                            </div>
+                            <div>
+                                <MudText Typo="Typo.overline">@L["ManualReviewNow"]</MudText>
+                                @if (review.CurrentEntry is { } entry)
+                                {
+                                    <MudText>
+                                        @Measurement(entry.Duration, entry.DistanceMetres)
+                                        <StatusChip Tone="@(entry.IsValid ? StatusTone.Success : StatusTone.Error)" Text="@Validity(entry)" />
+                                    </MudText>
+                                    <MudText Typo="Typo.caption">@Display.Timestamp(entry.TimeStart)<br />@Display.Timestamp(entry.TimeEnd)</MudText>
+                                    @if (entry.FacilityId != review.FacilityId) { <MudText Typo="Typo.caption">@FacilityName(entry.FacilityId)</MudText> }
+                                }
+                                else
+                                {
+                                    <MudText>@L["ManualReviewNoEntry"]</MudText>
+                                }
+                            </div>
+                            <div>
+                                <MudText Typo="Typo.overline">@L["ManualReviewDecision"]</MudText>
+                                <MudText Typo="Typo.body2" Class="vt-pre-wrap">@(review.Note ?? L["StatisticsNoNote"].Value)</MudText>
+                                <MudText Typo="Typo.caption">@UserName(review.ChangedByUserId)<br />@Display.Timestamp(review.ChangedAtUtc)</MudText>
+                            </div>
+                        </div>
+                        <div class="manual-review-actions">
+                            <MudButton Size="Size.Small" OnClick="() => DismissAsync(review)" Disabled="Busy" data-testid="manual-review-dismiss" aria-label="@L["ManualReviewDismissEntry", Name(review)]">@L["ManualReviewDismiss"]</MudButton>
+                            @if (CanReapply(review))
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => ReapplyAsync(review)" Disabled="Busy" data-testid="manual-review-reapply"
+                                           aria-label="@L["ManualReviewReapplyEntry", Name(review)]">@L["ManualReviewReapply"]</MudButton>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+            @if (_next is not null) { <MudButton OnClick="LoadMoreAsync" Disabled="Busy" data-testid="manual-reviews-more">@L["ManualReviewsMore"]</MudButton> }
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    /// <summary>The page's applied filters; a new value loads the first page. Its cursor is ignored.</summary>
+    [Parameter, EditorRequired] public GetManualDecisionReviewsRequest Filter { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Guid, string> FacilityName { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Guid, StatisticsConfigurationType, string> ConfigurationName { get; set; } = default!;
+    /// <summary>The page is saving or loading; the review actions wait.</summary>
+    [Parameter] public bool Disabled { get; set; }
+    /// <summary>Raised after an invalidation was re-applied, so the page can reload its entries.</summary>
+    [Parameter] public EventCallback Reapplied { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly List<ManualDecisionReviewDTO> _reviews = [];
+    private readonly Dictionary<Guid, string> _transponders = [], _users = [];
+    private GetManualDecisionReviewsRequest? _loaded;
+    private string? _next, _error;
+    private int _version;
+    private bool _loading, _saving, _expanded = true;
+    private bool Busy => Disabled || _loading || _saving;
+
+    protected override Task OnParametersSetAsync() => Filter == _loaded ? Task.CompletedTask : ReloadAsync();
+
+    /// <summary>Loads the first page again, for example after an entry was marked on the page.</summary>
+    public async Task ReloadAsync()
+    {
+        _loaded = Filter;
+        await LoadAsync(null);
+    }
+
+    private Task LoadMoreAsync() => Busy || _next is null ? Task.CompletedTask : LoadAsync(_next);
+
+    private async Task LoadAsync(string? cursor)
+    {
+        var version = ++_version;
+        _loading = true;
+        _error = null;
+        try
+        {
+            var page = await Administration.ListManualDecisionReviewsAsync(Filter with { Cursor = cursor }, _lifetime.Token);
+            if (version != _version) return;
+            if (cursor is null) _reviews.Clear();
+            _reviews.AddRange(page.Items);
+            _next = page.Next;
+            await ResolveNamesAsync(page.Items);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            if (version != _version) return;
+            // Never leave another filter's reviews on the page.
+            if (cursor is null) { _reviews.Clear(); _next = null; }
+            _error = ErrorFor(exception);
+        }
+        finally
+        {
+            if (version == _version && !_lifetime.IsCancellationRequested)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    /// <summary>Transponder and user names; IDs stay hidden when a lookup fails.</summary>
+    private async Task ResolveNamesAsync(IReadOnlyList<ManualDecisionReviewDTO> reviews)
+    {
+        var transponders = reviews.Select(review => review.TransponderId).Where(id => id != Guid.Empty && !_transponders.ContainsKey(id)).Distinct().ToArray();
+        var users = reviews.Select(review => review.ChangedByUserId).OfType<Guid>().Where(id => id != Guid.Empty && !_users.ContainsKey(id)).Distinct().ToArray();
+        try
+        {
+            if (transponders.Length > 0)
+                foreach (var option in await Lookups.ResolveTranspondersAsync(transponders, _lifetime.Token))
+                    _transponders[option.Id] = VeloTime.WebUI.Mud.Client.ViewModel.TransponderOptionText.Full(option);
+            if (users.Length > 0)
+                foreach (var user in await Lookups.ResolveUserNamesAsync(users, _lifetime.Token))
+                    _users[user.UserId] = string.IsNullOrWhiteSpace(user.Name) ? L["NoStatisticsProfile"].Value : user.Name;
+        }
+        catch (Exception) { }
+    }
+
+    private async Task DismissAsync(ManualDecisionReviewDTO review)
+    {
+        if (Busy) return;
+        if (await Dialogs.ShowMessageBoxAsync(L["ManualReviewDismissQuestion"], L["ManualReviewDismissConfirm"],
+                yesText: L["ManualReviewDismiss"], cancelText: L["Cancel"]) != true) return;
+        await ResolveAsync(review, new(ManualDecisionReviewResolution.Dismissed), "ManualReviewDismissed");
+    }
+
+    private async Task ReapplyAsync(ManualDecisionReviewDTO review)
+    {
+        if (Busy || review.CurrentEntry is not { } entry) return;
+        if (await ResolveAsync(review, new(ManualDecisionReviewResolution.Reapplied, entry.Id), "ManualReviewReapplied"))
+            await Reapplied.InvokeAsync();
+    }
+
+    private async Task<bool> ResolveAsync(ManualDecisionReviewDTO review, ResolveManualDecisionReviewRequest request, string message)
+    {
+        _saving = true;
+        _error = null;
+        try
+        {
+            await Administration.ResolveManualDecisionReviewAsync(review.Id, request, _lifetime.Token);
+            Snackbar.Add(L[message], Severity.Success);
+            // The first page again: other reviews can now show the entry that was just marked.
+            await LoadAsync(null);
+            return true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) { _error = ErrorFor(exception); }
+        finally { _saving = false; }
+        return false;
+    }
+
+    private static bool CanReapply(ManualDecisionReviewDTO review) =>
+        review.CurrentEntry is { InvalidReason: not StatisticsEntryInvalidReason.ManuallyInvalidated };
+    private string Measurement(TimeSpan duration, double? metres) =>
+        metres is { } distance ? $"{Display.Duration(duration)} · {Display.Distance(distance, "0.###")}" : Display.Duration(duration);
+    private string Validity(ManualDecisionReviewEntryDTO entry) => entry.IsValid ? L["StatisticsValid"].Value
+        : entry.InvalidReason is { } reason && Enum.IsDefined(reason) ? L[$"StatisticsInvalidReason{reason}"].Value : L["StatisticsInvalid"].Value;
+    private string Name(ManualDecisionReviewDTO review) =>
+        $"{review.StatisticsItemName ?? L["ManualReviewDeletedItem"].Value}, {TransponderName(review.TransponderId)}, {Display.Timestamp(review.TimeEnd)}";
+    private string TransponderName(Guid id) => _transponders.GetValueOrDefault(id, L["UnknownTransponder"].Value);
+    private string UserName(Guid? id) => id is { } user ? _users.GetValueOrDefault(user, L["Unknown"].Value) : L["Unknown"].Value;
+    private string ErrorFor(Exception exception) => exception switch
+    {
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => L["SignInRequired"],
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => L["NoPermission"],
+        HttpRequestException { StatusCode: HttpStatusCode.Conflict or HttpStatusCode.NotFound } => L["ManualReviewStale"],
+        _ => L["ManualReviewsFailed"]
+    };
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
