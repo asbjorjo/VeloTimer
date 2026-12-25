@@ -1828,6 +1828,15 @@
   <data name="ExportLapPointsHelp" xml:space="preserve"><value>Hver gang du passerer et valgt punkt, starter en ny runde. Velg for eksempel 200 m og mål for å få hver sprint som en egen runde.</value></data>
   <data name="ExportLapPointsNone" xml:space="preserve"><value>Ingen punkter er valgt, så rundene starter ved rundelinjen.</value></data>
   <data name="ExportLapPointsNoLine" xml:space="preserve"><value>Ingen punkter er valgt. Rundelinjen har ikke tidtaking her, så rundene er hele runder fra der du begynte å sykle.</value></data>
+  <data name="ExportLapPointsSave" xml:space="preserve"><value>Lagre for denne banen</value></data>
+  <data name="ExportLapPointsSaveHelp" xml:space="preserve"><value>Øktene dine her starter med disse punktene, og automatiske opplastinger til Strava bruker dem.</value></data>
+  <data name="ExportLapPointsSaved" xml:space="preserve"><value>Lagret for denne banen. Automatiske opplastinger til Strava bruker også disse punktene.</value></data>
+  <data name="ExportLapPointsSavedLine" xml:space="preserve"><value>Lagret. Rundene på denne banen starter ved rundelinjen igjen.</value></data>
+  <data name="ExportLapPointsSaveFailed" xml:space="preserve"><value>Rundepunktene kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="ExportAutoLapsHelp" xml:space="preserve"><value>Nye runder starter ved rundelinjen. Vil du bruke andre punkter på en bane, åpner du en av øktene dine der, velger punktene og lagrer dem.</value></data>
+  <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>punktene du lagret har ikke tidtaking nå, så rundene starter ved rundelinjen</value></data>
+  <data name="ExportLapPointsReset" xml:space="preserve"><value>Bruk rundelinjen</value></data>
+  <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Bruk rundelinjen på {0}</value></data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Filer og Strava-opplastinger tar med puls, effekt og tråkkfrekvens fra enheten din.</value>
   </data>

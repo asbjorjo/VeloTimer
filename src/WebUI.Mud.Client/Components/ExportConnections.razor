@@ -1,6 +1,7 @@
 @using Microsoft.AspNetCore.WebUtilities
 @using VeloTime.Module.Export.Interface
 @inject IExportService Export
+@inject IFacilityService Facilities
 @inject NavigationManager Navigation
 @implements IDisposable
 
@@ -50,6 +51,20 @@
                                        Color="Color.Primary" Disabled="@(_busy || connection.Status != ExportConnectionStatus.Connected || !Display.IsReady)"
                                        Label="@L["ExportAutoExport"]" data-testid="export-auto-switch" />
                             <MudText Typo="Typo.body2" Class="vt-muted">@L["ExportAutoExportHelp"]</MudText>
+                            <MudText Typo="Typo.body2" Class="vt-muted" data-testid="export-auto-laps">@L["ExportAutoLapsHelp"]</MudText>
+                            @if (_lapPoints.Count > 0)
+                            {
+                                <ul class="vt-export-lap-choices" data-testid="export-lap-choices">
+                                    @foreach (var choice in _lapPoints)
+                                    {
+                                        <li>
+                                            <span><strong>@(choice.Facility ?? L["Facility"])</strong>@(choice.Points is { } points ? ": " + (points.Length > 0 ? points : L["ExportLapPointsNotTimed"]) : "")</span>
+                                            <MudButton OnClick="() => ResetLapPointsAsync(choice)" Variant="Variant.Text" Size="Size.Small" Disabled="_busy"
+                                                       aria-label="@L["ExportLapPointsResetFor", choice.Facility ?? L["Facility"].Value]" data-testid="export-lap-points-reset">@L["ExportLapPointsReset"]</MudButton>
+                                        </li>
+                                    }
+                                </ul>
+                            }
                         </div>
                     }
                 }
@@ -64,6 +79,7 @@
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<ExportConnectionDTO> _connections = [];
     private bool _loading = true, _busy;
+    private IReadOnlyList<LapPointChoice> _lapPoints = [];
     private string? _error, _actionFailed, _result;
 
     protected override async Task OnInitializedAsync()
@@ -76,10 +92,59 @@
     private async Task LoadAsync()
     {
         _loading = true; _error = null;
-        try { _connections = await Export.GetConnectionsAsync(_lifetime.Token); }
+        try
+        {
+            _connections = await Export.GetConnectionsAsync(_lifetime.Token);
+            if (_connections.Any(connection => connection.AutoExportAvailable)) await LoadLapPointsAsync();
+        }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (HttpRequestException) { _error = "ExportConnectionsLoadFailed"; }
         finally { _loading = false; }
+    }
+
+    /// <summary>A facility the rider saved lap points for, as shown.</summary>
+    /// <param name="Facility">Its name, or null when it could not be read.</param>
+    /// <param name="Points">The names of the points that are timed there now, empty when none is; null when they could not be read.</param>
+    private sealed record LapPointChoice(Guid FacilityId, string? Facility, string? Points);
+
+    /// <summary>The lap points automatic sends use; the connections show without them when they can't be read.</summary>
+    private async Task LoadLapPointsAsync()
+    {
+        try
+        {
+            var saved = await Export.GetLapPointsAsync(_lifetime.Token);
+            if (saved.Count == 0) { _lapPoints = []; return; }
+            Dictionary<Guid, string> names = [];
+            try { names = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToDictionary(facility => facility.Id, facility => facility.Name); }
+            catch (HttpRequestException) { }
+            _lapPoints = (await Task.WhenAll(saved.Select(async choice =>
+                    new LapPointChoice(choice.FacilityId, names.GetValueOrDefault(choice.FacilityId), await PointNamesAsync(choice)))))
+                .OrderBy(choice => choice.Facility, StringComparer.CurrentCulture).ToList();
+        }
+        catch (HttpRequestException) { _lapPoints = []; }
+    }
+
+    private async Task<string?> PointNamesAsync(ExportLapPointsDTO choice)
+    {
+        try
+        {
+            var points = await Facilities.GetLapPointsAsync(choice.FacilityId, DateTimeOffset.UtcNow, _lifetime.Token);
+            return string.Join(", ", points.Where(point => choice.CoursePointIds.Contains(point.Id)).Select(point => point.Name));
+        }
+        catch (HttpRequestException) { return null; }
+    }
+
+    private async Task ResetLapPointsAsync(LapPointChoice choice)
+    {
+        _busy = true; _actionFailed = null;
+        try
+        {
+            await Export.SaveLapPointsAsync(choice.FacilityId, [], _lifetime.Token);
+            _lapPoints = _lapPoints.Where(other => other.FacilityId != choice.FacilityId).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { _actionFailed = "ExportLapPointsSaveFailed"; }
+        finally { _busy = false; }
     }
 
     private async Task ConnectAsync(string provider)

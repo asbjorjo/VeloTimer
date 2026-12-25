@@ -51,6 +51,21 @@ public sealed class ExportHttpService(HttpClient httpClient) : IExportService
         return await response.Content.ReadFromJsonAsync<List<ExportJobDTO>>(cancellationToken) ?? [];
     }
 
+    public async Task<IReadOnlyList<ExportLapPointsDTO>> GetLapPointsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync(ExportRoutes.LapPoints, cancellationToken);
+        await EnsureAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<ExportLapPointsDTO>>(cancellationToken) ?? [];
+    }
+
+    public async Task<ExportLapPointsDTO> SaveLapPointsAsync(Guid facilityId, IReadOnlyList<Guid> coursePointIds, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync(ExportRoutes.FacilityLapPoints(facilityId), new UpdateExportLapPointsRequest(coursePointIds), cancellationToken);
+        await EnsureAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<ExportLapPointsDTO>(cancellationToken)
+            ?? throw new HttpRequestException("The lap points response was empty.");
+    }
+
     private static async Task EnsureAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode) return;

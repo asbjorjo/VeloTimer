@@ -1087,11 +1087,26 @@ public sealed class DisplaySettingsBrowserHostTests
 
     /// <summary>One sample session at /sessions/{SampleSessionId}: two sets with a long break, four items, invalid results
     /// (one of them a double read).</summary>
-    /// <summary>No export connections, so the session page's export menu has nothing to send to.</summary>
+    /// <summary>No export connections, so the session page's export menu has nothing to send to; with
+    /// VELOTIMER_HARNESS_STRAVA=1 a Strava connection with automatic sending on.</summary>
     public sealed class FakeExportService : IExportService
     {
         public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>> GetConnectionsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>>([]);
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>>(
+                Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_STRAVA") == "1"
+                    ? [new("strava", VeloTime.Module.Export.Interface.ExportConnectionStatus.Connected, DateTimeOffset.UnixEpoch, "42", true, true)]
+                    : []);
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, IReadOnlyList<Guid>> LapPoints = new();
+        public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportLapPointsDTO>> GetLapPointsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportLapPointsDTO>>(
+                LapPoints.Select(choice => new VeloTime.Module.Export.Interface.ExportLapPointsDTO(choice.Key, choice.Value)).ToList());
+        public Task<VeloTime.Module.Export.Interface.ExportLapPointsDTO> SaveLapPointsAsync(Guid facilityId, IReadOnlyList<Guid> coursePointIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (coursePointIds.Count == 0) LapPoints.TryRemove(facilityId, out _);
+            else LapPoints[facilityId] = coursePointIds;
+            return Task.FromResult(new VeloTime.Module.Export.Interface.ExportLapPointsDTO(facilityId, coursePointIds));
+        }
         public Task<string> StartConnectAsync(string provider, string returnPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DisconnectAsync(string provider, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<VeloTime.Module.Export.Interface.ExportConnectionDTO> SetAutoExportAsync(string provider, VeloTime.Module.Export.Interface.UpdateAutoExportRequest request,

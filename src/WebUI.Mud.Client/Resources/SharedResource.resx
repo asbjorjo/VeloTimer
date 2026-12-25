@@ -1828,6 +1828,15 @@
   <data name="ExportLapPointsHelp" xml:space="preserve"><value>Every time you pass a chosen point, a new lap starts. For example, choose 200 m and Finish to get each sprint as a lap of its own.</value></data>
   <data name="ExportLapPointsNone" xml:space="preserve"><value>No point chosen, so laps start at the lap line.</value></data>
   <data name="ExportLapPointsNoLine" xml:space="preserve"><value>No point chosen. The lap line is not timed here, so laps are full laps from where you started riding.</value></data>
+  <data name="ExportLapPointsSave" xml:space="preserve"><value>Save for this track</value></data>
+  <data name="ExportLapPointsSaveHelp" xml:space="preserve"><value>Your sessions here will start with these points, and automatic Strava uploads will use them.</value></data>
+  <data name="ExportLapPointsSaved" xml:space="preserve"><value>Saved for this track. Automatic Strava uploads use these points too.</value></data>
+  <data name="ExportLapPointsSavedLine" xml:space="preserve"><value>Saved. Laps at this track start at the lap line again.</value></data>
+  <data name="ExportLapPointsSaveFailed" xml:space="preserve"><value>The lap points could not be saved. Try again.</value></data>
+  <data name="ExportAutoLapsHelp" xml:space="preserve"><value>New laps start at the lap line. To use other points at a track, open one of your sessions there, choose the points and save them.</value></data>
+  <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>the points you saved are not timed now, so laps start at the lap line</value></data>
+  <data name="ExportLapPointsReset" xml:space="preserve"><value>Use the lap line</value></data>
+  <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Use the lap line at {0}</value></data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Files and Strava uploads include heart rate, power and cadence from your device.</value>
   </data>

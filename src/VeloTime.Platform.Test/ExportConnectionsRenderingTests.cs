@@ -8,12 +8,16 @@ using MudBlazor.Services;
 using VeloTime.Module.Export.Interface;
 using VeloTime.WebUI.Mud.Client.Components;
 using VeloTime.WebUI.Mud.Client.Services;
+using VeloTime.WebUI.Mud.Client.ViewModel;
 
 namespace VeloTime.Platform.Test;
 
 /// <summary>The account page's export connections (docs/session-export-plan.md phase 2).</summary>
 public sealed class ExportConnectionsRenderingTests
 {
+    private static readonly Guid Arena = Guid.NewGuid();
+    private static readonly Guid Red = Guid.NewGuid();
+
     [Fact]
     public async Task ShowsReconnectAndTheCallbackOutcome()
     {
@@ -49,13 +53,27 @@ public sealed class ExportConnectionsRenderingTests
     }
 
     [Fact]
+    public async Task ListsTheSavedLapPointsAutomaticSendsUse()
+    {
+        var html = System.Net.WebUtility.HtmlDecode(await Render(ExportConnectionStatus.Connected, "/me/account?tab=security", autoExport: true,
+            lapPoints: [new(Arena, [Red]), new(Guid.NewGuid(), [Guid.NewGuid()])]));
+
+        Assert.Contains("<strong>Arena</strong>: Red", html);
+        Assert.DoesNotContain("Finish", html);
+        Assert.Contains("the points you saved are not timed now", html);
+        Assert.Contains("aria-label=\"Use the lap line at Arena\"", html);
+        Assert.DoesNotContain("export-lap-choices", await Render(ExportConnectionStatus.Connected, "/me/account?tab=security", autoExport: true));
+    }
+
+    [Fact]
     public async Task RendersNothingWhenNoServiceIsSetUp()
     {
         var html = await Render(null, "/me/account?tab=security");
         Assert.DoesNotContain("export-connections", html);
     }
 
-    private static async Task<string> Render(ExportConnectionStatus? status, string path, bool autoExport = false)
+    private static async Task<string> Render(ExportConnectionStatus? status, string path, bool autoExport = false,
+        ExportLapPointsDTO[]? lapPoints = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -69,6 +87,13 @@ public sealed class ExportConnectionsRenderingTests
             nameof(IExportService.GetConnectionsAsync) => status is { } value
                 ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, value, DateTimeOffset.UnixEpoch, "42", autoExport, autoExport)]
                 : (IReadOnlyList<ExportConnectionDTO>)[],
+            nameof(IExportService.GetLapPointsAsync) => (IReadOnlyList<ExportLapPointsDTO>)(lapPoints ?? []),
+            _ => throw new NotSupportedException(method.Name)
+        }));
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
+        {
+            nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = Arena, Name = "Arena" }],
+            nameof(IFacilityService.GetLapPointsAsync) => (IReadOnlyList<SessionLapPointView>)[new(Guid.NewGuid(), "Finish", true), new(Red, "Red", false)],
             _ => throw new NotSupportedException(method.Name)
         }));
         await using var provider = services.BuildServiceProvider();

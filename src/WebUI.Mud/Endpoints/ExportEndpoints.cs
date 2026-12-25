@@ -38,6 +38,16 @@ internal static class ExportEndpoints
         me.MapPut("/export/connections/{provider}/auto-export", async (string provider, UpdateAutoExportRequest request,
             [FromServices] IExportService export, CancellationToken cancellationToken) =>
             Results.Ok(await export.SetAutoExportAsync(provider, request, cancellationToken)));
+        me.MapGet("/export/lap-points", async (HttpContext http, [FromServices] IExportService export, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await export.GetLapPointsAsync(cancellationToken));
+        });
+        me.MapPut("/export/lap-points/{facilityId:guid}", async (Guid facilityId, UpdateExportLapPointsRequest request,
+            [FromServices] IExportService export, CancellationToken cancellationToken) =>
+            request.CoursePointIds is { } points && SessionLapPoints.IsValid(points)
+                ? Results.Ok(await export.SaveLapPointsAsync(facilityId, points, cancellationToken))
+                : Results.Problem(statusCode: 400, detail: SessionLapPoints.Invalid));
         me.MapPost("/sessions/{id:guid}/exports", async (Guid id, SendSessionRequest request, [FromServices] IExportService export,
             CancellationToken cancellationToken) =>
         {
