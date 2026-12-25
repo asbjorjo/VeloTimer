@@ -92,6 +92,19 @@ public sealed class DeadLettersPageTests
     }
 
     [Fact]
+    public async Task AQueueThatCannotBeRead_SaysSo_NextToTheOthers()
+    {
+        await using var test = new Harness();
+        test.Service.Unavailable = ("velotime-timing", "statistics");
+        await test.Run(() =>
+        {
+            Assert.Contains("Could not be read", test.Html);
+            Assert.Contains("Messages in velotime-agent / timing", test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task UnavailableServiceBus_ShowsTheReason()
     {
         await using var test = new Harness();

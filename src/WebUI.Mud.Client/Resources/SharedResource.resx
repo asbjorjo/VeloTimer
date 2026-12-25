@@ -2984,6 +2984,7 @@
   <data name="DeadLettersQueue" xml:space="preserve"><value>Queue</value></data>
   <data name="DeadLettersCount" xml:space="preserve"><value>Messages</value></data>
   <data name="DeadLettersOldest" xml:space="preserve"><value>Oldest</value></data>
+  <data name="DeadLettersQueueUnavailable" xml:space="preserve"><value>Could not be read</value></data>
   <data name="DeadLettersMessages" xml:space="preserve"><value>Undelivered messages</value></data>
   <data name="DeadLettersMessagesIn" xml:space="preserve"><value>Messages in {0}</value></data>
   <data name="DeadLettersMessage" xml:space="preserve"><value>Message</value></data>

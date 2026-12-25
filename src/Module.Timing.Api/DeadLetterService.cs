@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using Azure.Identity;
 using Azure.Messaging.ServiceBus;
@@ -59,6 +60,7 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
     private static readonly TimeSpan GiveBackBudget = TimeSpan.FromMilliseconds(1500);
     private static readonly TimeSpan CloseBudget = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ReceiveWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan MissingWait = TimeSpan.FromMilliseconds(500);
     private static readonly string[] DeadLetterProperties = ["DeadLetterReason", "DeadLetterErrorDescription"];
 
     /// <summary>The host's connection with short retries: an operator waits for the answer.</summary>
@@ -71,19 +73,32 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
     public static DeadLetterSubscription? Find(string topic, string subscription) =>
         Subscriptions.FirstOrDefault(s => s.Topic == topic && s.Subscription == subscription);
 
-    /// <summary>Every declared subscription with its dead-letter count. A subscription the namespace lacks counts as empty.</summary>
+    /// <summary>
+    /// Every declared subscription with its dead-letter count. A subscription the namespace lacks counts as empty, and one
+    /// that cannot be read is marked so, without hiding the others. Fails when none can be read.
+    /// </summary>
     public Task<IReadOnlyList<DeadLetterQueueDTO>> GetQueuesAsync(CancellationToken cancellationToken) => Read<IReadOnlyList<DeadLetterQueueDTO>>(async token =>
     {
         var queues = new DeadLetterQueueDTO[Subscriptions.Count];
-        await Parallel.ForAsync(0, queues.Length, new ParallelOptions { MaxDegreeOfParallelism = CountParallelism, CancellationToken = token }, async (index, _) =>
+        var failures = new ConcurrentBag<Exception>();
+        await Parallel.ForAsync(0, queues.Length, new ParallelOptions { MaxDegreeOfParallelism = CountParallelism, CancellationToken = cancellationToken }, async (index, _) =>
         {
             var subscription = Subscriptions[index];
-            IReadOnlyList<ServiceBusReceivedMessage> messages = [];
-            try { messages = await PeekAsync(subscription, 0, CountLimit, token); }
-            catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessagingEntityNotFound) { }
-            queues[index] = new DeadLetterQueueDTO(subscription.Topic, subscription.Subscription, messages.Count, messages.Count == CountLimit,
-                messages.Count == 0 ? null : messages.Min(m => m.EnqueuedTime));
+            try
+            {
+                var messages = await PeekAsync(subscription, 0, CountLimit, token);
+                queues[index] = new DeadLetterQueueDTO(subscription.Topic, subscription.Subscription, messages.Count, messages.Count == CountLimit,
+                    messages.Count == 0 ? null : messages.Min(m => m.EnqueuedTime));
+            }
+            catch (Exception exception) when (exception is ServiceBusException or TimeoutException
+                || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(exception, "The dead-letter queue of {Topic}/{Subscription} could not be read", subscription.Topic, subscription.Subscription);
+                failures.Add(exception);
+                queues[index] = new DeadLetterQueueDTO(subscription.Topic, subscription.Subscription, 0, false, null, Unavailable: true);
+            }
         });
+        if (failures.Count == queues.Length) ExceptionDispatchInfo.Throw(failures.First());
         return queues;
     }, cancellationToken);
 
@@ -237,7 +252,34 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
             }
             return messages;
         }
+        catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessagingEntityNotFound) { return []; }
+        // Azure answers a peek of a subscription that does not exist with a timeout ("the owner is being closed").
+        catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.ServiceTimeout)
+        {
+            if (await IsMissingAsync(receiver, cancellationToken)) return [];
+            throw;
+        }
         finally { await CloseAsync(receiver.CloseAsync); }
+    }
+
+    /// <summary>
+    /// Whether the namespace lacks the receiver's subscription. Only a receive says so for certain, so this receives one
+    /// message, and gives it back when there is one.
+    /// </summary>
+    private async Task<bool> IsMissingAsync(ServiceBusReceiver receiver, CancellationToken cancellationToken)
+    {
+        try
+        {
+            foreach (var message in await receiver.ReceiveMessagesAsync(1, MissingWait, cancellationToken))
+                await receiver.AbandonMessageAsync(message, cancellationToken: cancellationToken);
+            return false;
+        }
+        catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessagingEntityNotFound) { return true; }
+        catch (Exception exception) when (IsBrokerFailure(exception))
+        {
+            logger.LogDebug(exception, "Looking for a missing subscription failed");
+            return false;
+        }
     }
 
     private ServiceBusClient Client => client ?? throw new DeadLettersUnavailableException("Service Bus is not configured for the Timing API.");
