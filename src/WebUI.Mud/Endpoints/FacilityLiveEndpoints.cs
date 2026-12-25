@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using VeloTime.Module.Displays.Interface;
 using VeloTime.WebUI.Mud.Access;
 using VeloTime.WebUI.Mud.Services;
 
@@ -23,7 +24,9 @@ internal static class FacilityLiveEndpoints
     {
         http.Response.Headers.CacheControl = "no-store";
         FacilityLiveSubscription viewer;
-        try { viewer = await relay.OpenAsync(facilityId, cancellationToken); }
+        // The forwarded headers middleware has put the client's own address here, where the gateway sees it.
+        var address = DisplayNetworks.Canonical(http.Connection.RemoteIpAddress ?? IPAddress.None);
+        try { viewer = await relay.OpenAsync(facilityId, address, cancellationToken); }
         catch (HttpRequestException exception) when (exception.StatusCode is { } status)
         {
             if (status is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable) http.Response.Headers.RetryAfter = "30";

@@ -52,6 +52,12 @@ sportHosts: []
 # The MCP server's URL as riders enter it in an AI assistant (the mcp subchart's oauth.resource), shown under Account →
 # Security "Connected assistants". Empty hides the section until a rider has connected one.
 mcpUrl: ""
+# Live track map streams (GET /bff/facilities/{id}/live) one client address may hold open on one replica
+# (FacilityLive:MaxStreamsPerAddress). Unset means no limit of its own. Set it only where clients' own addresses reach
+# the gateway (PROXY protocol from the load balancer), or all clients share it. A track's screens and visitors often
+# share one address, and one browser on the Facilities map can hold several streams, so not below about 100.
+live:
+  maxStreamsPerAddress: null
 migration:
   enabled: false
 service:

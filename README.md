@@ -601,7 +601,8 @@ screens out, so the editor warns when it sees only a private address. The secret
 **Live track map.** A screen with a `trackMap` panel also loads `display-track.js`, which follows the facility live
 stream at `GET /bff/facilities/{facilityId}/live` (anonymous server-sent events) and moves the riders along the track
 drawn from the layout outline. WebUI holds one stream per facility and replica to the Statistics API and fans it out
-(`FacilityLiveRelay`); the gateway route has no request timeout. The layout needs an outline
+(`FacilityLiveRelay`); the gateway route has no request timeout. `webui.live.maxStreamsPerAddress` limits the streams per
+client address and replica; set it only where the gateway sees visitors' own addresses. The layout needs an outline
 (Admin → Facilities → layout), and the facility live timing. Design:
 [docs/track-map-plan.md](docs/track-map-plan.md#live-track-map-on-an-info-screen); tests:
 `node --test src/VeloTime.Platform.Test/DisplayTrack.test.mjs`.
