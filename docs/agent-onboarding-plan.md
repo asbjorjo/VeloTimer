@@ -204,7 +204,7 @@ Two anonymous-but-secret-protected endpoints on the Timing API's existing HTTPRo
 - The agent refreshes at half-life (30 minutes before expiry) and retries with backoff (capped at one minute) until it gets a token, using its long-lived agent credential, so the
   Timing API can be down for 30 minutes without any effect on the agent.
 - Past expiry, Service Bus closes the agent's links. Passings keep landing in the agent's local outbox, exactly as
-  during a Service Bus or network outage today ([agent messaging and outage recovery](../README.md#agent-messaging-and-outage-recovery)),
+  during a Service Bus or network outage today ([agent messaging and outage recovery](guides/agents.md#agent-messaging-and-outage-recovery)),
   and are sent in order once a token arrives. The control consumer reconnects at the same time.
 - An agent whose credential is fine but whose last token has expired logs a warning and reports
   `velotime.agent.token.expired` (gauge), so a long outage is visible.

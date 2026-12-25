@@ -18,7 +18,7 @@ public static class HostingExtensions
     {
         builder.AddModuleStorage<ConditionsDbContext>(connectionName: "velotimedb");
         builder.Services.AddSingleton(TimeProvider.System);
-        // Facility settings are shared across replicas for a minute (README "Backend cache consistency").
+        // Facility settings are shared across replicas for a minute (docs/guides/caching.md).
         builder.AddModuleCache();
         // Anonymous Facilities reads: every facility's location, elevation and environment.
         builder.Services.AddFacilitiesClient();

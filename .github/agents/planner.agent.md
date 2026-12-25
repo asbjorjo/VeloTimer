@@ -15,7 +15,7 @@ Follow [repository instructions](../../AGENTS.md). You own research notes and im
 
 ## Approach
 
-1. Investigate the relevant code, contracts, tests, README operations sections, and prior records. Cite concrete files and symbols; distinguish observed facts from inference.
+1. Investigate the relevant code, contracts, tests, guides in `docs/guides/`, and prior records. Cite concrete files and symbols; distinguish observed facts from inference.
 2. Ask the user to resolve material requirement or design ambiguity. Record the answers under **Confirmed requirements** or **Confirmed decisions**; do not invent them.
 3. Identify shared contract surfaces (`*.Interface` projects, `api/*.json`, `topology.json`, schemas) and the specialist who should own each, so the Coordinator can run the contract-first gate.
 4. Apply the repository time and unit conventions to every proposed contract and persisted value.

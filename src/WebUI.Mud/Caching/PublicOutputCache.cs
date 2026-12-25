@@ -8,7 +8,7 @@ using ZiggyCreatures.Caching.Fusion.Backplane.StackExchangeRedis;
 namespace VeloTime.WebUI.Mud.Caching;
 
 /// <summary>
-/// Output caching for the busy public reads (README "WebUI Backend for Frontend", "Output caching"): info screens and
+/// Output caching for the busy public reads (docs/guides/webui.md, "Output caching"): info screens and
 /// the anonymous BFF statistics and facility reads. Responses live in FusionCache (memory plus the shared Valkey, the
 /// HybridCache stack the modules use), so every WebUI replica reuses them, and the middleware runs concurrent misses
 /// for one key once. Only whole responses that are the same for every anonymous visitor are cached; Blazor pages vary

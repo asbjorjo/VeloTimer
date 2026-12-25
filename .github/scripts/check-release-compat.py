@@ -5,7 +5,7 @@ the new pods start, so the previous release keeps serving against the new schema
 topology until the rollout ends. Changes that the previous release cannot survive must
 be split over two releases (expand/contract) or shipped as an announced maintenance
 release. See "Compatibility rule for migrations and topology" in
-docs/production-cluster-plan.md and "Maintenance releases" in README.md.
+docs/production-cluster-plan.md and "Maintenance releases" in docs/guides/deployment.md.
 
 This check lists, for the changes between the merge base and HEAD:
 

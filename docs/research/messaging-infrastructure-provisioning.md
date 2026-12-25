@@ -10,7 +10,7 @@ subscriptions together with their first declared rule so the catch-all `$Default
 rule is never created. It runs as one `pre-install,pre-upgrade` hook Job using a
 dedicated Manage-rights connection string from a preexisting Secret. Runtime
 SlimMessageBus provisioning is disabled. See
-[the deployment guide](../../README.md#message-bus-topology-deployment).
+[the deployment guide](../guides/message-bus-topology.md).
 
 ## Executive summary
 
