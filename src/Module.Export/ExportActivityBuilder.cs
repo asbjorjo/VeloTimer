@@ -51,7 +51,8 @@ public static class ExportActivityBuilder
     /// <param name="samples">Its samples (passing to passing).</param>
     /// <param name="course">The facility's layouts, for map positions and the lap line.</param>
     /// <param name="device">The session's device data; null or without recordings, the activity is as without it.</param>
-    /// <param name="lapPoints">The course points that start a new lap; null or empty for the layout's lap line.</param>
+    /// <param name="lapPoints">The course points that start a new lap; null, empty, or none of
+    /// them passed in the session, for the layout's lap line.</param>
     public static ExportActivity Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, ExportCourse? course = null,
         SessionDeviceDataDTO? device = null, IReadOnlyCollection<Guid>? lapPoints = null)
     {
@@ -83,7 +84,10 @@ public static class ExportActivityBuilder
             lapMax = 0;
         }
 
-        var chosen = lapPoints is { Count: > 0 } ? lapPoints.ToHashSet() : null;
+        // Points this session never passed (another layout, or a loop that is gone) can't split it: use the lap line.
+        var chosen = lapPoints is { Count: > 0 } && ordered.Any(sample =>
+                sample.CoursePointStartId is { } from && lapPoints.Contains(from) || sample.CoursePointEndId is { } to && lapPoints.Contains(to))
+            ? lapPoints.ToHashSet() : null;
         bool IsLapPoint(RiderSessionSampleDTO sample, Guid? pointId) => pointId is { } point && (chosen?.Contains(point)
             ?? (sample.CourseLayoutId is { } layout && course?.LapLine(layout, sample.TimeStart) == point));
         // Metres from each sample's start to the next lap point passed before the next pause; infinite when there is none.

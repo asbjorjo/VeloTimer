@@ -134,6 +134,83 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
     }
 
     [PostgresFact]
+    public async Task Automatic_sends_split_laps_at_the_riders_saved_points_for_the_facility()
+    {
+        var (finish, red) = (Guid.NewGuid(), Guid.NewGuid());
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 9, 9, 9, 9);
+        data = data with
+        {
+            Samples = new RiderSessionSamplesDTO(data.Samples.Samples.Select((sample, i) => sample with
+            {
+                CoursePointStartId = i % 2 == 0 ? finish : red, CoursePointEndId = i % 2 == 0 ? red : finish
+            }).ToList(), false)
+        };
+        factory.Sessions.Sessions[SessionId] = data;
+        // Another facility's choice, and another rider's for this one, don't count.
+        (await SaveLapPointsAsync(client, Guid.NewGuid(), finish)).Dispose();
+        using (var other = factory.Rider(Guid.NewGuid())) (await SaveLapPointsAsync(other, data.Detail.Session.FacilityId, finish)).Dispose();
+        (await SaveLapPointsAsync(client, data.Detail.Session.FacilityId, red)).Dispose();
+
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        Assert.True(await factory.RunAutoExportAsync());
+
+        await using var db = factory.Db();
+        var stored = await db.Jobs.SingleAsync();
+        byte[] File(params Guid[] points) =>
+            FitActivityWriter.Write(ExportActivityBuilder.Build(data.Detail.Session, data.Samples, data.Course, lapPoints: points));
+        Assert.Equal(File(red), stored.File);
+        Assert.NotEqual(File(), stored.File);
+        Assert.NotEqual(File(finish), stored.File);
+        // The choice is no part of what makes an export out of date.
+        Assert.Equal(ExportContentHash.Of(data.Detail.Session, data.Samples), stored.ContentHash);
+    }
+
+    private static Task<HttpResponseMessage> SaveLapPointsAsync(HttpClient client, Guid facilityId, params Guid[] points) =>
+        client.PutAsJsonAsync($"/api/export/me/lap-points/{facilityId}", new UpdateExportLapPointsRequest(points));
+
+    [PostgresFact]
+    public async Task Lap_points_are_saved_per_rider_and_facility()
+    {
+        using var client = factory.Rider(RiderId);
+        async Task<List<ExportLapPointsDTO>> Saved(HttpClient rider) =>
+            (await rider.GetFromJsonAsync<List<ExportLapPointsDTO>>("/api/export/me/lap-points", Json))!;
+        var (facility, sprint, finish) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Assert.Empty(await Saved(client));
+
+        // No connection is needed: downloads start with the points too.
+        (await SaveLapPointsAsync(client, facility, sprint)).Dispose();
+        using (var replaced = await SaveLapPointsAsync(client, facility, sprint, finish, sprint))
+            Assert.Equal([sprint, finish], (await replaced.Content.ReadFromJsonAsync<ExportLapPointsDTO>(Json))!.CoursePointIds);
+        var saved = Assert.Single(await Saved(client));
+        Assert.Equal(facility, saved.FacilityId);
+        Assert.Equal([sprint, finish], saved.CoursePointIds);
+        using (var other = factory.Rider(Guid.NewGuid())) Assert.Empty(await Saved(other));
+
+        using (var empty = await SaveLapPointsAsync(client, facility, Guid.Empty)) Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        using (var many = await SaveLapPointsAsync(client, facility, Enumerable.Range(0, ExportLimits.MaximumLapPoints + 1).Select(_ => Guid.NewGuid()).ToArray()))
+            Assert.Equal(HttpStatusCode.BadRequest, many.StatusCode);
+        using (var none = await client.PutAsJsonAsync($"/api/export/me/lap-points/{facility}", new { })) Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        Assert.Single(await Saved(client));
+
+        (await SaveLapPointsAsync(client, facility)).Dispose();
+        Assert.Empty(await Saved(client));
+
+        await using (var db = factory.Db())
+        {
+            db.LapPointChoices.AddRange(Enumerable.Range(0, ExportLimits.MaximumLapPointFacilities - 1).Select(_ =>
+                new Model.ExportLapPointChoice { UserId = RiderId, FacilityId = Guid.NewGuid(), CoursePointIds = [sprint] }));
+            await db.SaveChangesAsync();
+        }
+        using (var last = await SaveLapPointsAsync(client, facility, sprint)) Assert.Equal(HttpStatusCode.OK, last.StatusCode);
+        using (var full = await SaveLapPointsAsync(client, Guid.NewGuid(), sprint)) Assert.Equal(HttpStatusCode.BadRequest, full.StatusCode);
+        using (var change = await SaveLapPointsAsync(client, facility, finish)) Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+    }
+
+    [PostgresFact]
     public async Task Sessions_are_not_watched_or_sent_unless_the_rider_asked_for_it()
     {
         using var client = factory.Rider(RiderId);

@@ -268,6 +268,98 @@
         ]
       }
     },
+    "/api/export/me/lap-points": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "List the facilities the signed-in rider saved lap points for (laps start at the lap line elsewhere)",
+        "operationId": "ListOwnExportLapPoints",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExportLapPointsDTO"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/export/me/lap-points/{facilityId}": {
+      "put": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "Save the course points laps of the signed-in rider's exports start at for a facility; none for the lap line",
+        "operationId": "SetOwnExportLapPoints",
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExportLapPointsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportLapPointsDTO"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/export/me/sessions/{sessionId}/exports": {
       "post": {
         "tags": [
@@ -647,6 +739,26 @@
         ],
         "type": "string"
       },
+      "ExportLapPointsDTO": {
+        "required": [
+          "facilityId",
+          "coursePointIds"
+        ],
+        "type": "object",
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "coursePointIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "ExportTextSettings": {
         "required": [
           "language",
@@ -855,6 +967,21 @@
                 "$ref": "#/components/schemas/ExportTextSettings"
               }
             ]
+          }
+        }
+      },
+      "UpdateExportLapPointsRequest": {
+        "required": [
+          "coursePointIds"
+        ],
+        "type": "object",
+        "properties": {
+          "coursePointIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       }
