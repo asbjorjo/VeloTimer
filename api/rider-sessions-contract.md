@@ -7,8 +7,13 @@ offsets; distances are metres, speeds metres per second, durations `TimeSpan`. T
 coaches (see "Rider-scoped reads" below).
 
 A session belongs to the transponder's owner at the session's start (`riding_session.stats_profile_user_id`, set by
-the recompute). Inside a session the rider sees only entries they own, so an ownership change mid-session never
-shows another rider's results. Another rider's session, or an unknown one, returns 404.
+the recompute). Inside a session the rider sees only what is theirs: their own entries, and samples and sets up to the
+moment the transponder changed hands (`riding_session.owned_until`). Such a session ends at the rider's last passing in it,
+and its times, distance, speeds and `ValidEntryCount` are of the rider's part only. Should the transponder come back to
+them in the same session, their later samples and entries stay out of it; the results still count in personal bests,
+trends and leaderboards. Device data and power bests keep the stored session's times, as they are the rider's own
+recording. The live session, exports and the
+activity series follow the same rule. Another rider's session, or an unknown one, returns 404.
 
 ## List
 
@@ -132,7 +137,9 @@ An empty item ID, a bad limit or `from >= to` returns 400.
 
 The `reference*` parameters choose what the adjusted times are normalised to; `Reference`
 (`RiderConditionsReferenceDTO`) says what was used (`Kind` `Own`, `Facility` or `Custom`; `AirDensity` when every point
-shares one reference):
+shares one reference; `Facilities`, except for `Custom`, the values used at each facility, the one with the most points
+first: density, whether it is estimated, pressure, temperature, relative humidity, `Average` or `Current`, and the hour
+`Current` is from. Only the density enters the adjustment):
 
 - `referenceFacilityId`: another facility instead of each result's own (402 when it is hidden). With
   `referenceConditions=Average` (default) its mean over the analysed period, at least 24 hours of it; with
@@ -301,6 +308,53 @@ Stream events (`event:` type, `data:` one JSON object, camelCase like the REST r
   sessions that ended within `Statistics:Live:HintWindow`, 6 h) and at least every `RefreshInterval` (60 s), so a
   lost hint delays an update but never drops it. It ends after `MaxStreamDuration` (4 h); clients reconnect.
 - With two transponders ridden at once, only the session with the latest passing is live.
+
+## Facility live stream
+
+`GET /public/facilities/{facilityId}/live` (`StreamPublicFacilityLive`), anonymous, `text/event-stream`: the public
+riders on track at one facility ([docs/live-rider-feed-plan.md](../docs/live-rider-feed-plan.md#facility-stream)).
+
+| Status | When |
+| --- | --- |
+| 200 | The stream |
+| 402 `facility.subscription_inactive` | The facility has no Website in effect, or is unknown |
+| 403 `facility.live_timing_off` | A facility admin switched live timing off |
+| 429, `Retry-After: 30` | `Statistics:Live:MaxFacilityStreams` (500) open on the replica. Or `MaxFacilityStreamsPerAddress` open from one client address: 50 where the cluster's gateway sees client addresses, otherwise no limit of its own |
+
+Platform admins skip the 402 and 403. An open stream checks both again every `FacilityRefreshInterval` (15 s) and ends when the
+facility no longer shows live times.
+
+| Event | Data | When |
+| --- | --- | --- |
+| `snapshot` | `FacilityLiveSnapshotDTO` (`facilityId`, `asOfUtc`, `window`, `riders`, `samples`, `entries`) | First, once. Replaces everything the client holds |
+| `rider` | `FacilityLiveRiderDTO` (`sessionId`, `profileName`, `timeStart`, `lapCount?`) | A rider came on track, or their name or lap count changed |
+| `left` | `FacilityLiveRiderLeftDTO` (`sessionId`) | No passing for `window`, or no longer public. Drop the rider and their rows |
+| `sample` | `FacilityLiveSampleDTO` (id, session, course points, times, duration, metres, m/s, layout id, lap length) | A sample is new or changed; changed rows reuse their id |
+| `entry` | `FacilityLiveEntryDTO` (id, session, item id, name and distance, times, duration, m/s, `dernyPaced`) | A valid result is new or changed |
+| `revised` | `FacilityLiveRevisedDTO` (`removedSampleIds`, `removedEntryIds`) | Rows sent earlier no longer exist or are no longer valid |
+| `heartbeat` | `{}` | Every `HeartbeatInterval` (15 s) without other events |
+
+- A rider is on track while their last passing is at most `window` (2 minutes) old. The snapshot holds samples and
+  entries that ended within it. Rows older than that are never revised, and clients may drop them.
+- Only public statistics profiles are sent. `sessionId` identifies the rider on the stream; the account id is not sent.
+  A rider with two transponders shows once, by the session that started last. Splits after the transponder changed hands
+  mid-session are left out.
+- `lapCount` is the rider's valid laps in the session, by the same rules as lap totals (the facility's lap item, derny-paced
+  laps count). It is null when the facility has no lap item or its layouts could not be read. A lap older than `window`
+  that is added or removed shows from the rider's next lap.
+- Times that ended before the facility's opening date are left out, for platform admins too.
+- Events have no ids: every connection starts with a snapshot, so `Last-Event-ID` is ignored.
+- A new passing shows on a live hint for the facility, with at most one read per `FacilityReadDelay` (500 ms), and
+  otherwise within `FacilityRefreshInterval`. The stream ends after `MaxStreamDuration` (4 h), and also when the client
+  reads too slowly to keep up; reconnect.
+
+Contracts are in `VeloTime.Module.Statistics.Interface.Data/FacilityLiveDTO.cs`.
+
+Browsers on VeloTime's own pages use `GET /bff/facilities/{facilityId}/live` on the WebUI host instead: the same events
+and statuses, anonymous, fanned out from one stream per facility and WebUI replica. It also answers 503 with
+`Retry-After: 30` when no snapshot arrives within 10 s. Its 429 limits are its own: 1000 streams per
+replica, and `FacilityLive:MaxStreamsPerAddress` per client address over all facilities where the cluster sets it. Its
+`snapshot` can be one the relay composed for a browser that joined later.
 
 ## Summary fields
 

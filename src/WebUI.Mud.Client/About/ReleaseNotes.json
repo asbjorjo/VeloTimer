@@ -2,12 +2,46 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-24",
+      "title": {
+        "en": "Your name from the start",
+        "nb": "Navnet ditt fra starten"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "New riders now show with the name from their account in results, instead of an ID. Choose another name, or make your statistics private, under Account, Privacy.",
+          "nb": "Nye ryttere vises nå med navnet fra kontoen sin i resultatene, i stedet for en ID. Velg et annet navn, eller gjør statistikken din privat, under Konto, Personvern."
+        },
+        {
+          "audience": "admins",
+          "en": "Live track map on info screens can now show each rider's speed, latest time for a distance you choose, and laps this session, under their name. Pick what to show when you edit the panel.",
+          "nb": "Direkte banekart på infoskjermer kan nå vise farten til hver rytter, siste tid på en distanse du velger, og runder i økten, under navnet. Velg hva som skal vises når du redigerer panelet."
+        },
+        {
+          "audience": "admins",
+          "en": "Choose who can open your info screens, under Admin, Info screens, Who can open: only the facility's own network, or anyone with a secret link if the network has no fixed address.",
+          "nb": "Velg hvem som kan åpne infoskjermene, under Admin, Infoskjermer, Hvem kan åpne: bare nettverket til anlegget, eller alle med en hemmelig lenke hvis nettverket ikke har fast adresse."
+        }
+      ]
+    },
+    {
       "date": "2026-12-23",
       "title": {
         "en": "Race pace, and Mistral with VeloTime",
         "nb": "Løpstempo, og Mistral med VeloTime"
       },
       "items": [
+        {
+          "audience": "admins",
+          "en": "Info screens have a new panel, Live track map: the track from above with the riders moving round it, placed from their latest passing and speed. Draw the track on the map under the facility's track layout first. Only riders with a public profile show, and only when live timing is on.",
+          "nb": "Infoskjermer har et nytt panel, Direkte banekart: banen sett ovenfra med rytterne som beveger seg rundt, plassert ut fra siste passering og fart. Tegn banen på kartet under anleggets baneoppsett først. Bare ryttere med offentlig profil vises, og bare når direkte tider er slått på."
+        },
+        {
+          "audience": "everyone",
+          "en": "See the action on the Facilities map: choose a track, or zoom in on it, and the riders on it now show as moving dots, without names. It covers riders with a public profile, at tracks with live timing on.",
+          "nb": "Følg med på anleggskartet: velg en bane, eller zoom inn på den, så vises rytterne som er på den nå som prikker i bevegelse, uten navn. Det gjelder ryttere med offentlig profil, på baner der direkte tider er slått på."
+        },
         {
           "audience": "riders",
           "en": "Race pace under My riding shows what you can expect over 1,000 to 5,000 metres on race day: a time, a realistic range and a lap schedule, from your own hard efforts and the air. Choose the forecast at one of our tracks, or enter the lap length and air at a track that is not in VeloTime. Mark your races with the flag, and the time is built on them first.",
@@ -20,8 +54,18 @@
         },
         {
           "audience": "riders",
+          "en": "When you adjust your times under Results and conditions, you now see the values they are adjusted to for each track: air density, pressure, temperature and humidity.",
+          "nb": "Når du justerer tidene dine under Resultater og forhold, ser du nå verdiene de justeres til for hver bane: lufttetthet, lufttrykk, temperatur og luftfuktighet."
+        },
+        {
+          "audience": "riders",
           "en": "Mistral can now sign in with your VeloTime account, like Claude and GitHub Copilot: add VeloTime as a custom connector with client id velotime-mcp, leave the secret empty, and approve the assistant once.",
           "nb": "Mistral kan nå logge inn med VeloTime-kontoen din, slik som Claude og GitHub Copilot: legg til VeloTime som egen kobling med klient-ID velotime-mcp, la hemmeligheten stå tom, og godkjenn assistenten én gang."
+        },
+        {
+          "audience": "riders",
+          "en": "If a transponder changes hands during a session, your session and live times now end with your own last passing, and the next rider's laps are left out.",
+          "nb": "Hvis en transponder bytter eier midt i en økt, slutter økten og livetidene dine nå ved din egen siste passering, og rundene til neste rytter er utelatt."
         }
       ]
     },

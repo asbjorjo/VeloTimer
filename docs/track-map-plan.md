@@ -171,6 +171,54 @@ WebUI needs Node.js. It is loaded only on pages with a map, through a small JS i
 - **Rider session page**: the outline with the session's laps is a natural later addition (for example coloured by
   speed); not in this plan unless the owner wants it.
 
+## Live track map on an info screen
+
+Built 2026-12-23 as an info screen panel (kind `trackMap`), the first consumer of the facility live stream
+([live-rider-feed-plan.md](live-rider-feed-plan.md#facility-stream)).
+
+- **Drawing**: the panel draws the outline as a flat SVG on the server (`TrackSketch`), turned so the track's long side
+  is level, with the lap line and the timed points marked. There is no background map: a screen may run for weeks on a
+  TV without WebGL2, the screen's content security policy stays closed, and nothing depends on a tile service. The
+  outline must have been drawn in the layout editor; every layout in use that has one is shown.
+- **Riders**: `display-track.js` follows `GET /bff/facilities/{facilityId}/live` and moves a dot with initials and a
+  name per rider. Only riders the public stream shows appear (public profiles, live timing on).
+- **Where a rider is between loops is an estimate.** Each sample says when the rider passed a loop and how fast they
+  rode there; the dot moves on from that loop at that speed. When the next passing arrives the difference fades out over
+  a moment, without the dot rolling backwards. A rider who is not seen at the next timed loop stops 4 s past it, fades,
+  and is hidden 30 s after they were due. Times are the server's, so the TV's clock does not matter.
+- **Names** keep beside their dot, outside the track if they fit, else inside. In a bunch only those that fit are
+  shown, longest on track first.
+- **Values under the names** (owner, 2026-12-24): the panel can show each rider's speed, latest time for one chosen item,
+  and laps this session, in any combination and off by default. Speed is over the latest split. The time is the latest
+  valid result on the stream, so it goes after two minutes. Laps come from the stream's `lapCount`. Several values show as
+  bare numbers, so that they fit where a name does, and a key below the map, beside the number of riders, says what they are. Where a name
+  fits but both lines do not, the name stands alone; the values come back once they have fitted for a moment.
+- **Relay**: `FacilityLiveRelay` in WebUI holds one stream per facility and replica to the Statistics API, however many
+  screens watch, and gives each new browser a snapshot. It is anonymous and ends when the last browser leaves. At most
+  1000 streams per replica (429 above that), shared by info screens and visitors to the Facilities map, where one
+  browser can hold several. A cluster whose gateway sees client addresses also limits the streams per address
+  with the chart value `webui.live.maxStreamsPerAddress` (100, as a whole arena can share one address). By default there
+  is no such limit, and one client could take all 1000. The gateway has no request timeout on `/bff/facilities`.
+- **When there is nothing to show** the panel says why: connecting, connection lost, live timing off or unavailable at
+  the facility (asked again each minute), or nobody on track. The basic (no JavaScript) screen shows the empty track.
+
+Later, not built: this panel on a page in WebUI, a background map, choosing one layout per panel.
+
+## Live riders on the Facilities map
+
+Asked for by the owner 2026-12-23: the public map on `/facilities` shows who is on track now, as dots without names.
+
+- **When**: a track shows its riders once its longer side covers 150 pixels on the map, at about zoom 15 to 16 for a
+  250 m velodrome. "Show on map" zooms in further than that. The rule is the drawn size and not a fixed zoom level,
+  because a long road course is easy to see from much further out.
+- **What**: one plain dot per rider, all the same, with no name, initials or label. The place is the estimate the info
+  screen uses, faded and hidden the same way when a rider is overdue (`trackmap-live.js` over the helpers in
+  `display-track.js`).
+- **Who**: riders on the public stream only (public profiles, live timing on, Website in effect). The stream the browser
+  reads carries their names, as they are public; the map does not show them.
+- **Streams**: one relay stream per facility in view and drawn large enough. It closes when the map moves away or zooms
+  out, and while the browser tab is hidden, so visitors looking at the whole country open none.
+
 ## Export with positions (Module.Export)
 
 - `RiderSessionSampleDTO` gains `coursePointStartId`, `coursePointEndId` and `courseLayoutId` (Statistics already stores

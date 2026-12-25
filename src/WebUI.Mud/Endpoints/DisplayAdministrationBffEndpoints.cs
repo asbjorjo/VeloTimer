@@ -47,6 +47,12 @@ internal static class DisplayAdministrationBffEndpoints
             await displays.DeleteAssetAsync(id, ct);
             return Results.NoContent();
         });
+        admin.MapGet("/facility-access/{facilityId:guid}", (Guid facilityId, IDisplaysAdministrationService displays, CancellationToken ct) =>
+            displays.GetFacilityAccessAsync(facilityId, ct));
+        admin.MapPut("/facility-access/{facilityId:guid}", (Guid facilityId, UpdateFacilityScreenAccessRequest body, IDisplaysAdministrationService displays, CancellationToken ct) =>
+            displays.UpdateFacilityAccessAsync(facilityId, body, ct));
+        // The admin's own address as info screens would see it; null when the gateway passes on only a private one.
+        admin.MapGet("/client-address", (HttpContext http) => Results.Ok(new { address = DisplayScreenEndpoints.PublicClientAddress(http) }));
         admin.MapGet("/{id:guid}", (Guid id, IDisplaysAdministrationService displays, CancellationToken ct) => displays.GetAsync(id, ct));
         admin.MapPut("/{id:guid}", (Guid id, UpdateDisplayRequest body, IDisplaysAdministrationService displays, CancellationToken ct) =>
             displays.UpdateAsync(id, body, ct));

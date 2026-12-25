@@ -233,6 +233,17 @@ public static partial class DisplayRules
                 HideBestOfDay = settings.HideBestOfDay == true ? true : null
             };
         }
+        if (kind == DisplayPanelKind.TrackMap && settings.RiderValues is { Count: > 0 } values)
+        {
+            if (values.Any(value => !Enum.IsDefined(value))) e[path + ".riderValues"] = [Invalid];
+            else if (values.Distinct().Count() != values.Count) e[path + ".riderValues"] = [Duplicate];
+            normalised = normalised with { RiderValues = values.ToArray() };
+            if (values.Contains(DisplayRiderValue.Time))
+            {
+                if (settings.ItemId is not { } item || item == Guid.Empty) e[path + ".itemId"] = [Required];
+                normalised = normalised with { ItemId = settings.ItemId };
+            }
+        }
         if (kind == DisplayPanelKind.LapTotals)
         {
             var measure = settings.Measure ?? DisplayLapMeasure.Laps;

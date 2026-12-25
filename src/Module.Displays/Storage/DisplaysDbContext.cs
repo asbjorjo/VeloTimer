@@ -15,6 +15,7 @@ public sealed class DisplaysDbContext(DbContextOptions<DisplaysDbContext> option
     public DbSet<DisplayPanel> Panels => Set<DisplayPanel>();
     public DbSet<DisplayAsset> Assets => Set<DisplayAsset>();
     public DbSet<DisplayAssetUse> AssetUses => Set<DisplayAssetUse>();
+    public DbSet<FacilityScreenAccess> ScreenAccess => Set<FacilityScreenAccess>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -38,6 +39,16 @@ public sealed class DisplaysDbContext(DbContextOptions<DisplaysDbContext> option
             entity.OwnsOne(d => d.Footer, footer => footer.ToJson());
             entity.HasMany(d => d.Pages).WithOne().HasForeignKey(p => p.DisplayId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(d => d.AssetUses).WithOne().HasForeignKey(u => u.DisplayId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FacilityScreenAccess>(entity =>
+        {
+            entity.ToTable("facility_screen_access");
+            entity.HasKey(a => a.FacilityId);
+            entity.Property(a => a.FacilityId).ValueGeneratedNever();
+            entity.Property(a => a.Version).IsConcurrencyToken();
+            entity.Property(a => a.Key).HasMaxLength(64);
+            entity.Property(a => a.UpdatedBy).HasMaxLength(200);
         });
 
         modelBuilder.Entity<DisplayPage>(entity =>

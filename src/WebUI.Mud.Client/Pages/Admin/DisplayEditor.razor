@@ -105,7 +105,7 @@
                                 @L["DisplaysUpdatedBy", Display.ShortTimestamp(_saved.UpdatedAtUtc), _saved.UpdatedBy ?? "-"]
                                 · @(_saved.LastSeenUtc is { } seen ? L["DisplaysLastSeenAt", Display.ShortTimestamp(seen)] : L["DisplaysNeverSeen"])
                             </MudText>
-                            <DisplayBasicScreenAddress Slug="@_saved.Display.Slug" Enabled="_saved.Display.IsEnabled" />
+                            <DisplayBasicScreenAddress Slug="@_saved.Display.Slug" ScreenKey="@_saved.ScreenKey" Enabled="_saved.Display.IsEnabled" />
                         </PageSection>
                     </MudTabPanel>
 
@@ -319,7 +319,7 @@
                 </div>
             </div>
             <aside class="vt-display-editor-preview">
-                <DisplayPreviewPane @ref="_preview" Draft="PreviewDraft" Signature="@_signature" ScreenSlug="@_saved.Display.Slug" ScreenEnabled="_saved.Display.IsEnabled"
+                <DisplayPreviewPane @ref="_preview" Draft="PreviewDraft" Signature="@_signature" ScreenSlug="@_saved.Display.Slug" ScreenKey="@_saved.ScreenKey" ScreenEnabled="_saved.Display.IsEnabled"
                                     OnContent="c => _previewContent = c" />
             </aside>
         </div>
@@ -339,6 +339,20 @@
                                       Disabled="panel.HideTitle" />
                         <MudSwitch T="bool" @bind-Value="panel.HideTitle" Color="Color.Primary" Label="@L["DisplaysHidePanelTitle"]" data-testid="display-hide-panel-title" />
                         <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysHidePanelTitleHelp"]</MudText>
+                        @if (panel.Kind == DisplayPanelKind.TrackMap)
+                        {
+                            <MudText Typo="Typo.caption" Class="vt-muted" data-testid="display-track-map-help">@L["DisplaysTrackMapHelp"]</MudText>
+                            <fieldset class="vt-display-columns-fieldset" data-testid="display-rider-values">
+                                <legend>@L["DisplaysRiderValues"]</legend>
+                                @foreach (var value in Enum.GetValues<DisplayRiderValue>())
+                                {
+                                    var v = value;
+                                    <MudCheckBox T="bool" Value="panel.RiderValues.Contains(v)" ValueChanged="on => panel.Toggle(v, on)" Label="@L["DisplaysRiderValue" + v]" />
+                                }
+                                <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysRiderValuesHelp"]</MudText>
+                                @if (PanelErr("settings.riderValues") is { } valuesError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@valuesError</MudText> }
+                            </fieldset>
+                        }
                         @if (panel.HasItem)
                         {
                             <MudSelect T="Guid?" @bind-Value="panel.ItemId" Label="@L["DisplaysItem"]" Variant="Variant.Outlined" ToStringFunc="ItemName"

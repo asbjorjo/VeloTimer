@@ -1,5 +1,7 @@
 using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -64,6 +66,34 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
         using var pool = new NpgsqlConnection(connection);
         NpgsqlConnection.ClearPool(pool);
         await Sql(admin, $"DROP DATABASE \"{database}\" WITH (FORCE)");
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task TheMigrationQueuesOldSessionsWithResultsOfAnotherRider()
+    {
+        await DefineLapAsync();
+        var (handedOver, kept) = (Guid.NewGuid(), Guid.NewGuid());
+        await RecordAsync(handedOver, FinishLoop, 0, 20);
+        await RecordAsync(kept, FinishLoop, 5, 26);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using var db = Db();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261223151535_AddRidingSessionOwnedUntil");
+        var rider = new StatsProfile { UserId = Guid.NewGuid(), ProfileName = "Rider" };
+        db.Add(rider);
+        await db.SaveChangesAsync();
+        // Both sessions are the rider's, but only one has results that are too.
+        Assert.Equal(2, await db.Set<RidingSession>().ExecuteUpdateAsync(s => s.SetProperty(x => x.StatsProfileUserId, rider.UserId)));
+        Assert.NotEqual(0, await db.Set<StatisticsEntry>().Where(e => e.TransponderId == kept)
+            .ExecuteUpdateAsync(e => e.SetProperty(x => x.StatsProfileUserId, rider.UserId)));
+
+        await migrator.MigrateAsync();
+
+        var request = await db.Set<RecomputeRequest>().AsNoTracking().SingleAsync();
+        var session = await db.Set<RidingSession>().AsNoTracking().SingleAsync(s => s.TransponderId == handedOver);
+        Assert.Equal((handedOver, session.TimeStart, session.TimeEnd, RecomputeReason.Definition),
+            (request.TransponderId!.Value, request.FromUtc!.Value, request.ToUtc!.Value, request.Reason));
+        Assert.Equal(TimeSpan.FromHours(1), request.NotBeforeUtc - request.CreatedAtUtc);
     }
 
     [PostgreSqlStatisticsFact]

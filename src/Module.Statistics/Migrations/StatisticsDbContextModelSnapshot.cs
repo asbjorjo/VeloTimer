@@ -622,6 +622,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("interval")
                         .HasColumnName("moving_time");
 
+                    b.Property<DateTime?>("OwnedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owned_until");
+
                     b.Property<int>("PassingCount")
                         .HasColumnType("integer")
                         .HasColumnName("passing_count");

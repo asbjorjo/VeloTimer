@@ -108,6 +108,25 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
+::deep .vt-map-rider {
+    pointer-events: none;
+}
+
+::deep .vt-map-rider-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    /* Yellow with a dark ring: none of the segment, pin or course point colours. */
+    background: #facc15;
+    border: 2px solid #111827;
+    box-shadow: 0 0 0 1px #ffffff;
+    transition: opacity 0.4s;
+}
+
+::deep .vt-map-rider-dot.late {
+    opacity: 0.35;
+}
+
 ::deep .vt-map-place {
     padding: 0;
     border: 0;

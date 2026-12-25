@@ -186,13 +186,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # VeloTimer.Release.slnf is the solution without its test projects: CI has already run the
+      # tests, and nothing here publishes them (ReleaseSolutionFilterTests keeps the list complete).
       - name: Build Solution
         if: steps.claim.outputs.claimed == 'true'
-        run: dotnet build VeloTimer.sln --configuration Release
+        run: dotnet build VeloTimer.Release.slnf --configuration Release
 
       - name: Build Package
         if: steps.claim.outputs.claimed == 'true'
-        run: dotnet pack --output nupkgs --configuration Release -p:VeloTimeRelease=platform
+        run: dotnet pack VeloTimer.Release.slnf --output nupkgs --configuration Release -p:VeloTimeRelease=platform
 
       - name: Push to Nuget
         if: steps.claim.outputs.claimed == 'true'
@@ -203,7 +205,7 @@ jobs:
         if: steps.claim.outputs.claimed == 'true'
         run: |
           for attempt in 1 2 3; do
-            if dotnet publish VeloTimer.sln --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io -p:VeloTimeRelease=platform; then exit 0; fi
+            if dotnet publish VeloTimer.Release.slnf --configuration Release /t:PublishContainer -p ContainerRegistry=ghcr.io -p:VeloTimeRelease=platform; then exit 0; fi
             echo "::warning ::Pushing images failed (attempt $attempt); retrying in 30 s."
             sleep 30
           done

@@ -37,4 +37,10 @@ public class RidingSession
     public TimeSpan SessionGap { get; set; } = SportProfiles.DefaultSessionGap;
     /// <summary>The transponder's owner at <see cref="TimeStart"/>; null when the transponder had none.</summary>
     public Guid? StatsProfileUserId { get; set; }
+    /// <summary>
+    /// When the transponder stopped being the owner's, if that was before <see cref="TimeEnd"/>; otherwise null. Passings
+    /// after it are someone else's, though the session stays with the earlier owner. The totals here are of the whole
+    /// session; reads for the owner work out their part.
+    /// </summary>
+    public DateTime? OwnedUntil { get; set; }
 }

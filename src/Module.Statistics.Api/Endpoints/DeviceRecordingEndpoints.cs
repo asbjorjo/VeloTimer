@@ -427,7 +427,7 @@ internal static class DeviceRecordingEndpoints
     internal static async Task<CalibratedSession> CalibrateAsync(
         StatisticsDbContext storage, RidingSession session, IReadOnlyList<DeviceRecording> recordings, CancellationToken cancellationToken)
     {
-        var rows = await storage.Set<Sample>().AsNoTracking().Where(s => s.SessionId == session.Id)
+        var rows = await storage.OwnSamples(session)
             .OrderBy(s => s.TimeStart).ThenBy(s => s.Id).Take(RiderSessionSets.MaxSamples)
             .Select(s => new { s.TimeStart, s.TimeEnd, s.Duration, s.Distance, s.Speed, s.ClosedLoopDistanceMetres })
             .ToListAsync(cancellationToken);

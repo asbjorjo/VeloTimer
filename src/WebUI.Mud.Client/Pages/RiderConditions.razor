@@ -70,7 +70,12 @@
         @if (_adjusted)
         {
             <PageSection Title="@L["RiderConditionsReference"]" Subtitle="@L["RiderConditionsReferenceNote"]" TestId="conditions-reference-section">
-                <ConditionsReferencePicker Facilities="_facilities" Value="_reference" ValueChanged="ReferenceChanged" Culture="Display.NumberCulture" />
+                <ConditionsReferencePicker Facilities="_facilities" Value="_reference" ValueChanged="ReferenceChanged" Culture="Display.NumberCulture">
+                    @if (_analysis?.Reference is { } used)
+                    {
+                        <ConditionsReferenceValues Reference="used" Facilities="_facilities" When="When" Culture="Display.NumberCulture" />
+                    }
+                </ConditionsReferencePicker>
             </PageSection>
         }
 

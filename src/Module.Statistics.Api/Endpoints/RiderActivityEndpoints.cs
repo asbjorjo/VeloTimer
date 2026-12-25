@@ -63,10 +63,16 @@ internal static class RiderActivityEndpoints
         var first = buckets[0].Start.UtcDateTime;
         var last = buckets[^1].End.UtcDateTime;
         var sessions = await storage.Set<RidingSession>().AsNoTracking()
-            .Where(s => s.StatsProfileUserId == rider && s.TimeStart >= first && s.TimeStart < last && s.ValidEntryCount > 0)
+            .Where(s => s.StatsProfileUserId == rider && s.TimeStart >= first && s.TimeStart < last)
+            .WithOwnResult(storage)
             .Visible(await gate.ScopeAsync(cancellationToken))
-            .Select(s => new { s.TimeStart, s.TimeEnd, s.DistanceMetres, s.MovingTime })
+            .Select(s => new RidingSession
+            {
+                Id = s.Id, StatsProfileUserId = s.StatsProfileUserId, TimeStart = s.TimeStart, TimeEnd = s.TimeEnd, OwnedUntil = s.OwnedUntil,
+                DistanceMetres = s.DistanceMetres, MovingTime = s.MovingTime
+            })
             .ToListAsync(cancellationToken);
+        await OwnedSessions.ClipAsync(storage, sessions, cancellationToken);
         var starts = buckets.Select(b => b.Start.UtcDateTime).ToArray();
         var totals = new (int Sessions, double Distance, TimeSpan Moving, TimeSpan OnTrack)[buckets.Count];
         foreach (var session in sessions)

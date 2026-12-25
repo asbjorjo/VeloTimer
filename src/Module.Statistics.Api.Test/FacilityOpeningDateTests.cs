@@ -34,6 +34,9 @@ public sealed class FacilityOpeningDateTests
     /// <summary>Anonymous reads with no times ridden in them: air density is the same before and after opening.</summary>
     private static readonly string[] NoRiddenTimes = ["/api/statistics/public/facilities/{facilityId:guid}/conditions-profile"];
 
+    /// <summary>Anonymous streams: their own tests cover the opening date (FacilityLiveEndpointTests).</summary>
+    private static readonly string[] Streams = ["/api/statistics/public/facilities/{facilityId:guid}/live"];
+
     [Fact]
     public async Task PublicReadsLeaveOutTimesBeforeOpening() => await AssertSweep(postgres: false, admin: false);
 
@@ -57,7 +60,7 @@ public sealed class FacilityOpeningDateTests
             .Where(route => route.StartsWith("/api/statistics/", StringComparison.Ordinal) && !route.Contains("/openapi/", StringComparison.Ordinal))
             .Distinct().Order().ToArray();
         // A new anonymous read must leave out times before a facility's opening and join the sweep below.
-        Assert.Equal(Swept.Concat(NoRiddenTimes).Order().ToArray(), anonymous);
+        Assert.Equal(Swept.Concat(NoRiddenTimes).Concat(Streams).Order().ToArray(), anonymous);
     }
 
     private static async Task AssertSweep(bool postgres, bool admin)

@@ -86,6 +86,8 @@
     [Parameter] public string? Signature { get; set; }
     /// <summary>The saved slug, for "Open screen".</summary>
     [Parameter] public string? ScreenSlug { get; set; }
+    /// <summary>The facility's secret key for screen links; null when the secret link is off.</summary>
+    [Parameter] public string? ScreenKey { get; set; }
     /// <summary>Whether the saved display is enabled; a disabled screen answers 404.</summary>
     [Parameter] public bool ScreenEnabled { get; set; }
     [Parameter] public int DebounceMilliseconds { get; set; } = 600;
@@ -110,7 +112,7 @@
     private bool Portrait => Box.Height > Box.Width;
     private int PageCount => _content?.Pages?.Count ?? 0;
     private int PageNumber => PageCount == 0 ? 0 : ((_step % PageCount) + PageCount) % PageCount + 1;
-    private string? ScreenHref => ScreenEnabled && !string.IsNullOrEmpty(ScreenSlug) ? DisplayScreenPaths.Screen(ScreenSlug) : null;
+    private string? ScreenHref => ScreenEnabled && !string.IsNullOrEmpty(ScreenSlug) ? DisplayScreenPaths.Screen(ScreenSlug, ScreenKey) : null;
 
     /// <summary>
     /// WebAssembly loads resources for the admin's own language only, so Norwegian screen text in the preview falls

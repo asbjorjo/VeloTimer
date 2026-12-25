@@ -103,14 +103,33 @@ internal sealed class FakeDisplaysAdministration : IDisplaysAdministrationServic
                 .Where(d => facilityId is null || d.Display.FacilityId == facilityId)
                 .OrderBy(d => d.Display.Name, StringComparer.Ordinal)
                 .Select(d => new DisplaySummaryDTO(d.Id, d.Display.FacilityId, d.Display.Slug, d.Display.Name, d.Display.IsEnabled, d.Display.Pages.Count,
-                    d.Version, d.UpdatedAtUtc, d.UpdatedBy, d.LastSeenUtc)).ToList());
+                    d.Version, d.UpdatedAtUtc, d.UpdatedBy, d.LastSeenUtc, ScreenAccess is { Networks.Count: > 0 } or { Key: not null }, ScreenAccess.Key)).ToList());
+    }
+
+    /// <summary>The access rule of <see cref="FacilityId"/>, the only facility here.</summary>
+    public FacilityScreenAccessDTO ScreenAccess { get; private set; } = new(FacilityId, 0, [], null);
+
+    public Task<FacilityScreenAccessDTO> GetFacilityAccessAsync(Guid facilityId, CancellationToken ct)
+    {
+        Fail(nameof(GetFacilityAccessAsync));
+        return Task.FromResult(ScreenAccess);
+    }
+
+    public Task<FacilityScreenAccessDTO> UpdateFacilityAccessAsync(Guid facilityId, UpdateFacilityScreenAccessRequest request, CancellationToken ct)
+    {
+        Fail(nameof(UpdateFacilityAccessAsync));
+        if (request.ExpectedVersion != ScreenAccess.Version) throw new DisplayUiException(409, DisplayErrorCodes.VersionConflict);
+        var networks = DisplayNetworks.Normalize(request.Networks, out var errors);
+        if (errors.Count > 0) throw new DisplayUiException(400, DisplayErrorCodes.Invalid, errors);
+        var key = !request.UseKey ? null : request.NewKey ? DisplayNetworks.CreateKey() : ScreenAccess.Key ?? DisplayNetworks.CreateKey();
+        return Task.FromResult(ScreenAccess = new(facilityId, ScreenAccess.Version + 1, networks, key, DateTimeOffset.UtcNow, "harness-admin"));
     }
 
     public Task<DisplayAdministrationDTO> GetAsync(Guid id, CancellationToken ct)
     {
         Fail(nameof(GetAsync));
         lock (_gate)
-            return _displays.TryGetValue(id, out var display) ? Task.FromResult(display) : throw NotFound();
+            return _displays.TryGetValue(id, out var display) ? Task.FromResult(display with { ScreenKey = ScreenAccess.Key }) : throw NotFound();
     }
 
     public Task<DisplayAdministrationDTO> CreateAsync(DisplayDraftDTO draft, CancellationToken ct)
@@ -302,6 +321,7 @@ internal sealed class FakeDisplaysAdministration : IDisplaysAdministrationServic
                         DisplayPanelKind.Activity when panel.Settings.Period?.Kind is DisplayPeriodKind.AllTime or DisplayPeriodKind.Season or DisplayPeriodKind.PreviousSeason =>
                             basis with { Status = DisplayPanelStatus.NotConfigured, Reason = DisplayPanelStatusReason.PeriodTooLong },
                         DisplayPanelKind.Activity => basis with { Activity = panels[DisplayPanelKind.Activity].Activity },
+                        DisplayPanelKind.TrackMap => basis with { TrackMap = new([FacilityLiveSamples.Track]) },
                         DisplayPanelKind.Text => basis with { Text = new(panel.Settings.Text ?? "") },
                         DisplayPanelKind.Image => basis with { Image = new(panel.Settings.AssetId!.Value, panel.Settings.Fit ?? DisplayImageFit.Fit) },
                         _ => basis

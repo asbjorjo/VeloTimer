@@ -112,6 +112,27 @@ public sealed partial class TimingEndpointTests(TimingApiFactory factory) : ICla
     }
 
     [Fact]
+    public async Task AnUnknownTimingSystem_CanBeFilledInAfterTheAgentWasSeen()
+    {
+        using var client = factory.CreateClient();
+        var request = new SaveInstallationRequest(null, "sensor-agent", "Unknown", "");
+        var installation = (await (await client.PostAsJsonAsync("/api/timing/admin/installations", request)).Content.ReadFromJsonAsync<InstallationDTO>())!;
+        await using (var scope = factory.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<TimingDbContext>().Set<Installation>().Where(i => i.Id == installation.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(i => i.LastSeen, DateTime.UtcNow));
+        var path = $"/api/timing/admin/installations/{installation.Id}";
+
+        var saved = await client.PutAsJsonAsync(path, request with { TimingSystem = "AtmosphericSensor" });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal("AtmosphericSensor", (await saved.Content.ReadFromJsonAsync<InstallationDTO>())!.TimingSystem.Name);
+        // A known system stays, and so does the agent ID.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, request with { TimingSystem = "MyLaps_X2" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, request with { TimingSystem = "Unknown" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await client.PutAsJsonAsync(path, request with { TimingSystem = "AtmosphericSensor", AgentId = "other-agent" })).StatusCode);
+    }
+
+    [Fact]
     public async Task ManagedInstallationsAndPoints_SupportCrudAndBlockDependencies()
     {
         using var client = factory.CreateClient();

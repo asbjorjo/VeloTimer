@@ -3,7 +3,8 @@
 @using VeloTime.WebUI.Mud.Displays
 @inject IServiceProvider Services
 @* Plain VeloTime page for an unknown or disabled screen (404), a screen that could not be loaded (503, retried by
-   a meta refresh) or an inactive screen (402: Info screens off at its facility, retried by a meta refresh). Language
+   a meta refresh), an inactive screen (402: Info screens off at its facility, retried by a meta refresh) or a screen
+   this viewer may not open (403, retried too). Language
    follows the browser, since there is no display to take it from, except on an inactive screen. *@
 <html lang="@Format.LanguageTag" class="vt-display-document vt-display-theme-dark">
 <head>
@@ -25,6 +26,10 @@
         <span class="vt-display-mark">VeloTime</span>
         <h1 class="vt-display-notice-title">@Format[TitleKey]</h1>
         <p class="vt-display-notice-text">@Format[TextKey]</p>
+        @if (Restricted && Address is not null)
+        {
+            <p class="vt-display-notice-text">@Format["ScreenRestrictedAddress"] <strong>@Address</strong></p>
+        }
     </main>
 </body>
 </html>
@@ -38,12 +43,16 @@
     [Parameter] public bool Unavailable { get; set; }
     /// <summary>The screen exists but Info screens are not in effect at its facility.</summary>
     [Parameter] public bool Inactive { get; set; }
+    /// <summary>The facility limits who may open the screen, and this viewer is not allowed.</summary>
+    [Parameter] public bool Restricted { get; set; }
+    /// <summary>The viewer's own address, for the admin to allow; null when unknown.</summary>
+    [Parameter] public string? Address { get; set; }
     [Parameter] public int? RetrySeconds { get; set; }
     /// <summary>Relative URL the refresh loads instead of the current one, e.g. to keep a basic screen basic.</summary>
     [Parameter] public string? RefreshUrl { get; set; }
 
     private DisplayFormat Format = default!;
     protected override void OnParametersSet() => Format = DisplayFormat.For(Language, "UTC");
-    private string TitleKey => Inactive ? "ScreenInactiveTitle" : Unavailable ? "ScreenUnavailableTitle" : "ScreenNotFoundTitle";
-    private string TextKey => Inactive ? "ScreenInactiveText" : Unavailable ? "ScreenUnavailableText" : "ScreenNotFoundText";
+    private string TitleKey => Restricted ? "ScreenRestrictedTitle" : Inactive ? "ScreenInactiveTitle" : Unavailable ? "ScreenUnavailableTitle" : "ScreenNotFoundTitle";
+    private string TextKey => Restricted ? "ScreenRestrictedText" : Inactive ? "ScreenInactiveText" : Unavailable ? "ScreenUnavailableText" : "ScreenNotFoundText";
 }

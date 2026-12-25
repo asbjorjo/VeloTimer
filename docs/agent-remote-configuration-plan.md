@@ -73,7 +73,9 @@ superseded); the notes below about them are history.
   `AddAgentSettings` throws at start-up for a class outside it.
 - **Library section `agent`**: groups `reporting` (`Agent`), `configuration` (`Agent:Configuration`, poll interval,
   default 5 minutes), `replay` (`Agent:Replay`, live: the replay service reads `IOptionsMonitor`), `outbox`
-  (`MessageBus` poll settings, restart) and `logging` (`Logging:LogLevel` `Default` and `VeloTime`, live).
+  (`MessageBus` poll settings, restart) and `logging` (`Logging:LogLevel` `Default` and `VeloTime`, live), and
+  `atmosphericSensor` (`Agent:AtmosphericSensor`, read interval, live), reported only by agents that register an
+  `IAtmosphericSensor`.
 - **Start-up** (enrolled mode): after enrollment the configuration is fetched once (5 seconds) and put into a
   `RemoteConfigurationProvider` inserted after the appsettings files and before environment variables and the
   command line, so the bus and other start-up settings see it. The fetched version is validated against the whole
@@ -425,7 +427,7 @@ The schema generator, provider and `AddAgentSettings` are library code in `agent
 | `Agent:AgentId`, `Agent:EnrollmentCode` (with the API address), `ConnectionStrings:AgentDb` | local |
 | `Agent:ApiUrl` | from the enrollment code, stored in `agent.identity`; local override for development only |
 | `Agent:AgentType`, `Agent:AgentVersion` | code (the agent knows what it is) |
-| `Agent:ReportCapabilities`, `Agent:ReportRetryDelay`, `Agent:Replay:*`, `MessageBus:Outbox*`, logging levels, configuration poll interval | remote, section `agent` |
+| `Agent:ReportCapabilities`, `Agent:ReportRetryDelay`, `Agent:Replay:*`, `MessageBus:Outbox*`, logging levels, configuration poll interval, `Agent:AtmosphericSensor:Interval` | remote, section `agent` |
 | `Legacy:*`, `ConnectionStrings:velotimerdb` | remote, section `legacy` (connection string as a secret) |
 | `Dummy:*` | remote, section `dummy` |
 | X2 / P3 settings | remote, sections `x2` / `p3`, defined by those agents |

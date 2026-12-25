@@ -407,7 +407,7 @@ and leaves out the "view source" links when run from a Git worktree:
 
 ```shell
 dotnet tool restore
-OIDC_AUDIENCE=https://build.invalid dotnet build VeloTimer.sln --configuration Release
+OIDC_AUDIENCE=https://build.invalid dotnet build VeloTimer.Release.slnf --configuration Release
 dotnet tool run docfx -- docs/reference/docfx.json --serve
 ```
 
@@ -574,7 +574,7 @@ marker during outages (retrying with backoff up to 60 s; while offline it rotate
 cached), and reloads after a save (`X-Display-Version`), when the frame answers VeloTime's own 404
 (`application/problem+json` with `code` `displays.not_found`) and once a night between 03:00 and 04:00 display
 time. Any other 404 counts as an outage. Before reloading it probes `GET /d/{slug}` and reloads only on a 200 or
-a 404 carrying `X-VeloTime-Display: 1` (set on the screen document and its 404 and 503 pages); otherwise it keeps the
+a 402, 403 or 404 carrying `X-VeloTime-Display: 1` (set on the screen document and its message pages); otherwise it keeps the
 last content, shows offline and tries again on a later poll, so a proxy error page never replaces the screen. The other anonymous BFF reads are `GET /bff/displays/{slug}/content`
 (the Displays content JSON and ETag passed through, 304 on a match) and `GET /bff/displays/assets/{id}` (asset bytes
 with the API's ETag, immutable caching, `nosniff` and the asset CSP). WebUI reads Displays without a token through
@@ -584,6 +584,28 @@ Displays outage on first load is a 503 page that retries after 30 s. See
 [docs/info-screens-plan.md](docs/info-screens-plan.md) and the `DisplayFrame` components in
 `WebUI.Mud.Client/Components/Displays`; `node --test src/VeloTime.Platform.Test/DisplayScreen.test.mjs` (run in CI)
 covers the script's timing rules and its poll, rotation and reload loop.
+
+**Who can open.** Each facility can limit its screens to its own network addresses, to a secret link (`?k={key}`), or to
+either (Admin → Info screens → Who can open; stored by Displays, [contract](api/displays-contract.md#screen-access)).
+`UseDisplayAccess` checks the screen document, basic screen, content and frame routes, before the output cache, which holds
+one copy for every viewer. Refused viewers get a `403` page that shows their address and retries every minute, or a
+`403` problem `displays.restricted` for data, on which a running screen reloads onto that page. A change applies within
+10 s; while Displays does not answer, the last known rule stays in force, and a screen without a known rule answers 503.
+Screen images and the facility live stream are not checked: the stream also feeds the public track map.
+
+WebUI takes the visitor's address from the entry the gateway appends to `X-Forwarded-For`, so the forwarded headers
+middleware must run exactly once (`UseForwardedHeadersOnce`). Addresses only work where the gateway passes on visitors' own addresses (PROXY protocol from the load balancer, in the
+infrastructure repository). Elsewhere every visitor seems to come from the load balancer and an address list shuts all
+screens out, so the editor warns when it sees only a private address. The secret link works everywhere.
+
+**Live track map.** A screen with a `trackMap` panel also loads `display-track.js`, which follows the facility live
+stream at `GET /bff/facilities/{facilityId}/live` (anonymous server-sent events) and moves the riders along the track
+drawn from the layout outline. WebUI holds one stream per facility and replica to the Statistics API and fans it out
+(`FacilityLiveRelay`); the gateway route has no request timeout. `webui.live.maxStreamsPerAddress` limits the streams per
+client address and replica; set it only where the gateway sees visitors' own addresses. The layout needs an outline
+(Admin → Facilities → layout), and the facility live timing. Design:
+[docs/track-map-plan.md](docs/track-map-plan.md#live-track-map-on-an-info-screen); tests:
+`node --test src/VeloTime.Platform.Test/DisplayTrack.test.mjs`.
 
 **Basic screens.** Kiosk browsers that do not run JavaScript use `/d/{slug}/b`: the server renders one page
 as a complete document with no `<script>` and a `<meta http-equiv="refresh">` to the next page,
@@ -1026,7 +1048,9 @@ before storing strength and hits in the agent passing store. See
 
 Agents with a temperature, humidity or pressure sensor at the track register an
 `IAtmosphericSensor` (`VeloTime.Agent.Atmosphere`); the library reads it every
-`Agent:AtmosphericSensor:Interval` (default one minute) and sends `AtmosphericReadingV1`
+`Agent:AtmosphericSensor:Interval` (default one minute, 10 seconds to 10 minutes; set in
+Admin under the agent's library settings, applied without a restart; other values run at the nearest limit, and above two minutes an
+agent that sends only readings shows as Idle between them) and sends `AtmosphericReadingV1`
 on the `infrastructure` subscription. The Timing processor forwards readings from
 registered agents to the Conditions API as `FacilityAtmosphericReadingV1` on
 `velotime-timing` (subscription `conditions`), with the installation's facility at the
@@ -1049,7 +1073,7 @@ nullable `strength` and `hits`, and a changed strength or hit count for a known
 passing is a conflict like any other payload change. Installation `LastSeen`
 advances only in steps of at least `Timing:LastSeenResolution` (default
 `00:00:30`), so frequent status samples do not rewrite the installation row or
-churn its cache entry.
+churn its cache entry. Passings, loop status and valid atmospheric readings advance it.
 
 The `velotime-web` client scope is a default scope in the checked-in realm import. It
 adds the application URL audience and user subject required by the domain APIs, as
@@ -1349,10 +1373,11 @@ stale links but does not recalculate durations, speeds, or statistics definition
 Simple and multi-entry creation use the same assignment rules, including when
 the ownership event arrived before the entry existed.
 
-Owners map to `StatsProfile.UserId`. Missing profiles are automatically created
-with the display name `Rider {owner GUID}` and **`IsPublic = true`**. This makes
+Owners map to `StatsProfile.UserId`. WebUI creates a missing profile at sign-in, public
+and named after the account (`NewRiderProfile`), so new riders normally have one before
+their first result. The processor creates any profile still missing with the display name `Rider {owner GUID}` and **`IsPublic = true`**. This makes
 their eligible results visible in public statistics. Existing profile names and
-privacy settings are preserved. No Keycloak user-name lookup is performed.
+privacy settings are preserved. The processor does not look up names in Keycloak.
 
 The processor serializes creation/reconciliation per transponder using a
 Statistics-owned PostgreSQL transaction advisory lock, with ordered owner locks

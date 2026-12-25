@@ -75,6 +75,7 @@ export async function create(container, dotnet, options) {
     let overlay = { lines: [] };
     let markers = [];
     let disposed = false;
+    let live = null;
 
     const map = new maplibre.Map({
         container,
@@ -205,6 +206,18 @@ export async function create(container, dotnet, options) {
             if (ne.lng === sw.lng && ne.lat === sw.lat) map.jumpTo({ center: ne, zoom: Math.max(map.getZoom(), 16) });
             else map.fitBounds(box, { padding: 48, maxZoom: 18, duration: 0 });
         },
+        /** Shows live riders at these facilities (trackmap-live.js), or none. */
+        async setLive(facilities) {
+            if (!live) {
+                if (!facilities || facilities.length === 0) return;
+                const [module, riding] = await Promise.all([import('./trackmap-live.js'),
+                    import(new URL('./_content/VeloTime.Ui.Tokens/display-track.js', import.meta.url).href)]);
+                if (disposed) return;
+                live ??= module.createLive(map, riding, (node, lngLat) =>
+                    new maplibre.Marker({ element: node, subpixelPositioning: true }).setLngLat(lngLat).addTo(map));
+            }
+            live.set(facilities || []);
+        },
         setBasemap(next, nextDark) {
             basemap = next;
             dark = !!nextDark;
@@ -230,6 +243,7 @@ export async function create(container, dotnet, options) {
         },
         dispose() {
             disposed = true;
+            live?.dispose();
             for (const marker of markers) marker.remove();
             markers = [];
             map.remove();

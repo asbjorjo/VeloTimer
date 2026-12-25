@@ -503,6 +503,7 @@
   <data name="AgentId" xml:space="preserve"><value>Agent ID</value></data>
   <data name="TimingSystem" xml:space="preserve"><value>Timing system</value></data>
   <data name="UnknownSystem" xml:space="preserve"><value>Unknown</value></data>
+  <data name="AtmosphericSensorSystem" xml:space="preserve"><value>Atmospheric sensor</value></data>
   <data name="HardwareSystemId" xml:space="preserve"><value>Hardware system ID</value></data>
   <data name="SaveInstallation" xml:space="preserve"><value>Save installation</value></data>
   <data name="BackToInstallations" xml:space="preserve"><value>Back to installations</value></data>
@@ -1239,7 +1240,7 @@
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
   <data name="PrivacyStoredWeight" xml:space="preserve"><value>Your weight with bike and kit, if you enter it on a session page, to work out your CdA. Only you can see it. Coaches you have invited see a CdA worked out with your weight rounded to the nearest 10 kg. Remove it on the session page; it is also deleted with your statistics profile.</value></data>
   <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
-  <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone. Results from private profiles are shown only to you.</value></data>
+  <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone, with the name from your account unless you choose another. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
   <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime only uses cookies it needs to work or to remember display settings until you close the browser. None of them track you, and none come from other companies.</value></data>
@@ -1308,6 +1309,31 @@
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime could not load this screen. It tries again shortly.</value></data>
   <data name="ScreenInactiveTitle" xml:space="preserve"><value>Screen not active</value></data>
   <data name="ScreenInactiveText" xml:space="preserve"><value>This info screen is not active at the moment. It starts by itself when it is switched on.</value></data>
+  <data name="ScreenRestrictedTitle" xml:space="preserve"><value>Not available on this network</value></data>
+  <data name="ScreenRestrictedText" xml:space="preserve"><value>This info screen only opens at the facility, or with its secret link. The page tries again by itself.</value></data>
+  <data name="ScreenRestrictedAddress" xml:space="preserve"><value>This network's address:</value></data>
+  <data name="ScreenAccessTitle" xml:space="preserve"><value>Who can open</value></data>
+  <data name="ScreenAccessIntro" xml:space="preserve"><value>Choose who can open the info screens at {0}. It applies to all of its screens within about 10 seconds.</value></data>
+  <data name="ScreenAccessNetworks" xml:space="preserve"><value>Allowed network addresses</value></data>
+  <data name="ScreenAccessNetworksHelp" xml:space="preserve"><value>One per line: the facility's public address, such as 203.0.113.7, or a range, such as 203.0.113.0/28. The address must be fixed.</value></data>
+  <data name="ScreenAccessAddOwn" xml:space="preserve"><value>Add the network I am on ({0})</value></data>
+  <data name="ScreenAccessNoAddress" xml:space="preserve"><value>VeloTime cannot see the public address of your network here. If you allow only addresses, the screens may not open for anyone. Use the secret link instead.</value></data>
+  <data name="ScreenAccessLink" xml:space="preserve"><value>Secret link</value></data>
+  <data name="ScreenAccessLinkHelp" xml:space="preserve"><value>For facilities without a fixed address. The screen links get a secret ending, and anyone with the link can open the screen.</value></data>
+  <data name="ScreenAccessNewKey" xml:space="preserve"><value>Make a new secret</value></data>
+  <data name="ScreenAccessNewKeyWarning" xml:space="preserve"><value>Screens that use the old link stop until you open the new link on them.</value></data>
+  <data name="ScreenAccessOpen" xml:space="preserve"><value>Anyone can open the screens.</value></data>
+  <data name="ScreenAccessNetworksOnly" xml:space="preserve"><value>Only the networks above can open the screens.</value></data>
+  <data name="ScreenAccessLinkOnly" xml:space="preserve"><value>Only people with the secret link can open the screens. Copy the new links from the menu in the list after you save.</value></data>
+  <data name="ScreenAccessEither" xml:space="preserve"><value>The networks above can open the screens, and so can anyone with the secret link.</value></data>
+  <data name="ScreenAccessSaved" xml:space="preserve"><value>Saved who can open the screens</value></data>
+  <data name="ScreenAccessConflict" xml:space="preserve"><value>Someone else changed this. Close and open it again to see their changes.</value></data>
+  <data name="ScreenAccessChooseFacility" xml:space="preserve"><value>Choose a facility first</value></data>
+  <data name="ScreenAccessRestricted" xml:space="preserve"><value>Restricted</value></data>
+  <data name="ScreenAccessInvalid" xml:space="preserve"><value>is not an address or range</value></data>
+  <data name="ScreenAccessPrivate" xml:space="preserve"><value>is an address inside a network. Use the facility's public address.</value></data>
+  <data name="ScreenAccessTooWide" xml:space="preserve"><value>covers too many addresses</value></data>
+  <data name="ScreenAccessTooMany" xml:space="preserve"><value>At most {0} addresses</value></data>
   <data name="DisplayInactiveBanner" xml:space="preserve"><value>Info screens are off for this facility, so its screens show a "not active" page. The preview still shows the content.</value></data>
   <data name="AdminDisplaysGroup" xml:space="preserve"><value>Info screens</value></data>
   <data name="DisplaysTitle" xml:space="preserve"><value>Info screens</value></data>
@@ -1336,6 +1362,8 @@
   <data name="DisplaysBasicScreenHelp" xml:space="preserve"><value>For kiosk browsers that do not run JavaScript: pages change and data refreshes by reloading the page.</value></data>
   <data name="DisplaysCopyBasicAddress" xml:space="preserve"><value>Copy basic screen address</value></data>
   <data name="DisplaysOpenBasicScreen" xml:space="preserve"><value>Open basic screen</value></data>
+  <data name="DisplaysCopyLink" xml:space="preserve"><value>Copy link</value></data>
+  <data name="DisplaysCopyLinkFailed" xml:space="preserve"><value>Could not copy. Open the screen and copy its address.</value></data>
   <data name="DisplaysBasicAddressCopied" xml:space="preserve"><value>Address copied.</value></data>
   <data name="DisplaysBasicAddressCopyFailed" xml:space="preserve"><value>Could not copy. Select the address and copy it.</value></data>
   <data name="DisplaysDuplicate" xml:space="preserve"><value>Duplicate</value></data>
@@ -2377,7 +2405,7 @@
     <value>A zip with docker-compose.yml and a ready .env (agent type, agent ID, this code and a new database password made in your browser). The operator unzips it, runs docker login with the registry login from Agent images, then docker compose up -d.</value>
   </data>
   <data name="AgentBundleNoType" xml:space="preserve">
-    <value>The installation has no agent type yet: set Agent type on the installation form, or fill in AGENT_TYPE (x2 or p3) in the .env.</value>
+    <value>The installation has no agent type yet: set Agent type on the installation form, or fill in AGENT_TYPE (x2, p3 or atmos) in the .env.</value>
   </data>
   <data name="AgentEnvDownload" xml:space="preserve">
     <value>Download .env only</value>
@@ -2526,7 +2554,7 @@
   <data name="LocationSaveFailed" xml:space="preserve">
     <value>The location could not be saved.</value>
   </data>
-  <data name="FacilitiesMapDescription" xml:space="preserve"><value>Where VeloTime keeps time. Pick a facility to see its track on the map.</value></data>
+  <data name="FacilitiesMapDescription" xml:space="preserve"><value>Where VeloTime keeps time. Pick a facility to see its track on the map, and the riders who are on it now as dots.</value></data>
   <data name="FacilitiesMapEmpty" xml:space="preserve"><value>No facilities to show yet.</value></data>
   <data name="FacilitiesMapLabel" xml:space="preserve"><value>Map of the facilities</value></data>
   <data name="FacilityLapLength" xml:space="preserve"><value>{0} lap</value></data>
@@ -2633,6 +2661,26 @@
   <data name="ConditionsRange" xml:space="preserve"><value>Conditions period</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Conditions now</value></data>
   <data name="ScreenPanelNoConditions" xml:space="preserve"><value>This facility shows no conditions yet: it needs a map pin, the conditions switch on and an active Website subscription.</value></data>
+  <data name="DisplaysKindTrackMap" xml:space="preserve"><value>Live track map</value></data>
+  <data name="DisplaysTrackMapHelp" xml:space="preserve"><value>Shows public riders on the track as they ride, placed between the timing loops by their speed. Needs a track outline on the layout in use and live timing switched on. The preview shows the track only; riders appear on the screen.</value></data>
+  <data name="ScreenTrackMap" xml:space="preserve"><value>Live on track</value></data>
+  <data name="ScreenPanelNoTrackOutline" xml:space="preserve"><value>The track layout in use has no outline on the map yet. Draw it under Facilities.</value></data>
+  <data name="ScreenTrackLiveOnly" xml:space="preserve"><value>Riders show here on the live screen</value></data>
+  <data name="ScreenTrackWaiting" xml:space="preserve"><value>Connecting to live timing</value></data>
+  <data name="ScreenTrackLost" xml:space="preserve"><value>Live timing is interrupted, trying again</value></data>
+  <data name="ScreenTrackOff" xml:space="preserve"><value>Live timing is switched off here</value></data>
+  <data name="ScreenTrackNobody" xml:space="preserve"><value>Nobody on track right now</value></data>
+  <data name="ScreenTrackCount" xml:space="preserve"><value>{0} on track</value></data>
+  <data name="DisplaysRiderValues" xml:space="preserve"><value>Under each rider's name</value></data>
+  <data name="DisplaysRiderValueSpeed" xml:space="preserve"><value>Speed</value></data>
+  <data name="DisplaysRiderValueTime" xml:space="preserve"><value>Latest time for a distance</value></data>
+  <data name="DisplaysRiderValueLaps" xml:space="preserve"><value>Laps this session</value></data>
+  <data name="DisplaysRiderValuesHelp" xml:space="preserve"><value>The speed is from the rider's latest passing. A time shows for up to two minutes after it was set. In a tight group, some riders show only their name, or only their initials.</value></data>
+  <data name="ScreenTrackKey" xml:space="preserve"><value>Under the names: {0}</value></data>
+  <data name="ScreenTrackKeyTime" xml:space="preserve"><value>time</value></data>
+  <data name="ScreenTrackKeyLaps" xml:space="preserve"><value>laps</value></data>
+  <data name="ScreenTrackLap" xml:space="preserve"><value>{0} lap</value></data>
+  <data name="ScreenTrackLaps" xml:space="preserve"><value>{0} laps</value></data>
   <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>MET Norway station observations</value></data>
   <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km away</value></data>
   <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Fetched up to {0}</value></data>
@@ -2782,6 +2830,8 @@
   <data name="RiderConditionsReferenceSummaryFacilityCurrent" xml:space="preserve"><value>Adjusted to {0}'s air density at {1}.</value></data>
   <data name="RiderConditionsReferenceSummaryCustom" xml:space="preserve"><value>Adjusted to your values: {0}.</value></data>
   <data name="RiderConditionsReferenceGivenDensity" xml:space="preserve"><value>the air density you gave</value></data>
+  <data name="RiderConditionsReferenceUsedAverage" xml:space="preserve"><value>{0}, average over the period</value></data>
+  <data name="RiderConditionsReferenceUsedCurrent" xml:space="preserve"><value>{0}, current (from {1})</value></data>
   <data name="RiderConditionsReferenceDry" xml:space="preserve"><value>dry air</value></data>
   <data name="AssistantsTitle" xml:space="preserve"><value>Connected assistants</value></data>
   <data name="AssistantsHelp" xml:space="preserve"><value>AI assistants such as Claude and GitHub Copilot can read your lap times, sessions and track conditions after you approve them. Removing access signs every assistant out.</value></data>

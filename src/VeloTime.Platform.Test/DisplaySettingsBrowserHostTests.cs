@@ -380,15 +380,33 @@ public sealed class DisplaySettingsBrowserHostTests
                 ? bare with { Footer = bare.Footer with { Enabled = false }, Notices = HarnessDisplayNotices } : null,
             // Latest 200 m results with the 100 m intermediate time in the split column.
             "sample-intermediates" => IntermediatesSample(displayStart),
+            // Riders live on the track map: alone, and beside the latest results (dark, Norwegian).
+            "sample-track" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, slug: slug), alone: true),
+            // The same with speed, 200 m time and laps under the names.
+            "sample-track-values" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, slug: slug), alone: true, values: true),
+            "sample-track-values-dark" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
+                VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: slug), alone: false, values: true),
+            "sample-track-dark" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark,
+                VeloTime.Module.Displays.Interface.DisplayLanguage.NorwegianBokmal, slug: slug), alone: false),
             _ => null
         });
         builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Displays.DisplayContentReader.ClientName,
                 client => client.BaseAddress = new("http://displays.invalid"))
             .ConfigurePrimaryHttpMessageHandler(() => displays);
         builder.Services.AddScoped<VeloTime.WebUI.Mud.Displays.DisplayContentReader>();
+        // The facility live stream behind the track map screens: seven riders at steady speeds.
+        builder.Services.AddHttpClient(VeloTime.WebUI.Mud.Services.FacilityLiveRelay.HttpClientName,
+                client => { client.BaseAddress = new("http://statistics.invalid"); client.Timeout = Timeout.InfiniteTimeSpan; })
+            .ConfigurePrimaryHttpMessageHandler(() => new FacilityLiveSamples.Riding());
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Services.FacilityLiveRelay>();
         // Info-screen admin (/admin/displays) over an in-memory Displays admin API; uploads show through the asset proxy.
         var displayAdmin = new FakeDisplaysAdministration();
         displays.ExtraAssets = displayAdmin.AssetBytes;
+        // "Who can open" on the admin page applies to the sample screens.
+        displays.Access = _ => new(displayAdmin.ScreenAccess.Networks, displayAdmin.ScreenAccess.Key is { } screenKey
+            ? VeloTime.Module.Displays.Interface.DisplayNetworks.Hash(screenKey) : null);
+        builder.Services.AddSingleton<VeloTime.WebUI.Mud.Displays.DisplayAccessRules>();
         builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
@@ -405,6 +423,15 @@ public sealed class DisplaySettingsBrowserHostTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
+        // The visitor's address, which the gateway passes on in production; as an allowed documentation address here.
+        app.Use((context, next) =>
+        {
+            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(context.Request.Headers["X-Test-Address"].FirstOrDefault() ?? "203.0.113.7");
+            return next(context);
+        });
+        VeloTime.WebUI.Mud.Displays.DisplayAccessMiddleware.UseDisplayAccess(app);
+        app.MapGet("/api/admin/displays/client-address", (HttpContext context) =>
+            Http.Ok(new { address = VeloTime.WebUI.Mud.Endpoints.DisplayScreenEndpoints.PublicClientAddress(context) }));
         if (consent)
         {
             VeloTime.WebUI.Mud.Privacy.CookieConsentHosting.MapCookieConsentEndpoints(app);
@@ -465,6 +492,7 @@ public sealed class DisplaySettingsBrowserHostTests
         app.MapGet("/VeloTime.WebUI.Mud.Client.styles.css", () => Http.File(Path.Combine(repository, "src", "WebUI.Mud.Client", "obj", "Debug",
             "net10.0", "scopedcss", "bundle", "VeloTime.WebUI.Mud.Client.styles.css"), "text/css"));
         VeloTime.WebUI.Mud.Endpoints.DisplayScreenEndpoints.MapDisplayScreenEndpoints(app);
+        VeloTime.WebUI.Mud.Endpoints.FacilityLiveEndpoints.MapFacilityLiveEndpoints(app);
         app.MapRazorComponents<HostDocument>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(typeof(Routes).Assembly);
 
         await app.StartAsync();
@@ -1177,6 +1205,8 @@ public sealed class DisplaySettingsBrowserHostTests
             CancellationToken cancellationToken = default)
         {
             const double metres = 200, own = 1.180;
+            static Stats.RiderConditionsReferenceFacilityDTO At(Guid facility, double density, DateTimeOffset? time) =>
+                new(facility, time is null ? "Average" : "Current", density, facility == FacilityId, 99_000 + (density - 1.17) * 85_000, 295.15, 0.45, time);
             var now = DateTimeOffset.UtcNow;
             // The harness's own hall averages 1.180 and reads 1.172 now; any other track averages 1.105 and reads 1.098 now.
             var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
@@ -1191,12 +1221,14 @@ public sealed class DisplaySettingsBrowserHostTests
                             ? VeloTime.Module.Conditions.Interface.AirDensity.StandardTemperature(t) : null),
                         custom.AirDensity is null ? custom.RelativeHumidity ?? 0 : null)),
                 { FacilityId: { } other } when other != FacilityId => chosen.Current
-                    ? (1.098, new Stats.RiderConditionsReferenceDTO("Facility", "Current", other, 1.098, hour.AddHours(-1), false))
-                    : (1.105, new Stats.RiderConditionsReferenceDTO("Facility", "Average", other, 1.105, null, false)),
+                    ? (1.098, new Stats.RiderConditionsReferenceDTO("Facility", "Current", other, 1.098, hour.AddHours(-1), false,
+                        Facilities: [At(other, 1.098, hour.AddHours(-1))]))
+                    : (1.105, new Stats.RiderConditionsReferenceDTO("Facility", "Average", other, 1.105, null, false,
+                        Facilities: [At(other, 1.105, null)])),
                 { Current: true } => (1.172, new Stats.RiderConditionsReferenceDTO(chosen.FacilityId is null ? "Own" : "Facility", "Current",
-                    chosen.FacilityId, 1.172, hour.AddHours(-1), false)),
+                    chosen.FacilityId, 1.172, hour.AddHours(-1), false, Facilities: [At(FacilityId, 1.172, hour.AddHours(-1))])),
                 _ => (own, new Stats.RiderConditionsReferenceDTO(chosen?.FacilityId is null ? "Own" : "Facility", "Average", chosen?.FacilityId, own,
-                    null, false)),
+                    null, false, Facilities: [At(FacilityId, own, null)])),
             };
             var points = Enumerable.Range(0, 48).Select(i =>
             {
@@ -1607,7 +1639,7 @@ public sealed class DisplaySettingsBrowserHostTests
                     Id = FacilityId, Name = "Harness Arena", Latitude = 59.9178, Longitude = 10.7600,
                     Tracks = [new()
                     {
-                        Closed = true, Outline = layout.Outline!.ToArray(),
+                        Id = layout.Id, Closed = true, Outline = layout.Outline!.ToArray(),
                         Segments = layout.Segments.OrderBy(segment => segment.Order).Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(
                             segment.Start.Id, segment.Start.Name, segment.End.Id, segment.End.Name, segment.Length,
                             segment.Start.TimingPointId is not null, segment.End.TimingPointId is not null)).ToList()

@@ -13,6 +13,7 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | --- | --- | --- |
 | `GET /api/displays/slug/{slug}` | anonymous | `PublicDisplayDTO`: the saved configuration of an enabled display. Unknown, disabled or malformed slug: 404 |
 | `GET /api/displays/slug/{slug}/content` | anonymous | `DisplayContentDTO`: the composed content of an enabled display, `ETag` (strong) and `Cache-Control: no-cache`; 304 on a matching `If-None-Match`; 404 as above. Records last seen |
+| `GET /api/displays/slug/{slug}/access` | anonymous | `DisplayAccessRuleDTO(networks, keySha256?)`: who may open an enabled display, see [Screen access](#screen-access); 404 as above |
 | `GET /api/displays/assets/{id}` | anonymous | asset bytes; 304 on a matching `If-None-Match`; 404 when unknown |
 | `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, only at facilities the caller manages, optionally for one facility, with `lastSeenUtc` |
 | `POST /api/admin/displays` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DisplayDraftDTO` |
@@ -21,6 +22,8 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | `DELETE /api/admin/displays/{id}` | `Displays.Admin` | 204; pages, panels and asset uses cascade |
 | `POST /api/admin/displays/{id}/duplicate` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DuplicateDisplayRequest(slug, name?)`; name defaults to "{name} (copy)"; the copy is always disabled |
 | `POST /api/admin/displays/preview` | `Displays.Admin` | `DisplayContentDTO`: the draft validated, normalised (400 and asset checks as on create) and composed with live data; nothing is saved |
+| `GET /api/admin/displays/facility-access/{facilityId}` | `Displays.Admin` | `FacilityScreenAccessDTO`; version 0, open to everyone, when never saved |
+| `PUT /api/admin/displays/facility-access/{facilityId}` | `Displays.Admin` | `FacilityScreenAccessDTO`; body `UpdateFacilityScreenAccessRequest(expectedVersion, networks, useKey, newKey)`; 409 on a stale version |
 | `GET /api/admin/displays/assets` | `Displays.Admin` | `DisplayAssetDTO[]` by name (no bytes) |
 | `POST /api/admin/displays/assets` | `Displays.Admin` | 201 `DisplayAssetUploadDTO(asset, sanitized, removed)`; body `UploadDisplayAssetRequest(name, data, contentType?)` |
 | `PUT /api/admin/displays/assets/{id}` | `Displays.Admin` | `DisplayAssetDTO`; body `RenameDisplayAssetRequest(name)` |
@@ -63,7 +66,8 @@ need. Policies live in `AccessPolicies` (`Module.Access.Interface`) and are regi
 ## Model
 
 Enums travel as string codes: theme `light`/`dark`; language `en`/`nb-NO`; layout `single`, `twoColumns`,
-`threeColumns`, `grid2x2`; panel kind `latestResults`, `leaderboard`, `lapTotals`, `activity`, `conditions`, `text`, `image`;
+`threeColumns`, `grid2x2`; panel kind `latestResults`, `leaderboard`, `lapTotals`, `activity`, `conditions`, `text`, `image`,
+`trackMap`;
 period `today`, `thisWeek`, `thisMonth`, `season`, `previousSeason`, `allTime`, `lastNDays`, `fixedWindow`; column
 `time`, `speed` (speed or pace, by the facility's sport), `split`, `clockTime`, `dayBest` (the rider's best time of
 the item today), `lapsToday` (the rider's laps today up to the result); both show a dash on results from before today; measure `laps`/`distance`; fit
@@ -102,6 +106,7 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | `lapTotals` | `period` required; `measure` (default `laps`); `rows` 3–48 (default 24); `columnCount` 1–3 (default 1) |
 | `activity` | `period` required |
 | `conditions` | none (only `hideTitle`) |
+| `trackMap` | `riderValues` optional: distinct values of `speed`, `time` and `laps`, written under each rider's name in that order; empty is stored as null. `itemId` required with `time`, otherwise cleared |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
 
@@ -129,6 +134,25 @@ user's `preferred_username`, else `name`, else `sub`. `DisplaySummaryDTO(id, fac
 pageCount, version, updatedAtUtc, updatedBy, lastSeenUtc?)` is the list row. `lastSeenUtc` is when a screen last
 fetched the display's content (see [Last seen](#last-seen)); null when never seen or unknown. `PublicDisplayDTO` carries the same configuration plus `id`,
 `version` and `updatedAtUtc`, without `isEnabled` or author data.
+
+`DisplayAdministrationDTO` and `DisplaySummaryDTO` also carry `screenKey?`, the facility's secret for screen links, and
+the summary `isRestricted`.
+
+## Screen access
+
+One rule per facility (`displays.facility_screen_access`) says who may open its screens. Reading and saving it needs
+`displays.manage` on the facility.
+
+- `networks`: up to 20 public addresses or CIDR ranges, IPv4 or IPv6, stored normalised. Errors are keyed
+  `networks[i]`: `invalid`, `private_address` (a private, link-local, carrier NAT or loopback address, which the
+  gateway never passes on) and `too_wide` (wider than /8 for IPv4, /16 for IPv6); `networks`: `too_many`.
+- `key`: made by the server, 10 characters without look-alikes. `useKey` keeps the current key or makes the first;
+  `newKey` replaces it. Off removes it.
+- Without networks and without a key everyone may open the screens. Otherwise a viewer needs an allowed address **or** the key.
+
+The Displays API does not see viewers, so it does not enforce the rule: WebUI does, on every public screen route
+([README](../README.md#info-screens)). That is why `slug/{slug}/access` is anonymous and holds the key's SHA-256 only, and
+why the anonymous routes here must stay without a gateway route.
 
 ## Assets
 
@@ -176,12 +200,13 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | `DisplayNoticeDTO` | `id`, `severity` (`info`, `warning`, `error`), `title`, `body`: the facility's notices addressed to everyone that are active at composition time, in the display's language, most severe first. Read anonymously from Notifications (`GET /api/notifications/active?facilityId=`), cached per facility for the panel lifetime with a 12-hour last good list. Empty when `footer.showNotices` is off or nothing is known; null on an inactive screen. The frame shows at most 3 in the footer in place of its text, or in a footer bar of their own when the footer is off |
 | `DisplayContentFacilityDTO` | `id`, `name` and `sport` (the facility's current Facilities `SportType` name; the screen's participant words follow it). `name` and `sport` are null when Facilities is unreachable or no longer knows it |
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
-| `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?`, `conditions?` |
+| `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?`, `conditions?`, `trackMap?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
 | `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew, isBirthday, isBestOfDay)` with `intermediates` (`DisplayIntermediateTimeDTO(distanceMetres?, elapsed)`), newest first |
 | `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc, isBirthday)`, competition ranks (1, 1, 3) |
 | `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres, isBirthday)` ranked by `measure` |
 | `DisplayConditionsDTO` | `indoor`, `updatedAt`, `airDensity?`, `airDensityEstimated`, `airDensityMean?`, `pressure?`, `pressureSeaLevel?`, `temperature?`, `relativeHumidity?`, `outsideTemperature?`, `windSpeed?`, `windFromDirection?`, `credit?`, `creditUrl?`: the facility's `FacilityConditionsDTO` ([conditions-contract.md](conditions-contract.md)) in SI units; the MET values and the credit are `null` when only facility sensors are recent, and the screen shows the credit (CC BY 4.0) whenever it is set |
+| `DisplayTrackMapDTO` | `tracks`: `DisplayTrackDTO(layoutId, closed, lapLengthMetres, outline, points)` with `outline` as `[longitude, latitude]` pairs in riding order and `points` as `DisplayTrackPointDTO(id, name, offsetMetres, timed)` measured along the lap. The riders are not in the content: the screen follows the facility live stream |
 | `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
 | `DisplayTextDTO` | `text` (bold `**`, italic `*`, line breaks; rendered by the UI) |
 | `DisplayImageDTO` | `assetId` (served by `GET /api/displays/assets/{id}`), `fit` |
@@ -217,6 +242,12 @@ from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount
   nothing recent) and `402` (no Website subscription) are `notConfigured`/`noConditions`; other failures are
   `unavailable` like a Statistics failure. Halls show the estimated density, pressure, hall and outside temperature;
   outdoor tracks the weather's temperature and the wind.
+- `trackMap`: the facility's layouts from Facilities that are in use and have an outline on the map
+  ([facility-layout-outline-contract.md](facility-layout-outline-contract.md)). None is
+  `notConfigured`/`noTrackOutline`; a Facilities failure is `unavailable`. The screen places the riders itself, from
+  `GET /bff/facilities/{id}/live` ([track map plan](../docs/track-map-plan.md#live-track-map-on-an-info-screen)), and so
+  are the `riderValues`. `itemName` names the item of the `time` value. An item that is not timed at the facility leaves
+  it null, and the map still shows.
 - `text`, `image`: from the settings, always `ok`.
 - `latestResults` and `leaderboard` also check the item against Statistics discovery (`GET public/discovery`): an item
   without a public configuration at the facility is `notConfigured`/`itemNotAtFacility`, and `itemName` is the

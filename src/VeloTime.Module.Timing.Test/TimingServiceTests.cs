@@ -89,6 +89,37 @@ public sealed class TimingServiceTests
         Assert.Equal(2, database.Bus.Published.Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AtmosphericReadings_AdvanceLastSeenWhenValid(bool hasFacility)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await database.InstallationService.CreateInstallationForAgent("sensor-agent");
+        var id = (await database.Storage.Set<Installation>().AsNoTracking().SingleAsync()).Id;
+        if (hasFacility)
+        {
+            database.Storage.Add(new InstallationFacilityAssignment { Id = Guid.NewGuid(), InstallationId = id, FacilityId = Guid.NewGuid() });
+            await database.Storage.SaveChangesAsync();
+        }
+        var now = new DateTime(2026, 12, 20, 14, 35, 12, DateTimeKind.Utc);
+        var readings = new AtmosphericReadingService(database.InstallationService, database.Storage, database.Bus.AsBus(), new FixedClock(now));
+        async Task<(AtmosphericReadingOutcome Outcome, DateTime? LastSeen)> SendAsync(DateTime time, double temperature)
+        {
+            var outcome = await readings.ForwardAsync(
+                new AtmosphericObservation("sensor-agent", "hall", "Indoor", time, temperature, null, null), CancellationToken.None);
+            return (outcome, (await database.Storage.Set<Installation>().AsNoTracking().SingleAsync()).LastSeen);
+        }
+        var accepted = hasFacility ? AtmosphericReadingOutcome.Forwarded : AtmosphericReadingOutcome.NoFacility;
+
+        // An invalid reading does not count as activity.
+        Assert.Equal((AtmosphericReadingOutcome.Invalid, null), await SendAsync(now, 500));
+        Assert.Equal((accepted, now.AddMinutes(-2)), await SendAsync(now.AddMinutes(-2), 293.15));
+        Assert.Equal((accepted, now), await SendAsync(now, 293.15));
+        // A late reading does not move it back.
+        Assert.Equal((accepted, now), await SendAsync(now.AddMinutes(-1), 293.15));
+    }
+
     private sealed class FixedClock(DateTime now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(now);

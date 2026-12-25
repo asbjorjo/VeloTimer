@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using VeloTime.Module.Facilities.Interface.Course;
+using VeloTime.Module.Facilities.Interface.Data;
 using VeloTime.Module.Facilities.Interface.Sports;
 
 namespace VeloTime.WebUI.Mud.Client.Maps;
@@ -41,6 +43,10 @@ public sealed class FacilityMapView
         .Select(track => Math.Round(track.Segments.Sum(segment => segment.Length), 1))
         .Distinct().ToList();
 
+    /// <summary>What the map needs to show who rides here now; null without an outline or while Website is off (no live times then).</summary>
+    public TrackMapLive? Live() =>
+        !WebsiteOff && Tracks.Select(track => track.Live()).OfType<TrackMapLiveTrack>().ToList() is { Count: > 0 } tracks ? new(Id, tracks) : null;
+
     /// <summary>Each outline coloured by segment, with course points and direction arrows; the first one's lap line.</summary>
     public TrackMapOverlay OutlineOverlay()
     {
@@ -58,6 +64,7 @@ public sealed class FacilityMapView
 /// <summary>A layout on the facility map.</summary>
 public sealed class FacilityMapTrack
 {
+    public Guid Id { get; init; }
     /// <summary>The outline as <c>[longitude, latitude]</c> pairs; null when the layout has none.</summary>
     public double[][]? Outline { get; init; }
     /// <summary>The layout is a loop (its last segment ends at the lap line).</summary>
@@ -70,6 +77,20 @@ public sealed class FacilityMapTrack
             ? TrackMapOverlays.ForLayout(outline, Segments.Select(segment => new TrackMapSegment(segment.StartName, segment.EndName,
                 segment.Length, segment.StartTimed, segment.EndTimed, segment.StartId, segment.EndId)).ToList(), Closed)
             : TrackMapOverlay.Empty;
+
+    public TrackMapLiveTrack? Live()
+    {
+        var course = Segments.Select((segment, order) => new CourseSegmentHistoryDTO
+        {
+            Order = order, StartPointId = segment.StartId, EndPointId = segment.EndId, Length = segment.Length
+        }).ToList();
+        var lap = LayoutGeometry.LapLength(course);
+        if (Outline is not { Length: >= 2 } outline || lap <= 0) return null;
+        var timed = Segments.Where(segment => segment.StartTimed).Select(segment => segment.StartId)
+            .Concat(Segments.Where(segment => segment.EndTimed).Select(segment => segment.EndId)).ToHashSet();
+        return new(Id, Closed, lap, outline, LayoutGeometry.PointOffsets(course)
+            .Select(point => new TrackMapLivePoint(point.Key, point.Value, timed.Contains(point.Key))).ToList());
+    }
 }
 
 /// <summary>A segment; the timed flags say whether its points have a timing loop now.</summary>

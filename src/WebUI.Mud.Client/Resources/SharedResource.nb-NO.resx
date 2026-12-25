@@ -503,6 +503,7 @@
   <data name="AgentId" xml:space="preserve"><value>Agent-ID</value></data>
   <data name="TimingSystem" xml:space="preserve"><value>Tidtakersystem</value></data>
   <data name="UnknownSystem" xml:space="preserve"><value>Ukjent</value></data>
+  <data name="AtmosphericSensorSystem" xml:space="preserve"><value>Atmosfærisk sensor</value></data>
   <data name="HardwareSystemId" xml:space="preserve"><value>Maskinvaresystem-ID</value></data>
   <data name="SaveInstallation" xml:space="preserve"><value>Lagre installasjon</value></data>
   <data name="BackToInstallations" xml:space="preserve"><value>Tilbake til installasjoner</value></data>
@@ -1239,7 +1240,7 @@
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Transponderne dine, passeringene de registrerer på banen, og rundetidene, øktene og statistikken som beregnes fra dem.</value></data>
   <data name="PrivacyStoredWeight" xml:space="preserve"><value>Vekten din med sykkel og utstyr, hvis du legger den inn på en øktside, for å regne ut CdA. Bare du kan se den. Trenere du har invitert, ser en CdA regnet ut med vekten din avrundet til nærmeste 10 kg. Fjern den på øktsiden; den slettes også sammen med statistikkprofilen din.</value></data>
   <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din.</value></data>
-  <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle. Resultater fra private profiler vises bare for deg.</value></data>
+  <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle, med navnet fra kontoen din hvis du ikke velger et annet. Resultater fra private profiler vises bare for deg.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Informasjonskapsler</value></data>
   <data name="PrivacyCookiesSubtitle" xml:space="preserve"><value>VeloTime bruker bare informasjonskapsler som trengs for at tjenesten skal virke, eller for å huske visningsinnstillinger til du lukker nettleseren. Ingen av dem sporer deg, og ingen kommer fra andre selskaper.</value></data>
@@ -1308,6 +1309,31 @@
   <data name="ScreenUnavailableText" xml:space="preserve"><value>VeloTime kunne ikke laste denne skjermen. Den prøver igjen om litt.</value></data>
   <data name="ScreenInactiveTitle" xml:space="preserve"><value>Skjermen er ikke aktiv</value></data>
   <data name="ScreenInactiveText" xml:space="preserve"><value>Denne infoskjermen er ikke aktiv nå. Den starter av seg selv når den slås på.</value></data>
+  <data name="ScreenRestrictedTitle" xml:space="preserve"><value>Ikke tilgjengelig på dette nettverket</value></data>
+  <data name="ScreenRestrictedText" xml:space="preserve"><value>Denne infoskjermen åpnes bare på anlegget, eller med den hemmelige lenken. Siden prøver igjen av seg selv.</value></data>
+  <data name="ScreenRestrictedAddress" xml:space="preserve"><value>Adressen til dette nettverket:</value></data>
+  <data name="ScreenAccessTitle" xml:space="preserve"><value>Hvem kan åpne</value></data>
+  <data name="ScreenAccessIntro" xml:space="preserve"><value>Velg hvem som kan åpne infoskjermene hos {0}. Det gjelder alle skjermene der, innen omtrent 10 sekunder.</value></data>
+  <data name="ScreenAccessNetworks" xml:space="preserve"><value>Tillatte nettverksadresser</value></data>
+  <data name="ScreenAccessNetworksHelp" xml:space="preserve"><value>Én per linje: den offentlige adressen til anlegget, for eksempel 203.0.113.7, eller et område, for eksempel 203.0.113.0/28. Adressen må være fast.</value></data>
+  <data name="ScreenAccessAddOwn" xml:space="preserve"><value>Legg til nettverket jeg er på ({0})</value></data>
+  <data name="ScreenAccessNoAddress" xml:space="preserve"><value>VeloTime ser ikke den offentlige adressen til nettverket ditt her. Hvis du bare tillater adresser, kan det hende at skjermene ikke åpnes for noen. Bruk den hemmelige lenken i stedet.</value></data>
+  <data name="ScreenAccessLink" xml:space="preserve"><value>Hemmelig lenke</value></data>
+  <data name="ScreenAccessLinkHelp" xml:space="preserve"><value>For anlegg uten fast adresse. Lenkene til skjermene får en hemmelig slutt, og alle som har lenken, kan åpne skjermen.</value></data>
+  <data name="ScreenAccessNewKey" xml:space="preserve"><value>Lag en ny hemmelighet</value></data>
+  <data name="ScreenAccessNewKeyWarning" xml:space="preserve"><value>Skjermer som bruker den gamle lenken, stopper til du åpner den nye lenken på dem.</value></data>
+  <data name="ScreenAccessOpen" xml:space="preserve"><value>Alle kan åpne skjermene.</value></data>
+  <data name="ScreenAccessNetworksOnly" xml:space="preserve"><value>Bare nettverkene over kan åpne skjermene.</value></data>
+  <data name="ScreenAccessLinkOnly" xml:space="preserve"><value>Bare de som har den hemmelige lenken, kan åpne skjermene. Kopier de nye lenkene fra menyen i listen etter at du har lagret.</value></data>
+  <data name="ScreenAccessEither" xml:space="preserve"><value>Nettverkene over kan åpne skjermene, og det kan også alle som har den hemmelige lenken.</value></data>
+  <data name="ScreenAccessSaved" xml:space="preserve"><value>Lagret hvem som kan åpne skjermene</value></data>
+  <data name="ScreenAccessConflict" xml:space="preserve"><value>Noen andre har endret dette. Lukk og åpne på nytt for å se endringene.</value></data>
+  <data name="ScreenAccessChooseFacility" xml:space="preserve"><value>Velg et anlegg først</value></data>
+  <data name="ScreenAccessRestricted" xml:space="preserve"><value>Begrenset</value></data>
+  <data name="ScreenAccessInvalid" xml:space="preserve"><value>er ikke en adresse eller et område</value></data>
+  <data name="ScreenAccessPrivate" xml:space="preserve"><value>er en adresse inne i et nettverk. Bruk den offentlige adressen til anlegget.</value></data>
+  <data name="ScreenAccessTooWide" xml:space="preserve"><value>dekker for mange adresser</value></data>
+  <data name="ScreenAccessTooMany" xml:space="preserve"><value>Høyst {0} adresser</value></data>
   <data name="DisplayInactiveBanner" xml:space="preserve"><value>Infoskjermer er slått av for dette anlegget, så skjermene viser en «ikke aktiv»-side. Forhåndsvisningen viser fortsatt innholdet.</value></data>
   <data name="AdminDisplaysGroup" xml:space="preserve"><value>Infoskjermer</value></data>
   <data name="DisplaysTitle" xml:space="preserve"><value>Infoskjermer</value></data>
@@ -1336,6 +1362,8 @@
   <data name="DisplaysBasicScreenHelp" xml:space="preserve"><value>For kioskleserere som ikke kjører JavaScript: sidene byttes og dataene oppdateres ved at siden lastes på nytt.</value></data>
   <data name="DisplaysCopyBasicAddress" xml:space="preserve"><value>Kopier adressen til enkel skjerm</value></data>
   <data name="DisplaysOpenBasicScreen" xml:space="preserve"><value>Åpne enkel skjerm</value></data>
+  <data name="DisplaysCopyLink" xml:space="preserve"><value>Kopier lenke</value></data>
+  <data name="DisplaysCopyLinkFailed" xml:space="preserve"><value>Kunne ikke kopiere. Åpne skjermen og kopier adressen.</value></data>
   <data name="DisplaysBasicAddressCopied" xml:space="preserve"><value>Adressen er kopiert.</value></data>
   <data name="DisplaysBasicAddressCopyFailed" xml:space="preserve"><value>Kunne ikke kopiere. Merk adressen og kopier den.</value></data>
   <data name="DisplaysDuplicate" xml:space="preserve"><value>Dupliser</value></data>
@@ -2377,7 +2405,7 @@
     <value>En zip med docker-compose.yml og en ferdig .env (agenttype, agent-ID, denne koden og et nytt databasepassord laget i nettleseren din). Operatøren pakker den ut, kjører docker login med registerinnloggingen fra Agentbilder og deretter docker compose up -d.</value>
   </data>
   <data name="AgentBundleNoType" xml:space="preserve">
-    <value>Installasjonen har ingen agenttype ennå: velg Agenttype i installasjonsskjemaet, eller fyll inn AGENT_TYPE (x2 eller p3) i .env.</value>
+    <value>Installasjonen har ingen agenttype ennå: velg Agenttype i installasjonsskjemaet, eller fyll inn AGENT_TYPE (x2, p3 eller atmos) i .env.</value>
   </data>
   <data name="AgentEnvDownload" xml:space="preserve">
     <value>Last ned bare .env</value>
@@ -2526,7 +2554,7 @@
   <data name="LocationSaveFailed" xml:space="preserve">
     <value>Plasseringen kunne ikke lagres.</value>
   </data>
-  <data name="FacilitiesMapDescription" xml:space="preserve"><value>Her tar VeloTime tiden. Velg et anlegg for å se banen på kartet.</value></data>
+  <data name="FacilitiesMapDescription" xml:space="preserve"><value>Her tar VeloTime tiden. Velg et anlegg for å se banen på kartet, og rytterne som er på den nå som prikker.</value></data>
   <data name="FacilitiesMapEmpty" xml:space="preserve"><value>Ingen anlegg å vise ennå.</value></data>
   <data name="FacilitiesMapLabel" xml:space="preserve"><value>Kart over anleggene</value></data>
   <data name="FacilityLapLength" xml:space="preserve"><value>{0} runde</value></data>
@@ -2633,6 +2661,26 @@
   <data name="ConditionsRange" xml:space="preserve"><value>Periode for forholdene</value></data>
   <data name="DisplaysKindConditions" xml:space="preserve"><value>Forhold nå</value></data>
   <data name="ScreenPanelNoConditions" xml:space="preserve"><value>Anlegget viser ingen forhold ennå: det trenger kartnål, bryteren for forhold slått på og et aktivt Nettsted-abonnement.</value></data>
+  <data name="DisplaysKindTrackMap" xml:space="preserve"><value>Direkte banekart</value></data>
+  <data name="DisplaysTrackMapHelp" xml:space="preserve"><value>Viser offentlige ryttere på banen mens de sykler, plassert mellom tidtakersløyfene ut fra farten. Krever at layouten som er i bruk har en bane tegnet på kartet, og at direkte tider er slått på. Forhåndsvisningen viser bare banen; rytterne vises på skjermen.</value></data>
+  <data name="ScreenTrackMap" xml:space="preserve"><value>Direkte på banen</value></data>
+  <data name="ScreenPanelNoTrackOutline" xml:space="preserve"><value>Layouten som er i bruk er ikke tegnet på kartet ennå. Tegn den under Anlegg.</value></data>
+  <data name="ScreenTrackLiveOnly" xml:space="preserve"><value>Rytterne vises her på den direkte skjermen</value></data>
+  <data name="ScreenTrackWaiting" xml:space="preserve"><value>Kobler til direkte tider</value></data>
+  <data name="ScreenTrackLost" xml:space="preserve"><value>Direkte tider er avbrutt, prøver igjen</value></data>
+  <data name="ScreenTrackOff" xml:space="preserve"><value>Direkte tider er slått av her</value></data>
+  <data name="ScreenTrackNobody" xml:space="preserve"><value>Ingen på banen akkurat nå</value></data>
+  <data name="ScreenTrackCount" xml:space="preserve"><value>{0} på banen</value></data>
+  <data name="DisplaysRiderValues" xml:space="preserve"><value>Under navnet til hver rytter</value></data>
+  <data name="DisplaysRiderValueSpeed" xml:space="preserve"><value>Fart</value></data>
+  <data name="DisplaysRiderValueTime" xml:space="preserve"><value>Siste tid på en distanse</value></data>
+  <data name="DisplaysRiderValueLaps" xml:space="preserve"><value>Runder i økten</value></data>
+  <data name="DisplaysRiderValuesHelp" xml:space="preserve"><value>Farten er fra den siste passeringen til rytteren. En tid vises i opptil to minutter etter at den ble satt. I en tett gruppe vises noen ryttere bare med navn, eller bare med initialer.</value></data>
+  <data name="ScreenTrackKey" xml:space="preserve"><value>Under navnene: {0}</value></data>
+  <data name="ScreenTrackKeyTime" xml:space="preserve"><value>tid</value></data>
+  <data name="ScreenTrackKeyLaps" xml:space="preserve"><value>runder</value></data>
+  <data name="ScreenTrackLap" xml:space="preserve"><value>{0} runde</value></data>
+  <data name="ScreenTrackLaps" xml:space="preserve"><value>{0} runder</value></data>
   <data name="ConditionsSource_MetObservation" xml:space="preserve"><value>Målinger fra Meteorologisk institutt</value></data>
   <data name="ConditionsStationAt" xml:space="preserve"><value>{0}, {1} km unna</value></data>
   <data name="ConditionsFetchedUntil" xml:space="preserve"><value>Hentet til {0}</value></data>
@@ -2782,6 +2830,8 @@
   <data name="RiderConditionsReferenceSummaryFacilityCurrent" xml:space="preserve"><value>Justert til lufttettheten på {0} {1}.</value></data>
   <data name="RiderConditionsReferenceSummaryCustom" xml:space="preserve"><value>Justert til dine verdier: {0}.</value></data>
   <data name="RiderConditionsReferenceGivenDensity" xml:space="preserve"><value>lufttettheten du oppga</value></data>
+  <data name="RiderConditionsReferenceUsedAverage" xml:space="preserve"><value>{0}, snitt i perioden</value></data>
+  <data name="RiderConditionsReferenceUsedCurrent" xml:space="preserve"><value>{0}, nå (fra {1})</value></data>
   <data name="RiderConditionsReferenceDry" xml:space="preserve"><value>tørr luft</value></data>
   <data name="AssistantsTitle" xml:space="preserve"><value>Tilkoblede assistenter</value></data>
   <data name="AssistantsHelp" xml:space="preserve"><value>KI-assistenter som Claude og GitHub Copilot kan lese rundetidene, øktene og baneforholdene dine etter at du har godkjent dem. Fjerner du tilgangen, blir alle assistentene logget ut.</value></data>

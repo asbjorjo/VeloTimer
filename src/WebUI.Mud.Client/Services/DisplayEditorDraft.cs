@@ -190,6 +190,8 @@ public sealed class DisplayPanelDraft
     public bool ExcludeDernyPaced { get; set; }
     /// <summary>Latest results: mark the day's best time (stored inverted as hideBestOfDay).</summary>
     public bool ShowBestOfDay { get; set; } = true;
+    /// <summary>Track map: what shows under each rider's name.</summary>
+    public List<DisplayRiderValue> RiderValues { get; set; } = [];
     /// <summary>Null: no threshold (all results are shown).</summary>
     public DisplayThresholdDirection? ThresholdDirection { get; set; }
     public double? ThresholdSeconds { get; set; }
@@ -204,7 +206,8 @@ public sealed class DisplayPanelDraft
     private TimeSpan? _loadedFromTime;
     private TimeSpan? _loadedToTime;
 
-    public bool HasItem => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
+    public bool HasItem => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard || HasRiderTimes;
+    private bool HasRiderTimes => Kind == DisplayPanelKind.TrackMap && RiderValues.Contains(DisplayRiderValue.Time);
     public bool HasPeriod => Kind is DisplayPanelKind.Leaderboard or DisplayPanelKind.LapTotals or DisplayPanelKind.Activity;
     public bool HasColumns => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
     public bool HasThreshold => Kind is DisplayPanelKind.LatestResults or DisplayPanelKind.Leaderboard;
@@ -218,11 +221,19 @@ public sealed class DisplayPanelDraft
         Columns.Sort();
     }
 
+    public void Toggle(DisplayRiderValue value, bool on)
+    {
+        RiderValues.Remove(value);
+        if (on) RiderValues.Add(value);
+        RiderValues.Sort();
+    }
+
     /// <summary>A detached copy for the panel drawer, so Cancel leaves the page untouched.</summary>
     public DisplayPanelDraft Copy()
     {
         var copy = (DisplayPanelDraft)MemberwiseClone();
         copy.Columns = [.. Columns];
+        copy.RiderValues = [.. RiderValues];
         return copy;
     }
 
@@ -240,6 +251,7 @@ public sealed class DisplayPanelDraft
             ShowBestOfDay = settings.HideBestOfDay != true
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
+        if (settings.RiderValues is { } values) draft.RiderValues = [.. values];
         if (settings.Period is { } period)
         {
             draft.PeriodKind = period.Kind;
@@ -276,6 +288,8 @@ public sealed class DisplayPanelDraft
             DisplayPanelKind.Activity => new DisplayPanelSettingsDTO(Period: Period(zone)),
             DisplayPanelKind.Text => new DisplayPanelSettingsDTO(Text: Text),
             DisplayPanelKind.Image => new DisplayPanelSettingsDTO(AssetId: AssetId, Fit: Fit),
+            DisplayPanelKind.TrackMap => new DisplayPanelSettingsDTO(ItemId: HasRiderTimes ? ItemId : null,
+                RiderValues: RiderValues.Count > 0 ? RiderValues.ToArray() : null),
             _ => new DisplayPanelSettingsDTO()
         };
         settings = settings with { HideTitle = HideTitle ? true : null };

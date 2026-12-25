@@ -123,7 +123,7 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: JavaScript tests
-        run: node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs
+        run: node --test src/VeloTime.Platform.Test/RegistrationDates.test.mjs src/VeloTime.Platform.Test/DisplayScreen.test.mjs src/VeloTime.Platform.Test/DisplayTrack.test.mjs src/VeloTime.Platform.Test/TrackMapLive.test.mjs
 
       - name: Build
         run: dotnet build VeloTimer.sln
@@ -311,10 +311,11 @@ jobs:
       - name: Restore
         run: dotnet restore VeloTimer.sln
 
+      # Release, like the publish the test runs, so the two share their build output.
       - name: Release publish test
         run: >-
-          dotnet test src/VeloTime.Platform.Test/VeloTime.Platform.Test.csproj --logger "trx"
-          --filter "FullyQualifiedName~NotificationsPublishedAssetTests"
+          dotnet test src/WebUI.Publish.Test/VeloTime.WebUI.Publish.Test.csproj
+          --configuration Release --logger "trx"
 
       # The publish workflow pushes the Keycloak image with the solution; build it here to a local archive so a broken
       # base image tag or theme project fails the PR instead of the release.

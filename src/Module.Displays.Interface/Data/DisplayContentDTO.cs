@@ -49,10 +49,11 @@ public sealed record DisplayContentPageDTO(
 
 /// <summary>
 /// One panel by slot, with its normalised settings echoed and the composed data for its kind: exactly one of
-/// LatestResults, Leaderboard, LapTotals, Activity, Text or Image is set when Status is <c>ok</c>, none otherwise, except
+/// LatestResults, Leaderboard, LapTotals, Activity, Text, Image, Conditions or TrackMap is set when Status is <c>ok</c>, none otherwise, except
 /// that LapTotals (with IsAvailable false) is also set for notConfigured/noDefaultLapItem.
 /// Period is the resolved period of period-based kinds (leaderboard, lapTotals, activity), also when not ok.
-/// ItemName is the Statistics item's name for item-based kinds (latestResults, leaderboard), when known.
+/// ItemName is the Statistics item's name for item-based kinds (latestResults, leaderboard) and for a trackMap that
+/// shows the riders' times, when known.
 /// </summary>
 public sealed record DisplayContentPanelDTO(
     Guid Id,
@@ -70,7 +71,8 @@ public sealed record DisplayContentPanelDTO(
     DisplayActivityDTO? Activity = null,
     DisplayTextDTO? Text = null,
     DisplayImageDTO? Image = null,
-    DisplayConditionsDTO? Conditions = null);
+    DisplayConditionsDTO? Conditions = null,
+    DisplayTrackMapDTO? TrackMap = null);
 
 /// <summary>
 /// A period resolved to UTC bounds <c>[FromUtc, ToUtc)</c> in the display's time zone at request time; a null bound
@@ -169,6 +171,22 @@ public sealed record DisplayConditionsDTO(
     double? WindFromDirection,
     string? Credit,
     string? CreditUrl);
+
+/// <summary>
+/// The tracks a live track map draws: every layout the facility runs now that has an outline. The riders are not part of
+/// the content; the screen follows them on the facility's live stream (api/rider-sessions-contract.md).
+/// </summary>
+public sealed record DisplayTrackMapDTO(IReadOnlyList<DisplayTrackDTO> Tracks);
+
+/// <summary>
+/// One layout. Outline holds <c>[longitude, latitude]</c> pairs in riding direction from the lap line; its drawn length
+/// stands for LapLengthMetres. A Closed track joins its last point back to the first.
+/// </summary>
+public sealed record DisplayTrackDTO(Guid LayoutId, bool Closed, double LapLengthMetres, IReadOnlyList<double[]> Outline,
+    IReadOnlyList<DisplayTrackPointDTO> Points);
+
+/// <summary>A course point, OffsetMetres from the lap line along the layout. Timed: it has a timing loop now.</summary>
+public sealed record DisplayTrackPointDTO(Guid Id, string Name, double OffsetMetres, bool Timed);
 
 /// <summary>Panel text: bold (**), italic (*) and line breaks are rendered by the UI.</summary>
 public sealed record DisplayTextDTO(string Text);

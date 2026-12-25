@@ -6,6 +6,8 @@ using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
+using VeloTime.Module.Facilities.Interface.Course;
+using VeloTime.Module.Facilities.Interface.Data;
 using FacilitiesClient = VeloTime.Module.Facilities.Client;
 using NotificationsClient = VeloTime.Module.Notifications.Client;
 using VeloTime.Module.Notifications.Interface;
@@ -206,6 +208,7 @@ public sealed class DisplayContentComposer(
             DisplayPanelKind.Leaderboard => result with { Leaderboard = data.Leaderboard },
             DisplayPanelKind.Activity => result with { Activity = data.Activity },
             DisplayPanelKind.Conditions => result with { Conditions = data.Conditions },
+            DisplayPanelKind.TrackMap => result with { TrackMap = data.TrackMap },
             _ => result
         };
     }
@@ -219,7 +222,8 @@ public sealed class DisplayContentComposer(
         DisplayLeaderboardDTO? Leaderboard = null,
         DisplayLapTotalsDTO? LapTotals = null,
         DisplayActivityDTO? Activity = null,
-        DisplayConditionsDTO? Conditions = null)
+        DisplayConditionsDTO? Conditions = null,
+        DisplayTrackMapDTO? TrackMap = null)
     {
         public bool Failed => Status == DisplayPanelStatus.Unavailable;
     }
@@ -289,6 +293,10 @@ public sealed class DisplayContentComposer(
                     return await ActivityAsync(facilityId, period, token);
                 case DisplayPanelKind.Conditions:
                     return await ConditionsAsync(facilityId, token);
+                case DisplayPanelKind.TrackMap:
+                    // An item that is no longer timed here only costs the riders' times: the map still shows.
+                    if (settings.ItemId is { } timed && await items.Value is { } timedHere) itemName = timedHere.GetValueOrDefault(timed);
+                    return await TrackMapAsync(facilityId, token) with { ItemName = itemName };
                 default:
                     return new PanelData(DisplayPanelStatus.NotConfigured);
             }
@@ -334,6 +342,34 @@ public sealed class DisplayContentComposer(
         {
             return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions);
         }
+    }
+
+    /// <summary>The layouts the facility runs now, as far as they have an outline and a lap length to place riders on.</summary>
+    private async Task<PanelData> TrackMapAsync(Guid facilityId, CancellationToken ct)
+    {
+        var layouts = await facilities.LayoutsAllAsync(facilityId, cancellationToken: ct);
+        var tracks = layouts.Where(layout => layout.InUse).OrderBy(layout => layout.Id).Select(Track).OfType<DisplayTrackDTO>().ToArray();
+        return tracks.Length == 0
+            ? new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoTrackOutline)
+            : new(DisplayPanelStatus.Ok, TrackMap: new DisplayTrackMapDTO(tracks));
+    }
+
+    private static DisplayTrackDTO? Track(FacilitiesClient.CourseLayoutDTO layout)
+    {
+        var outline = (layout.Outline ?? []).Select(point => point.ToArray()).ToArray();
+        if (LayoutGeometry.Validate(outline) is not null) return null;
+        var segments = layout.Segments.OrderBy(segment => segment.Order).ToArray();
+        var course = segments.Select(segment => new CourseSegmentHistoryDTO
+        {
+            Order = segment.Order, StartPointId = segment.Start.Id, EndPointId = segment.End.Id, Length = segment.Length
+        }).ToArray();
+        var lap = LayoutGeometry.LapLength(course);
+        if (lap <= 0) return null;
+        var points = segments.SelectMany(segment => new[] { segment.Start, segment.End }).DistinctBy(point => point.Id).ToDictionary(point => point.Id);
+        return new(layout.Id, LayoutGeometry.IsClosed(course), lap, outline, LayoutGeometry.PointOffsets(course)
+            .OrderBy(offset => offset.Value)
+            .Select(offset => new DisplayTrackPointDTO(offset.Key, points[offset.Key].Name ?? "", offset.Value, points[offset.Key].TimingPointId is not null))
+            .ToArray());
     }
 
     private async Task<PanelData> CallAsync(DisplayPanelKind kind, Func<CancellationToken, Task<PanelData>> call, CancellationToken ct)

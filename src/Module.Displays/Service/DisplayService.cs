@@ -27,18 +27,25 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         if (access.Facilities is { } granted) query = query.Where(d => granted.Contains(d.FacilityId));
         var rows = await query.OrderBy(d => d.Name).ThenBy(d => d.Slug)
             .Select(d => new DisplaySummaryDTO(d.Id, d.FacilityId, d.Slug, d.Name, d.IsEnabled, d.Pages.Count, d.Version,
-                d.UpdatedAtUtc, d.UpdatedBy, null))
+                d.UpdatedAtUtc, d.UpdatedBy, null, false, null))
             .ToListAsync(ct);
+        var facilities = rows.Select(r => r.FacilityId).Distinct().ToArray();
+        var rules = await db.ScreenAccess.AsNoTracking().Where(a => facilities.Contains(a.FacilityId)).ToDictionaryAsync(a => a.FacilityId, ct);
         var seen = await lastSeen.GetManyAsync(rows.Select(r => r.Id), ct);
-        return rows.Select(r => r with { LastSeenUtc = seen[r.Id] }).ToList();
+        return rows.Select(r => rules.TryGetValue(r.FacilityId, out var rule)
+            ? r with { LastSeenUtc = seen[r.Id], IsRestricted = rule.Key is not null || rule.Networks.Length > 0, ScreenKey = rule.Key }
+            : r with { LastSeenUtc = seen[r.Id] }).ToList();
     }
 
     public async Task<DisplayAdministrationDTO> GetAsync(Guid id, DisplayAccess access, CancellationToken ct = default)
     {
         var display = await Load(id, tracking: false, ct);
         access.Require(display.FacilityId);
-        return display.ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct) };
+        return display.ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct), ScreenKey = await ScreenKey(display.FacilityId, ct) };
     }
+
+    private Task<string?> ScreenKey(Guid facilityId, CancellationToken ct) =>
+        db.ScreenAccess.AsNoTracking().Where(a => a.FacilityId == facilityId).Select(a => a.Key).SingleOrDefaultAsync(ct);
 
     /// <summary>
     /// The composed content of an enabled display (404 for unknown or disabled slugs). Records "last seen" in the
@@ -112,7 +119,7 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         display.UpdatedBy = author;
         db.Displays.Add(display);
         await Save(normalised.Slug, ct);
-        return display.ToAdministrationDto();
+        return display.ToAdministrationDto() with { ScreenKey = await ScreenKey(display.FacilityId, ct) };
     }
 
     /// <summary>Needs <c>displays.manage</c> on the display's facility and, when moving it, on the target facility.</summary>
@@ -163,7 +170,7 @@ public sealed class DisplayService(DisplaysDbContext db, IAdministrationReferenc
         await transaction.CommitAsync(ct);
 
         display.Pages = pages;
-        return display.ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct) };
+        return display.ToAdministrationDto() with { LastSeenUtc = await lastSeen.GetAsync(id, ct), ScreenKey = await ScreenKey(display.FacilityId, ct) };
     }
 
     /// <summary>The copy stays at the source's facility, so one facility check covers both.</summary>

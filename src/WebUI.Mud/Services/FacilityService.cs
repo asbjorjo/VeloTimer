@@ -193,6 +193,7 @@ namespace VeloTime.WebUI.Mud.Services
                             var segments = layout.Segments.OrderBy(segment => segment.Order).ToArray();
                             tracks.Add(new()
                             {
+                                Id = layout.Id,
                                 Outline = layout.Outline,
                                 Closed = segments.Length > 0 && segments[^1].End.Id == segments[0].Start.Id,
                                 Segments = segments.Select(segment => new VeloTime.WebUI.Mud.Client.Maps.FacilityMapSegment(

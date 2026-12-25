@@ -20,7 +20,7 @@ public sealed class OidcPersistentSignInTests
             new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "rider")], "oidc")), properties, "oidc"));
 
         await new OidcEvents(PlatformServiceTests.TestProxy.Create<Duende.AccessTokenManagement.OpenIdConnect.IUserTokenStore>(
-            (_, _) => null)).TicketReceived(context);
+            (_, _) => null), NewRiderProfileTests.Unused()).TicketReceived(context);
 
         Assert.True(context.Properties!.IsPersistent);
     }

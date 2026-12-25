@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.StackExchangeRedis;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using MudBlazor.Extensions;
 using MudBlazor.Services;
@@ -137,6 +138,7 @@ WebUiCacheUserAccessor.Register(builder.Services);
 
 builder.Services.AddTransient<CookieEvents>();
 builder.Services.AddTransient<OidcEvents>();
+builder.Services.AddTransient<NewRiderProfile>();
 
 builder.Services
     .AddHttpClient<IKeycloakClient, KeycloakClient>((provider, client) =>
@@ -226,7 +228,20 @@ builder.Services
     })
     .RemoveAllResilienceHandlers()
     .AddSignedInUserAccessTokenHandler();
+// The public facility stream, one per facility for all browsers; anonymous, so no token handler.
+builder.Services
+    .AddHttpClient(FacilityLiveRelay.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-statistics-api");
+        client.Timeout = Timeout.InfiniteTimeSpan;
+    })
+    .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
+builder.Services.AddOptions<FacilityLiveRelayOptions>().BindConfiguration(FacilityLiveRelayOptions.Section)
+    .ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddSingleton(services => new FacilityLiveRelay(services.GetRequiredService<IHttpClientFactory>(),
+    services.GetService<TimeProvider>() ?? TimeProvider.System,
+    services.GetRequiredService<IOptions<FacilityLiveRelayOptions>>(), services.GetRequiredService<ILogger<FacilityLiveRelay>>()));
 builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
 #pragma warning disable EXTEXP0001 // See AgentRegistryTimingClient: registry calls outlast the standard handler's timeouts.
 builder.Services
@@ -258,7 +273,7 @@ builder.AddWebUiAccess();
 
 var app = builder.Build();
 
-app.UseForwardedHeaders();
+app.UseForwardedHeadersOnce();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -285,6 +300,8 @@ app.UseAuthentication();
 app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
+// Before the output cache, which would hand a refused viewer the stored screen.
+app.UseDisplayAccess();
 // After authentication: signed-in visitors skip the anonymous-only policies (PublicOutputCachePolicy).
 app.UseOutputCache();
 
@@ -303,6 +320,7 @@ app.MapBffEndpoints();
 app.MapExportRedirectEndpoints();
 app.MapNotificationBffEndpoints();
 app.MapDisplayScreenEndpoints();
+app.MapFacilityLiveEndpoints();
 app.MapDisplayAdministrationBffEndpoints();
 app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();

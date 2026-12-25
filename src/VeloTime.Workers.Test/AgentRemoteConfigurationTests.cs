@@ -4,10 +4,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using VeloTime.Agent;
+using VeloTime.Agent.Atmosphere;
 using VeloTime.Agent.Configuration;
 using VeloTime.Agent.Dummy;
 using VeloTime.Agent.Enrollment;
 using VeloTime.Agent.Interface;
+using VeloTime.Agent.Model;
 using VeloTime.Agent.Replay;
 using VeloTime.Agent.Service;
 using Assert = Xunit.Assert;
@@ -54,6 +56,82 @@ public sealed class AgentRemoteConfigurationTests
         Assert.Empty(AgentConfigurationSchemaValidator.CheckSchema("dummy", dummy));
         Assert.Equal(["Cycling", "Skating"], dummy.GetProperty("properties").GetProperty("profile").GetProperty("enum").EnumerateArray().Select(o => o.GetString()));
         Assert.Equal("object", dummy.GetProperty("properties").GetProperty("replaySource").GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public void SensorInterval_IsReportedOnlyByAgentsWithASensor()
+    {
+        using var host = Host((AgentConfigurationV1?)null, agent: "source",
+            services: services => services.AddSingleton<IAtmosphericSensor>(new SilentSensor()));
+        var schema = host.Services.GetRequiredService<AgentSettingsRegistry>().Schemas()["agent"];
+        Assert.Empty(AgentConfigurationSchemaValidator.CheckSchema("agent", schema));
+        var interval = schema.GetProperty("properties").GetProperty("atmosphericSensor").GetProperty("properties").GetProperty("interval");
+        Assert.Equal("time-span", interval.GetProperty("format").GetString());
+        Assert.Equal("00:01:00", interval.GetProperty("default").GetString());
+        Assert.False(interval.TryGetProperty(AgentConfiguration.Keywords.Restart, out _));
+
+        using var without = Host((AgentConfigurationV1?)null, agent: "source");
+        Assert.False(without.Services.GetRequiredService<AgentSettingsRegistry>().Schemas()["agent"]
+            .GetProperty("properties").TryGetProperty("atmosphericSensor", out _));
+    }
+
+    [Fact]
+    public async Task SensorInterval_ComesFromThePlatformAndIsFollowedLive()
+    {
+        var client = new FakeConfigurationClient();
+        var source = new { trackSlug = "sola-arena", connectionString = "Host=v1" };
+        AgentConfigurationV1 Every(int version, string interval) =>
+            Configuration(version, new { source, agent = new { atmosphericSensor = new { interval } } });
+        var sensor = new SilentSensor();
+        var time = new TimerRecorder();
+        using var host = Host(Every(1, "00:00:30"), agent: "source", services: services =>
+        {
+            services.AddSingleton<AgentConfigurationClient>(client);
+            services.AddSingleton<AgentConfigurationCache>(new MemoryCache());
+            services.AddSingleton<IAtmosphericSensor>(sensor);
+        });
+        var configurations = host.Services.GetRequiredService<AgentConfigurationWorker>();
+        await configurations.CheckStartingVersionAsync(CancellationToken.None);
+        using var sensors = ActivatorUtilities.CreateInstance<AtmosphericSensorWorker>(host.Services, time);
+        await sensors.StartAsync(CancellationToken.None);
+        await sensor.Read.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal([TimeSpan.FromSeconds(30)], time.Periods);
+
+        client.Next = Every(2, "00:05:00");
+        await configurations.FetchAsync(CancellationToken.None);
+        Assert.Equal((2, AgentConfiguration.States.Applied), Last(client));
+        Assert.Equal([TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)], time.Periods);
+
+        // Outside 10 seconds to 10 minutes: the nearest limit.
+        client.Next = Every(3, "00:20:00");
+        await configurations.FetchAsync(CancellationToken.None);
+        Assert.Equal((3, AgentConfiguration.States.Applied), Last(client));
+        Assert.Equal(TimeSpan.FromMinutes(10), time.Periods[^1]);
+        await sensors.StopAsync(CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData("00:00:05", 10)]
+    [InlineData("00:15:00", 600)]
+    public async Task LocalSensorIntervalOutsideTheLimits_DoesNotStopTheAgent(string local, int seconds)
+    {
+        var client = new FakeConfigurationClient();
+        var sensor = new SilentSensor();
+        var time = new TimerRecorder();
+        using var host = Host(Configuration(1, new { source = new { trackSlug = "sola-arena", connectionString = "Host=v1" } }), agent: "source",
+            services: services =>
+            {
+                services.AddSingleton<AgentConfigurationClient>(client);
+                services.AddSingleton<AgentConfigurationCache>(new MemoryCache());
+                services.AddSingleton<IAtmosphericSensor>(sensor);
+            }, local: new() { ["Agent:AtmosphericSensor:Interval"] = local });
+        await host.Services.GetRequiredService<AgentConfigurationWorker>().CheckStartingVersionAsync(CancellationToken.None);
+        Assert.Equal((1, AgentConfiguration.States.Applied), Last(client));
+        using var sensors = ActivatorUtilities.CreateInstance<AtmosphericSensorWorker>(host.Services, time);
+        await sensors.StartAsync(CancellationToken.None);
+        await sensor.Read.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal([TimeSpan.FromSeconds(seconds)], time.Periods);
+        await sensors.StopAsync(CancellationToken.None);
     }
 
     [Fact]
@@ -526,6 +604,42 @@ public sealed class AgentRemoteConfigurationTests
     private sealed class Unsupported
     {
         public Dictionary<string, string> Levels { get; set; } = [];
+    }
+
+    private sealed class SilentSensor : IAtmosphericSensor
+    {
+        private readonly TaskCompletionSource read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        /// <summary>Completes on the first read, when the worker follows its settings.</summary>
+        public Task Read => read.Task;
+
+        public Task<AtmosphericReading?> ReadAsync(CancellationToken cancellationToken)
+        {
+            read.TrySetResult();
+            return Task.FromResult<AtmosphericReading?>(null);
+        }
+    }
+
+    /// <summary>Records the periods the worker's timer gets; it never ticks.</summary>
+    private sealed class TimerRecorder : TimeProvider
+    {
+        public List<TimeSpan> Periods { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Periods.Add(period);
+            return new Timer(this);
+        }
+
+        private sealed class Timer(TimerRecorder recorder) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                if (period > TimeSpan.Zero) recorder.Periods.Add(period);
+                return true;
+            }
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 
     private sealed class NoControl : IControlService

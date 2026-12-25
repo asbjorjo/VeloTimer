@@ -54,6 +54,7 @@ if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
     builder.AddStatisticsEventMessaging();
 if (!builder.Services.Any(service => service.ServiceType == typeof(TimeProvider)))
     builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<FacilityLiveFeeds>();
 builder.Services.AddSingleton<RiderLiveBroker>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<RiderLiveBroker>());
 

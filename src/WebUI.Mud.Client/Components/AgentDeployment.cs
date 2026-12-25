@@ -24,7 +24,7 @@ public static class AgentDeployment
     public static string GenerateDatabasePassword() =>
         RandomNumberGenerator.GetString("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", 32);
 
-    /// <summary>The compose variable for an agent type reported as <c>X2</c> or <c>P3</c>: lower case, or empty when unknown.</summary>
+    /// <summary>The compose variable for an agent type reported as <c>X2</c>, <c>P3</c> or <c>Atmos</c>: lower case, or empty when unknown.</summary>
     public static string ComposeAgentType(string? agentType) =>
         string.IsNullOrWhiteSpace(agentType) ? "" : agentType.Trim().ToLowerInvariant();
 
@@ -51,7 +51,7 @@ public static class AgentDeployment
             "# ---------------------------------------------------------------------------------------------",
             "",
             "# The agent type, which picks the image velotimeagents.azurecr.io/agents/velotime-agent-<type>",
-            "# and names the Compose project velotime-<type>: x2 or p3.",
+            "# and names the Compose project velotime-<type>: x2, p3 or atmos.",
             $"AGENT_TYPE={type}",
             "",
             "# The installation's agent ID and the one-time enrollment code. The code carries the VeloTime API",

@@ -92,8 +92,8 @@ date, or the time zone of a facility that has one, evicts the snapshot.
 Statistics applies it at query time (no recompute, so a change shows on the next read): every anonymous read
 (`/public/*`, `/hall-of-fame`, `/best-results`, `/activity`, and through them Today, Results and info screens) leaves out
 entries and riding sessions that end before the official start, for every caller including platform admins (owner
-decision 2026-12-11). The rider's own reads (`/me/*`), coach reads (`/riders/{id}/*`), live streams and admin reads keep
-them. All-time lap totals subtract the rollup hours before the opening from the running totals. Cached boards carry a
+decision 2026-12-11). The rider's own reads (`/me/*`), coach reads (`/riders/{id}/*`), live rider streams and admin reads keep
+them; the public facility live stream leaves them out. All-time lap totals subtract the rollup hours before the opening from the running totals. Cached boards carry a
 fingerprint of the official starts in their key. `FacilityOpeningDateTests` calls every anonymous route and fails when
 a new one is added without joining it.
 

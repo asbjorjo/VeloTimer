@@ -22,14 +22,18 @@ public sealed class TestFacilityCourses : IFacilityCourseHistoryReader
     /// <summary>When set, every read throws it (Facilities unreachable).</summary>
     public Exception? Failure { get; set; }
 
+    /// <summary>Every read hangs until it is cancelled (Facilities accepts the request and says nothing).</summary>
+    public bool NeverAnswers { get; set; }
+
     public int Reads { get; private set; }
 
-    public ValueTask<FacilityCourseHistory> GetFacilityCourseAsync(Guid facilityId, CancellationToken cancellationToken)
+    public async ValueTask<FacilityCourseHistory> GetFacilityCourseAsync(Guid facilityId, CancellationToken cancellationToken)
     {
         Reads++;
+        if (NeverAnswers) await Task.Delay(Timeout.Infinite, cancellationToken);
         if (Failure is { } failure) throw failure;
         var lines = Lines.TryGetValue(facilityId, out var configured) ? configured : [LapLine];
-        return ValueTask.FromResult(new FacilityCourseHistory
+        return new FacilityCourseHistory
         {
             FacilityId = facilityId,
             Sports = Sports.TryGetValue(facilityId, out var sport) ? [new SportVersion { Sport = sport }] : [],
@@ -38,6 +42,6 @@ public sealed class TestFacilityCourses : IFacilityCourseHistoryReader
                 new() { Order = 0, StartPointId = line, EndPointId = Other, Length = 100 },
                 new() { Order = 1, StartPointId = Other, EndPointId = line, Length = 150 }
             ])).ToList()
-        });
+        };
     }
 }

@@ -14,6 +14,12 @@ oidcAudience: ""
 # document is public; keep it off in production.
 openApi:
   enabled: false
+# Public live streams (a facility's riders on track) one client address may hold open on one replica
+# (Statistics:Live:MaxFacilityStreamsPerAddress). Unset means no limit of its own. Set it only where clients' own
+# addresses reach the gateway (PROXY protocol from the load balancer), or all clients share it. A track's screens and
+# visitors often share one address, so not below about 50.
+live:
+  maxFacilityStreamsPerAddress: null
 cache:
   host: cache-service
   port: 1234
@@ -55,6 +61,9 @@ httpRoute:
     - path:
         type: PathPrefix
         value: /api/statistics/riders
+    - path:
+        type: PathPrefix
+        value: /api/statistics/public/facilities
     timeouts:
       request: 0s
 service:

@@ -392,6 +392,61 @@ public sealed class DisplayContentComposerTests
         Assert.Equal((DisplayPanelStatus.Unavailable, DisplayPanelStatusReason.DependencyFailed), (panel.Status, panel.Reason));
     }
 
+    private static readonly Guid Oval = Guid.Parse("0d000000-0000-4000-8000-000000000001");
+
+    private async Task<DisplayContentPanelDTO> TrackMapPanel() => (await Composer().ComposeAsync(Saved(Normalised(
+        Draft(Page(DisplayPageLayout.Single, Panel(0, DisplayPanelKind.TrackMap, new()))))))).Pages[0].Panels[0];
+
+    [Fact]
+    public async Task TrackMapPanelHoldsTheLayoutsInUseAndSurvivesTheCache()
+    {
+        var road = Guid.Parse("0d000000-0000-4000-8000-000000000002");
+        fake.Layouts.AddRange([FakeDependencies.Layout(road, open: true), FakeDependencies.Layout(Oval),
+            FakeDependencies.Layout(Guid.NewGuid(), inUse: false), FakeDependencies.Layout(Guid.NewGuid(), outline: false)]);
+        await TrackMapPanel();
+        // The second composition reads the cached panel back.
+        var panel = await TrackMapPanel();
+        Assert.Equal(1, fake.Count("layouts"));
+        Assert.Equal(DisplayPanelStatus.Ok, panel.Status);
+        Assert.Equal([Oval, road], panel.TrackMap!.Tracks.Select(track => track.LayoutId));
+        var oval = panel.TrackMap.Tracks[0];
+        Assert.Equal((true, 250.0, 4), (oval.Closed, oval.LapLengthMetres, oval.Outline.Count));
+        Assert.Equal([("Finish", 0.0, true), ("Pursuit", 125.0, false), ("200 m", 200.0, true)],
+            oval.Points.Select(point => (point.Name, point.OffsetMetres, point.Timed)));
+        Assert.Equal((false, 200.0), (panel.TrackMap.Tracks[1].Closed, panel.TrackMap.Tracks[1].LapLengthMetres));
+    }
+
+    [Fact]
+    public async Task TrackMapPanelNamesTheItemOfItsTimesAndShowsWithoutIt()
+    {
+        SeedLatest();
+        fake.Layouts.Add(FakeDependencies.Layout(Oval));
+        var content = await Composer().ComposeAsync(Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.TrackMap, new(ItemId: FakeDependencies.Item200, RiderValues: [DisplayRiderValue.Time])),
+            Panel(1, DisplayPanelKind.TrackMap, new(ItemId: Guid.NewGuid(), RiderValues: [DisplayRiderValue.Time])))))));
+        var panels = content.Pages[0].Panels;
+        Assert.All(panels, panel => Assert.Equal(DisplayPanelStatus.Ok, panel.Status));
+        Assert.All(panels, panel => Assert.Single(panel.TrackMap!.Tracks));
+        Assert.NotNull(panels[0].ItemName);
+        Assert.Null(panels[1].ItemName);
+    }
+
+    [Fact]
+    public async Task TrackMapPanelWithoutAnOutlineInUseIsNotConfigured()
+    {
+        fake.Layouts.AddRange([FakeDependencies.Layout(Oval, inUse: false), FakeDependencies.Layout(Guid.NewGuid(), outline: false)]);
+        var panel = await TrackMapPanel();
+        Assert.Equal((DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoTrackOutline, null), (panel.Status, panel.Reason, panel.TrackMap));
+    }
+
+    [Fact]
+    public async Task TrackMapPanelIsUnavailableWhenFacilitiesFails()
+    {
+        fake.Fail("layouts");
+        var panel = await TrackMapPanel();
+        Assert.Equal((DisplayPanelStatus.Unavailable, DisplayPanelStatusReason.DependencyFailed), (panel.Status, panel.Reason));
+    }
+
     [Fact]
     public async Task FutureActivityWindowIsZeroWithoutACall()
     {

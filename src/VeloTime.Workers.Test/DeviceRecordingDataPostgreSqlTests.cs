@@ -13,6 +13,7 @@ namespace VeloTime.Workers.Test;
 public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
 {
     private const string Before = "20261222180054_AddRiderTotalMass";
+    private const string BeforeDrop = "20261223153653_RecomputeHandedOverSessions";
     private static readonly DateTime Start = new(2026, 12, 20, 18, 0, 0, DateTimeKind.Utc);
     private readonly string databaseName = $"statistics_device_data_{Guid.NewGuid():N}";
     private string connectionString = "";
@@ -33,7 +34,7 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
     }
 
     [PostgreSqlStatisticsFact]
-    public async Task The_migration_copies_every_recording_as_the_code_would_store_it()
+    public async Task The_migrations_copy_every_recording_as_the_code_would_store_it()
     {
         // A ride with gaps in time and values and a distance that starts again, and one with heart rate only.
         var ride = Enumerable.Range(0, 3000).Where(i => i % 400 != 7).Select(i => new DeviceRecord(Start.AddSeconds(i < 2000 ? i : i + 3600),
@@ -47,7 +48,7 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         await InsertSamplesAsync(rideId, ride);
         await InsertSamplesAsync(pulseId, pulse);
 
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(BeforeDrop);
 
         foreach (var (id, records) in new[] { (rideId, ride), (pulseId, pulse) })
         {
@@ -65,7 +66,8 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         }
 
         // During the rollout old pods store a new file and add records to a copied recording, and a new pod adds to another.
-        // Copying again takes along what the old pods stored and leaves the new pod's alone.
+        // The next release copies again before it drops the table: that takes along what the old pods stored and leaves the
+        // new pod's alone.
         await InsertSamplesAsync(lateId, pulse);
         var changed = await storage.Set<DeviceRecordingData>().SingleAsync(d => d.RecordingId == rideId);
         List<DeviceRecord> longer = [.. ride, ride[^1] with { Time = ride[^1].Time.AddSeconds(1) }];
@@ -73,13 +75,27 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         await storage.SaveChangesAsync();
         List<DeviceRecord> added = [.. pulse, new(pulse[^1].Time.AddMinutes(20), null, null, 99, null, null)];
         await InsertSamplesAsync(pulseId, added[^1..], recording: false);
-        await storage.Database.ExecuteSqlRawAsync(CopySql());
+        storage.Add(new SessionPower
+        {
+            SessionId = Guid.NewGuid(), UserId = pulseId, TimeStart = pulse[0].Time, TimeEnd = added[^1].Time,
+            ComputedAt = added[^1].Time.AddHours(1), Durations = [], Watts = [], Starts = []
+        });
+        await storage.SaveChangesAsync();
+        await migrator.MigrateAsync();
+        Assert.False(await SampleTableExistsAsync(storage));
         Assert.Equal(pulse, (await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == lateId)).Records());
         var widened = await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == pulseId);
         Assert.Equal(added, widened.Records());
         Assert.Equal(2, widened.Revision);
         Assert.Equal(DeviceRecordingData.From(rideId, longer).Records(),
             (await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == rideId)).Records());
+        // Power bests from before the copy count as older than every upload, so the sweep works them out again.
+        Assert.Equal(DateTime.UnixEpoch, (await storage.Set<SessionPower>().AsNoTracking().SingleAsync()).ComputedAt);
+
+        await migrator.MigrateAsync(BeforeDrop);
+        Assert.True(await SampleTableExistsAsync(storage));
+        await migrator.MigrateAsync();
+        Assert.Equal(3, await storage.Set<DeviceRecordingData>().CountAsync());
     }
 
     [PostgreSqlStatisticsFact]
@@ -110,10 +126,8 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         Assert.False(await storage.Set<DeviceRecordingData>().AnyAsync());
     }
 
-    /// <summary>The copy as the migration runs it.</summary>
-    private static string CopySql() => (string)typeof(StatisticsDbContext).Assembly
-        .GetType("VeloTime.Module.Statistics.Migrations.DeviceRecordingDataCopyV1", throwOnError: true)!
-        .GetField("Sql", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetRawConstantValue()!;
+    private static Task<bool> SampleTableExistsAsync(StatisticsDbContext storage) => storage.Database
+        .SqlQuery<bool>($"SELECT to_regclass('statistics.device_sample') IS NOT NULL AS \"Value\"").SingleAsync();
 
     /// <summary>A recording as the release before stored it.</summary>
     private async Task InsertSamplesAsync(Guid id, List<DeviceRecord> records, bool recording = true)

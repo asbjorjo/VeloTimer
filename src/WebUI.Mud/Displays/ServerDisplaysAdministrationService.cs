@@ -46,6 +46,12 @@ public sealed class ServerDisplaysAdministrationService(IDisplaysClient client) 
 
     public Task DeleteAssetAsync(Guid id, CancellationToken ct) => Call(async () => { await client.DeleteDisplayAssetAsync(id, ct); return true; });
 
+    public Task<FacilityScreenAccessDTO> GetFacilityAccessAsync(Guid facilityId, CancellationToken ct) =>
+        Call(() => client.GetFacilityScreenAccessAsync(facilityId, ct));
+
+    public Task<FacilityScreenAccessDTO> UpdateFacilityAccessAsync(Guid facilityId, UpdateFacilityScreenAccessRequest request, CancellationToken ct) =>
+        Call(() => client.UpdateFacilityScreenAccessAsync(facilityId, request, ct));
+
     internal static async Task<T> Call<T>(Func<Task<T>> call)
     {
         try { return await call(); }

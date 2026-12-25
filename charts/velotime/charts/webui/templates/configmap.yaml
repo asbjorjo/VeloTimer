@@ -22,4 +22,7 @@ data:
   # The MCP server's address, shown under Account → Security "Connected assistants" (docs/mcp-server-plan.md).
   Mcp__Url: {{ . | quote }}
   {{- end }}
+  {{- with .Values.live.maxStreamsPerAddress }}
+  FacilityLive__MaxStreamsPerAddress: {{ . | int | quote }}
+  {{- end }}
   {{- include "velotime.oidcConfig" . | nindent 2 }}

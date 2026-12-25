@@ -50,9 +50,26 @@ public sealed record RiderConditionsAnalysisDTO(Guid StatisticsItemId, int Sessi
 /// <param name="Pressure">Custom: the pressure at the track used, Pa (given, or derived from elevation).</param>
 /// <param name="Temperature">Custom: the temperature used, K (given, or the standard atmosphere's at the elevation).</param>
 /// <param name="RelativeHumidity">Custom: the relative humidity used, a fraction (0 when not given).</param>
+/// <param name="Facilities"><c>Own</c> and <c>Facility</c> in the conditions analysis: the conditions used at each
+/// facility, the one with the most points first; null otherwise.</param>
 public sealed record RiderConditionsReferenceDTO(string Kind, string? Conditions, Guid? FacilityId, double? AirDensity,
     DateTimeOffset? Time, bool AverageFallback, double? Elevation = null, double? Pressure = null, double? Temperature = null,
-    double? RelativeHumidity = null);
+    double? RelativeHumidity = null, IReadOnlyList<RiderConditionsReferenceFacilityDTO>? Facilities = null);
+
+/// <summary>
+/// The conditions at one facility that adjusted times are normalised to. Only the density enters the adjustment; the
+/// other values are the conditions it was read with, so they are null when the facility did not have them.
+/// </summary>
+/// <param name="Conditions"><c>Average</c> or <c>Current</c>; <c>Average</c> also when it stands in for a facility
+/// without a recent hour.</param>
+/// <param name="AirDensity">The reference density, kg/m³.</param>
+/// <param name="AirDensityEstimated">The density rests, at least in part, on the hall's typical temperature and humidity.</param>
+/// <param name="Pressure">Pressure at the track, Pa.</param>
+/// <param name="Temperature">The temperature riders met, K.</param>
+/// <param name="RelativeHumidity">A fraction.</param>
+/// <param name="Time">Start of the hour <c>Current</c> conditions are from; null for <c>Average</c>.</param>
+public sealed record RiderConditionsReferenceFacilityDTO(Guid FacilityId, string Conditions, double AirDensity,
+    bool AirDensityEstimated, double? Pressure, double? Temperature, double? RelativeHumidity, DateTimeOffset? Time);
 
 /// <summary>
 /// One session's best result for the item with the conditions in the hour it ended.

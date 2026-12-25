@@ -48,6 +48,8 @@ public sealed record DisplayThresholdDTO(DisplayThresholdDirection Direction, do
 /// ExcludeDernyPaced (latest results and leaderboards): true leaves out times ridden while a derny was on track, so a
 /// leaderboard ranks each rider's best unpaced time; false is stored as null.
 /// HideBestOfDay (latest results): true stops marking the day's best time; false is stored as null.
+/// RiderValues (track map): what is written under each rider's name, in this order; none is stored as null. ItemId is
+/// the item of the <c>time</c> value.
 /// </summary>
 public sealed record DisplayPanelSettingsDTO(
     Guid? ItemId = null,
@@ -63,7 +65,8 @@ public sealed record DisplayPanelSettingsDTO(
     DisplayThresholdDTO? Threshold = null,
     bool? HideTitle = null,
     bool? ExcludeDernyPaced = null,
-    bool? HideBestOfDay = null);
+    bool? HideBestOfDay = null,
+    IReadOnlyList<DisplayRiderValue>? RiderValues = null);
 
 /// <summary>Slot is zero-based and below the page layout's slot count.</summary>
 public sealed record DisplayPanelDTO(
@@ -104,7 +107,8 @@ public sealed record DuplicateDisplayRequest(string Slug, string? Name = null);
 
 /// <summary>
 /// LastSeenUtc is when a screen last fetched the display's public content (best effort, from the shared cache, kept
-/// 30 days and recorded at most every few seconds); null when never seen or unknown.
+/// 30 days and recorded at most every few seconds); null when never seen or unknown. ScreenKey is the facility's secret
+/// for screen links, null when the secret link is off (<see cref="FacilityScreenAccessDTO"/>).
 /// </summary>
 public sealed record DisplayAdministrationDTO(
     Guid Id,
@@ -112,9 +116,13 @@ public sealed record DisplayAdministrationDTO(
     DisplayDraftDTO Display,
     DateTimeOffset UpdatedAtUtc,
     string? UpdatedBy,
-    DateTimeOffset? LastSeenUtc = null);
+    DateTimeOffset? LastSeenUtc = null,
+    string? ScreenKey = null);
 
-/// <summary>List row: no pages. LastSeenUtc: see <see cref="DisplayAdministrationDTO"/>.</summary>
+/// <summary>
+/// List row: no pages. LastSeenUtc and ScreenKey: see <see cref="DisplayAdministrationDTO"/>. IsRestricted: the
+/// facility limits who may open its screens.
+/// </summary>
 public sealed record DisplaySummaryDTO(
     Guid Id,
     Guid FacilityId,
@@ -125,7 +133,9 @@ public sealed record DisplaySummaryDTO(
     long Version,
     DateTimeOffset UpdatedAtUtc,
     string? UpdatedBy,
-    DateTimeOffset? LastSeenUtc = null);
+    DateTimeOffset? LastSeenUtc = null,
+    bool IsRestricted = false,
+    string? ScreenKey = null);
 
 /// <summary>Anonymous projection of an enabled display: no author data.</summary>
 public sealed record PublicDisplayDTO(

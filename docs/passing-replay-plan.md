@@ -119,7 +119,7 @@ capability model leaves room for them.
 | Passing identity | `PassingId.Create(agentType, identity)` (UUIDv5, #143). The Service Bus `MessageId` is `{agentId}:{SourcePassingId}`, so if broker duplicate detection were turned on, a resend inside its window would be silently dropped. The shipped topology does not enable it. |
 | Timing dedupe (`AgentService.RegisterPassingAsync`) | Same installation + source ID + payload: `Duplicate`, nothing written or published. Same ID, different payload: `PassingConflict` (`SourcePassingIdPayloadMismatch`). Different ID, same transponder/loop/time: `PassingConflict` (`DuplicateObservation`). A resolved observation deletes an earlier `RejectedPassing` for that ID. Only `Recorded` publishes `PassingRecordedV1`. |
 | Statistics | A new `PassingRecordedV1` marks a dirty range and the recompute worker handles it (replay-safe plan, Phases 1 to 5). No manual recompute is needed after a replay. |
-| `TimingSystem` enum | `Unknown`, `MyLaps_X2`, `MyLaps_P3`. Descriptive, set by an admin, not reported by the agent. |
+| `TimingSystem` enum | `Unknown`, `MyLaps_X2`, `MyLaps_P3`, `AtmosphericSensor`. Descriptive, set by an admin, not reported by the agent. |
 
 So the control plane is a stub: two commands with no sender, a subscription on the wrong topic, and no way for the
 platform to know what an agent can do.

@@ -78,6 +78,59 @@ public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<P
     }
 
     [PostgresFact]
+    public async Task ScreenAccessIsKeptPerFacilityAndPublishedPerDisplayWithoutTheKey()
+    {
+        await database.ResetAsync();
+        using var factory = new DisplaysApiFactory(database);
+        var facility = Guid.NewGuid();
+        using var client = Client(factory, FacilityDisplaysAdmin(facility, "facility"));
+        using var anonymous = Client(factory);
+        var display = await Create(client, Draft() with { FacilityId = facility, Slug = "lobby", IsEnabled = true });
+        var path = DisplayRoutes.FacilityAccessPath(facility);
+
+        // Open until someone saves a rule.
+        var none = await Read<FacilityScreenAccessDTO>(await client.GetAsync(path), HttpStatusCode.OK);
+        Assert.Equal((0, null), (none.Version, none.Key));
+        Assert.Empty(none.Networks);
+        var open = await Read<DisplayAccessRuleDTO>(await anonymous.GetAsync(DisplayRoutes.AccessBySlugPath("lobby")), HttpStatusCode.OK);
+        Assert.Null(open.KeySha256);
+        Assert.Empty(open.Networks);
+
+        var saved = await Read<FacilityScreenAccessDTO>(await client.PutAsJsonAsync(path,
+            new UpdateFacilityScreenAccessRequest(0, ["203.0.113.7/32", "2001:db8:1::9/48"], UseKey: true)), HttpStatusCode.OK);
+        Assert.Equal(["203.0.113.7", "2001:db8:1::/48"], saved.Networks);
+        Assert.True(DisplayNetworks.IsKey(saved.Key));
+        Assert.Equal((1, "facility"), (saved.Version, saved.UpdatedBy));
+        var body = await (await anonymous.GetAsync(DisplayRoutes.AccessBySlugPath("lobby"))).Content.ReadAsStringAsync();
+        Assert.Contains(DisplayNetworks.Hash(saved.Key!), body);
+        Assert.DoesNotContain(saved.Key!, body);
+        Assert.DoesNotContain(saved.Key!, await anonymous.GetStringAsync(DisplayRoutes.BySlugPath("lobby")));
+
+        // The admin's list and editor get the key for their links.
+        var row = Assert.Single(await Read<List<DisplaySummaryDTO>>(await client.GetAsync(DisplayRoutes.Administration), HttpStatusCode.OK));
+        Assert.Equal((true, saved.Key), (row.IsRestricted, row.ScreenKey));
+        Assert.Equal(saved.Key, (await Read<DisplayAdministrationDTO>(await client.GetAsync(DisplayRoutes.DisplayPath(display.Id)), HttpStatusCode.OK)).ScreenKey);
+
+        // A save keeps the key unless a new one is asked for, and a stale version is refused.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, new UpdateFacilityScreenAccessRequest(0, [], true))).StatusCode);
+        var kept = await Read<FacilityScreenAccessDTO>(await client.PutAsJsonAsync(path, new UpdateFacilityScreenAccessRequest(1, [], true)), HttpStatusCode.OK);
+        Assert.Equal(saved.Key, kept.Key);
+        var renewed = await Read<FacilityScreenAccessDTO>(await client.PutAsJsonAsync(path, new UpdateFacilityScreenAccessRequest(2, [], true, NewKey: true)), HttpStatusCode.OK);
+        Assert.NotEqual(saved.Key, renewed.Key);
+        Assert.Null((await Read<FacilityScreenAccessDTO>(await client.PutAsJsonAsync(path, new UpdateFacilityScreenAccessRequest(3, [], false)), HttpStatusCode.OK)).Key);
+
+        var invalid = await Problem(await client.PutAsJsonAsync(path, new UpdateFacilityScreenAccessRequest(4, ["203.0.113.7", "192.168.1.2"], false)), HttpStatusCode.BadRequest);
+        Assert.Equal(DisplayNetworks.Private, invalid.GetProperty("errors").GetProperty("networks[1]")[0].GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(DisplayRoutes.AccessBySlugPath("unknown"))).StatusCode);
+
+        // Another facility's admin can neither read nor change it.
+        using var other = Client(factory, FacilityDisplaysAdmin(Guid.NewGuid(), "other"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.PutAsJsonAsync(path, new UpdateFacilityScreenAccessRequest(4, [], false))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path)).StatusCode);
+    }
+
+    [PostgresFact]
     public async Task BarStylesRoundTripAndRowsWithoutThemReadAsStandard()
     {
         await database.ResetAsync();

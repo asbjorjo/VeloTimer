@@ -120,6 +120,9 @@ public static class StartupExtensions
         registry.Add<ReplayOptions>(AgentConfiguration.AgentSection, ReplayOptions.Section, "replay");
         registry.Add<AgentOutboxSettings>(AgentConfiguration.AgentSection, MessageBusOptions.Section, "outbox");
         registry.Add<AgentLoggingSettings>(AgentConfiguration.AgentSection, "Logging:LogLevel", "logging");
+        // Sensors are registered after this, so the report looks for them when it is made.
+        registry.Add(typeof(AtmosphericSensorOptions), AgentConfiguration.AgentSection, AtmosphericSensorOptions.Section, "atmosphericSensor",
+            () => services.Any(service => service.ServiceType == typeof(IAtmosphericSensor)));
         services.AddSingleton(registry);
 
         builder.AddServiceDefaults();

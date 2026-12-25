@@ -81,7 +81,9 @@ public enum DisplayPanelKind
     [JsonStringEnumMemberName("text")] Text = 5,
     [JsonStringEnumMemberName("image")] Image = 6,
     /// <summary>The facility's atmospheric conditions now (docs/atmospheric-conditions-plan.md, phase 2).</summary>
-    [JsonStringEnumMemberName("conditions")] Conditions = 7
+    [JsonStringEnumMemberName("conditions")] Conditions = 7,
+    /// <summary>The riders on track, live on the outline of the facility's layouts (docs/track-map-plan.md, "Live track map").</summary>
+    [JsonStringEnumMemberName("trackMap")] TrackMap = 8
 }
 
 /// <summary>Resolved to UTC bounds on the server at request time, in the display's time zone.</summary>
@@ -112,6 +114,18 @@ public enum DisplayResultColumn
     [JsonStringEnumMemberName("clockTime")] ClockTime = 4,
     [JsonStringEnumMemberName("dayBest")] DayBest = 5,
     [JsonStringEnumMemberName("lapsToday")] LapsToday = 6
+}
+
+/// <summary>
+/// What a live track map writes under each rider's name. <c>speed</c>: over their latest split. <c>time</c>: their latest
+/// time for the panel's item, for as long as the live stream holds it (two minutes). <c>laps</c>: their laps this session.
+/// </summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayRiderValue>))]
+public enum DisplayRiderValue
+{
+    [JsonStringEnumMemberName("speed")] Speed = 1,
+    [JsonStringEnumMemberName("time")] Time = 2,
+    [JsonStringEnumMemberName("laps")] Laps = 3
 }
 
 /// <summary>Result threshold: <c>better</c> keeps times strictly below the value, <c>worse</c> strictly above.</summary>
@@ -160,7 +174,9 @@ public enum DisplayPanelStatusReason
     /// <summary>notConfigured: activity over more than 31 days (or all time), which Statistics does not summarise.</summary>
     [JsonStringEnumMemberName("periodTooLong")] PeriodTooLong = 4,
     /// <summary>notConfigured: conditions, but the facility shows none (switched off, no map pin, or nothing fetched yet).</summary>
-    [JsonStringEnumMemberName("noConditions")] NoConditions = 5
+    [JsonStringEnumMemberName("noConditions")] NoConditions = 5,
+    /// <summary>notConfigured: a track map, but no layout the facility runs now has an outline on the map.</summary>
+    [JsonStringEnumMemberName("noTrackOutline")] NoTrackOutline = 6
 }
 
 /// <summary>Which result columns a panel kind may show.</summary>
@@ -183,10 +199,16 @@ public static class DisplayRoutes
     public const string BySlug = "/api/displays/slug/{slug}";
     /// <summary>Anonymous: the composed content of an enabled display, with a strong ETag.</summary>
     public const string ContentBySlug = "/api/displays/slug/{slug}/content";
+    /// <summary>Anonymous, inside the cluster only: who may open an enabled display (<see cref="Data.DisplayAccessRuleDTO"/>).</summary>
+    public const string AccessBySlug = "/api/displays/slug/{slug}/access";
+    /// <summary>Who may open the screens of one facility: read and replace.</summary>
+    public const string FacilityAccess = "/api/admin/displays/facility-access/{facilityId:guid}";
     /// <summary>Anonymous: asset bytes, immutable per id.</summary>
     public const string AssetContent = "/api/displays/assets/{id:guid}";
     public const string FacilityDependencies = "/api/displays/references/facilities/{id:guid}/dependencies";
 
+    public static string AccessBySlugPath(string slug) => $"/api/displays/slug/{Uri.EscapeDataString(slug)}/access";
+    public static string FacilityAccessPath(Guid facilityId) => $"/api/admin/displays/facility-access/{facilityId}";
     public static string DisplayPath(Guid id) => $"/api/admin/displays/{id}";
     public static string AssetPath(Guid id) => $"/api/admin/displays/assets/{id}";
     public static string AssetContentPath(Guid id) => $"/api/displays/assets/{id}";
@@ -275,4 +297,6 @@ public static class DisplayErrorCodes
     /// routes, the same code Statistics uses (owner decision 2026-12-01: never 404 for a switched-off facility).
     /// </summary>
     public const string FacilityInactive = "facility.subscription_inactive";
+    /// <summary>The viewer has neither an allowed address nor the secret link of the facility: 403 on public screen routes.</summary>
+    public const string Restricted = "displays.restricted";
 }

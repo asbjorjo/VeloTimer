@@ -21,6 +21,87 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.0-alpha.8"></a>
+## [2.16.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.8) (2026-12-25)
+
+### Features
+
+* **webui:** limit live track map streams per address ([#575](https://www.github.com/asbjorjo/VeloTimer/issues/575)) ([6b3dc86](https://www.github.com/asbjorjo/VeloTimer/commit/6b3dc86e9513f976e81c96f23e2f837ea7f0567b))
+
+<a name="2.16.0-alpha.7"></a>
+## [2.16.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.7) (2026-12-24)
+
+### Features
+
+* **webui:** limit info screens to facility networks or a secret link ([#573](https://www.github.com/asbjorjo/VeloTimer/issues/573)) ([4ae3f5b](https://www.github.com/asbjorjo/VeloTimer/commit/4ae3f5be0d2af2800dfc1e0dae66a694ad726214))
+
+<a name="2.16.0-alpha.6"></a>
+## [2.16.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.6) (2026-12-24)
+
+### Features
+
+* **displays:** show speed, time and laps on the live track map ([#572](https://www.github.com/asbjorjo/VeloTimer/issues/572)) ([70601cc](https://www.github.com/asbjorjo/VeloTimer/commit/70601cc509d588f3002cbd12da7c0161e84a1be4))
+
+<a name="2.16.0-alpha.5"></a>
+## [2.16.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.5) (2026-12-24)
+
+### Features
+
+* **webui:** name new riders' statistics profiles after their account ([#571](https://www.github.com/asbjorjo/VeloTimer/issues/571)) ([2c5d242](https://www.github.com/asbjorjo/VeloTimer/commit/2c5d24274b63e3d59376ad580b30f0e879aacf9f))
+
+<a name="2.16.0-alpha.4"></a>
+## [2.16.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.4) (2026-12-23)
+
+### Features
+
+* **webui:** live riders on the facilities map ([#569](https://www.github.com/asbjorjo/VeloTimer/issues/569)) ([e9afc43](https://www.github.com/asbjorjo/VeloTimer/commit/e9afc4334db801bec6d7e35ddb1afa75c528d226))
+
+<a name="2.16.0-alpha.3"></a>
+## [2.16.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.3) (2026-12-23)
+
+### Features
+
+* **charts:** set the live stream limit per client address ([#567](https://www.github.com/asbjorjo/VeloTimer/issues/567)) ([1ddc9bd](https://www.github.com/asbjorjo/VeloTimer/commit/1ddc9bd371a99c01d07528ddb99c5aa65b6ebc30))
+
+<a name="2.16.0-alpha.2"></a>
+## [2.16.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.2) (2026-12-23)
+
+### Features
+
+* **statistics:** stream public riders on track per facility ([#563](https://www.github.com/asbjorjo/VeloTimer/issues/563)) ([eb60de9](https://www.github.com/asbjorjo/VeloTimer/commit/eb60de973f8ef8731901b53494fe726297ee83e3))
+* **webui:** live track map on info screens ([#565](https://www.github.com/asbjorjo/VeloTimer/issues/565)) ([7ee4d59](https://www.github.com/asbjorjo/VeloTimer/commit/7ee4d591d5f67d05f136be9ccc8648a73519d6ca))
+
+### Bug Fixes
+
+* **statistics:** end a session for its owner when the transponder changes hands ([#564](https://www.github.com/asbjorjo/VeloTimer/issues/564)) ([7cf688d](https://www.github.com/asbjorjo/VeloTimer/commit/7cf688d189ae9b8274d68adcd80e0cea4b9a5836))
+* **statistics:** read a new facility live feed once ([#566](https://www.github.com/asbjorjo/VeloTimer/issues/566)) ([07c9934](https://www.github.com/asbjorjo/VeloTimer/commit/07c9934f759b0f753f2c67ee41648c95c6410838))
+
+<a name="2.16.0-alpha.1"></a>
+## [2.16.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.1) (2026-12-23)
+
+### Features
+
+* **webui:** show the conditions adjusted times are normalised to ([#562](https://www.github.com/asbjorjo/VeloTimer/issues/562)) ([c324410](https://www.github.com/asbjorjo/VeloTimer/commit/c3244109ecb92d06fc667d725927c5e32581b276))
+
+### Bug Fixes
+
+* **statistics:** keep age-group Hall of Fame on the best-time indexes ([0beb755](https://www.github.com/asbjorjo/VeloTimer/commit/0beb755db483febe4849cabe6e50606a230b33bb))
+* **statistics:** keep age-group Hall of Fame on the best-time indexes ([#560](https://www.github.com/asbjorjo/VeloTimer/issues/560)) ([f58b956](https://www.github.com/asbjorjo/VeloTimer/commit/f58b95642b1dac344a670fed187cd62e5d12a51d))
+* **statistics:** look up age-group bests by primary key in Hall of Fame ([bcbbdf0](https://www.github.com/asbjorjo/VeloTimer/commit/bcbbdf0b391b3bae75ada35f07b543025fbbc2d6))
+* **statistics:** look up age-group bests by primary key in Hall of Fame ([#561](https://www.github.com/asbjorjo/VeloTimer/issues/561)) ([8160662](https://www.github.com/asbjorjo/VeloTimer/commit/8160662353bded538912a28bbe8e2c1862931239))
+
+<a name="2.16.0-alpha.0"></a>
+## [2.16.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0-alpha.0) (2026-12-23)
+
+### Features
+
+* **agent:** set the atmospheric sensor interval from Admin ([#557](https://www.github.com/asbjorjo/VeloTimer/issues/557)) ([fef8e0e](https://www.github.com/asbjorjo/VeloTimer/commit/fef8e0eebb6b88267ac49d0986a8ee7f19e7d1e9))
+* **timing:** add an agent type for atmospheric sensors ([#558](https://www.github.com/asbjorjo/VeloTimer/issues/558)) ([578eb70](https://www.github.com/asbjorjo/VeloTimer/commit/578eb702a32def0c21c07d8bacc26616f1e45986))
+
+### Bug Fixes
+
+* **timing:** count atmospheric readings as agent activity ([#556](https://www.github.com/asbjorjo/VeloTimer/issues/556)) ([a8ebe3e](https://www.github.com/asbjorjo/VeloTimer/commit/a8ebe3e5f74c7c1c47d2020e78cdb28e351c221e))
+
 <a name="2.15.1"></a>
 ## [2.15.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.15.1) (2026-12-23)
 
