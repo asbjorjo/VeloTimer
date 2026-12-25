@@ -47,7 +47,11 @@ public static class InstallationMapper
                     Mode = replay.Mode,
                     OldestAvailableUtc = replay.OldestAvailableUtc,
                     MaxRangeSeconds = replay.MaxRangeSeconds,
-                    SupportsLoopFilter = replay.SupportsLoopFilter
+                    SupportsLoopFilter = replay.SupportsLoopFilter,
+                    Loops = replay.Loops?.Select(loop => new PassingReplayLoopCapabilityDTO
+                    {
+                        LoopId = loop.LoopId, Available = loop.Available, OldestAvailableUtc = loop.OldestAvailableUtc
+                    }).ToList()
                 }
             })]
         };

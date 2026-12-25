@@ -277,7 +277,17 @@ public sealed class DisplaySettingsBrowserHostTests
                 },
             nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
-                new InstallationDTO { Id = MovedInstallationId, AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
+                new InstallationDTO { Id = MovedInstallationId, AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" },
+                    // One agent in front of several decoders (#159): one remembers less, one is away.
+                    Capabilities = new() { ReportedAtUtc = DateTime.UtcNow.AddMinutes(-5), AgentType = "P3", AgentVersion = "2.1.0", ControlProtocolVersion = 2, Capabilities =
+                    [
+                        new() { Name = "passing-replay", PassingReplay = new() { Mode = "Source", SupportsLoopFilter = true, OldestAvailableUtc = DateTime.UtcNow.AddDays(-10), Loops =
+                        [
+                            new() { LoopId = "finish", Available = true, OldestAvailableUtc = DateTime.UtcNow.AddDays(-10) },
+                            new() { LoopId = "200m", Available = true, OldestAvailableUtc = DateTime.UtcNow.AddDays(-2) },
+                            new() { LoopId = "backstretch", Available = false }
+                        ] } }
+                    ] } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
                 new InstallationDTO { AgentId = "x2-old-venue", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
                 new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } },

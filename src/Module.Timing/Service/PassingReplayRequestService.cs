@@ -27,6 +27,8 @@ public static class PassingReplayValidationReasons
     public const string RangeTooLong = PassingReplayRejectionReasons.RangeTooLong;
     public const string OutOfRetention = PassingReplayRejectionReasons.OutOfRetention;
     public const string LoopFilterUnsupported = PassingReplayRejectionReasons.LoopFilterUnsupported;
+    public const string LoopUnavailable = PassingReplayRejectionReasons.LoopUnavailable;
+    public const string LoopsNotCovered = PassingReplayRejectionReasons.LoopsNotCovered;
     public const string Busy = PassingReplayRejectionReasons.Busy;
     public const string NoteTooLong = "NoteTooLong";
 }
@@ -115,6 +117,15 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
             throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
         if (loops.Count > 0 && !capability.SupportsLoopFilter)
             throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopFilterUnsupported);
+        // No loops named means every loop, so one that is away would silently be missing from the result.
+        var covered = (capability.Loops ?? []).Where(l => loops.Count == 0 || loops.Contains(l.LoopId)).ToList();
+        if (covered.Any(l => !l.Available))
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopUnavailable);
+        // Several loops must all cover the whole range; a single loop may be cut short, like a mode without loops.
+        if (loops.Count != 1 && capability.Loops is not { Count: 1 } && covered.Any(l => l.OldestAvailableUtc is { } loopOldest && from < loopOldest))
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopsNotCovered);
+        if (covered.Any(l => l.OldestAvailableUtc is { } loopOldest && to <= loopOldest))
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
     }
 
     public async Task<IReadOnlyList<PassingReplayRequest>> ListAsync(Guid installationId, int limit, CancellationToken cancellationToken)

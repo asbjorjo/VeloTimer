@@ -839,6 +839,7 @@
   <data name="ReplayMaxRangeUnlimited" xml:space="preserve"><value>no range limit</value></data>
   <data name="ReplayLoopFilter" xml:space="preserve"><value>can filter by loop</value></data>
   <data name="ReplayNoLoopFilter" xml:space="preserve"><value>all loops only</value></data>
+  <data name="ReplayLoopsUnavailable" xml:space="preserve"><value>not available now: {0}</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} hours</value></data>
   <data name="CapabilityReportRequested" xml:space="preserve"><value>Report requested. It shows here once the agent answers; refresh the page in a moment.</value></data>
@@ -849,6 +850,7 @@
   <data name="ReplayMode" xml:space="preserve"><value>Source</value></data>
   <data name="ReplayLoops" xml:space="preserve"><value>Loops</value></data>
   <data name="ReplayLoopsHelp" xml:space="preserve"><value>Leave empty for all loops.</value></data>
+  <data name="ReplayLoopUnavailable" xml:space="preserve"><value>{0} (not available now)</value></data>
   <data name="ReplayNote" xml:space="preserve"><value>Note</value></data>
   <data name="RequestReplay" xml:space="preserve"><value>Request replay</value></data>
   <data name="ReplayRequested" xml:space="preserve"><value>Requested</value></data>
@@ -873,6 +875,8 @@
   <data name="ReplayReasonRangeTooLong" xml:space="preserve"><value>The range is longer than the agent allows in one request.</value></data>
   <data name="ReplayReasonOutOfRetention" xml:space="preserve"><value>The agent no longer has passings that old.</value></data>
   <data name="ReplayReasonLoopFilterUnsupported" xml:space="preserve"><value>This source cannot filter by loop.</value></data>
+  <data name="ReplayReasonLoopUnavailable" xml:space="preserve"><value>One or more of the loops cannot be replayed right now. Select only the loops that are available.</value></data>
+  <data name="ReplayReasonLoopsNotCovered" xml:space="preserve"><value>Not every loop has passings for the whole range. Start later, or replay the loops separately.</value></data>
   <data name="ReplayReasonBusy" xml:space="preserve"><value>A replay is already running for this agent.</value></data>
   <data name="ReplayReasonPaused" xml:space="preserve"><value>The agent is paused. It sends no replayed passings until it is resumed.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>The agent received the request after it expired.</value></data>

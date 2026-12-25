@@ -130,6 +130,16 @@ public sealed class PassingReplayService(
         if (capability.MaxRange is { } max && command.ToUtc - command.FromUtc > max) return PassingReplayRejectionReasons.RangeTooLong;
         if (capability.OldestAvailableUtc is { } oldest && AsUtc(command.ToUtc) <= AsUtc(oldest)) return PassingReplayRejectionReasons.OutOfRetention;
         if (command.LoopIds is { Count: > 0 } && !capability.SupportsLoopFilter) return PassingReplayRejectionReasons.LoopFilterUnsupported;
+        // No loops named means every loop, so one that is away would silently be missing from the result.
+        var named = command.LoopIds is { Count: > 0 } ? command.LoopIds : null;
+        var covered = (capability.Loops ?? []).Where(l => named is null || named.Contains(l.LoopId)).ToList();
+        if (covered.Any(l => !l.Available)) return PassingReplayRejectionReasons.LoopUnavailable;
+        // Several loops must all cover the whole range; a single loop may be cut short, like a mode without loops.
+        if (named is not { Count: 1 } && capability.Loops is not { Count: 1 }
+            && covered.Any(l => l.OldestAvailableUtc is { } loopOldest && AsUtc(command.FromUtc) < AsUtc(loopOldest)))
+            return PassingReplayRejectionReasons.LoopsNotCovered;
+        if (covered.Any(l => l.OldestAvailableUtc is { } loopOldest && AsUtc(command.ToUtc) <= AsUtc(loopOldest)))
+            return PassingReplayRejectionReasons.OutOfRetention;
         return null;
     }
 

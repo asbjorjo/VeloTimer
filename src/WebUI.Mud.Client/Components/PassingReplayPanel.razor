@@ -21,18 +21,18 @@
             @foreach (var warning in Warnings()) { <MudAlert Severity="Severity.Warning" Class="mb-2">@warning</MudAlert> }
             <MudGrid>
                 <MudItem xs="12" md="4">
-                    <MudSelect T="string" @bind-Value="_mode" Label="@L["ReplayMode"]" Disabled="_submitting">
+                    <MudSelect T="string" @bind-Value="_mode" @bind-Value:after="SelectAvailableLoops" Label="@L["ReplayMode"]" Disabled="_submitting">
                         @foreach (var mode in Modes) { <MudSelectItem Value="@mode.Mode">@ModeName(mode.Mode)</MudSelectItem> }
                     </MudSelect>
                     @if (SelectedMode is { } selected) { <MudText Typo="Typo.caption">@Limits(selected)</MudText> }
                 </MudItem>
                 <MudItem xs="12" md="4"><ZonedInstantEditor Draft="_fromDraft" EditorSettings="Display" Label="@L["From"]" Disabled="_submitting" /></MudItem>
                 <MudItem xs="12" md="4"><ZonedInstantEditor Draft="_toDraft" EditorSettings="Display" Label="@L["ToExclusive"]" Disabled="_submitting" /></MudItem>
-                @if (SelectedMode?.SupportsLoopFilter == true && LoopIds.Count > 0)
+                @if (SelectedMode is { SupportsLoopFilter: true } filterable && SelectableLoops(filterable, LoopIds) is { Count: > 0 } loops)
                 {
                     <MudItem xs="12" md="6">
                         <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_loops" Label="@L["ReplayLoops"]" HelperText="@L["ReplayLoopsHelp"]" Clearable="true" Disabled="_submitting">
-                            @foreach (var loop in LoopIds) { <MudSelectItem Value="@loop">@loop</MudSelectItem> }
+                            @foreach (var loop in loops) { <MudSelectItem Value="@loop" Disabled="@(!IsAvailable(filterable, loop))">@LoopName(filterable, loop)</MudSelectItem> }
                         </MudSelect>
                     </MudItem>
                 }
@@ -119,7 +119,29 @@
         var now = DateTimeOffset.UtcNow;
         _toDraft = ZonedInstantDraft.FromInstant(now, Display);
         _fromDraft = ZonedInstantDraft.FromInstant(now.AddHours(-1), Display);
-        _loops = []; _note = null; _formError = null; _open = true;
+        _note = null; _formError = null; _open = true;
+        SelectAvailableLoops();
+    }
+
+    // An empty selection means every loop, which the agent refuses while one is away: start from the ones it can replay.
+    private void SelectAvailableLoops() => _loops = SelectedMode is { } mode ? DefaultLoops(mode, LoopIds) : [];
+
+    public static IReadOnlyCollection<string> DefaultLoops(PassingReplayCapabilityDTO mode, IReadOnlyList<string> loopIds) =>
+        mode.SupportsLoopFilter && mode.Loops?.Any(l => !l.Available) == true
+            ? SelectableLoops(mode, loopIds).Where(l => IsAvailable(mode, l)).ToList() : [];
+
+    /// <summary>The installation's loops and any others the agent reported.</summary>
+    public static IReadOnlyList<string> SelectableLoops(PassingReplayCapabilityDTO mode, IReadOnlyList<string> loopIds) =>
+        loopIds.Union((mode.Loops ?? []).Select(l => l.LoopId)).ToList();
+
+    private static bool IsAvailable(PassingReplayCapabilityDTO mode, string loop) =>
+        mode.Loops?.Any(l => l.LoopId == loop && !l.Available) != true;
+
+    private string LoopName(PassingReplayCapabilityDTO mode, string loop)
+    {
+        if (!IsAvailable(mode, loop)) return L["ReplayLoopUnavailable", loop];
+        var oldest = mode.Loops?.FirstOrDefault(l => l.LoopId == loop)?.OldestAvailableUtc;
+        return oldest is { } value && value != mode.OldestAvailableUtc ? $"{loop} · {L["ReplayOldestAvailable", Stamp(value)].Value}" : loop;
     }
 
     internal IEnumerable<string> Warnings(DateTime? nowUtc = null)
@@ -130,13 +152,17 @@
     }
 
     /// <summary>The same checks the platform makes, so most mistakes are explained before anything is sent. Returns a reason code.</summary>
-    internal static string? Check(PassingReplayCapabilityDTO? mode, DateTime fromUtc, DateTime toUtc, int loopCount)
+    public static string? Check(PassingReplayCapabilityDTO? mode, DateTime fromUtc, DateTime toUtc, IReadOnlyCollection<string> loops)
     {
         if (mode is null) return "UnsupportedMode";
         if (fromUtc >= toUtc) return "InvalidRange";
         if (mode.MaxRangeSeconds is { } max && (toUtc - fromUtc).TotalSeconds > max) return "RangeTooLong";
         if (mode.OldestAvailableUtc is { } oldest && toUtc <= oldest) return "OutOfRetention";
-        if (loopCount > 0 && !mode.SupportsLoopFilter) return "LoopFilterUnsupported";
+        if (loops.Count > 0 && !mode.SupportsLoopFilter) return "LoopFilterUnsupported";
+        var covered = (mode.Loops ?? []).Where(l => loops.Count == 0 || loops.Contains(l.LoopId)).ToList();
+        if (covered.Any(l => !l.Available)) return "LoopUnavailable";
+        if (loops.Count != 1 && mode.Loops is not { Count: 1 } && covered.Any(l => l.OldestAvailableUtc is { } loopOldest && fromUtc < loopOldest)) return "LoopsNotCovered";
+        if (covered.Any(l => l.OldestAvailableUtc is { } loopOldest && toUtc <= loopOldest)) return "OutOfRetention";
         return null;
     }
 
@@ -147,7 +173,7 @@
         try { from = _fromDraft.Resolve(Display).UtcDateTime; to = _toDraft.Resolve(Display).UtcDateTime; }
         catch (PresentationValidationException exception) { _formError = L[exception.ResourceKey]; return; }
         var loops = _loops.ToList();
-        if (Check(SelectedMode, from, to, loops.Count) is { } problem) { _formError = Reason(problem); return; }
+        if (Check(SelectedMode, from, to, loops) is { } problem) { _formError = Reason(problem); return; }
         _submitting = true;
         try
         {

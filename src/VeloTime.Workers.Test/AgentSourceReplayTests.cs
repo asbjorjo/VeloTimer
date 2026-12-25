@@ -233,6 +233,64 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         Assert.Equal(["loop-2"], source.Ranges.Single().LoopIds!);
     }
 
+    private static PassingReplayCapability PerLoop(bool loopFilter, params PassingReplayLoopCapability[] loops) =>
+        new(PassingReplayModes.Source, null, null, loopFilter, loops);
+
+    [Fact]
+    public async Task Agent_ChecksEveryLoopTheRequestCovers()
+    {
+        // loop-1 remembers ten days, loop-2 two days, and the decoder behind loop-3 is away.
+        source.Capability = PerLoop(true, new("loop-1", true, T0.AddDays(-10)), new("loop-2", true, T0.AddDays(-2)), new("loop-3", false));
+        async Task<string?> Reason(double fromDays, double toDays, params string[] loops)
+        {
+            var command = Command(T0.AddDays(fromDays), T0.AddDays(toDays), loops.Length == 0 ? null : loops);
+            if (await Replays.AcceptAsync(command, CancellationToken.None) is { } accepted)
+                await Replays.RunAsync(accepted, CancellationToken.None);
+            return Statuses(command.RequestId)[0].Reason;
+        }
+
+        Assert.Equal(PassingReplayRejectionReasons.LoopUnavailable, await Reason(-1, 0));
+        Assert.Equal(PassingReplayRejectionReasons.LoopUnavailable, await Reason(-1, 0, "loop-1", "loop-3"));
+        Assert.Null(await Reason(-1, 0, "loop-1", "loop-2"));
+        Assert.Null(await Reason(-2, 0, "loop-1", "loop-2"));
+        // Several loops must all cover the whole window; one loop may be cut short but must have something left.
+        Assert.Equal(PassingReplayRejectionReasons.LoopsNotCovered, await Reason(-3, 0, "loop-1", "loop-2"));
+        Assert.Null(await Reason(-3, 0, "loop-1"));
+        Assert.Null(await Reason(-3, 0, "loop-2"));
+        Assert.Equal(PassingReplayRejectionReasons.OutOfRetention, await Reason(-4, -3, "loop-2"));
+
+        // Naming no loops asks for all of them.
+        source.Capability = PerLoop(true, new("loop-1", true, T0.AddDays(-10)), new("loop-2", true, T0.AddDays(-2)));
+        Assert.Null(await Reason(-1, 0));
+        Assert.Equal(PassingReplayRejectionReasons.LoopsNotCovered, await Reason(-3, 0));
+        Assert.False(Replays.IsBusy);
+    }
+
+    [Fact]
+    public void SourceCapability_StaysAdvertisedWhileAnyLoopCanBeReplayed()
+    {
+        var advertised = provider.GetRequiredService<SourceReplayCapabilityProvider>();
+
+        source.Capability = PerLoop(true, new("loop-1", true, T0.AddDays(-2)), new("loop-2", true, T0.AddDays(-5)), new("loop-3", false, T0.AddDays(-9)));
+        Assert.Equal(T0.AddDays(-5), advertised.Describe()!.OldestAvailableUtc);
+        Assert.Equal([true, true, false], advertised.Describe()!.Loops!.Select(l => l.Available));
+
+        // A loop without its own time has the mode's; if that is unknown too, so is the mode's oldest time.
+        source.Capability = PerLoop(true, new("loop-1", true, T0.AddDays(-2)), new("loop-2", true));
+        Assert.Null(advertised.Describe()!.OldestAvailableUtc);
+        source.Capability = source.Capability with { OldestAvailableUtc = T0.AddDays(-1) };
+        Assert.Equal(T0.AddDays(-2), advertised.Describe()!.OldestAvailableUtc);
+        Assert.Equal([T0.AddDays(-2), T0.AddDays(-1)], advertised.Describe()!.Loops!.Select(l => l.OldestAvailableUtc!.Value));
+
+        source.Capability = PerLoop(true, new("loop-1", false), new("loop-2", false));
+        Assert.Null(advertised.Describe());
+        // Without a loop filter no request could leave the unavailable loop out.
+        source.Capability = PerLoop(false, new("loop-1", true), new("loop-2", false));
+        Assert.Null(advertised.Describe());
+        source.Capability = PerLoop(false, new("loop-1", true), new("loop-2", true));
+        Assert.NotNull(advertised.Describe());
+    }
+
     [Fact]
     public async Task Agent_ChecksSourceRequestsAgainstWhatTheSourceReportsNow()
     {

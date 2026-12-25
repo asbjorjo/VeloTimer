@@ -198,6 +198,10 @@ the passings of a time range again. Timing deduplicates them, so replaying a ran
    A paused agent refuses new requests as *Paused*. A replay that was already running when the agent was paused holds
    (shown as *Running: Paused*) and continues where it stopped when the agent is resumed, so pausing an agent stops
    replayed passings as well as live ones.
+   When one of several decoders behind an agent is away, its loops are marked *not available now* in the form and the
+   others are preselected. A request that covers such a loop, or that names no loops, is refused until the decoder is
+   back: replay the available loops now and the rest later. Loops can also remember different periods. A request for
+   several loops is refused unless every one of them covers the whole range; start later or replay them one at a time.
 
 The counts mean:
 
