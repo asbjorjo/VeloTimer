@@ -82,7 +82,7 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
             try { messages = await PeekAsync(subscription, 0, CountLimit, token); }
             catch (ServiceBusException exception) when (exception.Reason == ServiceBusFailureReason.MessagingEntityNotFound) { }
             queues[index] = new DeadLetterQueueDTO(subscription.Topic, subscription.Subscription, messages.Count, messages.Count == CountLimit,
-                messages.Count == 0 ? null : messages.Min(m => m.EnqueuedTime.UtcDateTime));
+                messages.Count == 0 ? null : messages.Min(m => m.EnqueuedTime));
         });
         return queues;
     }, cancellationToken);
@@ -281,7 +281,7 @@ public sealed class DeadLetterService(ServiceBusClient? client, ILogger<DeadLett
     }
 
     private static DeadLetterDTO ToDto(ServiceBusReceivedMessage message) => new(message.SequenceNumber, message.MessageId, MessageName(message),
-        message.SessionId, Property(message, AgentControl.AgentIdHeader), message.EnqueuedTime.UtcDateTime, message.DeadLetterReason,
+        message.SessionId, Property(message, AgentControl.AgentIdHeader), message.EnqueuedTime, message.DeadLetterReason,
         message.DeadLetterErrorDescription, message.DeliveryCount);
 
     private static string? MessageName(ServiceBusReceivedMessage message) => Property(message, "MessageName") ?? message.Subject;

@@ -7,7 +7,7 @@ namespace VeloTime.Platform.Test;
 /// <summary>Sample dead letters in memory: two queues with messages, one empty.</summary>
 public sealed class FakeDeadLetterService : IDeadLetterService
 {
-    public static readonly DateTime Start = new(2026, 12, 8, 17, 4, 0, DateTimeKind.Utc);
+    public static readonly DateTimeOffset Start = new(2026, 12, 8, 17, 4, 0, TimeSpan.Zero);
 
     public Dictionary<(string Topic, string Subscription), List<DeadLetterDTO>> Queues { get; } = new()
     {

@@ -279,7 +279,7 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
     /// <summary>Dead-letter queues in memory. A received message stays hidden from the same receiver, as a locked one does.</summary>
     private sealed class FakeBroker : ServiceBusClient
     {
-        public static readonly DateTime Start = new(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc);
+        public static readonly DateTimeOffset Start = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
         private readonly Lock gate = new();
         public Dictionary<string, List<ServiceBusReceivedMessage>> Queues { get; } = [];
         public List<(string Topic, ServiceBusMessage Message)> Sent { get; } = [];

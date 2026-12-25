@@ -146,6 +146,33 @@ public sealed partial class WebUiBffTests
         Assert.Equal((HttpStatusCode.ServiceUnavailable, "Service Bus could not be reached."), (failure.StatusCode, failure.Message));
     }
 
+    /// <summary>
+    /// The browser reads "+00:00" into a DateTime as its own local time, so the times must stay DateTimeOffset all the way.
+    /// </summary>
+    [Fact]
+    public async Task DeadLetters_KeepTheInstantOnTheWayToTheBrowser()
+    {
+        var sent = new DateTimeOffset(2026, 12, 8, 12, 0, 1, TimeSpan.Zero);
+        var timing = PlatformServiceTests.TestProxy.Create<VeloTime.Module.Timing.Client.ITimingClient>((method, _) => method.Name switch
+        {
+            "GetDeadLetterQueuesAsync" => new List<VeloTime.Module.Timing.Client.DeadLetterQueueDTO>
+                { new() { Topic = "velotime-agent", Subscription = "timing", Count = 1, OldestEnqueuedAtUtc = sent } },
+            "GetDeadLettersAsync" => new VeloTime.Module.Timing.Client.DeadLetterPage { Messages = [new() { SequenceNumber = 1, EnqueuedAtUtc = sent }] },
+            _ => throw new NotSupportedException(method.Name)
+        });
+        await using var app = await CreateAppAsync(configure: services => services.AddSingleton<IDeadLetterService>(
+            new VeloTime.WebUI.Mud.Services.DeadLetterService(new VeloTime.WebUI.Mud.Services.DeadLetterTimingClient(timing))));
+        using var client = CreateClient(app);
+        await client.GetAsync("signin?role=velotime-admin");
+        var service = new DeadLetterHttpService(client);
+
+        object? oldest = Assert.Single(await service.GetQueuesAsync()).OldestEnqueuedAtUtc;
+        object enqueued = Assert.Single((await service.GetPageAsync("velotime-agent", "timing", 0, 1)).Messages).EnqueuedAtUtc;
+
+        Assert.Equal(sent, Assert.IsType<DateTimeOffset>(oldest));
+        Assert.Equal(sent, Assert.IsType<DateTimeOffset>(enqueued));
+    }
+
     [Theory]
     [InlineData("velotime-admin", false, HttpStatusCode.BadRequest)]
     [InlineData("timing-admin", true, HttpStatusCode.Forbidden)]
