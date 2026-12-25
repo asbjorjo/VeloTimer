@@ -295,10 +295,10 @@ refuses it while its replay runs.
 
 ### Messages are dead-lettered
 
-1. Find the Error log entry from `DeadLetterMonitor`. It names the message and gives the dead-letter reason. `MaxDeliveryCountExceeded` means the handler failed on every delivery. Look up the handler's errors for that message ID in the consumer's logs.
+1. Open **Admin → Undelivered messages** ([guide](guides/administration.md#dead-lettered-messages)). It shows each message with its content and dead-letter reason; `DeadLetterMonitor` logs the same at Error level. `MaxDeliveryCountExceeded` means the handler failed on every delivery. Look up the handler's errors for that message ID in the consumer's logs.
 2. Fix the cause. Typical causes: an invalid message (the handler rejects it), cache eviction failing (configuration change handlers retry rather than enqueue on a stale cache, plan §4.3), or the database being unavailable for longer than the redeliveries took.
-3. Resubmit the message from the DLQ (for example with Service Bus Explorer in the Azure portal). All Statistics handlers are idempotent, so resubmitting a message that was partly processed is safe. A resubmitted configuration change queues its own recompute.
-4. If a message cannot be fixed, delete it from the DLQ. Then queue a recompute covering its time range, so the results reflect the facts and configuration Statistics has.
+3. Resubmit the message on the same page. All Statistics handlers are idempotent, so resubmitting a message that was partly processed is safe. A resubmitted configuration change queues its own recompute.
+4. If a message cannot be fixed, delete it there. Then queue a recompute covering its time range, so the results reflect the facts and configuration Statistics has.
 
 ## Configuration
 

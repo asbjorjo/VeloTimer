@@ -106,6 +106,30 @@ create a new layout instead. Relationship cache entries are invalidated after ed
 Layout or timing-point saves that succeed before a separate link operation fails
 report the partial save explicitly and retain the saved ID for retry.
 
+## Dead-lettered messages
+
+`/admin/dead-letters` ("Undelivered messages", policy `Messaging.Admin`, platform admins only) lists the messages
+Service Bus set aside after their handler refused them or failed on every delivery, so nobody needs the Azure portal.
+It covers every subscription in `topology.json`, of all services. The per-agent control subscriptions are left out:
+an old pause or replay command must not reach an agent again.
+
+- **Reviewing** only peeks. The list gives message, origin, reason and time; opening a message shows its body, its
+  properties and the full error description. Counts stop at 100 ("100+").
+- **Resubmit** sends the message to its topic again with the same ID, session and properties, then removes it from the
+  dead-letter queue. Every subscription whose filter matches gets it, not only the one that failed; the handlers are
+  idempotent, so that is safe. Fix the cause first, otherwise the message comes back.
+- **Delete** removes the message for good. See the
+  [Statistics runbook](../statistics-operations-runbook.md#messages-are-dead-lettered) for what to do about its data.
+
+Service Bus cannot fetch one message by number. Resubmit and delete therefore read the queue from its oldest message
+(at most 300 per request, to stay well below the namespace's throttling limit) and give the others back, which raises
+their shown delivery count. When the page reports fewer messages done than selected, repeat the action; messages far
+back in a long queue come within reach once the older ones are handled. Each action is logged by the Timing API at
+Information level with the user ID and message identity, never the body.
+
+The Timing API serves this on `/api/timing/dead-letters`. Its Service Bus identity needs **Azure Service Bus Data
+Receiver** besides Data Sender (with a connection string: Listen and Send); without it the page says so.
+
 ## Facility subscriptions
 
 Platform admins switch each facility's paid features, **Website** and **Info screens**, on or off from the
