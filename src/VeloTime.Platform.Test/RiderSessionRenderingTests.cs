@@ -132,6 +132,11 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain("data-testid=\"export-lap-points-saved\"", hidden);
         saved[FacilityId] = [gone];
         Assert.Contains("export-lap-points-hidden", await Page());
+        // Saved at a session of another layout; here it is the lap line, so there is nothing to save (saving would remove it).
+        saved[FacilityId] = [points[0].Id];
+        var line = await Page();
+        Assert.DoesNotContain("data-testid=\"export-lap-points-save\"", line);
+        Assert.Contains("data-testid=\"export-lap-points-saved\"", line);
         saved[FacilityId] = [points[1].Id];
         Assert.DoesNotContain("export-lap-points-hidden", await Page());
 

@@ -614,7 +614,9 @@
     /// Null for coaches and when they could not be read, so there is nothing to save over.</summary>
     private IReadOnlyList<Guid>? _lapPointsSaved;
     private bool _lapPointsSaving, _lapPointsJustSaved, _lapPointsSaveFailed, _lapPointsUnread;
-    private bool LapPointsUnsaved => _lapPointsSaved is { } saved && !saved.ToHashSet().SetEquals(LapPoints);
+    /// <summary>Compared as this session would ask for them: a saved point that is the lap line here is no change.</summary>
+    private bool LapPointsUnsaved => _lapPointsSaved is { } saved
+        && (LapPointsHidden || !SessionLapPoints.Request(_lapPoints, saved).SequenceEqual(LapPoints));
     /// <summary>Saved points this session's course doesn't time: saving here would replace them unseen.</summary>
     private bool LapPointsHidden => _lapPointsSaved is { } saved && saved.Any(id => _lapPoints.All(point => point.Id != id));
     /// <summary>Whether the page still shows this session: <c>_detail</c> is the old one until the new one is read.</summary>
