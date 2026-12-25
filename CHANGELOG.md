@@ -21,6 +21,16 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.1"></a>
+## [2.16.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.1) (2026-12-25)
+
+### Bug Fixes
+
+* **statistics:** keep exact result times from signed-out visitors ([0003d54](https://www.github.com/asbjorjo/VeloTimer/commit/0003d54b6762109a98df97f66769117582447384))
+* **statistics:** require sign-in for results with exact times ([#578](https://www.github.com/asbjorjo/VeloTimer/issues/578)) ([c6a4bac](https://www.github.com/asbjorjo/VeloTimer/commit/c6a4bac7e583735ae1c3812cee204c8ca5b8169a))
+* **statistics:** require sign-in for the all results view ([64ebb7a](https://www.github.com/asbjorjo/VeloTimer/commit/64ebb7a323c1507ecde6f082e607bf455ee191f4))
+* **webui:** count signed-out visitors' Today at a facility ([546f0d0](https://www.github.com/asbjorjo/VeloTimer/commit/546f0d010ce56d91bf54f4f8479026db2ca6e371))
+
 <a name="2.16.0"></a>
 ## [2.16.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.0) (2026-12-25)
 
