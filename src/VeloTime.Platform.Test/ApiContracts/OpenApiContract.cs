@@ -44,6 +44,9 @@ public static class OpenApiContract
 
     private static JsonObject Contract(JsonObject document) => new()
     {
+        // Not used by either side, and compared so that it stays that way: it would apply to every operation that has
+        // no security of its own, which the operation comparison would not see.
+        ["security for the whole API"] = Canonical(document["security"], "security", document) ?? new JsonArray(),
         ["paths"] = Canonical(document["paths"], "paths", document),
         ["schemas"] = Canonical(document["components"]?["schemas"], "schemas", document),
         ["securitySchemes"] = Canonical(document["components"]?["securitySchemes"], "securitySchemes", document)
@@ -89,7 +92,7 @@ public static class OpenApiContract
         return map;
     }
 
-    // Writing a default out and leaving it out are the same contract. No document sets security for the whole API, so
+    // Writing a default out and leaving it out are the same contract. Contract() rules out security for the whole API, so
     // "security: []" and no security both mean anonymous.
     private static bool IsDefault(string name, JsonNode? value) => name switch
     {

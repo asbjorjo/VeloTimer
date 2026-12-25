@@ -68,6 +68,16 @@ public sealed class ApiContractTests
     }
 
     [Fact]
+    public void Differences_FindsSecurityForTheWholeApi()
+    {
+        var specification = Sample();
+        specification["security"] = JsonNode.Parse("""[{ "Bearer": [] }]""");
+
+        Assert.Equal(["security for the whole API: the specification says [{\"Bearer\":[]}], the host []"],
+            OpenApiContract.Differences(specification, Sample()));
+    }
+
+    [Fact]
     public void Differences_IgnoresProseOrderAndSharedResponses()
     {
         var host = Sample();
