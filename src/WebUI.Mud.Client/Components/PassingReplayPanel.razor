@@ -127,15 +127,16 @@
     private void SelectAvailableLoops() => _loops = SelectedMode is { } mode ? DefaultLoops(mode, LoopIds) : [];
 
     public static IReadOnlyCollection<string> DefaultLoops(PassingReplayCapabilityDTO mode, IReadOnlyList<string> loopIds) =>
-        mode.SupportsLoopFilter && mode.Loops?.Any(l => !l.Available) == true
+        mode.SupportsLoopFilter && SelectableLoops(mode, loopIds).Any(l => !IsAvailable(mode, l))
             ? SelectableLoops(mode, loopIds).Where(l => IsAvailable(mode, l)).ToList() : [];
 
     /// <summary>The installation's loops and any others the agent reported.</summary>
     public static IReadOnlyList<string> SelectableLoops(PassingReplayCapabilityDTO mode, IReadOnlyList<string> loopIds) =>
         loopIds.Union((mode.Loops ?? []).Select(l => l.LoopId)).ToList();
 
+    // An agent that reports per loop lists every loop it knows, so one missing from the list cannot be replayed either.
     private static bool IsAvailable(PassingReplayCapabilityDTO mode, string loop) =>
-        mode.Loops?.Any(l => l.LoopId == loop && !l.Available) != true;
+        mode.Loops is not { Count: > 0 } loops || loops.Any(l => l.LoopId == loop && l.Available);
 
     private string LoopName(PassingReplayCapabilityDTO mode, string loop)
     {
@@ -157,12 +158,15 @@
         if (mode is null) return "UnsupportedMode";
         if (fromUtc >= toUtc) return "InvalidRange";
         if (mode.MaxRangeSeconds is { } max && (toUtc - fromUtc).TotalSeconds > max) return "RangeTooLong";
-        if (mode.OldestAvailableUtc is { } oldest && toUtc <= oldest) return "OutOfRetention";
         if (loops.Count > 0 && !mode.SupportsLoopFilter) return "LoopFilterUnsupported";
-        var covered = (mode.Loops ?? []).Where(l => loops.Count == 0 || loops.Contains(l.LoopId)).ToList();
-        if (covered.Any(l => !l.Available)) return "LoopUnavailable";
-        if (loops.Count != 1 && mode.Loops is not { Count: 1 } && covered.Any(l => l.OldestAvailableUtc is { } loopOldest && fromUtc < loopOldest)) return "LoopsNotCovered";
-        if (covered.Any(l => l.OldestAvailableUtc is { } loopOldest && toUtc <= loopOldest)) return "OutOfRetention";
+        var reported = mode.Loops ?? [];
+        var covered = reported.Where(l => loops.Count == 0 || loops.Contains(l.LoopId)).ToList();
+        if (covered.Any(l => !l.Available) || loops.Any(l => !IsAvailable(mode, l))) return "LoopUnavailable";
+        if (toUtc <= mode.OldestAvailableUtc) return "OutOfRetention";
+        // Several loops must all cover the whole range; a single loop, or the agent store, may be cut short.
+        var single = (loops.Count > 0 ? loops.Count : reported.Count) == 1;
+        if (!single && mode.Mode == "Source" && (fromUtc < mode.OldestAvailableUtc || covered.Any(l => fromUtc < l.OldestAvailableUtc))) return "LoopsNotCovered";
+        if (covered.Any(l => toUtc <= l.OldestAvailableUtc)) return "OutOfRetention";
         return null;
     }
 

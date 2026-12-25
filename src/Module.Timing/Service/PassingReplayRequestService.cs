@@ -113,18 +113,21 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
         if (from >= to) throw new PassingReplayValidationException(PassingReplayValidationReasons.InvalidRange);
         if (capability.MaxRangeSeconds is { } max && (to - from).TotalSeconds > max)
             throw new PassingReplayValidationException(PassingReplayValidationReasons.RangeTooLong);
-        if (capability.OldestAvailableUtc is { } oldest && to <= oldest)
-            throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
         if (loops.Count > 0 && !capability.SupportsLoopFilter)
             throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopFilterUnsupported);
-        // No loops named means every loop, so one that is away would silently be missing from the result.
-        var covered = (capability.Loops ?? []).Where(l => loops.Count == 0 || loops.Contains(l.LoopId)).ToList();
-        if (covered.Any(l => !l.Available))
+        // The rules of the agent's PassingReplayService.ValidateAsync, which has the last word.
+        var reported = capability.Loops ?? [];
+        var covered = reported.Where(l => loops.Count == 0 || loops.Contains(l.LoopId)).ToList();
+        if (covered.Any(l => !l.Available) || (reported.Count > 0 && loops.Any(id => reported.All(l => l.LoopId != id))))
             throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopUnavailable);
-        // Several loops must all cover the whole range; a single loop may be cut short, like a mode without loops.
-        if (loops.Count != 1 && capability.Loops is not { Count: 1 } && covered.Any(l => l.OldestAvailableUtc is { } loopOldest && from < loopOldest))
+        if (capability.OldestAvailableUtc is { } oldest && to <= oldest)
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
+        // Several loops must all cover the whole range; a single loop, or the agent store, may be cut short.
+        var single = (loops.Count > 0 ? loops.Count : reported.Count) == 1;
+        if (!single && mode == PassingReplayModes.Source
+            && (from < capability.OldestAvailableUtc || covered.Any(l => from < l.OldestAvailableUtc)))
             throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopsNotCovered);
-        if (covered.Any(l => l.OldestAvailableUtc is { } loopOldest && to <= loopOldest))
+        if (covered.Any(l => to <= l.OldestAvailableUtc))
             throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
     }
 

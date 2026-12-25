@@ -91,7 +91,8 @@ One agent can front several decoders, and one of them can be away or remember le
   replayed; the library also withdraws the mode when no loop is available, or when some are not and the source has no
   loop filter, since no request could then leave them out.
 - A request that covers an unavailable loop is rejected as `LoopUnavailable`. A request without `LoopIds` covers every
-  loop, so it is rejected too: replaying only the reachable loops would look complete when it is not. A request for
+  loop, so it is rejected too: replaying only the reachable loops would look complete when it is not. So is one naming
+  a loop that is missing from a reported list. A request for
   several loops, or for all of them, must be covered by every one: if it starts before the oldest time of any, it is
   rejected as `LoopsNotCovered` (owner decision 2026-12-25). A request for a single loop is cut short at that loop's
   oldest time and is only rejected (`OutOfRetention`) when nothing is left. The agent, Timing and
@@ -99,8 +100,10 @@ One agent can front several decoders, and one of them can be away or remember le
 - Timing stores the list with the report (`installation.agent_capabilities`, no migration) and returns it on
   `InstallationDTO.capabilities`. The replay form disables unavailable loops and preselects the others, and the
   capabilities panel names the unavailable ones.
-- `AgentStore` reports no loops: the agent has one store, and a loop's first stored passing says when it was first used,
-  not how far back the store reaches.
+- A source that reports no `Loops` has one oldest time for every loop, so the same rule rejects a request for several
+  loops that starts before it.
+- `AgentStore` is exempt and still cut short. The agent has one store, and its oldest time is only the first passing in
+  it, not a limit on how far back it reaches, so rejecting would refuse harmless ranges.
 - A source that goes away after the request was accepted still fails the replay as `SourceUnavailable`.
 
 ### Replays while the agent is paused (issue #161)

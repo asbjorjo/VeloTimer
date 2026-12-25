@@ -44,7 +44,7 @@ public interface IPassingReplaySource
     /// <list type="bullet">
     /// <item>advertises the mode while at least one loop is available, back to the oldest time any available loop has;</item>
     /// <item>rejects a request that covers an unavailable loop as <c>LoopUnavailable</c>, including one that names no
-    /// loops, so an incomplete replay never looks complete;</item>
+    /// loops or one missing from the list, so an incomplete replay never looks complete;</item>
     /// <item>rejects a request for several loops (or for all, by naming none) as <c>LoopsNotCovered</c> when it starts
     /// before the oldest time of any of them;</item>
     /// <item>rejects a request for one loop as <c>OutOfRetention</c> only when that loop has nothing left in the range;</item>
@@ -52,8 +52,8 @@ public interface IPassingReplaySource
     /// is false, because no request could then leave that loop out.</item>
     /// </list>
     /// <para>
-    /// Leave <see cref="PassingReplayCapability.Loops"/> null when one source serves every loop. A loop missing from the
-    /// list is not checked.
+    /// Leave <see cref="PassingReplayCapability.Loops"/> null when one source serves every loop. The mode's oldest time
+    /// is then that of every loop, and a request for several loops that starts before it is <c>LoopsNotCovered</c> too.
     /// </para>
     /// </remarks>
     PassingReplayCapability? Describe();

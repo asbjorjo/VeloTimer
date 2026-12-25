@@ -263,6 +263,23 @@ public sealed class AgentSourceReplayTests : IAsyncDisposable
         source.Capability = PerLoop(true, new("loop-1", true, T0.AddDays(-10)), new("loop-2", true, T0.AddDays(-2)));
         Assert.Null(await Reason(-1, 0));
         Assert.Equal(PassingReplayRejectionReasons.LoopsNotCovered, await Reason(-3, 0));
+
+        // One reported loop: naming it, or none, asks for one loop. A loop the agent did not list cannot be replayed.
+        source.Capability = PerLoop(true, new PassingReplayLoopCapability("loop-1", true, T0.AddDays(-2)));
+        Assert.Null(await Reason(-3, 0));
+        Assert.Null(await Reason(-3, 0, "loop-1", "loop-1"));
+        Assert.Equal(PassingReplayRejectionReasons.LoopUnavailable, await Reason(-3, 0, "loop-1", "loop-2"));
+        Assert.Equal(PassingReplayRejectionReasons.LoopUnavailable, await Reason(-1, 0, "loop-2"));
+
+        // A loop that is away may still have what the others no longer do.
+        source.Capability = PerLoop(true, new("loop-1", true, T0.AddDays(-5)), new("loop-3", false, T0.AddDays(-9)));
+        Assert.Equal(PassingReplayRejectionReasons.LoopUnavailable, await Reason(-7, -6, "loop-3"));
+
+        // Without a list the mode's oldest time is that of every loop.
+        source.Capability = new PassingReplayCapability(PassingReplayModes.Source, T0.AddDays(-2), null, true);
+        Assert.Equal(PassingReplayRejectionReasons.LoopsNotCovered, await Reason(-3, 0));
+        Assert.Equal(PassingReplayRejectionReasons.LoopsNotCovered, await Reason(-3, 0, "loop-1", "loop-2"));
+        Assert.Null(await Reason(-3, 0, "loop-1"));
         Assert.False(Replays.IsBusy);
     }
 

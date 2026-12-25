@@ -58,7 +58,7 @@ public sealed class PassingReplayPanelTests
         };
 
         Assert.Equal(["L1", "L2", "L4", "L3"], PassingReplayPanel.SelectableLoops(mode, ["L1", "L2", "L4"]));
-        Assert.Equal(["L1", "L2"], PassingReplayPanel.DefaultLoops(mode, ["L1", "L2"]));
+        Assert.Equal(["L1", "L2"], PassingReplayPanel.DefaultLoops(mode, ["L1", "L2", "L4"]));
         string? Check(int fromDay, params string[] loops) =>
             PassingReplayPanel.Check(mode, oldest.AddDays(fromDay - 1), oldest.AddDays(fromDay + 1), loops);
         Assert.Equal("LoopUnavailable", Check(20));
@@ -74,6 +74,17 @@ public sealed class PassingReplayPanelTests
         mode.Loops = null;
         Assert.Empty(PassingReplayPanel.DefaultLoops(mode, ["L1", "L2"]));
         Assert.Null(Check(5));
+        // Without a list the mode's oldest time (the 1st) is that of every loop; the agent store may be cut short.
+        Assert.Equal("LoopsNotCovered", Check(0));
+        Assert.Equal("LoopsNotCovered", Check(0, "L1", "L2"));
+        Assert.Null(Check(0, "L1"));
+        mode.Mode = "AgentStore";
+        Assert.Null(Check(0));
+        // One reported loop: naming no loops asks for that one.
+        mode.Mode = "Source";
+        mode.Loops = [new() { LoopId = "L1", Available = true, OldestAvailableUtc = oldest }];
+        Assert.Null(Check(0));
+        Assert.Equal("LoopUnavailable", Check(0, "L1", "L2"));
     }
 
     [Fact]

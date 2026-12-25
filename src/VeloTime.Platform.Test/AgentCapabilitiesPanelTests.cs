@@ -37,7 +37,7 @@ public sealed class AgentCapabilitiesPanelTests
                 {
                     Name = "passing-replay",
                     PassingReplay = new PassingReplayCapabilityDTO { Mode = "AgentStore", MaxRangeSeconds = 30 * 86400d,
-                        Loops = [new() { LoopId = "L1", Available = true }, new() { LoopId = "L2" }] }
+                        Loops = [new() { LoopId = "L1", Available = true, OldestAvailableUtc = DateTime.UtcNow.AddDays(-2) }, new() { LoopId = "L2" }] }
                 },
                 new AgentCapabilityDTO { Name = "control.pause-resume" },
                 new AgentCapabilityDTO { Name = "future.capability" }
@@ -51,6 +51,7 @@ public sealed class AgentCapabilitiesPanelTests
         Assert.Contains("From the agent&#x27;s store", html);
         Assert.Contains("up to 30 days per request", html);
         Assert.Contains("oldest passing unknown", html);
+        Assert.Contains("L1: back to ", html);
         Assert.Contains("not available now: L2", html);
         Assert.Contains("Pause and resume", html);
         Assert.Contains("future.capability (not known to this version)", html);

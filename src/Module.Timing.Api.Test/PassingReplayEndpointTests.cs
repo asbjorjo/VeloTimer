@@ -21,7 +21,7 @@ public sealed class PassingReplayEndpointTests(TimingApiFactory factory) : IClas
     public Task DisposeAsync() => Task.CompletedTask;
 
     private async Task<Installation> AddInstallationAsync(bool withReport = true, bool loopFilter = true,
-        List<PassingReplayLoopEntry>? loops = null)
+        List<PassingReplayLoopEntry>? loops = null, string mode = "AgentStore")
     {
         var installation = new Installation { Id = Guid.NewGuid(), AgentId = $"replay-{Guid.NewGuid():N}" };
         if (withReport)
@@ -36,7 +36,7 @@ public sealed class PassingReplayEndpointTests(TimingApiFactory factory) : IClas
                     Name = "passing-replay",
                     PassingReplay = new PassingReplayCapabilityEntry
                     {
-                        Mode = "AgentStore", OldestAvailableUtc = Oldest,
+                        Mode = mode, OldestAvailableUtc = Oldest,
                         MaxRangeSeconds = TimeSpan.FromDays(30).TotalSeconds, SupportsLoopFilter = loopFilter,
                         Loops = loops
                     }
@@ -137,6 +137,7 @@ public sealed class PassingReplayEndpointTests(TimingApiFactory factory) : IClas
     [InlineData(null, 14, "L1")]
     [InlineData(null, 14, "L2")]
     [InlineData("OutOfRetention", 5, "L2")]
+    [InlineData("LoopUnavailable", 20, "L1", "L4")]
     public async Task Create_ChecksEveryLoopTheRequestCovers(string? reason, int fromDay, params string[] loops)
     {
         // L1 goes back to the 1st, L2 to the 15th, and the source behind L3 is away.
@@ -145,12 +146,34 @@ public sealed class PassingReplayEndpointTests(TimingApiFactory factory) : IClas
             new() { LoopId = "L1", Available = true, OldestAvailableUtc = Oldest },
             new() { LoopId = "L2", Available = true, OldestAvailableUtc = Oldest.AddDays(14) },
             new() { LoopId = "L3", Available = false }
-        ]);
+        ], mode: "Source");
         using var client = factory.CreateClient();
         var from = new DateTime(2026, 11, fromDay, 0, 0, 0, DateTimeKind.Utc);
 
         var response = await client.PostAsJsonAsync($"/api/timing/admin/installations/{installation.Id}/passing-replays",
-            Request(from, from.AddDays(2), loops: [.. loops]));
+            Request(from, from.AddDays(2), "Source", [.. loops]));
+
+        if (reason is null) Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        else await AssertRejectedAsync(response, reason);
+    }
+
+    [Theory]
+    [InlineData("Source", true, null)]
+    [InlineData("Source", true, null, "L1")]
+    [InlineData("Source", true, "LoopUnavailable", "L1", "L2")]
+    [InlineData("Source", false, "LoopsNotCovered")]
+    [InlineData("Source", false, "LoopsNotCovered", "L1", "L2")]
+    [InlineData("Source", false, null, "L1")]
+    [InlineData("AgentStore", false, null)]
+    [InlineData("AgentStore", false, null, "L1", "L2")]
+    public async Task Create_ForARangeStartingBeforeTheOldestPassing(string mode, bool reportsOnlyL1, string? reason, params string[] loops)
+    {
+        var installation = await AddInstallationAsync(mode: mode,
+            loops: reportsOnlyL1 ? [new() { LoopId = "L1", Available = true, OldestAvailableUtc = Oldest }] : null);
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync($"/api/timing/admin/installations/{installation.Id}/passing-replays",
+            Request(Oldest.AddDays(-1), Oldest.AddDays(1), mode, [.. loops]));
 
         if (reason is null) Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         else await AssertRejectedAsync(response, reason);
