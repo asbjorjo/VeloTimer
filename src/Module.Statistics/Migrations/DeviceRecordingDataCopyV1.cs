@@ -3,10 +3,10 @@ namespace VeloTime.Module.Statistics.Migrations;
 /// <summary>
 /// Copies recordings from <c>statistics.device_sample</c> (a row per second) into <c>statistics.device_recording_data</c>
 /// (a row per recording), encoded as <see cref="Model.DeviceRecordingData.Set"/> does it. A recording already there is
-/// replaced only when <c>device_sample</c> has more records of it, so it can run again. <c>AddDeviceRecordingData</c> runs it and leaves <c>device_sample</c> in place, because the
-/// release before still reads and writes it during the rollout. The migration that drops <c>device_sample</c>, one release
-/// later, runs it once more first, for files uploaded to the old pods, and records they added to a copied recording, after
-/// the first copy. Do not change.
+/// replaced only when <c>device_sample</c> has more records of it, so it can run again. <c>AddDeviceRecordingData</c> runs it
+/// and leaves <c>device_sample</c> in place, because the release before still reads and writes it during the rollout.
+/// <c>DropDeviceSample</c>, one release later, runs it once more first, for files uploaded to the old pods, and records they
+/// added to a copied recording, after the first copy. Do not change.
 /// </summary>
 internal static class DeviceRecordingDataCopyV1
 {
