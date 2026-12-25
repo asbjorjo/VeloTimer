@@ -1,7 +1,7 @@
 # Access API contract
 
 Phase 1 of [docs/access-control-plan.md](../docs/access-control-plan.md): grants, invites and the per-user snapshot
-that every service checks. The OpenAPI document is [VeloTime.Module.Access.Api.json](VeloTime.Module.Access.Api.json);
+that every service checks. The OpenAPI specification is [specs/access.yaml](specs/access.yaml);
 the NSwag client is `Module.Access.Client` (`AddAccessClient()`, service `module-access-api`). DTOs, the role
 catalogue (`AccessRoles`, `AccessPermissions`, `AccessObjectTypes`) and the named policies (`AccessPolicies`) live in
 `Module.Access.Interface`.

@@ -1,11 +1,15 @@
 ---
 name: update-api-contract
-description: Change a VeloTimer HTTP API contract (endpoint, route, request/response DTO, status codes, or OpenAPI metadata) and propagate it through the generated OpenAPI document, the NSwag clients, consumers, and contract docs. Use whenever a Module.*.Api endpoint or a DTO it exposes changes.
+description: Change a VeloTimer HTTP API contract (endpoint, route, request/response DTO, status codes, or OpenAPI metadata) starting from its OpenAPI specification in api/specs, and propagate it through the NSwag clients, the host, consumers, and contract docs. Use whenever a Module.*.Api endpoint or a DTO it exposes changes.
 ---
 
 # Update an API contract
 
-The OpenAPI document is a build output of each Api project: `OpenApiDocumentsDirectory` writes `api/VeloTime.Module.{Domain}.Api.json` on every build. Each `Module.{Domain}.Client` generates its NSwag client from the Api project (`OpenApiProjectReference`). An endpoint change therefore flows: **Api code → `api/*.json` → generated client → consumers**, and all of it belongs in one commit.
+The specification `api/specs/{domain}.yaml` is the contract and is written by hand. A change flows: **`api/specs/*.yaml` → generated client → host → consumers**, and all of it belongs in one commit.
+
+- `Module.{Domain}.Client` generates its NSwag client from the specification (`OpenApiReference`).
+- The host is hand-written. Building it writes the document it describes itself with to `artifacts/openapi/` (ignored by git), and `ApiContractTests` compares that with the specification: routes, operation IDs, parameters, bodies, statuses, schemas, and which operations need a token. Prose, tags, and ordering are not compared.
+- `UseModuleConventions` (`src/Module.Common/ModuleOpenApi.cs`) makes the host describe numbers, enums, and authorization the way the specifications do.
 
 ## Consumers of each generated client
 
@@ -24,22 +28,25 @@ Recheck with `grep -l "Module.<Domain>.Client" src/*/*.csproj` if in doubt.
 ## Steps
 
 1. Read the related contract record, if one exists (`api/*-contract.md`, `docs/*-plan.md`). If another specialist consumes the contract, settle the shape first (contract-first gate).
-2. Change the endpoint, following the existing route group, static handler, and `TypedResults` patterns. Declare every result type in the handler signature so OpenAPI records all status codes. Keep times in UTC and quantities in base SI units.
-3. Regenerate the document:
+2. Edit `api/specs/{domain}.yaml`. Give every operation an `operationId` (it names the client method), and a `security` entry: `- Bearer: []`, or `[]` for an anonymous operation. Reuse `components/responses` for shared errors. Keep times in UTC and quantities in base SI units. An integer enum lists its values under `x-enum-values`; do not add `enum` to it, because NSwag generates an empty class for a nullable one. Lint it:
 
    ```bash
-   OIDC_AUDIENCE=https://build.invalid dotnet build src/Module.Timing.Api
-   git diff --stat api/
+   REDOCLY_TELEMETRY=off npx --yes @redocly/cli@2.99.0 lint
+   ```
+3. Change the endpoint to match, following the existing route group, static handler, and `TypedResults` patterns, with `.WithName("<operationId>")`. Declare every result type in the handler signature so the host's document records all status codes; the conventions add 401 and 403 for protected endpoints. Then compare:
+
+   ```bash
+   OIDC_AUDIENCE=https://build.invalid dotnet test src/VeloTime.Platform.Test --filter ApiContractTests
    ```
 
-   Review the `api/VeloTime.Module.Timing.Api.json` diff. A change you didn't intend (removed operation, renamed schema, changed operation ID) breaks generated clients and is a compatibility change.
-4. Build every consumer of the client (table above) and fix the compile errors, for example `dotnet build src/WebUI.Mud`. Operation IDs become generated method names, so renaming one is a breaking client change.
+   Each line of a failure names the place and what each side says. Decide which side is wrong: do not copy the host's document over the specification.
+4. Build every consumer of the client (table above) and fix the compile errors, for example `dotnet build src/WebUI.Mud`. Operation IDs become generated method names, so renaming one is a breaking change for our own clients.
 5. Update the contract tests that read the OpenAPI document or exercise the endpoint: `FacilitiesOpenApiContractTests`, `NotificationsApiContractTests`, and `TimingEndpointTests`, or the relevant `*.Api.Test`.
 6. Update `api/*-contract.md` when the change affects a documented contract.
-7. Commit the endpoint, regenerated `api/*.json`, consumer fixes, tests, and docs together.
+7. Commit the specification, endpoint, consumer fixes, tests, and docs together.
 
 ## Compatibility rules
 
-- Additive changes (a new optional field, a new endpoint) are fine. Removing or renaming fields, routes, or operation IDs, or changing a status code, needs explicit approval and a plan for deployed consumers.
+- Additive changes (a new optional field, a new endpoint) are fine. Removing or renaming fields, routes, or operation IDs, or changing a status code, needs explicit approval and a plan for deployed consumers. The `release-compat` check runs oasdiff on `api/specs` and fails on a change that breaks callers until the pull request ticks a Release compatibility box.
 - `WebUI.Mud` BFF endpoints re-expose some APIs to the browser. Update them when an underlying shape changes.
-- Never hand-edit `api/VeloTime.Module.*.Api.json`. Regenerate it. `api/keycloak*.yaml` are external specs that change only when Keycloak is upgraded.
+- A new API needs a specification in `api/specs`, an entry in `redocly.yaml`, and one in `docs/reference/api/index.html`. `api/keycloak*.yaml` are external specs that change only when Keycloak is upgraded.
