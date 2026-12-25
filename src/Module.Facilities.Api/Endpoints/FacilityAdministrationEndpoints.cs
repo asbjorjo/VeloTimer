@@ -91,19 +91,20 @@ internal static class FacilityAdministrationEndpoints
         var references = endpoints.MapGroup("/references").RequireAuthorization(AccessPolicies.References);
         references.MapGet("/facilities/{id:guid}", async (Guid id, FacilityDbContext storage, CancellationToken cancellationToken) =>
             await storage.Set<Facility>().AnyAsync(facility => facility.Id == id, cancellationToken)
-                ? Results.Ok(new EntityReference(id, id)) : Results.NotFound()).Produces<EntityReference>();
+                ? Results.Ok(new EntityReference(id, id)) : Results.NotFound())
+            .WithName("GetFacilityReference").Produces<EntityReference>().Produces(StatusCodes.Status404NotFound);
         references.MapGet("/coursepoints/{id:guid}", async (Guid id, FacilityDbContext storage, CancellationToken cancellationToken) =>
         {
             var facilityId = await FacilityAccess.CoursePointFacilityAsync(storage, id, cancellationToken);
             return facilityId.HasValue ? Results.Ok(new EntityReference(id, facilityId.Value)) : Results.NotFound();
-        }).Produces<EntityReference>();
+        }).WithName("GetCoursePointReference").Produces<EntityReference>().Produces(StatusCodes.Status404NotFound);
         references.MapGet("/timingpoints/{id:guid}/dependencies", async (Guid id, FacilityDbContext storage, CancellationToken cancellationToken) =>
         {
             var count = await storage.Set<CoursePointTimingAssociation>().Where(association => association.TimingPointId == id)
                 .Select(association => association.CoursePointId).Distinct().CountAsync(cancellationToken);
             return Results.Ok(new DependencySummary(count,
                 $"This timing point has association history for {count} coursepoint(s); historical mappings are retained."));
-        }).Produces<DependencySummary>();
+        }).WithName("GetTimingPointDependencies").Produces<DependencySummary>();
     }
 
     private static async Task<Results<Created<CourseLayoutDTO>, NotFound, ProblemHttpResult>> CreateLayout(Guid facilityId, SaveCourseLayoutRequest request,

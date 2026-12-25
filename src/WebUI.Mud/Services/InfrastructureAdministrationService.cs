@@ -20,7 +20,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         var snapshots = await cache.GetAdminAsync(
             AccessPolicies.References, "admin-facility-list", "facility-snapshot-v2",
             async (IFacilitiesClient factoryClient, CancellationToken token) => await Execute(async () =>
-                FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: token))),
+                FacilityLookupSnapshots.Facilities(await factoryClient.ListFacilitiesAsync(cancellationToken: token))),
             [FacilitiesCacheTags.Relationships], cancellationToken);
         return snapshots.Select(FacilityLookupSnapshots.ToContract).OrderBy(facility => facility.Name).ToArray();
     }
@@ -31,7 +31,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
         // WebUI cache: a scheduled boundary can change that mapping without another write.
         await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
         var snapshots = await Execute(async () =>
-            FacilityLookupSnapshots.Layouts(await facilities.LayoutsAllAsync(facilityId, cancellationToken: cancellationToken), facilityId));
+            FacilityLookupSnapshots.Layouts(await facilities.ListFacilityLayoutsAsync(facilityId, cancellationToken: cancellationToken), facilityId));
         return snapshots.Select(FacilityLookupSnapshots.ToContract).ToArray();
     }
     public Task<Facilities.FacilityDTO> SaveFacilityAsync(Guid? id, Facilities.SaveFacilityRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
@@ -362,7 +362,7 @@ public sealed class InfrastructureAdministrationService(IFacilitiesClient facili
     {
         await cache.RequirePolicyAsync(AccessPolicies.References, cancellationToken);
         return await Execute<IReadOnlyList<Timing.InstallationDTO>>(async () =>
-            (await timing.InstallationsAllAsync(null, cancellationToken)).Select(ToDto).OrderBy(installation => installation.AgentId).ToList());
+            (await timing.ListInstallationsAsync(null, cancellationToken)).Select(ToDto).OrderBy(installation => installation.AgentId).ToList());
     }
     public async Task<IReadOnlyList<Timing.InstallationDTO>> GetManagedInstallationsAsync(Guid? facilityId = null, CancellationToken cancellationToken = default)
     {

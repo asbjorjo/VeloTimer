@@ -647,20 +647,20 @@ public sealed class PlatformServiceTests
         var facility = new FacilityDTO { Id = facilityId, Name = "North track", TimeZone = "Europe/Oslo", Layouts = [Guid.NewGuid()] };
         var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
         {
-            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO>
+            nameof(IFacilitiesClient.ListFacilitiesAsync) => new List<FacilityDTO>
             {
                 new() { Id = Guid.NewGuid(), Name = "Zulu", TimeZone = "Pacific/Auckland", Layouts = [] },
                 facility
             },
-            nameof(IFacilitiesClient.Facility2Async) => facility,
-            nameof(IFacilitiesClient.LayoutsAsync) => LayoutWithId(facilityId, (Guid)_[0]!),
-            nameof(IFacilitiesClient.LayoutsAllAsync) => new List<CourseLayoutDTO> { CreateLayout(facilityId) },
+            nameof(IFacilitiesClient.GetFacilityAsync) => facility,
+            nameof(IFacilitiesClient.GetCourseLayoutAsync) => LayoutWithId(facilityId, (Guid)_[0]!),
+            nameof(IFacilitiesClient.ListFacilityLayoutsAsync) => new List<CourseLayoutDTO> { CreateLayout(facilityId) },
             _ => throw new NotSupportedException(method.Name)
         });
         var installation = CreateInstallation(facilityId);
         var timing = TestProxy.Create<ITimingClient>((method, _) => method.Name switch
         {
-            nameof(ITimingClient.InstallationsAllAsync) => new List<Module.Timing.Client.InstallationDTO> { installation },
+            nameof(ITimingClient.ListInstallationsAsync) => new List<Module.Timing.Client.InstallationDTO> { installation },
             _ => throw new NotSupportedException(method.Name)
         });
         using var cacheHost = new WebUiCacheTestHost(facilities);
@@ -686,7 +686,7 @@ public sealed class PlatformServiceTests
         var closed = Guid.NewGuid();
         var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
         {
-            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO>
+            nameof(IFacilitiesClient.ListFacilitiesAsync) => new List<FacilityDTO>
             {
                 new() { Id = open, Name = "Open", TimeZone = "Europe/Oslo", Layouts = [] },
                 new() { Id = closed, Name = "Closed", TimeZone = "Europe/Oslo", Layouts = [] },
@@ -767,8 +767,8 @@ public sealed class PlatformServiceTests
         Module.Timing.Client.InstallationDTO? updated = null;
         var facilities = TestProxy.Create<IFacilitiesClient>((method, _) => method.Name switch
         {
-            nameof(IFacilitiesClient.Facility2Async) => new FacilityDTO { Id = facilityId, Name = "Arena", Layouts = [] },
-            nameof(IFacilitiesClient.FacilityAllAsync) => new List<FacilityDTO> { new() { Id = facilityId, Name = "Arena", TimeZone = "Europe/Oslo", Layouts = [] } },
+            nameof(IFacilitiesClient.GetFacilityAsync) => new FacilityDTO { Id = facilityId, Name = "Arena", Layouts = [] },
+            nameof(IFacilitiesClient.ListFacilitiesAsync) => new List<FacilityDTO> { new() { Id = facilityId, Name = "Arena", TimeZone = "Europe/Oslo", Layouts = [] } },
             _ => throw new NotSupportedException(method.Name)
         });
         var apiInstallation = CreateInstallation(facilityId);
@@ -776,9 +776,9 @@ public sealed class PlatformServiceTests
         apiInstallation.TimingPoints = [new Module.Timing.Client.TimingPointDTO { Id = timingPointId, Description = "Finish", SystemId = "loop-1" }];
         var timing = TestProxy.Create<ITimingClient>((method, args) => method.Name switch
         {
-            nameof(ITimingClient.InstallationsGETAsync) => apiInstallation,
-            nameof(ITimingClient.InstallationsAllAsync) => new List<Module.Timing.Client.InstallationDTO> { apiInstallation },
-            nameof(ITimingClient.InstallationsPUTAsync) => RecordUpdate(args, value => updated = value),
+            nameof(ITimingClient.GetInstallationAsync) => apiInstallation,
+            nameof(ITimingClient.ListInstallationsAsync) => new List<Module.Timing.Client.InstallationDTO> { apiInstallation },
+            nameof(ITimingClient.UpdateInstallationAsync) => RecordUpdate(args, value => updated = value),
             _ => throw new NotSupportedException(method.Name)
         });
         using var cacheHost = new WebUiCacheTestHost(facilities, timing);

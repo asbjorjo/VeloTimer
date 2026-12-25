@@ -9,7 +9,7 @@
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
     <ContainerRepository>asbjorjo/velotime-module-conditions-api</ContainerRepository>
     <ContainerImageTag>$(Version)</ContainerImageTag>
-    <OpenApiDocumentsDirectory>..\..\api</OpenApiDocumentsDirectory>
+    <OpenApiDocumentsDirectory>..\..\artifacts\openapi</OpenApiDocumentsDirectory>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

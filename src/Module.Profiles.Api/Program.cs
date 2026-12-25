@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using VeloTime.Module.Profiles;
-using VeloTime.Module.Profiles.Api;
 using VeloTime.Module.Profiles.Api.Endpoints;
 using VeloTime.Module.Profiles.Api.Health;
 using VeloTime.Module.Common;
@@ -17,7 +16,7 @@ builder.Services.Configure<JwtBearerOptions>(
     options => options.MapInboundClaims = false);
 builder.Services.AddHealthChecks()
     .AddCheck<ProfilesDatabaseHealthCheck>("profiles-storage", tags: ["ready"]);
-builder.Services.AddProfilesOpenApi();
+builder.Services.AddOpenApi(o => o.UseModuleConventions());
 
 builder.AddModuleProfiles();
 

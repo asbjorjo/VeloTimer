@@ -10,7 +10,7 @@ public class TimingService(ITimingClient timing, WebUiCache cache) : ITimingServ
 {
     public async Task<InstallationView> GetInstallationAsync(Guid Id, CancellationToken cancellationToken = default)
     {
-        var installation = await timing.InstallationsGETAsync(Id, cancellationToken);
+        var installation = await timing.GetInstallationAsync(Id, cancellationToken);
         var facilityName = await GetFacilityNameAsync(installation.FacilityId, cancellationToken);
 
         return new InstallationView
@@ -32,7 +32,7 @@ public class TimingService(ITimingClient timing, WebUiCache cache) : ITimingServ
 
     public async Task<IEnumerable<InstallationView>> GetInstallationsAsync(CancellationToken cancellationToken)
     {
-        var installations = await timing.InstallationsAllAsync(null, cancellationToken);
+        var installations = await timing.ListInstallationsAsync(null, cancellationToken);
         var facilitiesById = new Dictionary<Guid, string>();
         foreach (var facilityId in installations.Select(installation => installation.FacilityId).Distinct())
             facilitiesById[facilityId] = await GetFacilityNameAsync(facilityId, cancellationToken);
@@ -75,7 +75,7 @@ public class TimingService(ITimingClient timing, WebUiCache cache) : ITimingServ
             }).ToList()
         };
 
-        await AdministrationClientCall.ExecuteNoContent(() => timing.InstallationsPUTAsync(installation.Id, request, cancellationToken));
+        await AdministrationClientCall.ExecuteNoContent(() => timing.UpdateInstallationAsync(installation.Id, request, cancellationToken));
     }
 
     private async Task<string> GetFacilityNameAsync(Guid facilityId, CancellationToken cancellationToken)
@@ -89,7 +89,7 @@ public class TimingService(ITimingClient timing, WebUiCache cache) : ITimingServ
             "facility-name", "string-v1", facilityId.ToString("N"),
             async (IFacilitiesClient factoryClient, CancellationToken token) =>
             {
-                var facility = await factoryClient.Facility2Async(facilityId, token);
+                var facility = await factoryClient.GetFacilityAsync(facilityId, token);
                 if (facility is null || facility.Id != facilityId || string.IsNullOrWhiteSpace(facility.Name))
                     throw new InvalidDataException("A facility name could not be resolved.");
                 return facility.Name;

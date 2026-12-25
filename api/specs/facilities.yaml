@@ -1,0 +1,1714 @@
+# The contract of the Facilities API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Facilities API
+  description: Facilities, course layouts, course points and their timing associations.
+  version: 1.0.0
+tags:
+  - name: Facilities
+    description: Facilities, course layouts, course points and their timing associations.
+paths:
+  /api/facilities/layouts/{id}:
+    get:
+      operationId: GetCourseLayout
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: at
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLayoutDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/coursepoint/{id}:
+    get:
+      operationId: GetCoursePoint
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: at
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursePointDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/coursepoint/{id}/facility:
+    get:
+      operationId: GetCoursePointFacility
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/coursepoint/{start}/distance/{end}:
+    get:
+      operationId: GetCoursePointDistance
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: start
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: end
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: at
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: number
+                format: double
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/timingpoint/{id}:
+    get:
+      operationId: GetTimingPointCoursePoint
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: at
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursePointDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/timingpoint/{start}/distance/{end}:
+    get:
+      operationId: GetTimingPointDistance
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: start
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: end
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: startAt
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: endAt
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursePointDistance'
+        '400':
+          description: Bad Request
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/facilities/facility:
+    get:
+      operationId: ListFacilities
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: feature
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FacilityDTO'
+    post:
+      operationId: CreateFacility
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveFacilityRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/facilities/facility/{id}:
+    get:
+      operationId: GetFacility
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateFacility
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveFacilityRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: DeleteFacility
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{facilityId}/layouts:
+    get:
+      operationId: ListFacilityLayouts
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: at
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CourseLayoutDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: CreateCourseLayout
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveCourseLayoutRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLayoutDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{id}/course-history:
+    get:
+      operationId: GetFacilityCourseHistory
+      tags: [Facilities]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityCourseHistoryDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{facilityId}/layouts/{id}:
+    delete:
+      operationId: DeleteCourseLayout
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{facilityId}/layouts/{id}/history:
+    get:
+      operationId: GetCourseLayoutHistory
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLayoutHistoryDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{facilityId}/layouts/{id}/revision:
+    put:
+      operationId: SetCourseLayoutRevision
+      tags: [Facilities]
+      description: Replaces the layout's geometry over [ValidFromUtc, ValidToUtc) with a new revision. Overlapping existing
+        revisions need confirmation with the token from the 409 preview. Statistics recompute results from ValidFromUtc.
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCourseLayoutRevisionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetCourseLayoutRevisionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLayoutRevisionConflictPreview'
+  /api/facilities/facility/{facilityId}/layouts/{id}/assignment:
+    put:
+      operationId: SetFacilityLayoutAssignment
+      tags: [Facilities]
+      description: Sets whether the facility runs the layout over [ValidFromUtc, ValidToUtc). Statistics recompute results
+        in the interval.
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFacilityLayoutAssignmentRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetFacilityLayoutAssignmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/facilities/facility/{facilityId}/layouts/{id}/outline:
+    put:
+      operationId: SetCourseLayoutOutline
+      tags: [Facilities]
+      description: Sets or clears the layout's map outline. The outline is not dated and never changes distances, so no revision,
+        event or recompute follows. The first outline also sets the facility's map pin when it has none.
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCourseLayoutOutlineRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseLayoutDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{facilityId}/location:
+    put:
+      operationId: SetFacilityLocation
+      tags: [Facilities]
+      description: Sets or clears the facility's map pin (WGS84 degrees).
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFacilityLocationRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/coursepoint/{id}/timing-link:
+    put:
+      operationId: SetCoursePointTimingLink
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCoursePointTimingLinkRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursePointDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/facilities/coursepoint/{id}/timing-association:
+    put:
+      operationId: SetCoursePointTimingAssociation
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCoursePointTimingAssociationRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetCoursePointTimingAssociationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimingAssociationConflictPreview'
+  /api/facilities/coursepoint/{id}/timing-associations:
+    get:
+      operationId: GetCoursePointTimingAssociations
+      tags: [Facilities]
+      description: Returns effective association history/schedule, not actor audit history. Backdated corrections publish
+        a change event, and Statistics recompute results in the affected interval.
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoursePointTimingAssociationSnapshot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/subscriptions:
+    get:
+      operationId: GetFacilityVisibility
+      tags: [Facilities]
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityVisibilitySnapshot'
+  /api/facilities/facility/{id}/subscription:
+    get:
+      operationId: GetFacilitySubscription
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilitySubscriptionDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{id}/subscription/{feature}:
+    put:
+      operationId: SetFacilitySubscription
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: feature
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFacilitySubscriptionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilitySubscriptionDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/facility/{facilityId}/sports:
+    get:
+      operationId: GetFacilitySports
+      tags: [Facilities]
+      description: The facility's sport assignments in start order. Time no assignment covers counts as TrackCycling.
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FacilitySportAssignmentDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: SetFacilitySport
+      tags: [Facilities]
+      description: Sets the facility's sport over [ValidFromUtc, ValidToUtc), trimming or splitting the assignments around
+        it. One sport per facility at any instant. Statistics recompute results in the interval.
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFacilitySportRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetFacilitySportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/facilities/references/facilities/{id}:
+    get:
+      operationId: GetFacilityReference
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityReference'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/references/coursepoints/{id}:
+    get:
+      operationId: GetCoursePointReference
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityReference'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facilities/references/timingpoints/{id}/dependencies:
+    get:
+      operationId: GetTimingPointDependencies
+      tags: [Facilities]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencySummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token. The facility, layout and course point reads need none.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Bad Request
+    Unauthorized:
+      description: Unauthorized
+    ForbiddenProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Forbidden
+    Forbidden:
+      description: Forbidden
+    NotFoundProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Not Found
+    NotFound:
+      description: Not Found
+  schemas:
+    CourseLayoutDTO:
+      type: object
+      required: [id, facilityId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SegmentDTO'
+        revisionId:
+          type: ['null', string]
+          format: uuid
+        revisionValidFromUtc:
+          type: ['null', string]
+          format: date-time
+        revisionValidToUtc:
+          type: ['null', string]
+          format: date-time
+        inUse:
+          type: boolean
+        outline:
+          type: ['null', array]
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+        outlineSource:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CourseLayoutOutlineSourceDTO'
+    CourseLayoutHistoryDTO:
+      type: object
+      required: [layoutId, assignments, revisions]
+      properties:
+        layoutId:
+          type: string
+          format: uuid
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffectiveIntervalDTO'
+        revisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseLayoutRevisionHistoryDTO'
+        outline:
+          type: ['null', array]
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+    CourseLayoutOutlineSourceDTO:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+        oval:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CourseLayoutOvalDTO'
+    CourseLayoutOvalDTO:
+      type: object
+      required:
+        - centreLongitude
+        - centreLatitude
+        - headingDegrees
+        - bendRadiusMetres
+        - lapLineOffsetMetres
+      properties:
+        centreLongitude:
+          type: number
+          format: double
+        centreLatitude:
+          type: number
+          format: double
+        headingDegrees:
+          type: number
+          format: double
+        bendRadiusMetres:
+          type: number
+          format: double
+        lapLineOffsetMetres:
+          type: number
+          format: double
+    CourseLayoutRevisionConflictPreview:
+      type: object
+      required: [code, courseLayoutId, validFromUtc, validToUtc, overlaps, confirmationToken]
+      properties:
+        code:
+          type: string
+        courseLayoutId:
+          type: string
+          format: uuid
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+        overlaps:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseLayoutRevisionOverlap'
+        confirmationToken:
+          type: string
+    CourseLayoutRevisionHistoryDTO:
+      type: object
+      required: [revisionId, validFromUtc, validToUtc, segments]
+      properties:
+        revisionId:
+          type: string
+          format: uuid
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseSegmentHistoryDTO'
+    CourseLayoutRevisionOverlap:
+      type: object
+      required:
+        - revisionId
+        - validFromUtc
+        - validToUtc
+        - overlapValidFromUtc
+        - overlapValidToUtc
+        - totalLength
+        - segmentCount
+      properties:
+        revisionId:
+          type: string
+          format: uuid
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+        overlapValidFromUtc:
+          type: ['null', string]
+          format: date-time
+        overlapValidToUtc:
+          type: ['null', string]
+          format: date-time
+        totalLength:
+          type: number
+          format: double
+        segmentCount:
+          type: integer
+          format: int32
+    CoursePointDistance:
+      type: object
+      required: [coursePointStartId, coursePointEndId, distance, facilityId]
+      properties:
+        coursePointStartId:
+          type: string
+          format: uuid
+        coursePointEndId:
+          type: string
+          format: uuid
+        distance:
+          type: number
+          format: double
+        facilityId:
+          type: string
+          format: uuid
+        courseLayoutId:
+          type: ['null', string]
+          format: uuid
+        closedLoopDistanceMetres:
+          type: ['null', number]
+          format: double
+    CoursePointDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        timingPointId:
+          type: ['null', string]
+          format: uuid
+    CoursePointTimingAssociationChange:
+      type: object
+      required: [before, after]
+      properties:
+        before:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CoursePointTimingAssociationSnapshot'
+        after:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CoursePointTimingAssociationSnapshot'
+    CoursePointTimingAssociationSnapshot:
+      type: object
+      required: [timingPointId, coursePointId, validFromUtc, validToUtc]
+      properties:
+        timingPointId:
+          type: string
+          format: uuid
+        coursePointId:
+          type: string
+          format: uuid
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+    CourseSegmentHistoryDTO:
+      type: object
+      required: [order, startPointId, endPointId, length]
+      properties:
+        order:
+          type: integer
+          format: int32
+        startPointId:
+          type: string
+          format: uuid
+        endPointId:
+          type: string
+          format: uuid
+        length:
+          type: number
+          format: double
+    DependencySummary:
+      type: object
+      required: [count, description]
+      properties:
+        count:
+          type: integer
+          format: int32
+        description:
+          type: string
+    EffectiveIntervalDTO:
+      type: object
+      required: [validFromUtc, validToUtc]
+      properties:
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+    EntityReference:
+      type: object
+      required: [id, facilityId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+    FacilityCourseHistoryDTO:
+      type: object
+      required: [facilityId, layouts, associations]
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        layouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseLayoutHistoryDTO'
+        associations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoursePointTimingAssociationSnapshot'
+        sports:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilitySportAssignmentDTO'
+    FacilityDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        timeZone:
+          type: string
+        liveTiming:
+          type: boolean
+        openingDate:
+          type: ['null', string]
+          format: date
+        currentSport:
+          $ref: '#/components/schemas/SportType'
+        layouts:
+          type: array
+          items:
+            type: string
+            format: uuid
+        latitude:
+          type: ['null', number]
+          format: double
+        longitude:
+          type: ['null', number]
+          format: double
+        elevation:
+          type: ['null', number]
+          format: double
+        environment:
+          $ref: '#/components/schemas/FacilityEnvironment'
+        atmosphericConditions:
+          type: boolean
+        indoorTemperature:
+          type: ['null', number]
+          format: double
+        indoorRelativeHumidity:
+          type: ['null', number]
+          format: double
+    FacilityEnvironment:
+      type: string
+      enum: [Indoor, Outdoor]
+    FacilitySportAssignmentDTO:
+      type: object
+      required: [sport, validFromUtc, validToUtc]
+      properties:
+        sport:
+          $ref: '#/components/schemas/SportType'
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+        sessionGap:
+          type: ['null', string]
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        primaryMetric:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/PrimaryMetric'
+    FacilitySubscriptionChangeDTO:
+      type: object
+      properties:
+        feature:
+          type: string
+        active:
+          type: boolean
+        validUntilUtc:
+          type: ['null', string]
+          format: date-time
+        note:
+          type: ['null', string]
+        changedBy:
+          type: string
+        changedAtUtc:
+          type: string
+          format: date-time
+    FacilitySubscriptionDTO:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilitySubscriptionFeatureDTO'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilitySubscriptionChangeDTO'
+    FacilitySubscriptionFeatureDTO:
+      type: object
+      properties:
+        feature:
+          type: string
+        active:
+          type: boolean
+        inEffect:
+          type: boolean
+        validUntilUtc:
+          type: ['null', string]
+          format: date-time
+        note:
+          type: ['null', string]
+        changedBy:
+          type: ['null', string]
+        changedAtUtc:
+          type: ['null', string]
+          format: date-time
+        version:
+          type: integer
+          format: int32
+    FacilityVisibilityEntry:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        website:
+          type: boolean
+        displays:
+          type: boolean
+        websiteUntilUtc:
+          type: ['null', string]
+          format: date-time
+        displaysUntilUtc:
+          type: ['null', string]
+          format: date-time
+        liveTimingOff:
+          type: boolean
+        officialFromUtc:
+          type: ['null', string]
+          format: date-time
+        timeZone:
+          type: ['null', string]
+    FacilityVisibilitySnapshot:
+      type: object
+      properties:
+        facilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilityVisibilityEntry'
+    PrimaryMetric:
+      type: string
+      enum: [Speed, LapTime, Pace]
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+    SaveCourseLayoutRequest:
+      type: object
+      required: [points, segments]
+      properties:
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaveCoursePointRequest'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaveCourseSegmentRequest'
+    SaveCoursePointRequest:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SaveCourseSegmentRequest:
+      type: object
+      required: [id, startId, endId, length]
+      properties:
+        id:
+          type: string
+          format: uuid
+        startId:
+          type: string
+          format: uuid
+        endId:
+          type: string
+          format: uuid
+        length:
+          type: number
+          format: double
+    SaveFacilityRequest:
+      type: object
+      required: [name, timeZone]
+      properties:
+        name:
+          type: string
+        timeZone:
+          type: string
+        liveTiming:
+          type: ['null', boolean]
+        openingDate:
+          type: ['null', string]
+          format: date
+        environment:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/FacilityEnvironment'
+        atmosphericConditions:
+          type: ['null', boolean]
+        indoorTemperature:
+          type: ['null', number]
+          format: double
+        indoorRelativeHumidity:
+          type: ['null', number]
+          format: double
+    SegmentDTO:
+      type: object
+      required: [id, start, end]
+      properties:
+        id:
+          type: string
+          format: uuid
+        order:
+          type: integer
+          format: int32
+        start:
+          $ref: '#/components/schemas/CoursePointDTO'
+        end:
+          $ref: '#/components/schemas/CoursePointDTO'
+        length:
+          type: number
+          format: double
+    SetCourseLayoutOutlineRequest:
+      type: object
+      required: [outline]
+      properties:
+        outline:
+          type: ['null', array]
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+        source:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/CourseLayoutOutlineSourceDTO'
+    SetCourseLayoutRevisionRequest:
+      type: object
+      required: [points, segments, validFromUtc, validToUtc]
+      properties:
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaveCoursePointRequest'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaveCourseSegmentRequest'
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+        confirmationToken:
+          type: ['null', string]
+    SetCourseLayoutRevisionResponse:
+      type: object
+      required: [changeId, revisionId]
+      properties:
+        changeId:
+          type: ['null', string]
+          format: uuid
+        revisionId:
+          type: ['null', string]
+          format: uuid
+    SetCoursePointTimingAssociationRequest:
+      type: object
+      required: [timingPointId, validFromUtc, validToUtc]
+      properties:
+        timingPointId:
+          type: ['null', string]
+          format: uuid
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+        confirmationToken:
+          type: ['null', string]
+    SetCoursePointTimingAssociationResponse:
+      type: object
+      required: [changeId, changes]
+      properties:
+        changeId:
+          type: ['null', string]
+          format: uuid
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoursePointTimingAssociationChange'
+    SetCoursePointTimingLinkRequest:
+      type: object
+      required: [timingPointId]
+      properties:
+        timingPointId:
+          type: ['null', string]
+          format: uuid
+    SetFacilityLayoutAssignmentRequest:
+      type: object
+      required: [inUse, validFromUtc, validToUtc]
+      properties:
+        inUse:
+          type: boolean
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+    SetFacilityLayoutAssignmentResponse:
+      type: object
+      required: [changeId, assignments]
+      properties:
+        changeId:
+          type: ['null', string]
+          format: uuid
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffectiveIntervalDTO'
+    SetFacilityLocationRequest:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: ['null', number]
+          format: double
+        longitude:
+          type: ['null', number]
+          format: double
+        elevation:
+          type: ['null', number]
+          format: double
+    SetFacilitySportRequest:
+      type: object
+      required: [sport, validFromUtc, validToUtc]
+      properties:
+        sport:
+          $ref: '#/components/schemas/SportType'
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+        sessionGap:
+          type: ['null', string]
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        primaryMetric:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/PrimaryMetric'
+    SetFacilitySportResponse:
+      type: object
+      required: [changeId, assignments]
+      properties:
+        changeId:
+          type: ['null', string]
+          format: uuid
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilitySportAssignmentDTO'
+    SetFacilitySubscriptionRequest:
+      type: object
+      required: [active, validUntilUtc, note, version]
+      properties:
+        active:
+          type: boolean
+        validUntilUtc:
+          type: ['null', string]
+          format: date-time
+        note:
+          type: ['null', string]
+        version:
+          type: integer
+          format: int32
+    SportType:
+      type: string
+      enum:
+        - TrackCycling
+        - RoadCircuitCycling
+        - Bmx
+        - MountainBike
+        - LongTrackSkating
+        - ShortTrackSkating
+        - InlineSkating
+        - Running
+        - Other
+    TimingAssociationConflictPreview:
+      type: object
+      required: [code, requested, conflicts, confirmationToken]
+      properties:
+        code:
+          type: string
+        requested:
+          $ref: '#/components/schemas/TimingAssociationRequestedChange'
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimingAssociationDestinationConflict'
+        confirmationToken:
+          type: string
+    TimingAssociationDestinationConflict:
+      type: object
+      required: [association, overlapValidFromUtc, overlapValidToUtc]
+      properties:
+        association:
+          $ref: '#/components/schemas/CoursePointTimingAssociationSnapshot'
+        overlapValidFromUtc:
+          type: ['null', string]
+          format: date-time
+        overlapValidToUtc:
+          type: ['null', string]
+          format: date-time
+    TimingAssociationRequestedChange:
+      type: object
+      required: [coursePointId, timingPointId, validFromUtc, validToUtc]
+      properties:
+        coursePointId:
+          type: string
+          format: uuid
+        timingPointId:
+          type: ['null', string]
+          format: uuid
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time

@@ -373,10 +373,6 @@ _logs*.txt
 
 # Devcontainer generated lock file
 /.devcontainer/devcontainer-lock.json
-api/VeloTime.Module.Facilities.Api.json
-api/VeloTime.Module.Statistics.Api.json
-api/VeloTime.Module.Timing.Api.json
-api/VeloTime.Module.Profiles.Api.json
 
 # VS Code history
 .history/

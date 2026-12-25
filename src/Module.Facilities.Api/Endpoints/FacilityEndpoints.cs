@@ -22,9 +22,9 @@ internal static class FacilityEndpoints
     {
         var facilities = endpoints.MapGroup("facility");
 
-        facilities.MapGet("", ListFacilities);
-        facilities.MapGet("{id}", GetFacilityById);
-        facilities.MapGet("{id}/layouts", GetLayoutsForFacility);
+        facilities.MapGet("", ListFacilities).WithName("ListFacilities");
+        facilities.MapGet("{id}", GetFacilityById).WithName("GetFacility");
+        facilities.MapGet("{facilityId}/layouts", GetLayoutsForFacility).WithName("ListFacilityLayouts");
         // Effective-time consumers resolve each instant locally from this whole history, so it is never
         // output-cached; consumers cache it per facility and evict on change events.
         facilities.MapGet("{id:guid}/course-history", GetFacilityCourseHistory).WithName("GetFacilityCourseHistory");
@@ -43,15 +43,15 @@ internal static class FacilityEndpoints
             : TypedResults.NotFound();
 
     private static async Task<Results<Ok<List<CourseLayoutDTO>>, NotFound>> GetLayoutsForFacility(
-        Guid id, [FromQuery] DateTimeOffset? at, FacilityDbContext storage,
+        Guid facilityId, [FromQuery] DateTimeOffset? at, FacilityDbContext storage,
         CancellationToken cancellationToken)
     {
-        if (!await storage.Set<Facility>().AnyAsync(facility => facility.Id == id, cancellationToken))
+        if (!await storage.Set<Facility>().AnyAsync(facility => facility.Id == facilityId, cancellationToken))
         {
             return TypedResults.NotFound();
         }
         var records = await CourseConfigurationService.LayoutsWithHistory(storage).AsNoTracking()
-            .Where(layout => layout.FacilityId == id).OrderBy(layout => layout.Id).ToListAsync(cancellationToken);
+            .Where(layout => layout.FacilityId == facilityId).OrderBy(layout => layout.Id).ToListAsync(cancellationToken);
         var instant = at.HasValue ? TimingAssociationService.Normalize(at.Value) : DateTimeOffset.UtcNow;
         return TypedResults.Ok(await CourseLayoutProjection.ToDtosAsync(storage, records, instant, cancellationToken));
     }

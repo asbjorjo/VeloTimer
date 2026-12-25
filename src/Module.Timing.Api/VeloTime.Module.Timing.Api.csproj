@@ -12,7 +12,7 @@
 	<Version>2.16.2</Version>
 	<ContainerRepository>asbjorjo/velotime-module-timing-api</ContainerRepository>
 	<ContainerImageTag>$(Version)</ContainerImageTag>
-	<OpenApiDocumentsDirectory>..\..\api</OpenApiDocumentsDirectory>
+	<OpenApiDocumentsDirectory>..\..\artifacts\openapi</OpenApiDocumentsDirectory>
   </PropertyGroup>
 
   <ItemGroup>

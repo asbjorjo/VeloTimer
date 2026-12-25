@@ -19,11 +19,11 @@ internal static class TransponderEndpoints
         var installations = builder.MapGroup("/transponders").RequireAuthorization(AccessPolicies.Timing)
             .AddEndpointFilter<AdministrationDependencyFilter>();
 
-        installations.MapGet("", ListTransponders);
+        installations.MapGet("", ListTransponders).WithName("ListTransponders");
         installations.MapPost("/query", QueryTransponders).WithName("QueryTransponders");
-        installations.MapGet("{id}", GetTransponderById);
-        installations.MapPost("", RegisterTransponder);
-        installations.MapPost("{id}/owners", AddTransponderOwner);
+        installations.MapGet("{id}", GetTransponderById).WithName("GetTransponder");
+        installations.MapPost("", RegisterTransponder).WithName("RegisterTransponder");
+        installations.MapPost("{id}/owners", AddTransponderOwner).WithName("AddTransponderOwner");
         installations.MapPut("{id:guid}", UpdateTransponder).WithName("UpdateTransponder");
         installations.MapDelete("{id:guid}", DeleteTransponder).WithName("DeleteTransponder");
 

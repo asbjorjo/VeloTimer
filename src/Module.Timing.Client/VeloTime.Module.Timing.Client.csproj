@@ -16,8 +16,8 @@
 	</PackageReference>
   </ItemGroup>
   <ItemGroup>
-	<OpenApiProjectReference Include="..\Module.Timing.Api\VeloTime.Module.Timing.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Timing.Client" ClassName="TimingClient">
+	<OpenApiReference Include="..\..\api\specs\timing.yaml" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Timing.Client" ClassName="TimingClient">
 	  <Options>/UseBaseUrl:false /GenerateClientInterfaces:true</Options>
-	</OpenApiProjectReference>
+	</OpenApiReference>
   </ItemGroup>
 </Project>
