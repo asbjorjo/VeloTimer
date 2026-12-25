@@ -174,6 +174,22 @@ public sealed class ManualDecisionReviewTests
     }
 
     [Fact]
+    public async Task LeavingWhileTheListReloadsDoesNotCallTheDisposedPage()
+    {
+        Harness test = null!;
+        test = new Harness("en-US", _ =>
+        {
+            if (test.Resolved.Count == 0) return new([Review()], null);
+            test.Leave!();
+            throw new OperationCanceledException();
+        }) { AnswerLater = true };
+        await using var _ = test;
+        await test.Render("manual-review-reapply");
+        Assert.Single(test.Resolved);
+        Assert.Equal((2, 0), (test.Queries.Count, test.Reapplied));
+    }
+
+    [Fact]
     public async Task ReapplyingIsOfferedOnlyForAnEntryThatIsNotAlreadyMarked()
     {
         var review = Review();
@@ -232,6 +248,10 @@ public sealed class ManualDecisionReviewTests
         public bool Confirm { get; init; } = true;
         public HttpRequestException? Failure { get; init; }
         public int Reapplied { get; private set; }
+        /// <summary>Answers list requests after a yield: a page can only be left between two render batches.</summary>
+        public bool AnswerLater { get; init; }
+        /// <summary>Removes the reviews from the page, as leaving it does.</summary>
+        public Action? Leave { get; private set; }
 
         public Harness(string locale, Func<GetManualDecisionReviewsRequest, ManualDecisionReviewsPageDTO> respond)
         {
@@ -251,19 +271,26 @@ public sealed class ManualDecisionReviewTests
                     ((IReadOnlyList<Guid>)args[0]!).Select(id => new UserNameOption(id, "Ada Admin")).ToList(),
                 _ => throw new NotSupportedException(method.Name)
             }));
-            services.AddSingleton(PlatformServiceTests.TestProxy.Create<IStatisticsAdministrationService>((method, args) =>
+            services.AddSingleton(StatisticsAdminHeaderInteractionTests.AsyncProxy.Create<IStatisticsAdministrationService>((method, args) =>
             {
                 if (method.Name == nameof(IStatisticsAdministrationService.ListManualDecisionReviewsAsync))
                 {
                     var request = (GetManualDecisionReviewsRequest)args[0]!;
                     Queries.Add(request);
-                    return respond(request);
+                    return Answer(request);
                 }
                 Assert.Equal(nameof(IStatisticsAdministrationService.ResolveManualDecisionReviewAsync), method.Name);
                 if (Failure is not null) throw Failure;
                 Resolved.Add(((Guid)args[0]!, (ResolveManualDecisionReviewRequest)args[1]!));
-                return null;
+                return Task.CompletedTask;
             }));
+
+            async Task<ManualDecisionReviewsPageDTO> Answer(GetManualDecisionReviewsRequest request)
+            {
+                if (AnswerLater) await Task.Yield();
+                return respond(request);
+            }
+
             services.AddSingleton(PlatformServiceTests.TestProxy.Create<IDialogService>((method, _) =>
                 method.Name == nameof(IDialogService.ShowMessageBoxAsync) ? Confirm ? true : null : throw new NotSupportedException(method.Name)));
             provider = services.BuildServiceProvider();
@@ -272,7 +299,8 @@ public sealed class ManualDecisionReviewTests
 
         public Task<string> Render(params string[] clicks) => renderer.RenderAsync<Host>(ParameterView.FromDictionary(new Dictionary<string, object?>
         {
-            [nameof(Host.Settings)] = settings, [nameof(Host.OnReapplied)] = (Action)(() => Reapplied++)
+            [nameof(Host.Settings)] = settings, [nameof(Host.OnReapplied)] = (Action)(() => Reapplied++),
+            [nameof(Host.Capture)] = (Action<Action>)(leave => Leave = leave)
         }), clicks);
 
         public async ValueTask DisposeAsync()
@@ -287,12 +315,16 @@ public sealed class ManualDecisionReviewTests
     {
         [Parameter] public EffectiveDisplaySettings Settings { get; set; } = default!;
         [Parameter] public Action OnReapplied { get; set; } = default!;
+        [Parameter] public Action<Action> Capture { get; set; } = default!;
+        private bool left;
+        protected override void OnInitialized() => Capture(() => { left = true; StateHasChanged(); });
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             builder.OpenComponent<CascadingValue<EffectiveDisplaySettings>>(0);
             builder.AddAttribute(1, "Value", Settings);
             builder.AddAttribute(2, "ChildContent", (RenderFragment)(child =>
             {
+                if (left) return;
                 child.OpenComponent<ManualDecisionReviews>(0);
                 child.AddAttribute(1, nameof(ManualDecisionReviews.Filter), Harness.Filter);
                 child.AddAttribute(2, nameof(ManualDecisionReviews.FacilityName), (Func<Guid, string>)(_ => "Test arena"));

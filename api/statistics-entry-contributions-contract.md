@@ -82,7 +82,7 @@ null on the last. Invalid values return 400.
   caller does not moderate.
 
 `PUT /api/statistics/admin/entries/reviews/{id:guid}/resolution` (`ResolveManualDecisionReview`) takes
-`{ resolution, entryId }` and returns 204:
+`{ resolution, entryId }` and returns 204. `resolution` is required; a body without it returns 400:
 
 - `0` (dismissed), without `entryId`: closes the review and changes no entry.
 - `1` (re-applied), with the `entryId` the moderator saw: also marks that entry manually invalid, with the original note
