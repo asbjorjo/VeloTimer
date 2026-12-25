@@ -37,7 +37,8 @@ builder.Services.AddScoped<IFacilityCourseHistoryReader>(provider => provider.Ge
 builder.Services.AddScoped<FacilityLaps>();
 builder.Services.AddScoped<FacilitySports>();
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Statistics.Read", policy => policy.RequireAuthenticatedUser());
+    .AddPolicy("Statistics.Read", policy => policy.RequireAuthenticatedUser())
+    .AddOutsideCallers();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddStatisticsOpenApi();

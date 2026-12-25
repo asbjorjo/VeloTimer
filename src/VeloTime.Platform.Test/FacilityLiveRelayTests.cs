@@ -7,7 +7,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.Module.Displays.Interface;
 using VeloTime.WebUI.Mud.Client.Services;
+using VeloTime.WebUI.Mud.Displays;
 using VeloTime.WebUI.Mud.Endpoints;
 using VeloTime.WebUI.Mud.Services;
 using static VeloTime.Platform.Test.FacilityLiveSamples;
@@ -290,11 +292,52 @@ public sealed class FacilityLiveRelayTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
     }
 
-    private async Task<WebApplication> App(TimeProvider? time = null, int? perAddress = null)
+    /// <summary>Riders with exact times: for signed-in users, and for a screen of that facility that the viewer may open.</summary>
+    [Fact]
+    public async Task ASignedOutViewerNeedsAScreenOfTheFacilityThatTheyMayOpen()
+    {
+        upstream.Opening = Snapshot([]);
+        var displays = new DisplaySamples.FakeDisplaysApi(_ => null)
+        {
+            Access = slug => slug switch
+            {
+                "open" => new([], null, Facility),
+                "other" => new([], null, Guid.NewGuid()),
+                "unsaid" => new([], null),
+                "keyed" => new([], DisplayNetworks.Hash("abcdefghjk"), Facility),
+                _ => null
+            }
+        };
+        await using var app = await App(displays: displays);
+
+        foreach (var query in new[] { "?screen=open", "?screen=keyed&k=abcdefghjk" }) Assert.Equal(HttpStatusCode.OK, await Status(query));
+        foreach (var query in new[] { "", "?screen=", "?screen=unknown", "?screen=other", "?screen=unsaid", "?screen=keyed", "?screen=keyed&k=abcdefghjm" })
+            Assert.Equal(HttpStatusCode.Forbidden, await Status(query));
+        displays.Override = _ => throw new HttpRequestException("Displays is down.");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await Status("?screen=never-read"));
+
+        async Task<HttpStatusCode> Status(string query)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/bff/facilities/{Facility}/live{query}");
+            request.Headers.Add("X-Test-Signed-Out", "1");
+            using var response = await app.GetTestClient().SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            return response.StatusCode;
+        }
+    }
+
+    private sealed class DisplaysClients(HttpMessageHandler statistics, HttpMessageHandler displays) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => name == DisplayContentReader.ClientName
+            ? new(displays, disposeHandler: false) { BaseAddress = new("http://displays.test/") }
+            : new Clients(statistics).CreateClient(name);
+    }
+
+    private async Task<WebApplication> App(TimeProvider? time = null, int? perAddress = null, HttpMessageHandler? displays = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Services.AddSingleton<IHttpClientFactory>(new Clients(upstream));
+        builder.Services.AddSingleton<IHttpClientFactory>(displays is null ? new Clients(upstream) : new DisplaysClients(upstream, displays));
+        builder.Services.AddSingleton<DisplayAccessRules>();
         builder.Services.AddSingleton(time ?? TimeProvider.System);
         builder.Services.Configure<FacilityLiveRelayOptions>(options => options.MaxStreamsPerAddress = perAddress);
         builder.Services.AddSingleton<FacilityLiveRelay>();
@@ -303,6 +346,8 @@ public sealed class FacilityLiveRelayTests
         app.Use((http, next) =>
         {
             http.Connection.RemoteIpAddress = IPAddress.Parse(http.Request.Headers["X-Test-Address"].FirstOrDefault() ?? "203.0.113.7");
+            if (!http.Request.Headers.ContainsKey("X-Test-Signed-Out"))
+                http.User = new(new System.Security.Claims.ClaimsIdentity([], "test"));
             return next(http);
         });
         app.MapFacilityLiveEndpoints();

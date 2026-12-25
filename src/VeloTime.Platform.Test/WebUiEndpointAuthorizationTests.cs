@@ -64,7 +64,7 @@ public sealed class WebUiEndpointAuthorizationTests
         // Earlier screen addresses: redirects to the short ones.
         "GET /display/{slug}", "GET /display/{slug}/basic", "GET /display/{slug}/basic/{page:int}",
         "GET /bff/displays/assets/{id:guid}", "GET /bff/displays/{slug}/content", "GET /bff/displays/{slug}/frame",
-        // The facility live stream behind info screen track maps: what the Statistics API shows anyone.
+        // The facility live stream behind info screen track maps: the handler wants a sign-in or a screen the viewer may open.
         "GET /bff/facilities/{facilityId:guid}/live",
         // Strava's push subscription calls the WebUI host unsigned; the Export API behind it can only remove data.
         "GET /webhooks/strava/{key}", "POST /webhooks/strava/{key}",

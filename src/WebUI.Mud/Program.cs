@@ -165,7 +165,9 @@ builder.Services.AddFacilityVisibility();
 builder.Services
     .AddStatisticsClient()
     .AddDefaultAccessTokenResiliency()
-    .AddSignedInUserAccessTokenHandler();
+    .AddSignedInUserAccessTokenHandler()
+    // Last, so it sees whether the request got a token.
+    .AddHttpMessageHandler(() => new VeloTime.Module.Statistics.Client.SignedOutCallerHandler());
 builder.Services
     .AddTimingClient()
     .AddDefaultAccessTokenResiliency()
@@ -228,7 +230,8 @@ builder.Services
     })
     .RemoveAllResilienceHandlers()
     .AddSignedInUserAccessTokenHandler();
-// The public facility stream, one per facility for all browsers; anonymous, so no token handler.
+// The public facility stream, one per facility for all browsers: read as a service, so no token handler. The BFF route
+// decides who may watch (FacilityLiveEndpoints).
 builder.Services
     .AddHttpClient(FacilityLiveRelay.HttpClientName, client =>
     {

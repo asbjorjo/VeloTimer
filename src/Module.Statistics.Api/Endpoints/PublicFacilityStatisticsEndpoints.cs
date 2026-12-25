@@ -9,7 +9,8 @@ using VeloTime.Module.Statistics.Storage;
 namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
-/// Anonymous facility-scoped reads for info screens. Only valid entries of currently linked public
+/// Facility-scoped reads for info screens. Latest results and leaderboards are anonymous inside the cluster only
+/// (<see cref="OutsideCallers"/>); lap totals are open to anyone, as on the Today page. Only valid entries of currently linked public
 /// profiles count. Quantities are SI (seconds, metres, metres per second) and times are UTC.
 /// See api/statistics-public-contract.md.
 /// </summary>
@@ -17,14 +18,14 @@ internal static class PublicFacilityStatisticsEndpoints
 {
     internal static void MapPublicFacilityStatisticsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/public/facilities/{facilityId}").AllowAnonymous();
-        group.MapGet("/latest", GetLatest).WithName("GetPublicFacilityLatestEntries")
+        var group = endpoints.MapGroup("/public/facilities/{facilityId}");
+        group.MapGet("/latest", GetLatest).RequireAuthorization(OutsideCallers.SignedInPolicy).WithName("GetPublicFacilityLatestEntries")
             .WithSummary("Get the newest valid public entries for an item at a facility; speed in m/s, distance in metres")
             .ProducesProblem(400).ProducesProblem(402);
-        group.MapGet("/leaderboard", GetLeaderboard).WithName("GetPublicFacilityLeaderboard")
+        group.MapGet("/leaderboard", GetLeaderboard).RequireAuthorization(OutsideCallers.SignedInPolicy).WithName("GetPublicFacilityLeaderboard")
             .WithSummary("Get each public rider's best entry for an item at a facility in a UTC window, with competition ranks")
             .ProducesProblem(400).ProducesProblem(402);
-        group.MapGet("/lap-totals", GetLapTotals).WithName("GetPublicFacilityLapTotals")
+        group.MapGet("/lap-totals", GetLapTotals).AllowAnonymous().WithName("GetPublicFacilityLapTotals")
             .WithSummary("Get valid lap counts (each facility's lap from its layout) and summed distance in metres per public rider at a facility in a UTC window")
             .ProducesProblem(400).ProducesProblem(402).ProducesProblem(409).ProducesProblem(503);
 
@@ -228,6 +229,7 @@ internal static class PublicFacilityStatisticsEndpoints
         // carry the visibility, so a cached answer never outlives a subscription change.
         var visible = await gate.ScopeAsync(cancellationToken);
         if (request!.FacilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
+        if (!await gate.AllowsWindowAsync(request.FacilityId, request.From, request.To, cancellationToken)) return SignedOutWindow.Problem();
         if (!SportFilter.TryParse(request.Sport, out var sport)) return SportFilter.UnknownSport();
         var logger = loggerFactory.CreateLogger("VeloTime.Module.Statistics.Api.PublicFacilityStatistics");
         if (request.FacilityId is null)

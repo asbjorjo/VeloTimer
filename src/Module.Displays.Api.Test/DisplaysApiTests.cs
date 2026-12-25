@@ -94,6 +94,7 @@ public sealed class DisplaysApiTests(PostgresFixture database) : IClassFixture<P
         Assert.Empty(none.Networks);
         var open = await Read<DisplayAccessRuleDTO>(await anonymous.GetAsync(DisplayRoutes.AccessBySlugPath("lobby")), HttpStatusCode.OK);
         Assert.Null(open.KeySha256);
+        Assert.NotNull(open.FacilityId);
         Assert.Empty(open.Networks);
 
         var saved = await Read<FacilityScreenAccessDTO>(await client.PutAsJsonAsync(path,

@@ -115,7 +115,7 @@ access token they were opened with expires, so reconnect with a fresh token. A c
 ## Everyone on track
 
 `GET /public/facilities/{facilityId}/live` with `Accept: text/event-stream` streams every rider on track at one
-facility. It needs no sign-in. Only riders with a public VeloTime profile are on it, by profile name.
+facility. Any signed-in user may open it. Only riders with a public VeloTime profile are on it, by profile name.
 
 | Event | Data | Meaning |
 | --- | --- | --- |
@@ -168,10 +168,10 @@ Background: [mcp-server-plan.md](mcp-server-plan.md).
 | MCP endpoint (Streamable HTTP) | `https://mcp.development.veloti.me/` |
 | Public MCP endpoint, no sign-in | `https://mcp.development.veloti.me/public` |
 
-**Public tracks without signing in.** The `/public` endpoint has the track tools only: tracks, leaderboards, latest
-results, Hall of Fame, activity, busy hours, conditions and the density forecast. Add it as a connector with no
-authentication. It allows 60 tool calls a minute, 5 at a time, per network address. A rider's own sessions and
-personal bests need the signed-in endpoint below.
+**Public tracks without signing in.** The `/public` endpoint has the track tools only: tracks, best results in a
+period (all time, or whole days from yesterday on), Hall of Fame, activity, busy hours, conditions and the density forecast. Add it as a connector with no
+authentication. It allows 60 tool calls a minute, 5 at a time, per network address. Leaderboards, latest results and a
+rider's own sessions and personal bests need the signed-in endpoint below.
 
 **Sign in with your VeloTime account.** Clients that sign in by themselves find Keycloak from the server's Protected
 Resource Metadata; enter the client id **`velotime-mcp`** (no secret) where they ask for one:

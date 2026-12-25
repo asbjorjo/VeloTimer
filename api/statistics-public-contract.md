@@ -99,13 +99,26 @@ grouped lap totals, including exact ten-row cutoffs.
 
 ## Facility info-screen reads
 
-Three anonymous, `no-store` Statistics API reads under
+Three `no-store` Statistics API reads under
 `/api/statistics/public/facilities/{facilityId}/` serve the info screens planned in
 [docs/info-screens-plan.md](../docs/info-screens-plan.md#data-from-statistics). Only `IsValid` entries at the
 facility with a currently linked public StatsProfile count; profile-user and transponder identifiers are never
 exposed. All quantities are SI (durations as TimeSpan, distances in metres, speeds in metres per second, unlike
 the km/h `SpeedKmh` of chronological results) and all times are UTC. Parsing and URL formatting are shared in
 `Module.Statistics.Interface/Data/PublicFacilityStatisticsQuery.cs`; DTOs are in `PublicFacilityStatisticsDTO.cs`.
+
+### Signed-out callers
+
+Signed-out visitors must not learn the exact date and time of a rider's result. Services inside the cluster (info
+screens, the WebUI's live relay, the MCP server) also call without a token, so requests made for a visitor carry
+`X-VeloTime-Outside` (`StatisticsCallers.OutsideHeader`): the API host's gateway route sets it on every request, replacing
+a value the caller sent, the WebUI sets it on requests without a token, and the public MCP endpoint on all of its reads.
+A gateway route without that filter leaves these reads open. For a request with the header and without a sign-in:
+
+- `latest`, `leaderboard` and the facility live stream answer 401. Any account may read them.
+- `best-results` and both `lap-totals` reads show no times, but a free window would give them away. They answer 400 unless
+  the request has no window, or `from` is a local midnight at most three days ago and `to`, when given, is a later local
+  midnight. Midnight is in the facility's time zone; without a `facilityId`, in that of any visible facility.
 
 Common validation (400 ValidationProblem): `facilityId` is a nonempty UUID in D format; `itemId`, where
 required, likewise; every query parameter is single-valued and known to the endpoint; `limit` is a whole number

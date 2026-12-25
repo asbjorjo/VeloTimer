@@ -13,7 +13,7 @@ document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.jso
 | --- | --- | --- |
 | `GET /api/displays/slug/{slug}` | anonymous | `PublicDisplayDTO`: the saved configuration of an enabled display. Unknown, disabled or malformed slug: 404 |
 | `GET /api/displays/slug/{slug}/content` | anonymous | `DisplayContentDTO`: the composed content of an enabled display, `ETag` (strong) and `Cache-Control: no-cache`; 304 on a matching `If-None-Match`; 404 as above. Records last seen |
-| `GET /api/displays/slug/{slug}/access` | anonymous | `DisplayAccessRuleDTO(networks, keySha256?)`: who may open an enabled display, see [Screen access](#screen-access); 404 as above |
+| `GET /api/displays/slug/{slug}/access` | anonymous | `DisplayAccessRuleDTO(networks, keySha256?, facilityId?)`: who may open an enabled display, see [Screen access](#screen-access); 404 as above |
 | `GET /api/displays/assets/{id}` | anonymous | asset bytes; 304 on a matching `If-None-Match`; 404 when unknown |
 | `GET /api/admin/displays?facilityId=` | `Displays.Admin` | `DisplaySummaryDTO[]` by name, only at facilities the caller manages, optionally for one facility, with `lastSeenUtc` |
 | `POST /api/admin/displays` | `Displays.Admin` | 201 `DisplayAdministrationDTO`; body `DisplayDraftDTO` |

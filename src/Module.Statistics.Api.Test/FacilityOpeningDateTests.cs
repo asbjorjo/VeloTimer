@@ -10,7 +10,7 @@ namespace VeloTime.Module.Statistics.Api.Test;
 /// <summary>
 /// A facility's opening date (Facilities' official start): times ridden before it stay out of every public and
 /// official read, for anonymous callers and platform admins alike, while other facilities are untouched. The sweep
-/// calls every anonymous Statistics route and the signed-in results page; <see cref="EveryAnonymousRouteIsSwept"/> fails when a new one is added
+/// calls every anonymous Statistics route plus the results page, latest results and leaderboards; <see cref="EveryAnonymousRouteIsSwept"/> fails when a new one is added
 /// without joining it.
 /// </summary>
 public sealed class FacilityOpeningDateTests
@@ -26,16 +26,12 @@ public sealed class FacilityOpeningDateTests
     [
         "/api/statistics/activity", "/api/statistics/best-results", "/api/statistics/hall-of-fame",
         "/api/statistics/hall-of-fame/categories", "/api/statistics/public/discovery",
-        "/api/statistics/public/facilities/{facilityId}/latest", "/api/statistics/public/facilities/{facilityId}/leaderboard",
         "/api/statistics/public/facilities/{facilityId}/lap-totals", "/api/statistics/public/lap-totals",
         "/api/statistics/public/facilities/{facilityId:guid}/busy-hours",
     ];
 
     /// <summary>Anonymous reads with no times ridden in them: air density is the same before and after opening.</summary>
     private static readonly string[] NoRiddenTimes = ["/api/statistics/public/facilities/{facilityId:guid}/conditions-profile"];
-
-    /// <summary>Anonymous streams: their own tests cover the opening date (FacilityLiveEndpointTests).</summary>
-    private static readonly string[] Streams = ["/api/statistics/public/facilities/{facilityId:guid}/live"];
 
     [Fact]
     public async Task PublicReadsLeaveOutTimesBeforeOpening() => await AssertSweep(postgres: false, admin: false);
@@ -60,7 +56,7 @@ public sealed class FacilityOpeningDateTests
             .Where(route => route.StartsWith("/api/statistics/", StringComparison.Ordinal) && !route.Contains("/openapi/", StringComparison.Ordinal))
             .Distinct().Order().ToArray();
         // A new anonymous read must leave out times before a facility's opening and join the sweep below.
-        Assert.Equal(Swept.Concat(NoRiddenTimes).Concat(Streams).Order().ToArray(), anonymous);
+        Assert.Equal(Swept.Concat(NoRiddenTimes).Order().ToArray(), anonymous);
     }
 
     private static async Task AssertSweep(bool postgres, bool admin)

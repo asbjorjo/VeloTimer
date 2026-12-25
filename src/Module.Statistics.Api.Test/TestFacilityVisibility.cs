@@ -30,6 +30,7 @@ public sealed class TestFacilityVisibility(TestFacilityVisibilityState state, IS
                     WebsiteUntilUtc = until.TryGetValue(facility, out var end) ? end : null,
                     LiveTimingOff = state.LiveTimingOff.ContainsKey(facility),
                     OfficialFromUtc = state.OfficialFrom.TryGetValue(facility, out var official) ? official : null,
+                    TimeZone = state.TimeZones.GetValueOrDefault(facility),
                 }).ToList()
         };
     }
@@ -57,6 +58,8 @@ public sealed class TestFacilityVisibilityState
     public System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> LiveTimingOff { get; } = new();
     /// <summary>Official starts (opening dates) per facility.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTimeOffset> OfficialFrom { get; } = new();
+    /// <summary>Time zones per facility; the default zone without one.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<Guid, string> TimeZones { get; } = new();
     /// <summary>Facilities to list besides those with Statistics rows (for example a test's course point facility).</summary>
     public Func<IEnumerable<Guid>>? Known { get; set; }
 
@@ -68,6 +71,7 @@ public sealed class TestFacilityVisibilityState
         WebsiteUntil.Clear();
         LiveTimingOff.Clear();
         OfficialFrom.Clear();
+        TimeZones.Clear();
         Failure = null;
     }
 }

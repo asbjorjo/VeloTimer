@@ -16,6 +16,9 @@
 	</PackageReference>
   </ItemGroup>
   <ItemGroup>
+	<ProjectReference Include="..\Module.Statistics.Interface\VeloTime.Module.Statistics.Interface.csproj" />
+  </ItemGroup>
+  <ItemGroup>
 	<OpenApiProjectReference Include="..\Module.Statistics.Api\VeloTime.Module.Statistics.Api.csproj" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Statistics.Client" ClassName="StatisticsClient">
 	  <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /ParameterDateTimeFormat:o</Options>
 	</OpenApiProjectReference>

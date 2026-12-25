@@ -752,7 +752,12 @@
           "429": {
             "description": "Too Many Requests"
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/admin/facilities/{facilityId}/attention": {
@@ -1144,7 +1149,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/public/facilities/{facilityId}/leaderboard": {
@@ -1251,7 +1261,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/statistics/public/facilities/{facilityId}/lap-totals": {

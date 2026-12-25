@@ -147,9 +147,9 @@ rider (the API answers `403` when there is no coach grant, and the tool says so)
 | `list_facilities` | Facilities `facility?feature=website`: published tracks, time zone, sport, environment |
 | `get_facility` | `facility/{id}`, `layouts`: track lengths, timing points |
 | `get_current_conditions` | Conditions `facilities/{id}/current`: air density now and against the 30-day mean |
-| `get_leaderboard` | Statistics `public/facilities/{id}/leaderboard` |
-| `get_latest_results` | `public/facilities/{id}/latest` |
-| `get_best_results` | `best-results`: best per item in a period |
+| `get_leaderboard` | Statistics `public/facilities/{id}/leaderboard` (signed-in endpoint only) |
+| `get_latest_results` | `public/facilities/{id}/latest` (signed-in endpoint only) |
+| `get_best_results` | `best-results`: best per item in a period; on `/public` all time or whole days from yesterday on |
 | `get_hall_of_fame` | `hall-of-fame` and its categories |
 | `get_activity` | public `activity`: sessions, riders and distance in a period, riders on track now |
 | `list_statistics_items` | `public/discovery`: the result types (flying 200 m, 250 m lap, ...) and their ids |
@@ -162,11 +162,12 @@ Leaderboards show only public profiles, exactly as the website does. Private rid
 ### Public endpoint
 
 `/public` on the same host (for example `https://mcp.veloti.me/public`) needs no sign-in and carries the track tools
-only: every tool on `TrackTools`, which read public data without a token. The rider tools are not listed there and are
-unknown if called by name. MCP checks sign-in per endpoint, not per tool, and clients start sign-in only when the
+only: every tool on `TrackTools`, which read public data without a token, except `get_leaderboard` and
+`get_latest_results` (owner decision 2026-12-25: a track's results rider by rider need a sign-in, as on the website).
+Those two and the rider tools are not listed there and are unknown if called by name. MCP checks sign-in per endpoint, not per tool, and clients start sign-in only when the
 server refuses the connection, so one endpoint for both would leave an anonymous client unable to sign in later.
 
-The server is stateless, so each request gets its own server options: on `/public` they drop the rider tools and carry
+The server is stateless, so each request gets its own server options: on `/public` they drop those tools and carry
 instructions that point to the signed-in endpoint. Calls are limited per client address (60 a minute, 5 at once,
 inside the 120-a-minute address limit every request has). The signed-in endpoint `/`, its Protected Resource Metadata
 and the OAuth resource are unchanged, so connected assistants keep working.
