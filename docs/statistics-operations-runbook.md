@@ -201,7 +201,8 @@ the passings of a time range again. Timing deduplicates them, so replaying a ran
    When one of several decoders behind an agent is away, its loops are marked *not available now* in the form and the
    others are preselected. A request that covers such a loop, or that names no loops, is refused until the decoder is
    back: replay the available loops now and the rest later. Loops can also remember different periods. A request for
-   several loops is refused unless every one of them covers the whole range; start later or replay them one at a time.
+   several loops from the timing source is refused unless every one of them covers the whole range; start later or
+   replay them one at a time. A replay from the agent's store is cut short instead.
 
 The counts mean:
 
