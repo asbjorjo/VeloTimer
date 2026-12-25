@@ -4,7 +4,9 @@ namespace VeloTime.Module.Timing.Interface.Data;
 /// <param name="Count">Dead-lettered messages, counted up to the service's limit; see <paramref name="CountCapped"/>.</param>
 /// <param name="CountCapped">There are at least <paramref name="Count"/> messages; counting stopped at the limit.</param>
 /// <param name="OldestEnqueuedAtUtc">When the oldest dead-lettered message was first enqueued; null when the queue is empty.</param>
-public sealed record DeadLetterQueueDTO(string Topic, string Subscription, int Count, bool CountCapped, DateTimeOffset? OldestEnqueuedAtUtc);
+/// <param name="Unavailable">The queue could not be read, so its count is unknown.</param>
+public sealed record DeadLetterQueueDTO(string Topic, string Subscription, int Count, bool CountCapped, DateTimeOffset? OldestEnqueuedAtUtc,
+    bool Unavailable = false);
 
 /// <summary>A dead-lettered message without its body.</summary>
 /// <param name="SequenceNumber">Identifies the message within its dead-letter queue.</param>

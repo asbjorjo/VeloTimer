@@ -37,6 +37,39 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         Assert.Equal(0, broker.Received);
     }
 
+    /// <summary>Azure answers a peek of a subscription that does not exist with a timeout; only a receive says "not found".</summary>
+    [Fact]
+    public async Task SubscriptionsMissingInAzure_CountAsEmpty_AndDoNotHideTheOthers()
+    {
+        var broker = new FakeBroker { MissingInAzure = ["velotime-agent/timing-replay", "velotime-timing/statistics-replay"] };
+        broker.Add("velotime-agent/timing", 3);
+        using var client = Client(broker);
+
+        var queues = await client.GetFromJsonAsync<List<DeadLetterQueueDTO>>("/api/timing/dead-letters");
+        var page = await client.GetFromJsonAsync<DeadLetterPage>("/api/timing/dead-letters/velotime-agent/timing-replay");
+
+        Assert.Equal(3, queues!.Single(q => q is { Topic: "velotime-agent", Subscription: "timing" }).Count);
+        Assert.All(queues!, queue => Assert.False(queue.Unavailable));
+        Assert.Empty(page!.Messages);
+        Assert.Equal(0, broker.Received);
+    }
+
+    [Fact]
+    public async Task AQueueThatCannotBeRead_IsMarked_AndTheOthersAreListed()
+    {
+        var broker = new FakeBroker { TimesOut = "velotime-timing/statistics" };
+        broker.Add("velotime-agent/timing", 3);
+        broker.Add("velotime-timing/statistics", 2);
+        using var client = Client(broker);
+
+        var queues = await client.GetFromJsonAsync<List<DeadLetterQueueDTO>>("/api/timing/dead-letters");
+
+        Assert.Equal("statistics", Assert.Single(queues!, queue => queue.Unavailable).Subscription);
+        Assert.Equal(3, queues!.Single(q => q is { Topic: "velotime-agent", Subscription: "timing" }).Count);
+        // The message received to see whether the queue exists is given back.
+        Assert.Equal([1L], broker.Abandoned);
+    }
+
     [Fact]
     public void Subscriptions_MatchTheTopology()
     {
@@ -217,6 +250,7 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         await AssertUnavailable(await refused.GetAsync("/api/timing/dead-letters"), "Data Receiver");
         using var busy = Client(new FakeBroker { PeekFailure = new ServiceBusException("busy", ServiceBusFailureReason.ServiceBusy) });
         await AssertUnavailable(await busy.GetAsync(Queue), "Try again shortly");
+        await AssertUnavailable(await busy.GetAsync("/api/timing/dead-letters"), "Try again shortly");
         using var signIn = Client(new FakeBroker { PeekFailure = new CredentialUnavailableException("no token") });
         await AssertUnavailable(await signIn.GetAsync("/api/timing/dead-letters"), "could not sign in to Azure");
         using var none = Client(null);
@@ -286,6 +320,8 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         public List<long> Abandoned { get; } = [];
         public int Received { get; private set; }
         public string? Missing { get; init; }
+        public string[] MissingInAzure { get; init; } = [];
+        public string? TimesOut { get; init; }
         public string? RefusedMessageId { get; init; }
         public int FailReceiveAfter { get; init; } = int.MaxValue;
         public Exception? PeekFailure { get; init; }
@@ -324,6 +360,8 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
             {
                 if (broker.PeekFailure is { } failure) throw failure;
                 if (broker.Missing == queue) throw new ServiceBusException("missing", ServiceBusFailureReason.MessagingEntityNotFound);
+                if (broker.MissingInAzure.Contains(queue) || broker.TimesOut == queue)
+                    throw new ServiceBusException("The operation is canceled because the owner is being closed.", ServiceBusFailureReason.ServiceTimeout);
                 return Task.FromResult<IReadOnlyList<ServiceBusReceivedMessage>>(
                     [.. Messages.Where(m => m.SequenceNumber >= (fromSequenceNumber ?? 0)).Take(maxMessages)]);
             }
@@ -331,6 +369,7 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
             public override Task<IReadOnlyList<ServiceBusReceivedMessage>> ReceiveMessagesAsync(int maxMessages, TimeSpan? maxWaitTime = null,
                 CancellationToken cancellationToken = default)
             {
+                if (broker.MissingInAzure.Contains(queue)) throw new ServiceBusException("missing", ServiceBusFailureReason.MessagingEntityNotFound);
                 if (receives++ >= broker.FailReceiveAfter) throw new ServiceBusException("busy", ServiceBusFailureReason.ServiceBusy);
                 List<ServiceBusReceivedMessage> batch = [.. Messages.Where(m => !locked.Contains(m.SequenceNumber)).Take(maxMessages)];
                 locked.UnionWith(batch.Select(m => m.SequenceNumber));

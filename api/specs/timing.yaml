@@ -2491,6 +2491,10 @@ components:
         oldestEnqueuedAtUtc:
           type: ['null', string]
           format: date-time
+        unavailable:
+          description: The queue could not be read, so its count is unknown
+          type: boolean
+          default: false
     DependencySummary:
       type: object
       required: [count, description]

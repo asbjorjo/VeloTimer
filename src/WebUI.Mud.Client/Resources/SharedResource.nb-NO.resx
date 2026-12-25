@@ -2984,6 +2984,7 @@
   <data name="DeadLettersQueue" xml:space="preserve"><value>Kø</value></data>
   <data name="DeadLettersCount" xml:space="preserve"><value>Meldinger</value></data>
   <data name="DeadLettersOldest" xml:space="preserve"><value>Eldste</value></data>
+  <data name="DeadLettersQueueUnavailable" xml:space="preserve"><value>Kunne ikke leses</value></data>
   <data name="DeadLettersMessages" xml:space="preserve"><value>Uleverte meldinger</value></data>
   <data name="DeadLettersMessagesIn" xml:space="preserve"><value>Meldinger i {0}</value></data>
   <data name="DeadLettersMessage" xml:space="preserve"><value>Melding</value></data>

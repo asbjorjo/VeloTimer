@@ -35,7 +35,11 @@
                                 </MudLink>
                             </MudTd>
                             <MudTd Style="text-align:end">
-                                <StatusChip Tone="@(context.Count > 0 ? StatusTone.Error : StatusTone.Success)" Text="@(context.Count.ToString("N0") + (context.CountCapped ? "+" : ""))" />
+                                @if (context.Unavailable) { <StatusChip Tone="StatusTone.Warning" Text="@L["DeadLettersQueueUnavailable"]" /> }
+                                else
+                                {
+                                    <StatusChip Tone="@(context.Count > 0 ? StatusTone.Error : StatusTone.Success)" Text="@(context.Count.ToString("N0") + (context.CountCapped ? "+" : ""))" />
+                                }
                             </MudTd>
                             <MudTd>@(context.OldestEnqueuedAtUtc is { } oldest ? Display.Timestamp(oldest) : "–")</MudTd>
                         </RowTemplate>

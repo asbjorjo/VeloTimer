@@ -19,6 +19,8 @@ public sealed class FakeDeadLetterService : IDeadLetterService
 
     public List<(bool Resubmit, IReadOnlyList<long> SequenceNumbers)> Actions { get; } = [];
     public Exception? Failure { get; set; }
+    /// <summary>A queue that cannot be read.</summary>
+    public (string Topic, string Subscription)? Unavailable { get; set; }
     /// <summary>How many messages one action call reaches.</summary>
     public int Reach { get; set; } = int.MaxValue;
 
@@ -26,7 +28,8 @@ public sealed class FakeDeadLetterService : IDeadLetterService
         new(number, $"message-{number}", name, session, agent, Start.AddMinutes(number), reason, description, 10);
 
     public Task<IReadOnlyList<DeadLetterQueueDTO>> GetQueuesAsync(CancellationToken cancellationToken = default) => Answer<IReadOnlyList<DeadLetterQueueDTO>>(() =>
-        [.. Queues.Select(queue => new DeadLetterQueueDTO(queue.Key.Topic, queue.Key.Subscription, queue.Value.Count, false, queue.Value.FirstOrDefault()?.EnqueuedAtUtc))]);
+        [.. Queues.Select(queue => new DeadLetterQueueDTO(queue.Key.Topic, queue.Key.Subscription, queue.Value.Count, false,
+            queue.Value.FirstOrDefault()?.EnqueuedAtUtc, queue.Key == Unavailable))]);
 
     public Task<DeadLetterPage> GetPageAsync(string topic, string subscription, long from, int take, CancellationToken cancellationToken = default) => Answer(() =>
     {
