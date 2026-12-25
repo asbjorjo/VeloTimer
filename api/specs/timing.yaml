@@ -1,0 +1,3632 @@
+# The contract of the Timing API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Timing API
+  description: Installations, transponders, timing loops and agents.
+  version: 1.0.0
+tags:
+  - name: Timing
+    description: Installations, timing points and transponders.
+  - name: Agent configuration
+    description: Settings pushed to timing agents.
+  - name: LoopHealth
+    description: State of the timing loops.
+  - name: RejectedPassings
+    description: Passings that were turned away, and why.
+  - name: Agents
+    description: 'Timing agents: enrollment, tokens, commands and replays.'
+paths:
+  /api/timing/installations:
+    get:
+      operationId: ListInstallations
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: FacilityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InstallationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: CreateInstallation
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallationDTO'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/installations/{id}:
+    get:
+      operationId: GetInstallation
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateInstallation
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallationDTO'
+        required: true
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: DeleteInstallation
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/installations/{id}/facility-assignments:
+    get:
+      operationId: GetInstallationFacilityAssignments
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InstallationFacilityAssignmentDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/passings:
+    get:
+      operationId: GetTransponderPassings
+      tags: [Timing]
+      summary: Get up to 500 raw passings for a transponder in an inclusive UTC window
+      description: Requires transponderId (nonempty UUID), from and to (ISO 8601 UTC timestamps with Z or +00:00). The inclusive
+        window may be zero through seven days. Unknown, empty, malformed and duplicate query parameters return 400. Ordered
+        by Time, then Id; Truncated indicates additional matches. Needs transponders.view or entries.moderate on the facility
+        of every returned passing at its time (403 otherwise). Responses are no-store.
+      security:
+        - Bearer: []
+      parameters:
+        - name: transponderId
+          in: query
+          description: Required nonempty transponder UUID.
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          description: Required inclusive UTC instant (Z or +00:00); window at most seven days.
+          required: true
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: Required inclusive UTC instant (Z or +00:00); window at most seven days.
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderPassingsDTO'
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/transponder-status/{id}:
+    get:
+      operationId: GetTransponderStatus
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: ownershipPage
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: warningPage
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 10
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/ownerships/{transponderId}:
+    get:
+      operationId: GetTransponderOwnerships
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: transponderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransponderOwnershipDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/agent-types:
+    get:
+      operationId: ListAgentTypes
+      tags: [Agent configuration]
+      summary: Agent types that have reported their settings, by name
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/installations:
+    get:
+      operationId: ListManagedInstallations
+      tags: [Timing]
+      summary: Installations at facilities where the caller holds timing.view or timing.manage; unassigned ones need the platform
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InstallationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateManagedInstallation
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveInstallationRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/facilities/{facilityId}/transponders-seen:
+    get:
+      operationId: ListTranspondersSeenAtFacility
+      tags: [LoopHealth]
+      summary: Transponders read at the facility's timing points in the last days (1 to 30, default 7), newest first, at most
+        500
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: days
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 7
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransponderSeenDTO'
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/transponders:
+    get:
+      operationId: ListTransponders
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 10
+        - name: search
+          in: query
+          schema:
+            type: string
+            default: ''
+        - name: includeHistory
+          in: query
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: RegisterTransponder
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: SystemId
+          in: query
+          schema:
+            type: string
+        - name: SystemLabel
+          in: query
+          schema:
+            type: string
+        - name: Type
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /api/timing/transponders/query:
+    post:
+      operationId: QueryTransponders
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransponderPageRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/transponders/{id}:
+    get:
+      operationId: GetTransponder
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: UpdateTransponder
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTransponderRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: DeleteTransponder
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/transponders/{id}/owners:
+    post:
+      operationId: AddTransponderOwner
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransponderOwnership'
+        required: true
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/timing/transponders/lookup:
+    get:
+      operationId: LookupTransponders
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 10
+        - name: search
+          in: query
+          schema:
+            type: string
+            default: ''
+        - name: includeOwners
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: ownerId
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderLookupPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/transponders/resolve:
+    post:
+      operationId: ResolveTransponders
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: string
+                format: uuid
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransponderLookupItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/my/transponders:
+    get:
+      operationId: ListMyTransponders
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 10
+        - name: search
+          in: query
+          schema:
+            type: string
+            default: ''
+        - name: includeHistory
+          in: query
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: ClaimMyTransponder
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimTransponderRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/timing/my/transponders/query:
+    post:
+      operationId: QueryMyTransponders
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransponderPageRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/timing/my/transponders/lookup:
+    get:
+      operationId: LookupMyTransponders
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 10
+        - name: search
+          in: query
+          schema:
+            type: string
+            default: ''
+        - name: includeOwners
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransponderLookupPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/timing/my/transponders/register:
+    post:
+      operationId: RegisterMyTransponder
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterTransponderRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterTransponderResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/timing/my/ownerships/{id}/end:
+    post:
+      operationId: EndMyTransponderOwnership
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/timing/my/ownerships/{id}:
+    delete:
+      operationId: DeleteMyTransponderOwnership
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/timing/admin/ownerships/register:
+    post:
+      operationId: RegisterTransponderOwnership
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterTransponderRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterTransponderResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/ownerships:
+    get:
+      operationId: ListTransponderOwnerships
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: transponderId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: ownerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransponderOwnershipDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: CreateTransponderOwnership
+      tags: [Timing]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTransponderOwnershipRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/ownerships/{id}:
+    put:
+      operationId: UpdateTransponderOwnership
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTransponderOwnershipRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: DeleteTransponderOwnership
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/ownerships/{id}/end:
+    post:
+      operationId: EndTransponderOwnership
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/installations/{id}:
+    put:
+      operationId: UpdateManagedInstallation
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveInstallationRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: DeleteManagedInstallation
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/installations/{id}/capabilities/refresh:
+    post:
+      operationId: RefreshInstallationCapabilities
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilityReportRequestedDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/admin/installations/{id}/enrollment-code:
+    post:
+      operationId: IssueAgentEnrollmentCode
+      tags: [Timing]
+      summary: Issues a one-time enrollment code for the installation's agent, replacing any earlier one
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentCodeDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/timing/admin/installations/{id}/revoke:
+    post:
+      operationId: RevokeAgent
+      tags: [Timing]
+      summary: 'Revokes the installation''s agent: its messages are dead-lettered and its credentials stop working'
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/admin/installations/{id}/reactivate:
+    post:
+      operationId: ReactivateAgent
+      tags: [Timing]
+      summary: Brings a revoked agent back as pending with a fresh enrollment code
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentCodeDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/timing/admin/installations/{id}/registry-access:
+    get:
+      operationId: GetAgentRegistryAccess
+      tags: [Timing]
+      summary: The installation's agent registry login and its password expiry dates; never the passwords
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRegistryAccessDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    delete:
+      operationId: RevokeAgentRegistryAccess
+      tags: [Timing]
+      summary: 'Deletes the installation''s registry login: all its passwords stop working'
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/admin/installations/{id}/registry-access/password:
+    post:
+      operationId: IssueAgentRegistryPassword
+      tags: [Timing]
+      summary: Creates the installation's pull-only registry login if needed and generates a password, shown once; an older
+        password keeps working until it expires
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRegistryPasswordDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/admin/installations/{id}/passing-replays:
+    post:
+      operationId: CreatePassingReplay
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePassingReplayRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PassingReplayRequestDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    get:
+      operationId: ListPassingReplays
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PassingReplayRequestDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/admin/installations/{id}/passing-replays/{requestId}:
+    get:
+      operationId: GetPassingReplay
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PassingReplayRequestDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/admin/installations/{installationId}/points:
+    post:
+      operationId: CreateTimingPoint
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTimingPointRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimingPointDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/installations/{installationId}/points/{id}:
+    put:
+      operationId: UpdateTimingPoint
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTimingPointRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimingPointDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: DeleteTimingPoint
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/installations/{id}/configuration:
+    get:
+      operationId: GetAgentConfigurationForAdmin
+      tags: [Agent configuration]
+      summary: The installation's agent settings schema, current version and the agent's status; secret values are never included
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConfigurationDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: SaveAgentConfiguration
+      tags: [Agent configuration]
+      summary: Saves the next configuration version after checking it against the schema, and tells the agent
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveAgentConfigurationRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConfigurationVersionDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '422':
+          $ref: '#/components/responses/UnprocessableContentValidationProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/admin/installations/{id}/configuration/versions:
+    get:
+      operationId: ListAgentConfigurationVersions
+      tags: [Agent configuration]
+      summary: Saved configuration versions, newest first
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentConfigurationVersionDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/references/timingpoints/{id}:
+    get:
+      operationId: GetTimingPointReference
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityReference'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/references/facilities/{id}/dependencies:
+    get:
+      operationId: GetFacilityTimingDependencies
+      tags: [Timing]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencySummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/rejected-passings:
+    get:
+      operationId: GetRejectedPassings
+      tags: [RejectedPassings]
+      summary: List agent passings Timing could not resolve, most recently seen first
+      security:
+        - Bearer: []
+      parameters:
+        - name: agentId
+          in: query
+          schema:
+            type: string
+        - name: reason
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 0
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 20
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectedPassingPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/rejected-passings/reprocess:
+    post:
+      operationId: ReprocessRejectedPassings
+      tags: [RejectedPassings]
+      summary: Re-submit matching rejected passings; rows that now record, duplicate or conflict are deleted
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReprocessRejectedPassingsRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReprocessRejectedPassingsResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/rejected-passings/{id}:
+    delete:
+      operationId: DismissRejectedPassing
+      tags: [RejectedPassings]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/dead-letters:
+    get:
+      operationId: GetDeadLetterQueues
+      tags: [DeadLetters]
+      summary: Every declared subscription, of all services, with its number of dead-lettered messages
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeadLetterQueueDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}:
+    get:
+      operationId: GetDeadLetters
+      tags: [DeadLetters]
+      summary: Dead-lettered messages of one subscription, oldest first, without their bodies
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: integer
+            format: int64
+            default: 0
+        - name: take
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 100
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterPage'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}/{sequenceNumber}:
+    get:
+      operationId: GetDeadLetter
+      tags: [DeadLetters]
+      summary: One dead-lettered message with its body and properties
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sequenceNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterDetailDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}/resubmit:
+    post:
+      operationId: ResubmitDeadLetters
+      tags: [DeadLetters]
+      summary: Sends messages to their topic again and removes them from the dead-letter queue
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeadLetterActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterActionResult'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}/delete:
+    post:
+      operationId: DeleteDeadLetters
+      tags: [DeadLetters]
+      summary: Deletes messages from the dead-letter queue for good
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeadLetterActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterActionResult'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/admin/loop-health:
+    get:
+      operationId: GetLoopHealthOverview
+      tags: [LoopHealth]
+      summary: 'Current state of every loop and agent: latest status sample, the last hour''s passings and the derived agent
+        health; facilityId narrows to one facility'
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoopHealthOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/timing/admin/installations/{id}/loop-health:
+    get:
+      operationId: GetLoopHealthSeries
+      tags: [LoopHealth]
+      summary: Loop status and passing signal series for an installation; range defaults to the last 24 hours
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: fromUtc
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: toUtc
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: bucket
+          in: query
+          schema:
+            type: string
+        - name: timingPointId
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoopHealthSeries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/admin/installations/{id}/loop-health/transponders:
+    get:
+      operationId: GetLoopHealthTransponders
+      tags: [LoopHealth]
+      summary: Transponders the decoders flagged with low strength or low hits in the range, weakest first
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: fromUtc
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: toUtc
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LoopHealthTransponder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/timing/agents/enroll:
+    post:
+      operationId: EnrollAgent
+      tags: [Agents]
+      summary: Trades a one-time enrollment code for the agent's long-lived secret
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentEnrollRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentEnrollmentDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/timing/agents/token:
+    post:
+      operationId: GetAgentTokens
+      tags: [Agents]
+      summary: 'Service Bus tokens for an enrolled agent: send on the agent topic, listen on its control subscription. Send
+        the agent secret as a bearer token.'
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentTokensDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/agents/configuration/schema:
+    put:
+      operationId: ReportAgentConfigurationSchema
+      tags: [Agents]
+      summary: Stores the agent's settings schema, one JSON Schema per section. Send the agent secret as a bearer token.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentConfigurationSchemaReportV1'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '422':
+          $ref: '#/components/responses/UnprocessableContentValidationProblem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/timing/agents/configuration:
+    get:
+      operationId: GetAgentConfiguration
+      tags: [Agents]
+      summary: The agent's configuration, secrets included. Send the agent secret as a bearer token; If-None-Match with the
+        last ETag answers 304 when unchanged.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConfigurationV1'
+        '304':
+          description: Not Modified
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/agents/configuration/status:
+    post:
+      operationId: ReportAgentConfigurationStatus
+      tags: [Agents]
+      summary: Records what the agent did with a configuration version. Send the agent secret as a bearer token.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentConfigurationStatusV1'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '422':
+          $ref: '#/components/responses/UnprocessableContentValidationProblem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Unauthorized
+    BadRequestProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Bad Request
+    Unauthorized:
+      description: Unauthorized
+    Forbidden:
+      description: Forbidden
+    NotFound:
+      description: Not Found
+    Conflict:
+      description: Conflict
+    UnprocessableContentValidationProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/HttpValidationProblemDetails'
+      description: Unprocessable Entity
+    TooManyRequests:
+      description: Too Many Requests
+    ServiceUnavailableProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Service Unavailable
+  schemas:
+    AgentCapabilitiesDTO:
+      type: object
+      properties:
+        reportedAtUtc:
+          type: string
+          format: date-time
+        agentType:
+          type: string
+        agentVersion:
+          type: string
+        controlProtocolVersion:
+          type: integer
+          format: int32
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentCapabilityDTO'
+    AgentCapabilityDTO:
+      type: object
+      properties:
+        name:
+          type: string
+        passingReplay:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/PassingReplayCapabilityDTO'
+    AgentConfigurationDTO:
+      type: object
+      properties:
+        installationId:
+          type: string
+          format: uuid
+        schema:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/AgentConfigurationSchemaDTO'
+        current:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/AgentConfigurationVersionDTO'
+        status:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/AgentConfigurationStatusDTO'
+        problems:
+          type: array
+          items:
+            type: string
+        secretStorageConfigured:
+          type: boolean
+        agentNotifiedOnSave:
+          type: boolean
+    AgentConfigurationSchemaDTO:
+      type: object
+      required: [agentType, agentVersion, sections]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agentType:
+          type: string
+        agentVersion:
+          type: string
+        reportedAtUtc:
+          type: string
+          format: date-time
+        reportedByThisAgent:
+          type: boolean
+        sections:
+          type: object
+    AgentConfigurationSchemaReportV1:
+      type: object
+      required: [agentType, agentVersion, sections]
+      properties:
+        agentType:
+          type: string
+        agentVersion:
+          type: string
+        sections:
+          type: object
+    AgentConfigurationStatusDTO:
+      type: object
+      required: [state]
+      properties:
+        version:
+          type: integer
+          format: int32
+        state:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+        localOverrides:
+          type: array
+          items:
+            type: string
+        reportedAtUtc:
+          type: string
+          format: date-time
+    AgentConfigurationStatusV1:
+      type: object
+      required: [state]
+      properties:
+        version:
+          type: integer
+          format: int32
+        state:
+          type: string
+        errors:
+          type: ['null', array]
+          items:
+            type: string
+        localOverrides:
+          type: ['null', array]
+          items:
+            type: string
+    AgentConfigurationV1:
+      type: object
+      required: [sections]
+      properties:
+        version:
+          type: integer
+          format: int32
+        sections:
+          type: object
+    AgentConfigurationVersionDTO:
+      type: object
+      required: [values]
+      properties:
+        version:
+          type: integer
+          format: int32
+        values:
+          type: object
+        secretKeys:
+          type: array
+          items:
+            type: string
+        changedSecretKeys:
+          type: array
+          items:
+            type: string
+        createdAtUtc:
+          type: string
+          format: date-time
+        createdByUserId:
+          type: ['null', string]
+          format: uuid
+        comment:
+          type: ['null', string]
+    AgentEnrollmentDTO:
+      type: object
+      required: [agentId, agentSecret, agentTopic, controlTopic, controlSubscription]
+      properties:
+        agentId:
+          type: string
+        agentSecret:
+          type: string
+        fullyQualifiedNamespace:
+          type: ['null', string]
+        agentTopic:
+          type: string
+        controlTopic:
+          type: string
+        controlSubscription:
+          type: string
+    AgentEnrollRequest:
+      type: object
+      required: [enrollmentCode]
+      properties:
+        enrollmentCode:
+          type: string
+    AgentRegistryAccessDTO:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        loginServer:
+          type: ['null', string]
+        username:
+          type: ['null', string]
+        issued:
+          type: boolean
+        passwords:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRegistryPasswordInfoDTO'
+        images:
+          type: array
+          items:
+            type: string
+    AgentRegistryPasswordDTO:
+      type: object
+      required: [loginServer, username, password, passwordName]
+      properties:
+        loginServer:
+          type: string
+        username:
+          type: string
+        password:
+          type: string
+        expiresAtUtc:
+          type: string
+          format: date-time
+        passwordName:
+          type: string
+    AgentRegistryPasswordInfoDTO:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        createdAtUtc:
+          type: ['null', string]
+          format: date-time
+        expiresAtUtc:
+          type: ['null', string]
+          format: date-time
+    AgentSasTokenDTO:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+        expiresAtUtc:
+          type: string
+          format: date-time
+    AgentTokensDTO:
+      type: object
+      required:
+        - agentId
+        - fullyQualifiedNamespace
+        - agentTopic
+        - controlTopic
+        - controlSubscription
+        - send
+        - listen
+      properties:
+        agentId:
+          type: string
+        fullyQualifiedNamespace:
+          type: string
+        agentTopic:
+          type: string
+        controlTopic:
+          type: string
+        controlSubscription:
+          type: string
+        send:
+          $ref: '#/components/schemas/AgentSasTokenDTO'
+        listen:
+          $ref: '#/components/schemas/AgentSasTokenDTO'
+    CapabilityReportRequestedDTO:
+      type: object
+      properties:
+        requestId:
+          type: string
+          format: uuid
+    ClaimTransponderRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+    CreatePassingReplayRequest:
+      type: object
+      properties:
+        mode:
+          type: string
+        fromUtc:
+          type: string
+          format: date-time
+        toUtc:
+          type: string
+          format: date-time
+        loopIds:
+          type: ['null', array]
+          items:
+            type: string
+        note:
+          type: ['null', string]
+    DeadLetterActionRequest:
+      type: object
+      required: [sequenceNumbers]
+      properties:
+        sequenceNumbers:
+          type: array
+          items:
+            type: integer
+            format: int64
+    DeadLetterActionResult:
+      type: object
+      required: [completed, remaining]
+      properties:
+        completed:
+          type: integer
+          format: int32
+        remaining:
+          type: array
+          items:
+            type: integer
+            format: int64
+    DeadLetterDTO:
+      type: object
+      required:
+        - sequenceNumber
+        - messageId
+        - messageName
+        - sessionId
+        - agentId
+        - enqueuedAtUtc
+        - reason
+        - description
+        - deliveryCount
+      properties:
+        sequenceNumber:
+          type: integer
+          format: int64
+        messageId:
+          type: ['null', string]
+        messageName:
+          type: ['null', string]
+        sessionId:
+          type: ['null', string]
+        agentId:
+          type: ['null', string]
+        enqueuedAtUtc:
+          type: string
+          format: date-time
+        reason:
+          type: ['null', string]
+        description:
+          type: ['null', string]
+        deliveryCount:
+          type: integer
+          format: int32
+    DeadLetterDetailDTO:
+      type: object
+      required: [message, contentType, body, bodyIsBase64, properties]
+      properties:
+        message:
+          $ref: '#/components/schemas/DeadLetterDTO'
+        contentType:
+          type: ['null', string]
+        body:
+          type: string
+        bodyIsBase64:
+          type: boolean
+        properties:
+          type: object
+          additionalProperties:
+            type: string
+    DeadLetterPage:
+      type: object
+      required: [messages, nextSequenceNumber]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeadLetterDTO'
+        nextSequenceNumber:
+          type: ['null', integer]
+          format: int64
+    DeadLetterQueueDTO:
+      type: object
+      required: [topic, subscription, count, countCapped, oldestEnqueuedAtUtc]
+      properties:
+        topic:
+          type: string
+        subscription:
+          type: string
+        count:
+          type: integer
+          format: int32
+        countCapped:
+          type: boolean
+        oldestEnqueuedAtUtc:
+          type: ['null', string]
+          format: date-time
+    DependencySummary:
+      type: object
+      required: [count, description]
+      properties:
+        count:
+          type: integer
+          format: int32
+        description:
+          type: string
+    EnrollmentCodeDTO:
+      type: object
+      required: [agentId, code]
+      properties:
+        agentId:
+          type: string
+        code:
+          type: string
+        expiresAtUtc:
+          type: string
+          format: date-time
+        apiUrl:
+          type: ['null', string]
+    EntityReference:
+      type: object
+      required: [id, facilityId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+    HttpValidationProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    InstallationDTO:
+      type: object
+      required: [timingSystem]
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+        agentStatus:
+          type: string
+        enrollmentCodeExpiresAtUtc:
+          type: ['null', string]
+          format: date-time
+        agentTokenFetchedAtUtc:
+          type: ['null', string]
+          format: date-time
+        lastSeen:
+          type: ['null', string]
+          format: date-time
+        timingPoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimingPointDTO'
+        timingSystem:
+          $ref: '#/components/schemas/TimingSystemDTO'
+        description:
+          type: string
+        agentType:
+          type: ['null', string]
+        capabilities:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/AgentCapabilitiesDTO'
+    InstallationFacilityAssignmentDTO:
+      type: object
+      required: [id, installationId, facilityId, validFromUtc, validToUtc]
+      properties:
+        id:
+          type: string
+          format: uuid
+        installationId:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        validFromUtc:
+          type: ['null', string]
+          format: date-time
+        validToUtc:
+          type: ['null', string]
+          format: date-time
+    LoopHealthBucket:
+      type: object
+      required:
+        - start
+        - statusSamples
+        - noiseMin
+        - noiseMean
+        - noiseMax
+        - temperatureMin
+        - temperatureMean
+        - temperatureMax
+        - voltageMin
+        - voltageMean
+        - voltageMax
+        - loopTriggers
+        - syncSamples
+        - unsynchronisedSamples
+        - passings
+        - lowStrengthPassings
+        - lowHitsPassings
+        - lowBatteryPassings
+        - transponders
+        - lowStrengthTransponders
+        - lowHitsTransponders
+        - meanStrength
+        - p10Strength
+        - meanHits
+        - signalToNoise
+      properties:
+        start:
+          type: string
+          format: date-time
+        statusSamples:
+          type: integer
+          format: int32
+        noiseMin:
+          type: ['null', number]
+          format: double
+        noiseMean:
+          type: ['null', number]
+          format: double
+        noiseMax:
+          type: ['null', number]
+          format: double
+        temperatureMin:
+          type: ['null', number]
+          format: double
+        temperatureMean:
+          type: ['null', number]
+          format: double
+        temperatureMax:
+          type: ['null', number]
+          format: double
+        voltageMin:
+          type: ['null', number]
+          format: double
+        voltageMean:
+          type: ['null', number]
+          format: double
+        voltageMax:
+          type: ['null', number]
+          format: double
+        loopTriggers:
+          type: ['null', integer]
+          format: int64
+        syncSamples:
+          type: integer
+          format: int32
+        unsynchronisedSamples:
+          type: integer
+          format: int32
+        passings:
+          type: integer
+          format: int32
+        lowStrengthPassings:
+          type: integer
+          format: int32
+        lowHitsPassings:
+          type: integer
+          format: int32
+        lowBatteryPassings:
+          type: integer
+          format: int32
+        transponders:
+          type: integer
+          format: int32
+        lowStrengthTransponders:
+          type: integer
+          format: int32
+        lowHitsTransponders:
+          type: integer
+          format: int32
+        meanStrength:
+          type: ['null', number]
+          format: double
+        p10Strength:
+          type: ['null', number]
+          format: double
+        meanHits:
+          type: ['null', number]
+          format: double
+        signalToNoise:
+          type: ['null', number]
+          format: double
+    LoopHealthCurrent:
+      type: object
+      required:
+        - timingPointId
+        - loopId
+        - description
+        - lastStatusAt
+        - latestNoise
+        - timeSynchronised
+        - passings
+        - lowStrengthPassings
+        - lowHitsPassings
+        - lowBatteryPassings
+        - noiseTrend
+      properties:
+        timingPointId:
+          type: string
+          format: uuid
+        loopId:
+          type: string
+        description:
+          type: string
+        lastStatusAt:
+          type: ['null', string]
+          format: date-time
+        latestNoise:
+          type: ['null', number]
+          format: double
+        timeSynchronised:
+          type: ['null', boolean]
+        passings:
+          type: integer
+          format: int32
+        lowStrengthPassings:
+          type: integer
+          format: int32
+        lowHitsPassings:
+          type: integer
+          format: int32
+        lowBatteryPassings:
+          type: integer
+          format: int32
+        noiseTrend:
+          type: array
+          items:
+            type: ['null', number]
+            format: double
+    LoopHealthInstallation:
+      type: object
+      required:
+        - installationId
+        - agentId
+        - description
+        - lastSeen
+        - loops
+        - facilityId
+        - agentStatus
+        - agentVersion
+        - agentTokenFetchedAt
+        - enrollmentCodeExpiresAt
+        - health
+      properties:
+        installationId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+        description:
+          type: string
+        lastSeen:
+          type: ['null', string]
+          format: date-time
+        loops:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoopHealthCurrent'
+        facilityId:
+          type: string
+          format: uuid
+        agentStatus:
+          type: string
+        agentVersion:
+          type: ['null', string]
+        agentTokenFetchedAt:
+          type: ['null', string]
+          format: date-time
+        enrollmentCodeExpiresAt:
+          type: ['null', string]
+          format: date-time
+        health:
+          type: string
+    LoopHealthLoopSeries:
+      type: object
+      required: [timingPointId, loopId, description, buckets]
+      properties:
+        timingPointId:
+          type: string
+          format: uuid
+        loopId:
+          type: string
+        description:
+          type: string
+        buckets:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoopHealthBucket'
+    LoopHealthOverview:
+      type: object
+      required: [observedAt, passingWindowSeconds, installations]
+      properties:
+        observedAt:
+          type: string
+          format: date-time
+        passingWindowSeconds:
+          type: integer
+          format: int32
+        installations:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoopHealthInstallation'
+    LoopHealthSeries:
+      type: object
+      required: [installationId, from, to, bucketSeconds, loops]
+      properties:
+        installationId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        bucketSeconds:
+          type: integer
+          format: int32
+        loops:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoopHealthLoopSeries'
+    LoopHealthTransponder:
+      type: object
+      required:
+        - transponderId
+        - transponderType
+        - systemId
+        - displayCode
+        - label
+        - passings
+        - lowStrengthPassings
+        - lowHitsPassings
+        - lowBatteryPassings
+        - lowRatio
+        - loops
+        - weakLoops
+      properties:
+        transponderId:
+          type: string
+          format: uuid
+        transponderType:
+          type: string
+        systemId:
+          type: string
+        displayCode:
+          type: string
+        label:
+          type: string
+        passings:
+          type: integer
+          format: int32
+        lowStrengthPassings:
+          type: integer
+          format: int32
+        lowHitsPassings:
+          type: integer
+          format: int32
+        lowBatteryPassings:
+          type: integer
+          format: int32
+        lowRatio:
+          type: number
+          format: double
+        loops:
+          type: integer
+          format: int32
+        weakLoops:
+          type: integer
+          format: int32
+    PassingDTO:
+      type: object
+      required:
+        - id
+        - time
+        - timingPointId
+        - timingPointDescription
+        - installationId
+        - installationDescription
+        - facilityId
+        - lowBattery
+        - lowStrength
+        - lowHits
+      properties:
+        id:
+          type: string
+          format: uuid
+        time:
+          type: string
+          format: date-time
+        timingPointId:
+          type: string
+          format: uuid
+        timingPointDescription:
+          type: string
+        installationId:
+          type: string
+          format: uuid
+        installationDescription:
+          type: string
+        facilityId:
+          type: string
+          format: uuid
+        lowBattery:
+          type: boolean
+        lowStrength:
+          type: boolean
+        lowHits:
+          type: boolean
+    PassingReplayCapabilityDTO:
+      type: object
+      properties:
+        mode:
+          type: string
+        oldestAvailableUtc:
+          type: ['null', string]
+          format: date-time
+        maxRangeSeconds:
+          type: ['null', number]
+          format: double
+        supportsLoopFilter:
+          type: boolean
+        loops:
+          type: ['null', array]
+          items:
+            $ref: '#/components/schemas/PassingReplayLoopCapabilityDTO'
+    PassingReplayLoopCapabilityDTO:
+      type: object
+      properties:
+        loopId:
+          type: string
+        available:
+          type: boolean
+        oldestAvailableUtc:
+          type: ['null', string]
+          format: date-time
+    PassingReplayRejectReasonDTO:
+      type: object
+      properties:
+        reason:
+          type: string
+        count:
+          type: integer
+          format: int32
+    PassingReplayRequestDTO:
+      type: object
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        installationId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+        mode:
+          type: string
+        fromUtc:
+          type: string
+          format: date-time
+        toUtc:
+          type: string
+          format: date-time
+        loopIds:
+          type: array
+          items:
+            type: string
+        requestedByUserId:
+          type: ['null', string]
+          format: uuid
+        note:
+          type: ['null', string]
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+        reason:
+          type: ['null', string]
+        statusReportedAt:
+          type: ['null', string]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        read:
+          type: integer
+          format: int32
+        published:
+          type: integer
+          format: int32
+        newInAgentStore:
+          type: integer
+          format: int32
+        agentRejected:
+          type: integer
+          format: int32
+        agentRejectReasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/PassingReplayRejectReasonDTO'
+        recorded:
+          type: integer
+          format: int32
+        duplicate:
+          type: integer
+          format: int32
+        conflict:
+          type: integer
+          format: int32
+        rejected:
+          type: integer
+          format: int32
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+    RegisterTransponderRequest:
+      type: object
+      required: [code, ownedFrom, ownedTo]
+      properties:
+        code:
+          type: string
+        ownedFrom:
+          type: string
+          format: date-time
+        ownedTo:
+          type: ['null', string]
+          format: date-time
+        ownerId:
+          type: ['null', string]
+          format: uuid
+        confirmationToken:
+          type: ['null', string]
+    RegisterTransponderResult:
+      type: object
+      required: [requiresConfirmation, confirmationToken, existingOwnerships]
+      properties:
+        requiresConfirmation:
+          type: boolean
+        confirmationToken:
+          type: ['null', string]
+        existingOwnerships:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransponderOwnershipDTO'
+    RejectedPassingDTO:
+      type: object
+      required:
+        - id
+        - agentId
+        - sourcePassingId
+        - time
+        - transponderType
+        - transponderId
+        - loopId
+        - lowBattery
+        - lowStrength
+        - lowHits
+        - reason
+        - firstSeenAt
+        - lastSeenAt
+        - occurrences
+      properties:
+        id:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+        sourcePassingId:
+          type: string
+          format: uuid
+        time:
+          type: string
+          format: date-time
+        transponderType:
+          type: string
+        transponderId:
+          type: string
+        loopId:
+          type: string
+        lowBattery:
+          type: boolean
+        lowStrength:
+          type: boolean
+        lowHits:
+          type: boolean
+        reason:
+          type: string
+        firstSeenAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        occurrences:
+          type: integer
+          format: int32
+    RejectedPassingPage:
+      type: object
+      required: [items, totalCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RejectedPassingDTO'
+        totalCount:
+          type: integer
+          format: int32
+    ReprocessRejectedPassingsRequest:
+      type: object
+      properties:
+        agentId:
+          type: ['null', string]
+        reason:
+          type: ['null', string]
+    ReprocessRejectedPassingsResult:
+      type: object
+      required: [recorded, duplicate, conflict, stillRejected]
+      properties:
+        recorded:
+          type: integer
+          format: int32
+        duplicate:
+          type: integer
+          format: int32
+        conflict:
+          type: integer
+          format: int32
+        stillRejected:
+          type: integer
+          format: int32
+    SaveAgentConfigurationRequest:
+      type: object
+      required: [values]
+      properties:
+        expectedVersion:
+          type: integer
+          format: int32
+        values:
+          type: object
+        secrets:
+          type: ['null', object]
+          additionalProperties:
+            type: string
+        clearSecrets:
+          type: ['null', array]
+          items:
+            type: string
+        comment:
+          type: ['null', string]
+    SaveInstallationRequest:
+      type: object
+      required: [facilityId, agentId, timingSystem, description]
+      properties:
+        facilityId:
+          type: ['null', string]
+          format: uuid
+        agentId:
+          type: string
+        timingSystem:
+          type: string
+        description:
+          type: string
+        facilityValidFromUtc:
+          type: ['null', string]
+          format: date-time
+        agentType:
+          type: ['null', string]
+        facilityAppliesToAllHistory:
+          type: ['null', boolean]
+        facilityReplacedAssignmentIds:
+          type: ['null', array]
+          items:
+            type: string
+            format: uuid
+    SaveTimingPointRequest:
+      type: object
+      required: [systemId, description]
+      properties:
+        systemId:
+          type: string
+        description:
+          type: string
+    SaveTransponderOwnershipRequest:
+      type: object
+      required: [transponderId, ownerId, ownedFrom, ownedTo]
+      properties:
+        transponderId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        ownedFrom:
+          type: string
+          format: date-time
+        ownedTo:
+          type: ['null', string]
+          format: date-time
+    SaveTransponderRequest:
+      type: object
+      required: [label]
+      properties:
+        label:
+          type: string
+    TimingPointDTO:
+      type: object
+      required: [description, systemId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        systemId:
+          type: string
+    TimingSystemDTO:
+      type: object
+      properties:
+        name:
+          type: string
+    TransponderColumnFilters:
+      type: object
+      properties:
+        label:
+          type: ['null', string]
+        type:
+          type: ['null', string]
+        lastSeen:
+          type: ['null', string]
+          format: date
+        owner:
+          type: ['null', string]
+        ownedFrom:
+          type: ['null', string]
+          format: date
+        ownedTo:
+          type: ['null', string]
+          format: date
+        status:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TransponderOwnershipStatus'
+        lastSeenUtcRange:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/UtcInstantRange'
+        ownedFromUtcRange:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/UtcInstantRange'
+        ownedToUtcRange:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/UtcInstantRange'
+    TransponderDTO:
+      type: object
+      required: [id, type, systemId, label, ownerships]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        systemId:
+          type: string
+        label:
+          type: string
+        ownerships:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransponderOwnershipDTO'
+        lastSeen:
+          type: ['null', string]
+          format: date-time
+        canViewStatus:
+          type: boolean
+          default: false
+    TransponderLookupItem:
+      type: object
+      required: [id, label, systemId, ownerIds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        systemId:
+          type: string
+        ownerIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        type:
+          type: string
+          default: ''
+        displayCode:
+          type: string
+          default: ''
+        currentOwnerId:
+          type: ['null', string]
+          format: uuid
+    TransponderLookupPage:
+      type: object
+      required: [items, totalCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransponderLookupItem'
+        totalCount:
+          type: integer
+          format: int32
+    TransponderOwnership:
+      type: object
+      required: [ownerId, ownedFrom, ownedTo]
+      properties:
+        ownerId:
+          type: string
+          format: uuid
+        ownedFrom:
+          type: string
+          format: date-time
+        ownedTo:
+          type: ['null', string]
+          format: date-time
+    TransponderOwnershipDTO:
+      type: object
+      required: [id, transponderId, ownerId, ownedFrom, ownedTo]
+      properties:
+        id:
+          type: string
+          format: uuid
+        transponderId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        ownedFrom:
+          type: string
+          format: date-time
+        ownedTo:
+          type: ['null', string]
+          format: date-time
+    TransponderOwnershipStatus:
+      type: integer
+      description: 0 = Unassigned, 1 = Active, 2 = Scheduled, 3 = Ended.
+      x-enum-values:
+        Unassigned: 0
+        Active: 1
+        Scheduled: 2
+        Ended: 3
+    TransponderPage:
+      type: object
+      required: [items, totalCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransponderRow'
+        totalCount:
+          type: integer
+          format: int32
+    TransponderPageRequest:
+      type: object
+      required: [page, pageSize, search, includeHistory]
+      properties:
+        page:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        search:
+          type: string
+        includeHistory:
+          type: boolean
+        matchingTransponderIds:
+          type: ['null', array]
+          items:
+            type: string
+            format: uuid
+        matchingOwnerIds:
+          type: ['null', array]
+          items:
+            type: string
+            format: uuid
+        filters:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TransponderColumnFilters'
+        sortBy:
+          type: ['null', string]
+        sortDescending:
+          type: boolean
+          default: false
+    TransponderPassingsDTO:
+      type: object
+      required: [transponderId, from, to, passings, truncated]
+      properties:
+        transponderId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        passings:
+          type: array
+          items:
+            $ref: '#/components/schemas/PassingDTO'
+        truncated:
+          type: boolean
+    TransponderRow:
+      type: object
+      required: [transponder, ownership]
+      properties:
+        transponder:
+          $ref: '#/components/schemas/TransponderDTO'
+        ownership:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TransponderOwnershipDTO'
+    TransponderSeenDTO:
+      type: object
+      required:
+        - transponderId
+        - transponderType
+        - systemId
+        - displayCode
+        - label
+        - lastSeenUtc
+        - passings
+        - lowStrengthPassings
+        - lowHitsPassings
+        - lastStrength
+        - averageStrength
+        - lastHits
+        - averageHits
+        - ownerUserId
+      properties:
+        transponderId:
+          type: string
+          format: uuid
+        transponderType:
+          type: string
+        systemId:
+          type: string
+        displayCode:
+          type: string
+        label:
+          type: string
+        lastSeenUtc:
+          type: string
+          format: date-time
+        passings:
+          type: integer
+          format: int32
+        lowStrengthPassings:
+          type: integer
+          format: int32
+        lowHitsPassings:
+          type: integer
+          format: int32
+        lastStrength:
+          type: ['null', number]
+          format: double
+        averageStrength:
+          type: ['null', number]
+          format: double
+        lastHits:
+          type: ['null', integer]
+          format: int32
+        averageHits:
+          type: ['null', number]
+          format: double
+        ownerUserId:
+          type: ['null', string]
+          format: uuid
+    TransponderSighting:
+      type: object
+      required:
+        - id
+        - time
+        - facilityId
+        - installationId
+        - installation
+        - timingPointId
+        - timingPoint
+        - lowBattery
+        - lowStrength
+        - lowHits
+      properties:
+        id:
+          type: string
+          format: uuid
+        time:
+          type: string
+          format: date-time
+        facilityId:
+          type: string
+          format: uuid
+        installationId:
+          type: string
+          format: uuid
+        installation:
+          type: string
+        timingPointId:
+          type: string
+          format: uuid
+        timingPoint:
+          type: string
+        lowBattery:
+          type: boolean
+        lowStrength:
+          type: boolean
+        lowHits:
+          type: boolean
+    TransponderStatus:
+      type: object
+      required:
+        - id
+        - label
+        - code
+        - systemId
+        - type
+        - administration
+        - lastSeen
+        - warningWindowStart
+        - warningWindowEnd
+        - lowBattery
+        - lowStrength
+        - lowHits
+        - ownerships
+        - ownershipCount
+        - warnings
+        - warningCount
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        code:
+          type: string
+        systemId:
+          type: string
+        type:
+          type: string
+        administration:
+          type: boolean
+        lastSeen:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TransponderSighting'
+        warningWindowStart:
+          type: string
+          format: date-time
+        warningWindowEnd:
+          type: string
+          format: date-time
+        lowBattery:
+          type: boolean
+        lowStrength:
+          type: boolean
+        lowHits:
+          type: boolean
+        ownerships:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransponderOwnershipDTO'
+        ownershipCount:
+          type: integer
+          format: int32
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransponderSighting'
+        warningCount:
+          type: integer
+          format: int32
+    UtcInstantRange:
+      type: object
+      required: [startInclusive, endExclusive]
+      properties:
+        startInclusive:
+          type: string
+          format: date-time
+        endExclusive:
+          type: string
+          format: date-time

@@ -147,6 +147,42 @@ public sealed class StatisticsAdministrationService(IStatisticsClient client, We
         return MapEntry(entry);
     });
 
+    public Task<Contracts.ManualDecisionReviewsPageDTO> ListManualDecisionReviewsAsync(Contracts.GetManualDecisionReviewsRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
+        var page = await client.ListManualDecisionReviewsAsync(request.FacilityId, request.StatisticsItemId, request.StatisticsItemConfigId,
+            request.TransponderId, request.From, request.To, request.Cursor, request.PageSize, cancellationToken);
+        if (page?.Items is null) throw new InvalidDataException("The manual decision review page is missing.");
+        return new Contracts.ManualDecisionReviewsPageDTO(page.Items.Select(MapReview).ToArray(), page.Next);
+    });
+
+    public Task ResolveManualDecisionReviewAsync(Guid id, Contracts.ResolveManualDecisionReviewRequest request, CancellationToken cancellationToken = default) => Execute(async () =>
+    {
+        await cache.RequirePolicyAsync(AccessPolicies.EntriesModerate, cancellationToken);
+        await AdministrationClientCall.ExecuteNoContent(() => client.ResolveManualDecisionReviewAsync(id,
+            new ResolveManualDecisionReviewRequest { Resolution = (int)request.Resolution, EntryId = request.EntryId }, cancellationToken));
+        return true;
+    });
+
+    private static Contracts.ManualDecisionReviewDTO MapReview(ManualDecisionReviewDTO review)
+    {
+        if (review is null || review.Id == Guid.Empty || !Enum.IsDefined((Contracts.ManualDecisionReviewOutcome)review.Outcome))
+            throw new InvalidDataException("A manual decision review is invalid.");
+        return new(review.Id, (Contracts.ManualDecisionReviewOutcome)review.Outcome, review.EntryId, review.StatisticsItemId,
+            review.StatisticsItemName, review.StatisticsItemConfigId,
+            review.StatisticsItemConfigType is { } type ? (Contracts.StatisticsConfigurationType)type : null,
+            review.FacilityId, review.TransponderId, review.TimeStart, review.TimeEnd, ReviewDuration(review.Duration),
+            review.DistanceMetres, review.ChangedByUserId, review.ChangedAtUtc, review.Note, review.CreatedAtUtc,
+            review.CurrentEntry is { } entry
+                ? new(entry.Id, entry.FacilityId, entry.TimeStart, entry.TimeEnd, ReviewDuration(entry.Duration), entry.DistanceMetres,
+                    entry.IsValid, entry.InvalidReason is { } reason ? (Contracts.StatisticsEntryInvalidReason)reason : null)
+                : null);
+    }
+
+    private static TimeSpan ReviewDuration(string value) =>
+        TimeSpan.TryParseExact(value, "c", CultureInfo.InvariantCulture, out var duration)
+            ? duration : throw new InvalidDataException("A manual decision review duration is invalid.");
+
     private static Contracts.AdminStatisticsEntryCursorDTO? MapCursor(AdminStatisticsEntryCursorDTO? cursor,
         Contracts.GetAdminStatisticsEntriesRequest request)
     {

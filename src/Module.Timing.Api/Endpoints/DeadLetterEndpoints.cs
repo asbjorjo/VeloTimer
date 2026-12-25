@@ -12,16 +12,17 @@ internal static class DeadLetterEndpoints
 {
     internal static void MapDeadLetterEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var deadLetters = endpoints.MapGroup("/dead-letters").RequireAuthorization(AccessPolicies.Messaging).WithTags(["DeadLetters"]);
+        var deadLetters = endpoints.MapGroup("/dead-letters").RequireAuthorization(AccessPolicies.Messaging).WithTags(["DeadLetters"])
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         deadLetters.MapGet("", GetQueues).WithName("GetDeadLetterQueues")
             .WithSummary("Every declared subscription, of all services, with its number of dead-lettered messages");
-        deadLetters.MapGet("{topic}/{subscription}", GetPage).WithName("GetDeadLetters")
+        deadLetters.MapGet("{topic}/{subscription}", GetPage).WithName("GetDeadLetters").ProducesProblem(StatusCodes.Status400BadRequest)
             .WithSummary("Dead-lettered messages of one subscription, oldest first, without their bodies");
         deadLetters.MapGet("{topic}/{subscription}/{sequenceNumber:long}", Get).WithName("GetDeadLetter")
             .WithSummary("One dead-lettered message with its body and properties");
-        deadLetters.MapPost("{topic}/{subscription}/resubmit", Resubmit).WithName("ResubmitDeadLetters")
+        deadLetters.MapPost("{topic}/{subscription}/resubmit", Resubmit).WithName("ResubmitDeadLetters").ProducesProblem(StatusCodes.Status400BadRequest)
             .WithSummary("Sends messages to their topic again and removes them from the dead-letter queue");
-        deadLetters.MapPost("{topic}/{subscription}/delete", Delete).WithName("DeleteDeadLetters")
+        deadLetters.MapPost("{topic}/{subscription}/delete", Delete).WithName("DeleteDeadLetters").ProducesProblem(StatusCodes.Status400BadRequest)
             .WithSummary("Deletes messages from the dead-letter queue for good");
     }
 

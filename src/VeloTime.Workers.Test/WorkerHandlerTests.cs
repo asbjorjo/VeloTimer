@@ -129,7 +129,8 @@ public sealed class WorkerHandlerTests
         handler.Context = TestConsumerContext.Create(new Dictionary<string, object> { ["AgentId"] = "caps-agent" });
         var oldest = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
         await handler.OnHandle(Report(reportedAt, "2",
-            new AgentCapability("passing-replay", new PassingReplayCapability("AgentStore", oldest, TimeSpan.FromDays(30), false)),
+            new AgentCapability("passing-replay", new PassingReplayCapability("AgentStore", oldest, TimeSpan.FromDays(30), false,
+                [new PassingReplayLoopCapability("L1", true, oldest), new PassingReplayLoopCapability("L2", false)])),
             new AgentCapability("control.pause-resume"),
             new AgentCapability("future.capability")), CancellationToken.None);
 
@@ -142,6 +143,7 @@ public sealed class WorkerHandlerTests
         var replay = installation.AgentCapabilities[0].PassingReplay!;
         Assert.Equal(("AgentStore", 30 * 86400d, false), (replay.Mode, replay.MaxRangeSeconds!.Value, replay.SupportsLoopFilter));
         Assert.Equal(oldest, replay.OldestAvailableUtc);
+        Assert.Equal([("L1", true, oldest), ("L2", false, null)], replay.Loops!.Select(l => (l.LoopId, l.Available, l.OldestAvailableUtc)));
 
         // An older report delivered late, and a redelivery of the stored one, change nothing.
         await handler.OnHandle(Report(reportedAt.AddMinutes(-5), "1"), CancellationToken.None);

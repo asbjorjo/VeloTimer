@@ -2,7 +2,7 @@
 
 How the Notifications service is wired and deployed. The design and its decisions are in
 [notifications-plan.md](notifications-plan.md); the API contract is in
-[api/VeloTime.Module.Notifications.Api.json](../api/VeloTime.Module.Notifications.Api.json).
+[api/specs/notifications.yaml](../api/specs/notifications.yaml).
 
 ## Components
 

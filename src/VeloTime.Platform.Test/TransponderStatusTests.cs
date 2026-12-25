@@ -89,7 +89,7 @@ public sealed class TransponderStatusServiceTests
         });
         var facilities = PlatformServiceTests.TestProxy.Create<IFacilitiesClient>((method, args) =>
         {
-            Assert.Equal(nameof(IFacilitiesClient.Facility2Async), method.Name);
+            Assert.Equal(nameof(IFacilitiesClient.GetFacilityAsync), method.Name);
             Assert.Equal(sighting.FacilityId, args[0]);
             if (failFacility) throw new HttpRequestException("offline");
             return new FacilityDTO { Id = sighting.FacilityId, Name = "Arena" };

@@ -1,4 +1,5 @@
 using System.Reflection;
+using VeloTime.Module.Common;
 using VeloTime.Module.Timing;
 using VeloTime.Module.Timing.Api;
 using VeloTime.Module.Timing.Api.Endpoints;
@@ -12,7 +13,7 @@ VeloTime.Module.Common.AdministrationReferences.AddServices(builder.Services);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddTimingOpenApi();
+builder.Services.AddOpenApi(o => o.UseModuleConventions());
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.AddModuleTiming();

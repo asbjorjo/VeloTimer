@@ -65,6 +65,11 @@
         parts.Add(replay.OldestAvailableUtc is { } oldest ? L["ReplayOldestAvailable", Stamp(oldest)] : L["ReplayOldestUnknown"]);
         parts.Add(replay.MaxRangeSeconds is { } seconds ? L["ReplayMaxRange", FormatDuration(seconds)] : L["ReplayMaxRangeUnlimited"]);
         parts.Add(replay.SupportsLoopFilter ? L["ReplayLoopFilter"] : L["ReplayNoLoopFilter"]);
+        foreach (var loop in replay.Loops ?? [])
+            if (loop is { Available: true, OldestAvailableUtc: { } loopOldest } && loopOldest != replay.OldestAvailableUtc)
+                parts.Add($"{loop.LoopId}: {L["ReplayOldestAvailable", Stamp(loopOldest)].Value}");
+        var away = (replay.Loops ?? []).Where(loop => !loop.Available).Select(loop => loop.LoopId).ToList();
+        if (away.Count > 0) parts.Add(L["ReplayLoopsUnavailable", string.Join(", ", away)]);
         return string.Join(" · ", parts);
     }
 

@@ -1,0 +1,578 @@
+# The contract of the Notifications API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Notifications API
+  description: Notices for riders and visitors, and their administration.
+  version: 1.0.0
+tags:
+  - name: Notifications
+    description: Notices for the caller.
+  - name: NotificationsAdministration
+    description: Notices, for administrators.
+  - name: NotificationsSystem
+    description: Notices sent by other services.
+  - name: NotificationsReferences
+    description: Usage lookups from other services.
+paths:
+  /api/notifications/active:
+    get:
+      operationId: GetActiveNotifications
+      tags: [Notifications]
+      security: []
+      parameters:
+        - name: facilityId
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActiveNotificationsDTO'
+  /api/notifications/{id}/hide:
+    put:
+      operationId: HideNotification
+      tags: [Notifications]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HideNotificationRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+    delete:
+      operationId: UnhideNotification
+      tags: [Notifications]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+  /api/admin/notifications:
+    get:
+      operationId: ListNotifications
+      tags: [NotificationsAdministration]
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotificationAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: CreateNotification
+      tags: [NotificationsAdministration]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNotificationRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '503':
+          description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/admin/notifications/{id}:
+    get:
+      operationId: GetNotification
+      tags: [NotificationsAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+    put:
+      operationId: UpdateNotification
+      tags: [NotificationsAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNotificationRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/admin/notifications/{id}/end:
+    post:
+      operationId: EndNotification
+      tags: [NotificationsAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndNotificationRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/system/notifications/{id}:
+    put:
+      operationId: SendUserNotification
+      tags: [NotificationsSystem]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendUserNotificationRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/notifications/references/facilities/{id}/dependencies:
+    get:
+      operationId: GetNotificationFacilityDependencies
+      tags: [NotificationsReferences]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencySummary'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestValidationProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/HttpValidationProblemDetails'
+      description: Bad Request
+    UnauthorizedProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Unauthorized
+    ForbiddenProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Forbidden
+    NotFoundProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Not Found
+    ConflictProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Conflict
+  schemas:
+    ActiveNotificationsDTO:
+      type: object
+      required: [serverNowUtc, nextChangeAtUtc, items]
+      properties:
+        serverNowUtc:
+          type: string
+          format: date-time
+        nextChangeAtUtc:
+          type: ['null', string]
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationDTO'
+    CreateNotificationRequest:
+      type: object
+      required: [content, severity, audience, startsAtUtc]
+      properties:
+        content:
+          $ref: '#/components/schemas/NotificationContentDTO'
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        audience:
+          $ref: '#/components/schemas/NotificationAudienceDTO'
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: ['null', string]
+          format: date-time
+        facilityId:
+          type: ['null', string]
+          format: uuid
+    DependencySummary:
+      type: object
+      required: [count, description]
+      properties:
+        count:
+          type: integer
+          format: int32
+        description:
+          type: string
+    EndNotificationRequest:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+    HideNotificationRequest:
+      type: object
+      required: [for]
+      properties:
+        for:
+          $ref: '#/components/schemas/NotificationHideOption'
+    HttpValidationProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        code:
+          type: string
+    NotificationAdministrationDTO:
+      type: object
+      required:
+        - id
+        - version
+        - content
+        - severity
+        - audience
+        - startsAtUtc
+        - endsAtUtc
+        - createdAtUtc
+        - updatedAtUtc
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        content:
+          $ref: '#/components/schemas/NotificationContentDTO'
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        audience:
+          $ref: '#/components/schemas/NotificationAudienceDTO'
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: ['null', string]
+          format: date-time
+        createdAtUtc:
+          type: string
+          format: date-time
+        updatedAtUtc:
+          type: string
+          format: date-time
+        facilityId:
+          type: ['null', string]
+          format: uuid
+    NotificationAudienceDTO:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: '#/components/schemas/NotificationAudienceKind'
+        role:
+          type: ['null', string]
+        recipientIssuer:
+          type: ['null', string]
+        recipientSubject:
+          type: ['null', string]
+    NotificationAudienceKind:
+      type: string
+      enum: [everyone, authenticated, role, user]
+    NotificationContentDTO:
+      type: object
+      required: [english, norwegianBokmal]
+      properties:
+        english:
+          $ref: '#/components/schemas/NotificationTextDTO'
+        norwegianBokmal:
+          $ref: '#/components/schemas/NotificationTextDTO'
+    NotificationDTO:
+      type: object
+      required: [id, version, content, severity, startsAtUtc, endsAtUtc, hide]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        content:
+          $ref: '#/components/schemas/NotificationContentDTO'
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: ['null', string]
+          format: date-time
+        hide:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/NotificationHideDTO'
+        facilityId:
+          type: ['null', string]
+          format: uuid
+        facilityName:
+          type: ['null', string]
+    NotificationHideDTO:
+      type: object
+      required: [option, hiddenAtUtc, hiddenUntilUtc]
+      properties:
+        option:
+          $ref: '#/components/schemas/NotificationHideOption'
+        hiddenAtUtc:
+          type: string
+          format: date-time
+        hiddenUntilUtc:
+          type: ['null', string]
+          format: date-time
+    NotificationHideOption:
+      type: string
+      enum: [good, day, session]
+    NotificationSeverity:
+      type: string
+      enum: [info, warning, error]
+    NotificationTextDTO:
+      type: object
+      required: [title, body]
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        code:
+          type: string
+    SendUserNotificationRequest:
+      type: object
+      required: [recipientSubject, content, severity, startsAtUtc]
+      properties:
+        recipientSubject:
+          type: string
+        content:
+          $ref: '#/components/schemas/NotificationContentDTO'
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: ['null', string]
+          format: date-time
+    UpdateNotificationRequest:
+      type: object
+      required: [expectedVersion, content, severity, audience, startsAtUtc]
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+        content:
+          $ref: '#/components/schemas/NotificationContentDTO'
+        severity:
+          $ref: '#/components/schemas/NotificationSeverity'
+        audience:
+          $ref: '#/components/schemas/NotificationAudienceDTO'
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: ['null', string]
+          format: date-time
+        facilityId:
+          type: ['null', string]
+          format: uuid

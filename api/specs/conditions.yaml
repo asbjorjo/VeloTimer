@@ -1,0 +1,557 @@
+# The contract of the Conditions API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Conditions API
+  description: Weather and indoor conditions at facilities.
+  version: 1.0.0
+tags:
+  - name: Conditions
+    description: Current, forecast and recorded conditions at a facility.
+  - name: ConditionsAdmin
+    description: Source status and corrections, for facility administrators.
+paths:
+  /api/conditions/facilities/{facilityId}/current:
+    get:
+      operationId: GetFacilityConditions
+      tags: [Conditions]
+      security: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityConditionsDTO'
+        '402':
+          description: Payment Required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/conditions/facilities/{facilityId}/forecast:
+    get:
+      operationId: GetFacilityConditionsForecast
+      tags: [Conditions]
+      summary: MET's forecast for a facility's next 48 hours, with air density worked out as for the conditions now (404 without
+        a recent forecast)
+      security: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityConditionsForecastDTO'
+        '402':
+          description: Payment Required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/conditions/facilities/current:
+    get:
+      operationId: ListFacilityConditions
+      tags: [Conditions]
+      security: []
+      parameters:
+        - name: ids
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FacilityConditionsDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+  /api/conditions/hours:
+    get:
+      operationId: ListConditionsHours
+      tags: [Conditions]
+      security: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FacilityConditionsHourDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+  /api/conditions/admin/facilities/{facilityId}:
+    get:
+      operationId: GetFacilityConditionsStatus
+      tags: [ConditionsAdmin]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityConditionsStatusDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/conditions/admin/facilities/{facilityId}/history:
+    get:
+      operationId: GetFacilityConditionsAdminHistory
+      tags: [ConditionsAdmin]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: bucket
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityConditionsHistoryDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/conditions/admin/facilities/{facilityId}/observations:
+    post:
+      operationId: StartFacilityObservations
+      tags: [ConditionsAdmin]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObservationBackfillRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Bad Request
+    Unauthorized:
+      description: Unauthorized
+    Forbidden:
+      description: Forbidden
+    NotFound:
+      description: Not Found
+  schemas:
+    ConditionsAttributionDTO:
+      type: object
+      properties:
+        text:
+          type: string
+        url:
+          type: string
+        licenseUrl:
+          type: string
+    ConditionsEnvironment:
+      type: string
+      enum: [Indoor, Outdoor]
+    ConditionsPointDTO:
+      type: object
+      properties:
+        time:
+          type: string
+          format: date-time
+        hours:
+          type: integer
+          format: int32
+        pressure:
+          type: ['null', number]
+          format: double
+        pressureSeaLevel:
+          type: ['null', number]
+          format: double
+        temperature:
+          type: ['null', number]
+          format: double
+        outsideTemperature:
+          type: ['null', number]
+          format: double
+        outsideRelativeHumidity:
+          type: ['null', number]
+          format: double
+        windSpeed:
+          type: ['null', number]
+          format: double
+        airDensity:
+          type: ['null', number]
+          format: double
+        observedHours:
+          type: integer
+          format: int32
+    ConditionsSourceKind:
+      type: string
+      enum: [MetForecast, Typical, FacilitySensor, MetObservation]
+    ConditionsSourceStatusDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/ConditionsSourceKind'
+        lastFetchedAt:
+          type: ['null', string]
+          format: date-time
+        nextFetchAt:
+          type: string
+          format: date-time
+        lastError:
+          type: ['null', string]
+        readings:
+          type: integer
+          format: int32
+        firstReading:
+          type: ['null', string]
+          format: date-time
+        lastReading:
+          type: ['null', string]
+          format: date-time
+        station:
+          type: ['null', string]
+        stationName:
+          type: ['null', string]
+        stationDistance:
+          type: ['null', number]
+          format: double
+        stationElevation:
+          type: ['null', number]
+          format: double
+        fetchedUntil:
+          type: ['null', string]
+          format: date-time
+    FacilityConditionsDTO:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        environment:
+          $ref: '#/components/schemas/ConditionsEnvironment'
+        time:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        pressure:
+          type: ['null', number]
+          format: double
+        pressureSource:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ConditionsSourceKind'
+        pressureSeaLevel:
+          type: ['null', number]
+          format: double
+        temperature:
+          type: ['null', number]
+          format: double
+        relativeHumidity:
+          type: ['null', number]
+          format: double
+        temperatureSource:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ConditionsSourceKind'
+        outsideTemperature:
+          type: ['null', number]
+          format: double
+        outsideRelativeHumidity:
+          type: ['null', number]
+          format: double
+        windSpeed:
+          type: ['null', number]
+          format: double
+        windFromDirection:
+          type: ['null', number]
+          format: double
+        airDensity:
+          type: ['null', number]
+          format: double
+        airDensityEstimated:
+          type: boolean
+        airDensityMean:
+          type: ['null', number]
+          format: double
+        attribution:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ConditionsAttributionDTO'
+    FacilityConditionsForecastDTO:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        environment:
+          $ref: '#/components/schemas/ConditionsEnvironment'
+        updatedAt:
+          type: string
+          format: date-time
+        airDensityMean:
+          type: ['null', number]
+          format: double
+        hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/FacilityConditionsForecastHourDTO'
+        attribution:
+          $ref: '#/components/schemas/ConditionsAttributionDTO'
+    FacilityConditionsForecastHourDTO:
+      type: object
+      properties:
+        time:
+          type: string
+          format: date-time
+        pressure:
+          type: ['null', number]
+          format: double
+        temperature:
+          type: ['null', number]
+          format: double
+        relativeHumidity:
+          type: ['null', number]
+          format: double
+        temperatureSource:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ConditionsSourceKind'
+        outsideTemperature:
+          type: ['null', number]
+          format: double
+        outsideRelativeHumidity:
+          type: ['null', number]
+          format: double
+        windSpeed:
+          type: ['null', number]
+          format: double
+        windFromDirection:
+          type: ['null', number]
+          format: double
+        airDensity:
+          type: ['null', number]
+          format: double
+        airDensityEstimated:
+          type: boolean
+    FacilityConditionsHistoryDTO:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        environment:
+          $ref: '#/components/schemas/ConditionsEnvironment'
+        bucket:
+          type: string
+        timeZone:
+          type: string
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        airDensityEstimated:
+          type: boolean
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConditionsPointDTO'
+        attribution:
+          $ref: '#/components/schemas/ConditionsAttributionDTO'
+    FacilityConditionsHourDTO:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        time:
+          type: string
+          format: date-time
+        environment:
+          $ref: '#/components/schemas/ConditionsEnvironment'
+        pressure:
+          type: ['null', number]
+          format: double
+        temperature:
+          type: ['null', number]
+          format: double
+        relativeHumidity:
+          type: ['null', number]
+          format: double
+        temperatureSource:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ConditionsSourceKind'
+        outsideTemperature:
+          type: ['null', number]
+          format: double
+        outsideRelativeHumidity:
+          type: ['null', number]
+          format: double
+        airDensity:
+          type: ['null', number]
+          format: double
+        airDensityEstimated:
+          type: boolean
+    FacilityConditionsStatusDTO:
+      type: object
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+        hasLocation:
+          type: boolean
+        elevation:
+          type: ['null', number]
+          format: double
+        environment:
+          $ref: '#/components/schemas/ConditionsEnvironment'
+        indoorTemperature:
+          type: ['null', number]
+          format: double
+        indoorRelativeHumidity:
+          type: ['null', number]
+          format: double
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConditionsSourceStatusDTO'
+        observationsAvailable:
+          type: boolean
+    ObservationBackfillRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date-time
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        code:
+          type: string

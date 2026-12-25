@@ -410,7 +410,7 @@ used"). `appsettings.json` and code defaults sit below the remote layer and act 
 - `AgentConfiguration` constants: section name rules (`^[a-z][a-z0-9-]{1,31}$`), reserved section `agent`, the
   `x-velotime-*` keywords, `ConfigurationStates` (`Applied`, `Rejected`, `RestartPending`, `WaitingForConfiguration`).
 - DTOs `AgentConfigurationSchemaReportV1`, `AgentConfigurationV1`, `AgentConfigurationStatusV1`, used by the
-  agent library and by `Module.Timing.Api` (and so in `api/VeloTime.Module.Timing.Api.json` for agents not built on
+  agent library and by `Module.Timing.Api` (and so in `api/specs/timing.yaml` for agents not built on
   the library).
 - Control message `ConfigurationChangedV1` in `Messages/Control`.
 - `EnrollmentCodeFormat`: the `VT1.` prefix, the parser that splits address and secret, and the address rule (https,

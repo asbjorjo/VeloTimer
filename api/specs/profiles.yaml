@@ -1,0 +1,362 @@
+# The contract of the Profiles API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Profiles API
+  description: The signed-in user's preferences.
+  version: 1.0.0
+tags:
+  - name: ProfilePreferenceEndpoints
+    description: The signed-in user's preferences.
+paths:
+  /api/profiles/me/preferences:
+    get:
+      operationId: GetCurrentLanguagePreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Get the authenticated user's language preference
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LanguagePreferenceDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/profiles/me/preferences/language:
+    put:
+      operationId: UpdateLanguagePreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Update the authenticated user's language preference
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: 'null'
+                - $ref: '#/components/schemas/UpdateLanguagePreferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LanguagePreferenceDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/profiles/me/preferences/display:
+    get:
+      operationId: GetCurrentDisplayPreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Get the authenticated user's display preferences
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayPreferenceDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    put:
+      operationId: UpdateDisplayPreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Replace the authenticated user's display preferences
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: 'null'
+                - $ref: '#/components/schemas/UpdateDisplayPreferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayPreferenceDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/profiles/me/preferences/display/theme:
+    put:
+      operationId: UpdateThemePreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Set the authenticated user's theme mode without changing other display preferences
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: 'null'
+                - $ref: '#/components/schemas/UpdateThemePreferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayPreferenceDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/profiles/me/preferences/home-facility:
+    get:
+      operationId: GetHomeFacilityPreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Get the authenticated user's home facility; null when none is set
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeFacilityPreferenceDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    put:
+      operationId: UpdateHomeFacilityPreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Set or clear (null) the authenticated user's home facility
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: 'null'
+                - $ref: '#/components/schemas/UpdateHomeFacilityPreferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeFacilityPreferenceDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/profiles/me/preferences/admin-facility:
+    get:
+      operationId: GetAdminFacilityPreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Get the facility the authenticated user's admin Overview opened last; null when none is saved
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminFacilityPreferenceDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    put:
+      operationId: UpdateAdminFacilityPreference
+      tags: [ProfilePreferenceEndpoints]
+      summary: Save or clear (null) the facility the authenticated user's admin Overview opens
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: 'null'
+                - $ref: '#/components/schemas/UpdateAdminFacilityPreferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminFacilityPreferenceDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/profiles/me/preferences/time-zones:
+    get:
+      operationId: GetSupportedTimeZones
+      tags: [ProfilePreferenceEndpoints]
+      summary: List supported IANA time zones
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeZoneOptionDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Bad Request
+    Unauthorized:
+      description: Unauthorized
+    ForbiddenProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Forbidden
+  schemas:
+    AdminFacilityPreferenceDTO:
+      type: object
+      required: [facilityId]
+      properties:
+        facilityId:
+          type: ['null', string]
+          format: uuid
+    DisplayPreferenceDTO:
+      type: object
+      required: [distanceUnit, speedUnit, timeMode, timeZoneId]
+      properties:
+        distanceUnit:
+          type: string
+        speedUnit:
+          type: string
+        timeMode:
+          type: string
+        timeZoneId:
+          type: ['null', string]
+        dateTimeCulture:
+          type: ['null', string]
+        themeMode:
+          type: ['null', string]
+        hourCycle:
+          type: ['null', string]
+        dateFormat:
+          type: ['null', string]
+    HomeFacilityPreferenceDTO:
+      type: object
+      required: [facilityId]
+      properties:
+        facilityId:
+          type: ['null', string]
+          format: uuid
+    LanguagePreferenceDTO:
+      type: object
+      required: [language]
+      properties:
+        language:
+          type: ['null', string]
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+    TimeZoneOptionDTO:
+      type: object
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+    UpdateAdminFacilityPreferenceRequest:
+      type: object
+      required: [facilityId]
+      properties:
+        facilityId:
+          type: ['null', string]
+          format: uuid
+    UpdateDisplayPreferenceRequest:
+      type: object
+      required: [distanceUnit, speedUnit, timeMode, timeZoneId]
+      properties:
+        distanceUnit:
+          type: string
+        speedUnit:
+          type: string
+        timeMode:
+          type: string
+        timeZoneId:
+          type: ['null', string]
+        dateTimeCulture:
+          type: ['null', string]
+        hourCycle:
+          type: ['null', string]
+        dateFormat:
+          type: ['null', string]
+    UpdateHomeFacilityPreferenceRequest:
+      type: object
+      required: [facilityId]
+      properties:
+        facilityId:
+          type: ['null', string]
+          format: uuid
+    UpdateLanguagePreferenceRequest:
+      type: object
+      required: [language]
+      properties:
+        language:
+          type: ['null', string]
+    UpdateThemePreferenceRequest:
+      type: object
+      required: [themeMode]
+      properties:
+        themeMode:
+          type: ['null', string]

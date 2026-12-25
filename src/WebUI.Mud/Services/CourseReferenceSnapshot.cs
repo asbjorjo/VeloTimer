@@ -21,9 +21,9 @@ internal sealed class CourseReferenceSnapshot
             "statistics-course-references", "course-reference-rows-v1", "all",
             async (IFacilitiesClient client, CancellationToken token) =>
             {
-                var facilities = FacilityLookupSnapshots.Facilities(await client.FacilityAllAsync(cancellationToken: token));
+                var facilities = FacilityLookupSnapshots.Facilities(await client.ListFacilitiesAsync(cancellationToken: token));
                 var layouts = await Task.WhenAll(facilities.Select(async facility => (facility,
-                    layouts: FacilityLookupSnapshots.GeometryLayouts(await client.LayoutsAllAsync(facility.Id, cancellationToken: token), facility.Id))));
+                    layouts: FacilityLookupSnapshots.GeometryLayouts(await client.ListFacilityLayoutsAsync(facility.Id, cancellationToken: token), facility.Id))));
                 return layouts.SelectMany(entry => entry.layouts.SelectMany(layout => layout.Segments
                     .SelectMany(segment => new[] { segment.Start, segment.End })
                     .DistinctBy(point => point.Id)

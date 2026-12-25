@@ -721,7 +721,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
             Task.FromResult(answer(request));
     }
 
-    /// <summary>Answers <see cref="IFacilitiesClient.FacilityAllAsync"/> only.</summary>
+    /// <summary>Answers <see cref="IFacilitiesClient.ListFacilitiesAsync"/> only.</summary>
     public class FacilitiesProxy : DispatchProxy
     {
         private ICollection<FacilityDTO> facilities = [];
@@ -734,7 +734,7 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
-            targetMethod?.Name == nameof(IFacilitiesClient.FacilityAllAsync)
+            targetMethod?.Name == nameof(IFacilitiesClient.ListFacilitiesAsync)
                 ? Task.FromResult(facilities)
                 : throw new NotSupportedException(targetMethod?.Name);
     }

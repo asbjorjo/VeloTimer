@@ -17,9 +17,27 @@ public sealed class SourceReplayCapabilityProvider(IServiceProvider services) : 
     /// <summary>The agent's source, or null when it has none.</summary>
     public IPassingReplaySource? Source => source.Value;
 
-    /// <summary>The source's current limits with the mode forced to <c>Source</c>, or null when it cannot replay now.</summary>
-    public PassingReplayCapability? Describe() =>
-        Source?.Describe() is { } capability ? capability with { Mode = PassingReplayModes.Source } : null;
+    /// <summary>
+    /// The source's current limits with the mode forced to <c>Source</c>, or null when it cannot replay now. That includes
+    /// a source with <see cref="PassingReplayCapability.Loops"/> of which none is available, or of which some are not
+    /// while requests cannot be limited to the others.
+    /// </summary>
+    public PassingReplayCapability? Describe()
+    {
+        if (Source?.Describe() is not { } capability) return null;
+        capability = capability with { Mode = PassingReplayModes.Source };
+        if (capability.Loops is not { Count: > 0 } reported) return capability with { Loops = null };
+        if (!reported.Any(loop => loop.Available)) return null;
+        if (!capability.SupportsLoopFilter && reported.Any(loop => !loop.Available)) return null;
+        // The mode reaches as far back as the loop that reaches furthest, so a range only that loop covers is accepted.
+        var loops = reported.Select(loop => loop with { OldestAvailableUtc = loop.OldestAvailableUtc ?? capability.OldestAvailableUtc }).ToList();
+        var available = loops.Where(loop => loop.Available).ToList();
+        return capability with
+        {
+            Loops = loops,
+            OldestAvailableUtc = available.Any(loop => loop.OldestAvailableUtc is null) ? null : available.Min(loop => loop.OldestAvailableUtc)
+        };
+    }
 
     public ValueTask<IReadOnlyList<AgentCapability>> GetCapabilitiesAsync(CancellationToken cancellationToken) =>
         ValueTask.FromResult<IReadOnlyList<AgentCapability>>(
