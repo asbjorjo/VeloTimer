@@ -239,7 +239,7 @@ public sealed class PlatformServiceTests
     private const string AllPolicies = AccessPolicies.Facilities + "," + AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," +
         AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
         AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
-        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview + "," + AccessPolicies.SessionsExport;
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.Messaging;
 
     [Theory]
     [InlineData("velotime-admin", true, "", AllPolicies)]

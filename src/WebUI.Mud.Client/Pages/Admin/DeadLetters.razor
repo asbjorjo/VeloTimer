@@ -1,0 +1,319 @@
+@page "/admin/dead-letters"
+@inherits PresentationComponentBase
+@attribute [Authorize(Policy = AdministrationPolicies.Messaging)]
+@using System.Text.Json
+@using VeloTime.Module.Timing.Interface.Data
+@inject IDeadLetterService Service
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<PageTitle>@L["DeadLetters"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@L["DeadLetters"]" Subtitle="@L["DeadLettersHelp"]">
+        <Actions>
+            <MudButton OnClick="Refresh" Disabled="@(_loading || _acting)" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
+        </Actions>
+    </PageHeader>
+
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Refresh" Retrying="_loading" /> }
+    <LoadState Loading="_loading" HasContent="@(_queues is not null)" Kind="LoadState.LoadKind.Tiles" Rows="4">
+        @if (_queues is { } queues)
+        {
+            <PageSection Title="@L["DeadLettersQueues"]">
+                <div role="region" aria-label="@L["DeadLettersQueues"]" tabindex="0" class="vt-scroll-x">
+                    <AdminTable T="DeadLetterQueueDTO" Items="queues" Breakpoint="Breakpoint.None" Paged="false" OnRowClick="args => SelectQueue(args.Item)">
+                        <HeaderContent>
+                            <MudTh>@L["DeadLettersQueue"]</MudTh>
+                            <MudTh Style="text-align:end">@L["DeadLettersCount"]</MudTh>
+                            <MudTh>@L["DeadLettersOldest"]</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd data-testid="dead-letter-queue">
+                                <MudLink Typo="Typo.body2" OnClick="() => SelectQueue(context)" aria-current="@(IsSelected(context) ? "true" : null)">
+                                    @if (IsSelected(context)) { <strong>@QueueName(context)</strong> } else { @QueueName(context) }
+                                </MudLink>
+                            </MudTd>
+                            <MudTd Style="text-align:end">
+                                <StatusChip Tone="@(context.Count > 0 ? StatusTone.Error : StatusTone.Success)" Text="@(context.Count.ToString("N0") + (context.CountCapped ? "+" : ""))" />
+                            </MudTd>
+                            <MudTd>@(context.OldestEnqueuedAtUtc is { } oldest ? Display.Timestamp(oldest) : "–")</MudTd>
+                        </RowTemplate>
+                    </AdminTable>
+                </div>
+            </PageSection>
+        }
+    </LoadState>
+
+    @if (_queue is { } queue)
+    {
+        <PageSection Title="@L["DeadLettersMessagesIn", QueueName(queue)]">
+            <div class="d-flex flex-wrap align-center gap-2 mb-2">
+                <MudText Typo="Typo.body2" data-testid="dead-letter-selected">@L["DeadLettersSelected", _selected.Count]</MudText>
+                <MudButton OnClick="@(() => Act(resubmit: true, [.. _selected]))" Disabled="@(_acting || _selected.Count == 0)" Variant="Variant.Outlined"
+                           Color="Color.Primary" StartIcon="@Icons.Material.Filled.Replay" data-testid="dead-letters-resubmit">@L["DeadLettersResubmit"]</MudButton>
+                <MudButton OnClick="@(() => Act(resubmit: false, [.. _selected]))" Disabled="@(_acting || _selected.Count == 0)" Variant="Variant.Outlined"
+                           Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" data-testid="dead-letters-delete">@L["Delete"]</MudButton>
+            </div>
+            @if (_acting)
+            {
+                <MudProgressLinear Value="@(100.0 * _progressDone / Math.Max(1, _progressTotal))" Color="Color.Primary" Rounded="true" Class="mb-2"
+                                   aria-label="@L["DeadLettersWorking"]" />
+            }
+            <div role="region" aria-label="@L["DeadLettersMessages"]" tabindex="0" class="vt-scroll-x">
+                <AdminTable T="DeadLetterDTO" Items="_messages" Loading="_loadingMessages" Breakpoint="Breakpoint.None" Class="vt-wide-table" Paged="false"
+                            OnRowClick="args => Open(args.Item)" EmptyTitle="@L["DeadLettersNone"]" EmptyIcon="@Icons.Material.Outlined.MarkEmailRead">
+                    <HeaderContent>
+                        <MudTh>
+                            <MudCheckBox T="bool" Value="AllSelected" ValueChanged="SelectAll" Dense="true" Disabled="@(_acting || _messages.Count == 0)"
+                                         aria-label="@L["DeadLettersSelectAll"]" />
+                        </MudTh>
+                        <MudTh>@L["DeadLettersMessage"]</MudTh>
+                        <MudTh>@L["DeadLettersReason"]</MudTh>
+                        <MudTh>@L["DeadLettersEnqueued"]</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>
+                            <span @onclick:stopPropagation="true">
+                                <MudCheckBox T="bool" Value="_selected.Contains(context.SequenceNumber)" ValueChanged="value => Select(context.SequenceNumber, value)"
+                                             Dense="true" Disabled="_acting" aria-label="@L["DeadLettersSelect", context.MessageName ?? "", context.SequenceNumber]" />
+                            </span>
+                        </MudTd>
+                        <MudTd data-testid="dead-letter">
+                            <MudLink Typo="Typo.body2" OnClick="() => Open(context)">@(context.MessageName ?? L["DeadLettersUnnamed"].Value)</MudLink>
+                            <MudText Typo="Typo.caption" Class="d-block vt-muted">@Origin(context)</MudText>
+                        </MudTd>
+                        <MudTd Class="vt-wrap">@Reason(context.Reason)</MudTd>
+                        <MudTd>@Display.Timestamp(context.EnqueuedAtUtc)</MudTd>
+                    </RowTemplate>
+                </AdminTable>
+            </div>
+            @if (_next is not null)
+            {
+                <MudButton OnClick="LoadMore" Disabled="@(_loadingMessages || _acting)" Class="mt-2" data-testid="dead-letters-more">@L["DeadLettersLoadMore"]</MudButton>
+            }
+        </PageSection>
+    }
+
+    <EditorDrawer Open="@(_open is not null)" Title="@(_open?.MessageName ?? L["DeadLettersMessage"].Value)" Busy="_acting" OnClose="Close" Width="min(640px, 100vw)">
+        <ChildContent>
+            @if (_open is { } open)
+            {
+                <dl class="vt-dead-letter-facts">
+                    @foreach (var (label, value) in Facts(open))
+                    {
+                        <dt>@L[label]</dt>
+                        <dd class="vt-wrap">@value</dd>
+                    }
+                </dl>
+                @if (_detailError is not null) { <ErrorState Message="@_detailError" OnRetry="() => Open(open)" /> }
+                else if (_detail is not { } detail) { <MudProgressLinear Indeterminate="true" aria-label="@L["DeadLettersBody"]" /> }
+                else
+                {
+                    <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mt-4">@L["DeadLettersBody"]</MudText>
+                    @if (detail.BodyIsBase64) { <MudText Typo="Typo.caption" Class="vt-muted">@L["DeadLettersBodyBinary"]</MudText> }
+                    <pre class="vt-dead-letter-body" tabindex="0" data-testid="dead-letter-body">@Pretty(detail.Body)</pre>
+                    <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mt-4">@L["DeadLettersProperties"]</MudText>
+                    <pre class="vt-dead-letter-body" tabindex="0" data-testid="dead-letter-properties">@string.Join("\n", detail.Properties.Select(property => $"{property.Key}: {property.Value}"))</pre>
+                }
+            }
+        </ChildContent>
+        <Actions>
+            <MudButton OnClick="Close" Disabled="_acting">@L["Close"]</MudButton>
+            <MudButton OnClick="@(() => Act(resubmit: false, [_open!.SequenceNumber]))" Disabled="@(_acting || _open is null)" Color="Color.Error">@L["Delete"]</MudButton>
+            <MudButton OnClick="@(() => Act(resubmit: true, [_open!.SequenceNumber]))" Disabled="@(_acting || _open is null)" Variant="Variant.Filled" Color="Color.Primary">@L["DeadLettersResubmit"]</MudButton>
+        </Actions>
+    </EditorDrawer>
+</MudContainer>
+
+@code {
+    private const int PageSize = 100;
+    private static readonly JsonSerializerOptions Indented = new()
+    {
+        WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly List<DeadLetterDTO> _messages = [];
+    private readonly HashSet<long> _selected = [];
+    private IReadOnlyList<DeadLetterQueueDTO>? _queues;
+    private DeadLetterQueueDTO? _queue;
+    private DeadLetterDTO? _open;
+    private DeadLetterDetailDTO? _detail;
+    private long? _next;
+    private bool _loading, _loadingMessages, _acting;
+    private int _progressDone, _progressTotal;
+    private string? _error, _detailError;
+
+    private bool AllSelected => _messages.Count > 0 && _selected.Count == _messages.Count;
+    private bool IsSelected(DeadLetterQueueDTO queue) => _queue is { } current && current.Topic == queue.Topic && current.Subscription == queue.Subscription;
+    private static string QueueName(DeadLetterQueueDTO queue) => $"{queue.Topic} / {queue.Subscription}";
+
+    protected override Task OnInitializedAsync() => Refresh();
+
+    /// <summary>Reloads the counts and the open queue; the first load opens the first queue with messages.</summary>
+    private async Task Refresh()
+    {
+        _loading = true;
+        try
+        {
+            _queues = await Service.GetQueuesAsync(_lifetime.Token);
+            _error = null;
+            _queue = _queues.FirstOrDefault(IsSelected) ?? _queues.FirstOrDefault(queue => queue.Count > 0);
+            await LoadMessages(0);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) { _error = Failure(exception); }
+        finally { _loading = false; }
+    }
+
+    private async Task SelectQueue(DeadLetterQueueDTO? queue)
+    {
+        if (queue is null || _acting || IsSelected(queue)) return;
+        _queue = queue;
+        await LoadMessages(0);
+    }
+
+    private Task LoadMore() => LoadMessages(_next ?? 0);
+
+    /// <summary>Loads a page of the open queue; from 0 starts the list again.</summary>
+    private async Task LoadMessages(long from)
+    {
+        if (from == 0) { _messages.Clear(); _selected.Clear(); _next = null; }
+        if (_queue is not { } queue) return;
+        _loadingMessages = true;
+        try
+        {
+            var page = await Service.GetPageAsync(queue.Topic, queue.Subscription, from, PageSize, _lifetime.Token);
+            // Another queue was opened meanwhile.
+            if (!IsSelected(queue)) return;
+            _messages.AddRange(page.Messages.Where(message => _messages.All(known => known.SequenceNumber != message.SequenceNumber)));
+            _next = page.NextSequenceNumber;
+            _error = null;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) { _error = Failure(exception); }
+        finally { _loadingMessages = false; }
+    }
+
+    private void Select(long sequenceNumber, bool selected)
+    {
+        if (selected) _selected.Add(sequenceNumber); else _selected.Remove(sequenceNumber);
+    }
+
+    private void SelectAll(bool selected)
+    {
+        _selected.Clear();
+        if (selected) _selected.UnionWith(_messages.Select(message => message.SequenceNumber));
+    }
+
+    private async Task Open(DeadLetterDTO? message)
+    {
+        if (message is null || _queue is not { } queue) return;
+        (_open, _detail, _detailError) = (message, null, null);
+        try
+        {
+            var detail = await Service.GetAsync(queue.Topic, queue.Subscription, message.SequenceNumber, _lifetime.Token);
+            if (_open == message) _detail = detail;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            if (_open == message)
+                _detailError = exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound } ? L["DeadLettersGone"].Value : Failure(exception);
+        }
+    }
+
+    private void Close() => (_open, _detail, _detailError) = (null, null, null);
+
+    private async Task Act(bool resubmit, IReadOnlyList<long> sequenceNumbers)
+    {
+        if (_queue is not { } queue || sequenceNumbers.Count == 0 || _acting) return;
+        var confirmed = await Dialogs.ShowMessageBoxAsync(L[resubmit ? "DeadLettersResubmit" : "DeadLettersDelete"],
+            L[resubmit ? "DeadLettersResubmitConfirm" : "DeadLettersDeleteConfirm", sequenceNumbers.Count],
+            yesText: L[resubmit ? "DeadLettersResubmit" : "Delete"], cancelText: L["Cancel"]);
+        if (confirmed != true) return;
+
+        _acting = true;
+        (_progressDone, _progressTotal) = (0, sequenceNumbers.Count);
+        var completed = 0;
+        string? failure = null;
+        try
+        {
+            // Oldest first: the queue is read from its oldest message.
+            foreach (var chunk in sequenceNumbers.Order().Chunk(DeadLetterActionRequest.MaxMessages))
+            {
+                IReadOnlyList<long> left = chunk;
+                // One more try for what the first call did not reach in time.
+                for (var attempt = 0; attempt < 2 && left.Count > 0; attempt++)
+                {
+                    var result = resubmit
+                        ? await Service.ResubmitAsync(queue.Topic, queue.Subscription, left, _lifetime.Token)
+                        : await Service.DeleteAsync(queue.Topic, queue.Subscription, left, _lifetime.Token);
+                    completed += result.Completed;
+                    left = result.Remaining;
+                }
+                _progressDone += chunk.Length;
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception exception) { failure = Failure(exception); }
+        finally { _acting = false; }
+
+        Close();
+        Snackbar.Add(L[resubmit ? "DeadLettersResubmitted" : "DeadLettersDeleted", completed, sequenceNumbers.Count],
+            completed == sequenceNumbers.Count ? Severity.Success : Severity.Warning);
+        await Refresh();
+        _error ??= failure;
+    }
+
+    private string Failure(Exception exception) => exception switch
+    {
+        HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden } => L["NoPermission"].Value,
+        // The API says whether Service Bus is unreachable, not configured, or refusing access.
+        HttpRequestException { StatusCode: System.Net.HttpStatusCode.ServiceUnavailable } unavailable => L["DeadLettersUnavailable", unavailable.Message].Value,
+        _ => L["DeadLettersLoadFailed"].Value
+    };
+
+    /// <summary>The agent for agent messages, otherwise the session (a transponder, facility or similar).</summary>
+    private string Origin(DeadLetterDTO message) => string.Join(" · ", new[]
+    {
+        message.AgentId is { Length: > 0 } agent ? L["DeadLettersFromAgent", agent].Value : null, message.SessionId
+    }.Where(part => !string.IsNullOrWhiteSpace(part)).Distinct());
+
+    /// <summary>Service Bus's own reasons in plain words; reasons set by our handlers are shown as they are.</summary>
+    private string Reason(string? reason) => reason switch
+    {
+        null or "" => L["DeadLettersReasonUnknown"].Value,
+        "MaxDeliveryCountExceeded" => L["DeadLettersReasonMaxDelivery"].Value,
+        "TTLExpiredException" => L["DeadLettersReasonExpired"].Value,
+        _ => reason
+    };
+
+    private IEnumerable<(string Label, string Value)> Facts(DeadLetterDTO message)
+    {
+        yield return ("DeadLettersReason", Reason(message.Reason));
+        if (!string.IsNullOrWhiteSpace(message.Description)) yield return ("DeadLettersDescription", message.Description);
+        yield return ("DeadLettersEnqueued", Display.Timestamp(message.EnqueuedAtUtc));
+        yield return ("DeadLettersDeliveries", message.DeliveryCount.ToString("N0"));
+        if (message.AgentId is { Length: > 0 } agent) yield return ("DeadLettersAgent", agent);
+        if (message.SessionId is { Length: > 0 } session) yield return ("DeadLettersSession", session);
+        if (message.MessageId is { Length: > 0 } id) yield return ("DeadLettersMessageId", id);
+    }
+
+    private static string Pretty(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return JsonSerializer.Serialize(document.RootElement, Indented);
+        }
+        catch (JsonException) { return body; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

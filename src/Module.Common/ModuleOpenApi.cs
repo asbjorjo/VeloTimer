@@ -86,8 +86,8 @@ public static class ModuleOpenApi
     // contract is the number; the leniency is not something callers should build on.
     private static void DescribeNumber(OpenApiSchema schema)
     {
-        if (schema.Type is not { } type || !type.HasFlag(JsonSchemaType.String) ||
-            !(type.HasFlag(JsonSchemaType.Integer) || type.HasFlag(JsonSchemaType.Number)))
+        // A number route constraint ({id:long}) already leaves out the string, but not its pattern.
+        if (schema.Type is not { } type || !(type.HasFlag(JsonSchemaType.Integer) || type.HasFlag(JsonSchemaType.Number)))
             return;
         schema.Type = type & ~JsonSchemaType.String;
         schema.Pattern = null;

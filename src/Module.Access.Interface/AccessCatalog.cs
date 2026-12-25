@@ -33,6 +33,9 @@ public static class AccessPermissions
     /// <summary>Switch a facility's paid features on or off (docs/facility-subscription-plan.md). Platform admins only.</summary>
     public const string FacilitySubscriptionManage = "facility.subscription.manage";
 
+    /// <summary>Review, resubmit and delete dead-lettered messages of every service. Platform admins only.</summary>
+    public const string MessagingManage = "messaging.manage";
+
     /// <summary>Service clients only (Statistics processor ownership lookups).</summary>
     public const string TimingOwnershipRead = "timing.ownership.read";
 
@@ -47,7 +50,7 @@ public static class AccessPermissions
     [
         AccessManage, FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate,
         StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage,
-        NotificationsSend, SessionsExport
+        NotificationsSend, SessionsExport, MessagingManage
     ];
 
     /// <summary>The permissions the facility roles grant on a facility; any of them opens the admin Overview.</summary>

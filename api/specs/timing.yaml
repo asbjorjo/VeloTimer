@@ -1659,6 +1659,196 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/timing/dead-letters:
+    get:
+      operationId: GetDeadLetterQueues
+      tags: [DeadLetters]
+      summary: Every declared subscription, of all services, with its number of dead-lettered messages
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeadLetterQueueDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}:
+    get:
+      operationId: GetDeadLetters
+      tags: [DeadLetters]
+      summary: Dead-lettered messages of one subscription, oldest first, without their bodies
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: integer
+            format: int64
+            default: 0
+        - name: take
+          in: query
+          schema:
+            type: integer
+            format: int32
+            default: 100
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterPage'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}/{sequenceNumber}:
+    get:
+      operationId: GetDeadLetter
+      tags: [DeadLetters]
+      summary: One dead-lettered message with its body and properties
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sequenceNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterDetailDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}/resubmit:
+    post:
+      operationId: ResubmitDeadLetters
+      tags: [DeadLetters]
+      summary: Sends messages to their topic again and removes them from the dead-letter queue
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeadLetterActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterActionResult'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/timing/dead-letters/{topic}/{subscription}/delete:
+    post:
+      operationId: DeleteDeadLetters
+      tags: [DeadLetters]
+      summary: Deletes messages from the dead-letter queue for good
+      security:
+        - Bearer: []
+      parameters:
+        - name: topic
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: subscription
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeadLetterActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterActionResult'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
   /api/timing/admin/loop-health:
     get:
       operationId: GetLoopHealthOverview
@@ -1892,6 +2082,12 @@ components:
           schema:
             $ref: '#/components/schemas/ProblemDetails'
       description: Unauthorized
+    BadRequestProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Bad Request
     Unauthorized:
       description: Unauthorized
     Forbidden:
@@ -2197,6 +2393,104 @@ components:
             type: string
         note:
           type: ['null', string]
+    DeadLetterActionRequest:
+      type: object
+      required: [sequenceNumbers]
+      properties:
+        sequenceNumbers:
+          type: array
+          items:
+            type: integer
+            format: int64
+    DeadLetterActionResult:
+      type: object
+      required: [completed, remaining]
+      properties:
+        completed:
+          type: integer
+          format: int32
+        remaining:
+          type: array
+          items:
+            type: integer
+            format: int64
+    DeadLetterDTO:
+      type: object
+      required:
+        - sequenceNumber
+        - messageId
+        - messageName
+        - sessionId
+        - agentId
+        - enqueuedAtUtc
+        - reason
+        - description
+        - deliveryCount
+      properties:
+        sequenceNumber:
+          type: integer
+          format: int64
+        messageId:
+          type: ['null', string]
+        messageName:
+          type: ['null', string]
+        sessionId:
+          type: ['null', string]
+        agentId:
+          type: ['null', string]
+        enqueuedAtUtc:
+          type: string
+          format: date-time
+        reason:
+          type: ['null', string]
+        description:
+          type: ['null', string]
+        deliveryCount:
+          type: integer
+          format: int32
+    DeadLetterDetailDTO:
+      type: object
+      required: [message, contentType, body, bodyIsBase64, properties]
+      properties:
+        message:
+          $ref: '#/components/schemas/DeadLetterDTO'
+        contentType:
+          type: ['null', string]
+        body:
+          type: string
+        bodyIsBase64:
+          type: boolean
+        properties:
+          type: object
+          additionalProperties:
+            type: string
+    DeadLetterPage:
+      type: object
+      required: [messages, nextSequenceNumber]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeadLetterDTO'
+        nextSequenceNumber:
+          type: ['null', integer]
+          format: int64
+    DeadLetterQueueDTO:
+      type: object
+      required: [topic, subscription, count, countCapped, oldestEnqueuedAtUtc]
+      properties:
+        topic:
+          type: string
+        subscription:
+          type: string
+        count:
+          type: integer
+          format: int32
+        countCapped:
+          type: boolean
+        oldestEnqueuedAtUtc:
+          type: ['null', string]
+          format: date-time
     DependencySummary:
       type: object
       required: [count, description]

@@ -2978,4 +2978,43 @@
   <data name="SteadyAirDensityEstimated" xml:space="preserve"><value>Air {0} kg/m³ (estimated)</value></data>
   <data name="SteadyOtherRiders" xml:space="preserve"><value>Other riders on track: {0}</value></data>
   <data name="SteadyMethod" xml:space="preserve"><value>Worked out from power, speed, air density and weight, assuming a rolling resistance of {0} and {1} of the power reaching the wheel. A power meter that reads wrong, a line high on the track, riders without a transponder and air set moving by others all shift it, often by several percent.</value></data>
+  <data name="DeadLetters" xml:space="preserve"><value>Undelivered messages</value></data>
+  <data name="DeadLettersHelp" xml:space="preserve"><value>Messages between VeloTime services that failed and were set aside (dead-lettered). Fix the cause first, then resubmit them or delete them.</value></data>
+  <data name="DeadLettersQueues" xml:space="preserve"><value>Queues</value></data>
+  <data name="DeadLettersQueue" xml:space="preserve"><value>Queue</value></data>
+  <data name="DeadLettersCount" xml:space="preserve"><value>Messages</value></data>
+  <data name="DeadLettersOldest" xml:space="preserve"><value>Oldest</value></data>
+  <data name="DeadLettersMessages" xml:space="preserve"><value>Undelivered messages</value></data>
+  <data name="DeadLettersMessagesIn" xml:space="preserve"><value>Messages in {0}</value></data>
+  <data name="DeadLettersMessage" xml:space="preserve"><value>Message</value></data>
+  <data name="DeadLettersUnnamed" xml:space="preserve"><value>Unknown message</value></data>
+  <data name="DeadLettersReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="DeadLettersDescription" xml:space="preserve"><value>Description</value></data>
+  <data name="DeadLettersEnqueued" xml:space="preserve"><value>Sent</value></data>
+  <data name="DeadLettersDeliveries" xml:space="preserve"><value>Delivery attempts</value></data>
+  <data name="DeadLettersAgent" xml:space="preserve"><value>Agent</value></data>
+  <data name="DeadLettersFromAgent" xml:space="preserve"><value>Agent {0}</value></data>
+  <data name="DeadLettersSession" xml:space="preserve"><value>Session</value></data>
+  <data name="DeadLettersMessageId" xml:space="preserve"><value>Message ID</value></data>
+  <data name="DeadLettersBody" xml:space="preserve"><value>Content</value></data>
+  <data name="DeadLettersBodyBinary" xml:space="preserve"><value>The content is not text; it is shown as base64.</value></data>
+  <data name="DeadLettersProperties" xml:space="preserve"><value>Properties</value></data>
+  <data name="DeadLettersNone" xml:space="preserve"><value>No undelivered messages</value></data>
+  <data name="DeadLettersSelected" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="DeadLettersSelect" xml:space="preserve"><value>Select {0} {1}</value></data>
+  <data name="DeadLettersSelectAll" xml:space="preserve"><value>Select all listed messages</value></data>
+  <data name="DeadLettersLoadMore" xml:space="preserve"><value>Load more</value></data>
+  <data name="DeadLettersWorking" xml:space="preserve"><value>Working through the messages</value></data>
+  <data name="DeadLettersResubmit" xml:space="preserve"><value>Resubmit</value></data>
+  <data name="DeadLettersDelete" xml:space="preserve"><value>Delete messages</value></data>
+  <data name="DeadLettersResubmitConfirm" xml:space="preserve"><value>Send {0} messages to their service again? A message that still fails comes back here.</value></data>
+  <data name="DeadLettersDeleteConfirm" xml:space="preserve"><value>Delete {0} messages for good? The data in them is lost and this cannot be undone.</value></data>
+  <data name="DeadLettersResubmitted" xml:space="preserve"><value>Resubmitted {0} of {1} messages.</value></data>
+  <data name="DeadLettersDeleted" xml:space="preserve"><value>Deleted {0} of {1} messages.</value></data>
+  <data name="DeadLettersGone" xml:space="preserve"><value>This message is no longer in the queue.</value></data>
+  <data name="DeadLettersUnavailable" xml:space="preserve"><value>The queues are not available: {0}</value></data>
+  <data name="DeadLettersLoadFailed" xml:space="preserve"><value>The undelivered messages could not be loaded.</value></data>
+  <data name="DeadLettersReasonUnknown" xml:space="preserve"><value>Not given</value></data>
+  <data name="DeadLettersReasonMaxDelivery" xml:space="preserve"><value>Failed on every delivery attempt</value></data>
+  <data name="DeadLettersReasonExpired" xml:space="preserve"><value>Expired before it was handled</value></data>
 </root>

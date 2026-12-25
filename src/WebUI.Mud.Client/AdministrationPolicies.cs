@@ -24,6 +24,7 @@ public static class AdministrationPolicies
     public const string EntriesModerate = AccessPolicies.EntriesModerate;
     public const string FacilitySubscriptions = AccessPolicies.FacilitySubscriptions;
     public const string FacilityOverview = AccessPolicies.FacilityOverview;
+    public const string Messaging = AccessPolicies.Messaging;
 
     public static void Configure(AuthorizationOptions options)
     {
