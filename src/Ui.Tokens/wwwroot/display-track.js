@@ -375,11 +375,13 @@ export function locate(state, views, tracks, nowMs, format = null) {
 
 /**
  * Follows one facility's live stream until stop(), opening it again when it ends. `now()` is the server's clock and
- * `connection()` one of waiting, live, lost or off (the facility shows no live times).
+ * `connection()` one of waiting, live, lost or off (the facility shows no live times). An info screen passes itself as
+ * `screen` ({ slug, key }); without one the stream needs the signed-in user's cookie.
  */
-export function connect(facilityId, { fetch: fetchImpl = globalThis.fetch.bind(globalThis), clock = () => performance.now(),
+export function connect(facilityId, { screen = null, fetch: fetchImpl = globalThis.fetch.bind(globalThis), clock = () => performance.now(),
     setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
-    const url = `/bff/facilities/${encodeURIComponent(facilityId)}/live`;
+    const url = `/bff/facilities/${encodeURIComponent(facilityId)}/live` +
+        (screen ? `?screen=${encodeURIComponent(screen.slug)}${screen.key ? `&k=${encodeURIComponent(screen.key)}` : ""}` : "");
     const state = createState();
     // The server's clock minus ours: the riders' times are the server's, and a TV's clock may be minutes off.
     let offset = 0;
@@ -409,7 +411,7 @@ export function connect(facilityId, { fetch: fetchImpl = globalThis.fetch.bind(g
         };
         heard();
         try {
-            const response = await fetchImpl(url, { cache: "no-store", credentials: "omit", signal: own?.signal,
+            const response = await fetchImpl(url, { cache: "no-store", credentials: screen ? "omit" : "same-origin", signal: own?.signal,
                 headers: { Accept: "text/event-stream" } });
             if (response.status === 402 || response.status === 403) return true;
             if (response.status !== 200 || !response.body) throw new Error(`live ${response.status}`);
@@ -455,7 +457,7 @@ export function connect(facilityId, { fetch: fetchImpl = globalThis.fetch.bind(g
 }
 
 export function start(root, { clock = () => performance.now(), nextFrame = requestAnimationFrame, drawingOf = createDrawing, ...options } = {}) {
-    const feed = connect(root.dataset.liveFacility, { clock, ...options });
+    const feed = connect(root.dataset.liveFacility, { clock, screen: { slug: root.dataset.slug, key: root.dataset.key }, ...options });
     // The riders' drawing state per track map, in page order: it outlives the frames that display.js swaps in.
     const views = [];
     const drawings = new WeakMap();

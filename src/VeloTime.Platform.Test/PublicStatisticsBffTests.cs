@@ -9,7 +9,7 @@ namespace VeloTime.Platform.Test;
 public sealed partial class WebUiBffTests
 {
     [Fact]
-    public async Task PublicStatistics_BrowserTransportAndAnonymousBffRoundTripEveryFilterAndCursor()
+    public async Task PublicStatistics_BrowserTransportAndBffRoundTripEveryFilterAndCursor()
     {
         var request = PublicStatisticsTransportTests.Request();
         var page = PublicStatisticsTransportTests.Page();
@@ -30,6 +30,12 @@ public sealed partial class WebUiBffTests
         using var client = CreateClient(app, antiforgery: false);
         var browser = new StatisticsHttpService(client);
         Assert.Empty((await browser.GetPublicDiscoveryAsync()).Items);
+        // Discovery is anonymous; the results themselves need a sign-in.
+        var refused = await Assert.ThrowsAsync<HttpRequestException>(() => browser.GetPublicResultsAsync(request));
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.DoesNotContain(((PlatformServiceTests.TestProxy)(object)statistics).Calls,
+            call => call.Method.Name == nameof(IStatisticsService.GetPublicResultsAsync));
+        await client.GetAsync("/signin");
         var result = await browser.GetPublicResultsAsync(request);
         Assert.Equal(page.Items, result.Items);
         Assert.Equal(page.Previous, result.Previous);
@@ -63,6 +69,7 @@ public sealed partial class WebUiBffTests
         var statistics = PlatformServiceTests.TestProxy.Create<IStatisticsService>((_, _) => throw new InvalidOperationException("must not call"));
         await using var app = await CreateAppAsync(statistics);
         using var client = CreateClient(app);
+        await client.GetAsync("/signin");
         var request = PublicStatisticsTransportTests.Request() with { Cursor = null, Direction = null };
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {

@@ -59,6 +59,7 @@ public sealed class FacilityVisibility(IFacilitiesClient facilities, HybridCache
             DisplaysUntilUtc = entry.DisplaysUntilUtc,
             LiveTimingOff = entry.LiveTimingOff,
             OfficialFromUtc = entry.OfficialFromUtc,
+            TimeZone = entry.TimeZone,
         }).ToList(),
     };
 }

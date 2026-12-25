@@ -256,16 +256,17 @@ public sealed partial class StatisticsManualInvalidationTests
         await host.SeedAsync(entry);
         using var admin = Admin(host);
         using var publicClient = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var signedIn = PublicStatisticsDiscoveryTests.SignedIn(host);
         var results = $"/api/statistics/public/results?facilityId={entry.Facility.Id}&itemId={config.StatisticsItemId}&configurationId={config.Id}";
-        Assert.Single((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
+        Assert.Single((await signedIn.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
         Assert.Single((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!);
         Assert.Single((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=200m"))!.Times);
         await Set(admin, entry.Id, true, "Exclude");
-        Assert.Empty((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
+        Assert.Empty((await signedIn.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items);
         Assert.Empty((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!);
         Assert.Empty((await publicClient.GetFromJsonAsync<HallOfFameDTO>("/api/statistics/hall-of-fame?category=200m"))!.Times);
         await Set(admin, entry.Id, false, "Include again");
-        Assert.Equal(entry.Id, Assert.Single((await publicClient.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items).Id);
+        Assert.Equal(entry.Id, Assert.Single((await signedIn.GetFromJsonAsync<PublicStatisticsResultsPageDTO>(results))!.Items).Id);
         Assert.Equal(entry.Id, Assert.Single((await publicClient.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results"))!).Id);
     }
 

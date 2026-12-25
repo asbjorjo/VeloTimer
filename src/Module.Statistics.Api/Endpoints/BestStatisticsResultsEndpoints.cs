@@ -31,6 +31,7 @@ internal static class BestStatisticsResultsEndpoints
             .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic);
         var visible = await gate.ScopeAsync(cancellationToken);
         if (facilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
+        if (!await gate.AllowsWindowAsync(facilityId, from, to, cancellationToken)) return SignedOutWindow.Problem();
         if (facilityId.HasValue)
             entries = entries.Where(entry => entry.Facility.Id == facilityId.Value);
         else

@@ -234,16 +234,28 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
         var tools = await client.ListToolsAsync(cancellationToken: CancellationToken.None);
         Assert.Equal(
             ["get_activity", "get_best_results", "get_busy_hours", "get_conditions_profile", "get_current_conditions", "get_density_forecast",
-             "get_facility", "get_hall_of_fame", "get_latest_results", "get_leaderboard", "list_facilities", "list_statistics_items"],
+             "get_facility", "get_hall_of_fame", "list_facilities", "list_statistics_items"],
             tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.Contains("needs no sign-in", client.ServerInstructions);
 
         var facility = Guid.NewGuid();
-        var leaderboard = await client.CallToolAsync("get_leaderboard", new Dictionary<string, object?> { ["facilityId"] = facility },
-            cancellationToken: CancellationToken.None);
-        Assert.True(leaderboard.IsError != true, Text(leaderboard));
-        Assert.Null(Assert.Single(factory.Statistics.Calls,
-            c => c.Path == $"/api/statistics/public/facilities/{facility:D}/leaderboard").Authorization);
+        // Leaderboards and latest results need a sign-in, as on the website.
+        foreach (var name in new[] { "get_leaderboard", "get_latest_results" })
+            await Assert.ThrowsAnyAsync<Exception>(async () =>
+            {
+                var result = await client.CallToolAsync(name, new Dictionary<string, object?> { ["facilityId"] = facility }, cancellationToken: CancellationToken.None);
+                if (result.IsError == true) throw new InvalidOperationException(Text(result));
+            });
+        Assert.DoesNotContain(factory.Statistics.Calls, c => c.Path.Contains($"/public/facilities/{facility:D}/"));
+
+        // What it does read is marked as asked by a signed-out visitor, so Statistics limits the periods; signed-in reads are not.
+        await using var signedIn = await ConnectAsync(McpToken);
+        foreach (var (caller, marked) in new[] { (client, true), (signedIn, false) })
+        {
+            factory.Statistics.Outside.Clear();
+            await caller.CallToolAsync("get_best_results", new Dictionary<string, object?> { ["facilityId"] = facility }, cancellationToken: CancellationToken.None);
+            Assert.Equal([marked], factory.Statistics.Outside);
+        }
 
         // A rider tool is unknown here, even by name, and nothing reaches the rider reads.
         var before = factory.Statistics.Calls.Count(c => c.Path.Contains("/riders/"));
@@ -256,7 +268,7 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
 
         // The signed-in endpoint is unchanged by the public one's per-request options.
         Assert.Equal(HttpStatusCode.Unauthorized, await PostToolsListAsync(null));
-        await using var signedIn = await ConnectAsync(McpToken);
+        await using var rider = await ConnectAsync(McpToken);
         Assert.Contains(await signedIn.ListToolsAsync(cancellationToken: CancellationToken.None), tool => tool.Name == "list_sessions");
     }
 
@@ -372,10 +384,13 @@ public sealed class McpServerTests : IClassFixture<McpServerTests.Factory>
     public sealed class FakeStatistics : HttpMessageHandler
     {
         public ConcurrentBag<(string Path, string? Authorization, string Query)> Calls { get; } = [];
+        /// <summary>Whether each request said it was made for a signed-out visitor.</summary>
+        public ConcurrentBag<bool> Outside { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath;
+            Outside.Add(request.Headers.Contains("X-VeloTime-Outside"));
             Calls.Add((path, request.Headers.Authorization?.ToString(), request.RequestUri.Query));
             if (path.Contains(Stranger.ToString("D"), StringComparison.Ordinal))
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));

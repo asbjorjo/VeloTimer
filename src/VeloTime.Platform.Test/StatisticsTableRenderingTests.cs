@@ -69,6 +69,53 @@ public sealed class StatisticsTableRenderingTests
         Assert.DoesNotContain("secret", html);
     }
 
+    /// <summary>
+    /// Signed-out visitors may only read whole days at a facility, so theirs is a facility's day when their own midnight
+    /// differs, also when the facility list could not be loaded (Europe/Oslo then).
+    /// </summary>
+    [Theory]
+    [InlineData(false, "Pacific/Auckland", "Pacific/Auckland")]
+    [InlineData(false, null, "Europe/Oslo")]
+    [InlineData(true, "Pacific/Auckland", "UTC")]
+    public async Task Home_CountsASignedOutVisitorsDayAtAFacility(bool signedIn, string? facilityZone, string expected)
+    {
+        DateTimeOffset? from = null;
+        var service = PlatformServiceTests.TestProxy.Create<IStatisticsService>((method, args) =>
+        {
+            if (method.Name == nameof(IStatisticsService.GetLapTotalsAsync))
+                return new VeloTime.Module.Statistics.Interface.Data.PublicLapTotalsDTO(true, Guid.NewGuid(), []);
+            if (method.Name == nameof(IStatisticsService.GetActivityAsync))
+            {
+                from ??= (DateTimeOffset)args[0]!;
+                return new VeloTime.Module.Statistics.Interface.Data.ActivitySummaryDTO(1, 1, 1, 0, TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow);
+            }
+            return (IReadOnlyList<BestStatisticsResultView>)[];
+        });
+        var facilities = PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => (IEnumerable<FacilityView>)(facilityZone is null
+            ? [] : [new FacilityView { Id = Guid.NewGuid(), Name = "Rink", TimeZone = facilityZone }]));
+        await using var provider = Services(service).AddSingleton(facilities)
+            .AddSingleton<IHomeFacilityService>(new DisplaySettingsBrowserHostTests.FakeHomeFacilityService()).BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+        var user = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([], signedIn ? "Test" : null));
+        RenderFragment page = b =>
+        {
+            b.OpenComponent<CascadingValue<Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>>>(0);
+            b.AddComponentParameter(1, "Value", Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(user)));
+            b.AddComponentParameter(2, "ChildContent", (RenderFragment)(c => { c.OpenComponent<Home>(0); c.CloseComponent(); }));
+            b.CloseComponent();
+        };
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<CascadingValue<EffectiveDisplaySettings>>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(CascadingValue<EffectiveDisplaySettings>.Value)] = EffectiveDisplaySettings.Create(new("m", "km/h", "utc", null), "Europe/Oslo", "en-US"),
+                [nameof(CascadingValue<EffectiveDisplaySettings>.ChildContent)] = page
+            }));
+            await root.QuiescenceTask;
+        });
+        Assert.Equal(IanaTimeZones.StartOfDay(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(expected)), from);
+    }
+
     [Fact]
     public async Task Home_ShowsTodaysFastestAndActivityWithoutThirtyDayTable()
     {

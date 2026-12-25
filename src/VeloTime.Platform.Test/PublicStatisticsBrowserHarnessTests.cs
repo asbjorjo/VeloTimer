@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
 using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -12,6 +14,8 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using MudBlazor;
 using MudBlazor.Services;
 using VeloTime.WebUI.Mud.Client;
@@ -115,6 +119,20 @@ public sealed class PublicStatisticsBrowserHarnessTests
                     Assert.Equal(await File.ReadAllTextAsync(Path.Combine(FindRepository(), "src", "WebUI.Mud.Client", "wwwroot", "registrationDates.js")), body);
                 }
             }
+
+            // Signed-out visitors keep Today, Hall of Fame and Facilities; All results is neither served nor linked.
+            client.DefaultRequestHeaders.Add("Cookie", "anonymous=1");
+            foreach (var route in new[] { "/results", $"/results/{Id(1)}/{Id(3)}", $"/results/{Id(1)}/{Id(3)}/{Id(4)}" })
+            {
+                using var refused = await client.GetAsync(route);
+                Assert.Equal(System.Net.HttpStatusCode.Unauthorized, refused.StatusCode);
+            }
+            var anonymous = await client.GetStringAsync("/hall-of-fame?__test_prerender=true");
+            Assert.Contains("href=\"hall-of-fame\"", anonymous);
+            Assert.Contains("href=\"facilities\"", anonymous);
+            Assert.DoesNotContain("href=\"results\"", anonymous);
+            client.DefaultRequestHeaders.Remove("Cookie");
+            Assert.Contains("href=\"results\"", await client.GetStringAsync("/hall-of-fame?__test_prerender=true"));
         }
         finally
         {
@@ -137,9 +155,9 @@ public sealed class PublicStatisticsBrowserHarnessTests
             options.SetDefaultCulture("en").AddSupportedCultures("en", "nb-NO").AddSupportedUICultures("en", "nb-NO"));
         builder.Services.AddMudServices();
         builder.Services.AddTransient<MudLocalizer, LocalizedMudLocalizer>();
-        builder.Services.AddAuthorization();
+        builder.Services.AddAuthentication(RiderSignIn.Scheme).AddScheme<AuthenticationSchemeOptions, RiderSignIn>(RiderSignIn.Scheme, null);
+        builder.Services.AddAuthorization(AdministrationPolicies.Configure);
         builder.Services.AddCascadingAuthenticationState();
-        builder.Services.AddScoped<AuthenticationStateProvider, AnonymousState>();
         builder.Services.AddScoped<UnsavedChangesTracker>();
         builder.Services.AddScoped<DisplayPreferenceState>();
         builder.Services.AddScoped<VeloTime.WebUI.Mud.Client.Theme.ThemeState>();
@@ -170,6 +188,8 @@ public sealed class PublicStatisticsBrowserHarnessTests
         }));
         var app = builder.Build();
         app.UseRequestLocalization();
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.UseAntiforgery();
         app.MapPost("/__test/scenario/{mode}", (string mode) =>
         {
@@ -227,10 +247,18 @@ public sealed class PublicStatisticsBrowserHarnessTests
         }
     }
 
-    public sealed class AnonymousState : AuthenticationStateProvider
+    /// <summary>Every visitor is a rider without grants, unless the browser holds the <c>anonymous</c> cookie.</summary>
+    private sealed class RiderSignIn(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
+        public new const string Scheme = "Rider";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(
+            Request.Cookies.ContainsKey("anonymous")
+                ? AuthenticateResult.NoResult()
+                : AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("iss", "https://issuer.test"), new Claim("sub", "rider"), new Claim("sid", "session"), new Claim("name", "Test Rider")],
+                    Scheme, "name", "role")), Scheme)));
     }
 
     private sealed class HarnessState

@@ -12,7 +12,7 @@ internal static class FacilitySubscriptionMapping
         {
             FacilityId = entry.FacilityId, Website = entry.Website, Displays = entry.Displays,
             WebsiteUntilUtc = entry.WebsiteUntilUtc, DisplaysUntilUtc = entry.DisplaysUntilUtc, LiveTimingOff = entry.LiveTimingOff,
-            OfficialFromUtc = entry.OfficialFromUtc,
+            OfficialFromUtc = entry.OfficialFromUtc, TimeZone = entry.TimeZone,
         }).ToList(),
     };
 

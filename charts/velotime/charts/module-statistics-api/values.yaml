@@ -44,11 +44,19 @@ httpRoute:
   enabled: true
   parentRefs:
   - name: gateway
+  # Every rule marks the request as coming from outside the cluster ("set" replaces a value the caller sent). The API
+  # then asks for a sign-in on reads that info screens make without one (OutsideCallers.cs). Keep it on every rule.
   rules:
   - matches:
     - path:
         type: PathPrefix
         value: /api/statistics
+    filters: &outside
+    - type: RequestHeaderModifier
+      requestHeaderModifier:
+        set:
+        - name: X-VeloTime-Outside
+          value: "true"
   # Live streams (Server-Sent Events) stay open for hours: no request timeout on their routes. They send a
   # heartbeat every 15 s, which keeps idle timeouts away.
   - matches:
@@ -64,6 +72,7 @@ httpRoute:
     - path:
         type: PathPrefix
         value: /api/statistics/public/facilities
+    filters: *outside
     timeouts:
       request: 0s
 service:

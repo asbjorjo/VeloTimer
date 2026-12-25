@@ -118,6 +118,7 @@ public sealed class FacilitySubscriptionTests(FacilitiesApiFactory factory) : IC
         // Listed without Website: local midnight in Oslo (UTC+1 in March) is 23:00 UTC the day before.
         var entry = Assert.Single((await Visibility()).Facilities, entry => entry.FacilityId == facility.Id);
         Assert.Equal(new DateTimeOffset(2027, 2, 28, 23, 0, 0, TimeSpan.Zero), entry.OfficialFromUtc);
+        Assert.Equal("Europe/Oslo", entry.TimeZone);
         Assert.False(entry.Website);
 
         // The start follows the time zone; a save without a date clears it.

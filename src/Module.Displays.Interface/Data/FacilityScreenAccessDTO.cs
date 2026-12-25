@@ -29,4 +29,5 @@ public sealed record UpdateFacilityScreenAccessRequest(
 /// because the route needs no sign-in.
 /// </summary>
 /// <param name="KeySha256">Lowercase hexadecimal SHA-256 of the key; null when the secret link is off.</param>
-public sealed record DisplayAccessRuleDTO(IReadOnlyList<string> Networks, string? KeySha256);
+/// <param name="FacilityId">The display's facility, whose live stream the screen may follow. Null from a Displays release before it was sent.</param>
+public sealed record DisplayAccessRuleDTO(IReadOnlyList<string> Networks, string? KeySha256, Guid? FacilityId = null);

@@ -77,6 +77,8 @@
 
 @code {
     private readonly CancellationTokenSource _lifetime = new();
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
     private IReadOnlyList<FacilityMapView>? _facilities;
     private TrackMap? _map;
     private TrackMapOverlay _overlay = TrackMapOverlay.Empty;
@@ -99,7 +101,9 @@
                 .ThenBy(facility => facility.Name, StringComparer.CurrentCulture)
                 .ToList();
             _overlay = Overlay();
-            _live = _facilities.Select(facility => facility.Live()).OfType<TrackMapLive>().ToList();
+            // Riders on track are for signed-in users: the live stream refuses anyone else.
+            _live = AuthenticationState is null || (await AuthenticationState).User.Identity?.IsAuthenticated != true ? []
+                : _facilities.Select(facility => facility.Live()).OfType<TrackMapLive>().ToList();
             _fit++;
             await LoadConditionsAsync();
         }

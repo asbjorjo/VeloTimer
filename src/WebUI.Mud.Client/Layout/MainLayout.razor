@@ -175,6 +175,8 @@
         new("hall-of-fame", "HallOfFame", NavLinkMatch.Prefix),
         new("facilities", "Facilities", NavLinkMatch.Prefix),
     ];
+    /// <summary>All results needs a sign-in, so signed-out visitors are not offered it.</summary>
+    private static readonly IReadOnlyList<SectionLink> AnonymousResultsLinks = [.. ResultsLinks.Where(link => link.Href != "results")];
     private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
     [
         new(RiderRoutes.Overview, "MeOverview", NavLinkMatch.All),
@@ -206,6 +208,7 @@
 
     private bool _drawerOpen;
     private AppArea _area;
+    private bool _signedIn;
     private bool _canAdminister;
     /// <summary>The user coaches someone: My riding shows Coaching (docs/rider-overview-plan.md "Coaching area").</summary>
     private bool _coaches;
@@ -213,7 +216,7 @@
 
     private IReadOnlyList<SectionLink> SectionLinks => _area switch
     {
-        AppArea.Results => ResultsLinks,
+        AppArea.Results => _signedIn ? ResultsLinks : AnonymousResultsLinks,
         AppArea.MyRiding => _coaches ? CoachLinks : MyRidingLinks,
         _ => [],
     };
@@ -255,7 +258,8 @@
     {
         _canAdminister = false;
         _coaches = false;
-        if (state.User.Identity?.IsAuthenticated != true) return;
+        _signedIn = state.User.Identity?.IsAuthenticated == true;
+        if (!_signedIn) return;
         _coaches = CoachedRiders.Ids(state.User).Count > 0;
         foreach (var (policy, home) in AdminHomes)
         {

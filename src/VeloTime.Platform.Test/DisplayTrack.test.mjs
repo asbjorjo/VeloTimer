@@ -194,7 +194,7 @@ function screen(answers) {
     let clock = 1000; // the browser's own clock, nowhere near the server's
     let nextId = 1;
     const timers = new Map(), frames = [], requests = [], drawn = [];
-    const root = { dataset: { liveFacility: "f1" }, elements: [{}], querySelectorAll: () => root.elements };
+    const root = { dataset: { liveFacility: "f1", slug: "lobby", key: "a&b" }, elements: [{}], querySelectorAll: () => root.elements };
     const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
     const handle = track.start(root, {
         fetch: async (url, init) => { requests.push({ url, init }); const answer = answers.shift(); if (!answer) throw new Error("down"); return answer; },
@@ -235,7 +235,7 @@ test("riders are placed on the server's clock, and a swapped-in frame is drawn a
     const first = stream();
     const s = screen([first.response]);
     assert.equal(s.drawn.at(-1).message, "waiting");
-    assert.equal(s.requests[0].url, "/bff/facilities/f1/live");
+    assert.equal(s.requests[0].url, "/bff/facilities/f1/live?screen=lobby&k=a%26b");
     assert.equal(s.requests[0].init.credentials, "omit");
     first.send("snapshot", snapshot(["a"], [live("1", "a", T0 - 3000)]));
     await s.flush();
@@ -319,6 +319,7 @@ test("a stopped feed closes its stream and is not opened again", async () => {
     const feed = track.connect("f/1", { clock: () => 0, setTimer: fn => timers.push(fn), clearTimer: id => { timers[id - 1] = null; },
         fetch: async (url, init) => { requests.push({ url, init }); return stream().response; } });
     assert.equal(requests[0].url, "/bff/facilities/f%2F1/live");
+    assert.equal(requests[0].init.credentials, "same-origin");
     feed.stop();
     assert.equal(requests[0].init.signal.aborted, true);
 

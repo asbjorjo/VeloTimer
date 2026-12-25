@@ -12,10 +12,11 @@ internal static class PublicStatisticsEndpoints
 {
     internal static void MapPublicStatisticsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/public").AllowAnonymous();
-        group.MapGet("/discovery", GetDiscovery).WithName("GetPublicStatisticsDiscovery")
+        var group = endpoints.MapGroup("/public");
+        group.MapGet("/discovery", GetDiscovery).AllowAnonymous().WithName("GetPublicStatisticsDiscovery")
             .ProducesProblem(400).ProducesProblem(502).ProducesProblem(503);
-        group.MapGet("/results", GetResults).WithName("GetPublicStatisticsResults")
+        // Every public rider's results, one by one: any signed-in user, not anonymous visitors.
+        group.MapGet("/results", GetResults).RequireAuthorization().WithName("GetPublicStatisticsResults")
             .ProducesProblem(400).ProducesProblem(402).ProducesProblem(502).ProducesProblem(503);
     }
 

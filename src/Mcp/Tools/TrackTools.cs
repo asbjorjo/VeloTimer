@@ -94,7 +94,7 @@ public sealed class TrackTools(VeloTimeApis apis)
     }
 
     [McpServerTool(Name = "get_best_results", ReadOnly = true, OpenWorld = false, Idempotent = true)]
-    [Description("The best result per statistics item in a period (for example today at a track), public riders only.")]
+    [Description("The best result per statistics item in a period (for example today at a track), public riders only. Without a sign-in the period must be all time, or start (and end, when given) at midnight in the track's time zone, from yesterday on.")]
     public Task<string> GetBestResults(
         [Description("Only this track (facility id).")] Guid? facilityId = null,
         [Description("Start of the period, UTC ISO 8601.")] DateTimeOffset? from = null,

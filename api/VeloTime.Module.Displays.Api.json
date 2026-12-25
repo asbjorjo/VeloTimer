@@ -1219,6 +1219,13 @@
               "null",
               "string"
             ]
+          },
+          "facilityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

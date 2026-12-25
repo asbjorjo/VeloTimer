@@ -2,6 +2,30 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-25",
+      "title": {
+        "en": "All results needs a sign-in",
+        "nb": "Alle resultater krever innlogging"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Sign in to open All results. Today, the Hall of Fame and the list of facilities are still open to everyone.",
+          "nb": "Logg inn for å åpne Alle resultater. I dag, Æresgalleriet og listen over anlegg er fortsatt åpne for alle."
+        },
+        {
+          "audience": "everyone",
+          "en": "Riders on track show on the Facilities map only when you are signed in.",
+          "nb": "Ryttere på banen vises på anleggskartet bare når du er logget inn."
+        },
+        {
+          "audience": "everyone",
+          "en": "AI assistants connected without a sign-in no longer get leaderboards and latest results. Connect with your VeloTime account to use them.",
+          "nb": "KI-assistenter som er koblet til uten innlogging, får ikke lenger ledertavler og siste resultater. Koble til med VeloTime-kontoen din for å bruke dem."
+        }
+      ]
+    },
+    {
       "date": "2026-12-24",
       "title": {
         "en": "Your name from the start",

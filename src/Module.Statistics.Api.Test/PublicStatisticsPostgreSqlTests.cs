@@ -39,7 +39,7 @@ public sealed class PublicStatisticsPostgreSqlTests
             TimeStart = Completed.Subtract(duration), TimeEnd = Completed
         };
         await host.SeedAsync(entry);
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         var unbounded = Assert.Single((await Get(client, Request(config))).Items);
         var returnedKmh = entry.Speed * 3.6d;
         Assert.Equal(returnedKmh, unbounded.SpeedKmh);
@@ -78,7 +78,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         var hidden = Entry(config, 3, Profile("Private secret", false));
         var unlinked = Entry(config, 4, null);
         await host.SeedAsync(first, second, hidden, unlinked);
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         using var response = await client.GetAsync(await Url(Request(config)));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -122,7 +122,7 @@ public sealed class PublicStatisticsPostgreSqlTests
             Entry(otherConfig, 9, Profile(name)),
             Entry(otherItem, 10, Profile(name)));
         host.Sql.Commands.Clear();
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         var request = Request(config) with
         {
             Name = "  " + name.ToLowerInvariant() + "  ",
@@ -171,7 +171,7 @@ public sealed class PublicStatisticsPostgreSqlTests
             Entry(config, 4, Profile("Above"), duration: day.Add(TimeSpan.FromTicks(10)), speedKmh: 12.5),
             Entry(config, 5, Profile("Slow"), duration: day, speedKmh: 12.499),
             Entry(config, 6, Profile("Fast"), duration: day, speedKmh: 12.501));
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         var zeroPage = await Get(client, Request(config) with
         {
             MinDuration = TimeSpan.Zero, MaxDuration = TimeSpan.Zero, MinSpeedKmh = 0, MaxSpeedKmh = 0
@@ -194,7 +194,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         var rows = Enumerable.Range(1, 57).Select(index =>
             Entry(config, index, Profile("Rider"), completion: Completed.AddTicks(index / 3 * 10))).ToArray();
         await host.SeedAsync(rows.Cast<object>().ToArray());
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         var first = await Get(client, Request(config));
         var second = await Get(client, Request(config) with
         {
@@ -225,7 +225,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         var rows = Enumerable.Range(1, 60).Select(index =>
             Entry(config, index, Profile("Rider"), completion: Completed)).ToArray();
         await host.SeedAsync(rows.Cast<object>().ToArray());
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         host.Sql.Commands.Clear();
         var first = await Get(client, Request(config));
         Assert.Equal(25, first.Items.Count);
@@ -268,7 +268,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         var config = Config();
         await host.SeedAsync(Enumerable.Range(1, 25).Select(index =>
             (object)Entry(config, index, Profile("Rider"), completion: Completed)).ToArray());
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         var exact = await Get(client, Request(config));
         Assert.Equal(25, exact.Items.Count);
         Assert.Null(exact.Next);
@@ -294,7 +294,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         var config = Config();
         var rows = Enumerable.Range(1, 51).Select(index => Entry(config, index, Profile("Rider"))).ToArray();
         await host.SeedAsync(rows.Cast<object>().ToArray());
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         var first = await Get(client, Request(config));
         var nextRequest = Request(config) with { Cursor = first.Next, Direction = PublicStatisticsPageDirection.Next };
         var before = await Get(client, nextRequest);
@@ -340,7 +340,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         var misplaced = Entry(elsewhere, 4, rider);
         var otherItem = Entry(other, 5, rider);
         await host.SeedAsync(mainEntries[0], mainEntries[1], secondEntry, misplaced, otherItem);
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
 
         var all = await Get(client, new GetPublicStatisticsResultsRequest(PublicStatisticsTestHost.Facility, item.Id, null));
         Assert.Equal([mainEntries[1].Id, secondEntry.Id, mainEntries[0].Id], all.Items.Select(row => row.Id));
@@ -362,7 +362,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
         var config = Config();
         await host.SeedAsync(Entry(config, 1, Profile("Visible")));
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         Assert.Single((await Get(client, Request(config))).Items);
 
         host.Sql.Commands.Clear();
@@ -414,7 +414,7 @@ public sealed class PublicStatisticsPostgreSqlTests
         {
             Reason = RecomputeReason.Definition, CausationId = config.Id, CreatedAtUtc = DateTime.UtcNow
         }).ToArray());
-        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+        using var client = PublicStatisticsDiscoveryTests.SignedIn(host);
         host.Sql.Commands.Clear();
         var first = await Get(client, Request(config));
         Assert.Equal(25, first.Items.Count);
