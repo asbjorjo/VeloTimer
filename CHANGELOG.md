@@ -21,6 +21,19 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.17.0-alpha.0"></a>
+## [2.17.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.17.0-alpha.0) (2026-12-25)
+
+### Features
+
+* **agent:** report passing replay availability per loop ([#587](https://www.github.com/asbjorjo/VeloTimer/issues/587)) ([09f35f5](https://www.github.com/asbjorjo/VeloTimer/commit/09f35f50162edf5edbfa3cd01500b4034e736221))
+* **platform:** make the OpenAPI specifications the source of the API contracts ([#586](https://www.github.com/asbjorjo/VeloTimer/issues/586)) ([147b8ef](https://www.github.com/asbjorjo/VeloTimer/commit/147b8efec1c1a9927d92a9d73b99db7f94d5dfff))
+* **statistics:** review manual decisions a recompute could not keep ([#589](https://www.github.com/asbjorjo/VeloTimer/issues/589)) ([de83d12](https://www.github.com/asbjorjo/VeloTimer/commit/de83d12aeba932c3d3f09a805c266416a267b58d))
+
+### Bug Fixes
+
+* **statistics:** follow up on the manual decision review findings ([#591](https://www.github.com/asbjorjo/VeloTimer/issues/591)) ([1b8a2fe](https://www.github.com/asbjorjo/VeloTimer/commit/1b8a2fe61f8ddb2bd6f075a56b5ceecabf93789c))
+
 <a name="2.16.2"></a>
 ## [2.16.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.2) (2026-12-25)
 

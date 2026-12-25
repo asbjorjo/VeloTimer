@@ -4,7 +4,7 @@
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>2.16.2</Version>
+    <Version>2.17.0-alpha.0</Version>
     <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
     <ContainerRepository>asbjorjo/velotime-module-displays-api</ContainerRepository>
     <ContainerImageTag>$(Version)</ContainerImageTag>
