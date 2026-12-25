@@ -1833,7 +1833,9 @@
   <data name="ExportLapPointsSaved" xml:space="preserve"><value>Lagret for denne banen. Automatiske opplastinger til Strava bruker også disse punktene.</value></data>
   <data name="ExportLapPointsSavedLine" xml:space="preserve"><value>Lagret. Rundene på denne banen starter ved rundelinjen igjen.</value></data>
   <data name="ExportLapPointsSaveFailed" xml:space="preserve"><value>Rundepunktene kunne ikke lagres. Prøv igjen.</value></data>
-  <data name="ExportAutoLapsHelp" xml:space="preserve"><value>Nye runder starter ved rundelinjen. Vil du bruke andre punkter på en bane, åpner du en av øktene dine der, velger punktene og lagrer dem.</value></data>
+  <data name="ExportLapPointsHidden" xml:space="preserve"><value>Noen av punktene du har lagret for denne banen, har ikke tidtaking i denne økten. Lagrer du her, blir de erstattet.</value></data>
+  <data name="ExportLapPointsUnread" xml:space="preserve"><value>De lagrede punktene dine kunne ikke leses. Velg punktene du vil ha, før du eksporterer.</value></data>
+  <data name="ExportAutoLapsHelp" xml:space="preserve"><value>Nye runder starter ved rundelinjen, med mindre du har lagret andre punkter for banen. Du velger dem på siden til en av øktene dine der.</value></data>
   <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>punktene du lagret har ikke tidtaking nå, så rundene starter ved rundelinjen</value></data>
   <data name="ExportLapPointsReset" xml:space="preserve"><value>Bruk rundelinjen</value></data>
   <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Bruk rundelinjen på {0}</value></data>

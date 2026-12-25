@@ -123,6 +123,22 @@ public sealed class RiderSessionRenderingTests
         Assert.DoesNotContain("activity.fit?lap=", coached);
         Assert.DoesNotContain("export-lap-points-save", coached);
 
+        // A saved point this session doesn't time stays saved until the rider replaces it, and the page says so.
+        var gone = Guid.NewGuid();
+        saved[FacilityId] = [points[1].Id, gone];
+        var hidden = await Page();
+        Assert.Contains($"activity.fit?lap={points[1].Id:D}\"", hidden);
+        Assert.Contains("export-lap-points-hidden", hidden);
+        Assert.DoesNotContain("data-testid=\"export-lap-points-saved\"", hidden);
+        saved[FacilityId] = [gone];
+        Assert.Contains("export-lap-points-hidden", await Page());
+        saved[FacilityId] = [points[1].Id];
+        Assert.DoesNotContain("export-lap-points-hidden", await Page());
+
+        // Unreadable: the rider learns the lap line is not their choice.
+        Assert.Contains("export-lap-points-unread", await Render(samplesFail: false, lapPoints: () => points));
+        Assert.DoesNotContain("export-lap-points-unread", await Render(samplesFail: false, lapPoints: () => points, rider: Guid.NewGuid()));
+
         // Red off: only the lap line's default is left, which replaces the saved choice once saved.
         Assert.Contains("data-testid=\"export-lap-points-save\"", await Page(clicks: ["lap-point-Red"]));
         Assert.Equal([points[1].Id], saved[FacilityId]);

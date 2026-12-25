@@ -63,6 +63,11 @@ public sealed class ExportConnectionsRenderingTests
         Assert.Contains("the points you saved are not timed now", html);
         Assert.Contains("aria-label=\"Use the lap line at Arena\"", html);
         Assert.DoesNotContain("export-lap-choices", await Render(ExportConnectionStatus.Connected, "/me/account?tab=security", autoExport: true));
+
+        // Reads that time out leave out the names, not the section.
+        var slow = await Render(ExportConnectionStatus.Connected, "/me/account?tab=security", autoExport: true, lapPoints: [new(Arena, [Red])], facilitiesTimeOut: true);
+        Assert.Contains("export-auto-switch", slow);
+        Assert.Contains("<strong>Facility</strong>", slow);
     }
 
     [Fact]
@@ -73,7 +78,7 @@ public sealed class ExportConnectionsRenderingTests
     }
 
     private static async Task<string> Render(ExportConnectionStatus? status, string path, bool autoExport = false,
-        ExportLapPointsDTO[]? lapPoints = null)
+        ExportLapPointsDTO[]? lapPoints = null, bool facilitiesTimeOut = false)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -92,6 +97,7 @@ public sealed class ExportConnectionsRenderingTests
         }));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((method, _) => method.Name switch
         {
+            _ when facilitiesTimeOut => throw new TaskCanceledException(),
             nameof(IFacilityService.GetFacilitiesAsync) => (IEnumerable<FacilityView>)[new FacilityView { Id = Arena, Name = "Arena" }],
             nameof(IFacilityService.GetLapPointsAsync) => (IReadOnlyList<SessionLapPointView>)[new(Guid.NewGuid(), "Finish", true), new(Red, "Red", false)],
             _ => throw new NotSupportedException(method.Name)

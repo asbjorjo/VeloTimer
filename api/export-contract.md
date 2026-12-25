@@ -88,7 +88,9 @@ A lap in an activity file starts and ends where the rider passes a **lap point**
   default. Account › Security lists the saved choices beside the auto-export switch, with a way back to the lap line.
   Coaches start at the lap line and can't read or change the rider's choice.
 - **Chosen points the session never passed** (another layout, a loop that is gone): when none of them was, the laps are
-  the default ones. The session page likewise starts at the lap line when none of the saved points can be chosen.
+  the default ones. The session page likewise starts at the lap line when none of the saved points can be chosen. It says
+  when some saved points are not timed in the session, since saving there replaces the whole choice, and when the saved
+  points could not be read.
 - The stretch before the first lap point of a set and the one after the last are laps of their own, so the laps add up to
   the riding. A track exit of 2 minutes or more always ends the lap.
 - Only recorded passings count: a lap point the timing missed is not made up. With chosen points that lap runs on to the

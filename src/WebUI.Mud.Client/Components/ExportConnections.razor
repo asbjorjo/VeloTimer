@@ -91,14 +91,18 @@
 
     private async Task LoadAsync()
     {
+        await LoadConnectionsAsync();
+        if (!_connections.Any(connection => connection.AutoExportAvailable)) return;
+        StateHasChanged(); // The connections show while the lap points load.
+        await LoadLapPointsAsync();
+    }
+
+    private async Task LoadConnectionsAsync()
+    {
         _loading = true; _error = null;
-        try
-        {
-            _connections = await Export.GetConnectionsAsync(_lifetime.Token);
-            if (_connections.Any(connection => connection.AutoExportAvailable)) await LoadLapPointsAsync();
-        }
+        try { _connections = await Export.GetConnectionsAsync(_lifetime.Token); }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
-        catch (HttpRequestException) { _error = "ExportConnectionsLoadFailed"; }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException) { _error = "ExportConnectionsLoadFailed"; } // A timeout cancels.
         finally { _loading = false; }
     }
 
@@ -116,12 +120,12 @@
             if (saved.Count == 0) { _lapPoints = []; return; }
             Dictionary<Guid, string> names = [];
             try { names = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToDictionary(facility => facility.Id, facility => facility.Name); }
-            catch (HttpRequestException) { }
+            catch (Exception) { } // Shown without the name.
             _lapPoints = (await Task.WhenAll(saved.Select(async choice =>
                     new LapPointChoice(choice.FacilityId, names.GetValueOrDefault(choice.FacilityId), await PointNamesAsync(choice)))))
                 .OrderBy(choice => choice.Facility, StringComparer.CurrentCulture).ToList();
         }
-        catch (HttpRequestException) { _lapPoints = []; }
+        catch (Exception) { _lapPoints = []; } // Also a timeout, which cancels.
     }
 
     private async Task<string?> PointNamesAsync(ExportLapPointsDTO choice)
@@ -131,7 +135,7 @@
             var points = await Facilities.GetLapPointsAsync(choice.FacilityId, DateTimeOffset.UtcNow, _lifetime.Token);
             return string.Join(", ", points.Where(point => choice.CoursePointIds.Contains(point.Id)).Select(point => point.Name));
         }
-        catch (HttpRequestException) { return null; }
+        catch (Exception) { return null; }
     }
 
     private async Task ResetLapPointsAsync(LapPointChoice choice)
@@ -143,7 +147,7 @@
             _lapPoints = _lapPoints.Where(other => other.FacilityId != choice.FacilityId).ToList();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
-        catch (HttpRequestException) { _actionFailed = "ExportLapPointsSaveFailed"; }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException) { _actionFailed = "ExportLapPointsSaveFailed"; }
         finally { _busy = false; }
     }
 
@@ -164,7 +168,7 @@
         try
         {
             await Export.DisconnectAsync(provider, _lifetime.Token);
-            await LoadAsync();
+            await LoadConnectionsAsync();
         }
         catch (HttpRequestException) { _actionFailed = "ExportDisconnectFailed"; }
         finally { _busy = false; }
