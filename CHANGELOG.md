@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.16.2"></a>
+## [2.16.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.2) (2026-12-25)
+
+### Bug Fixes
+
+* **webui:** download framework files again when the browser stored an error ([5ba8e11](https://www.github.com/asbjorjo/VeloTimer/commit/5ba8e110bf6af54b22b873199a3e1a884fcc11cf))
+* **webui:** drop the script link the StaticInput package no longer ships ([adaee18](https://www.github.com/asbjorjo/VeloTimer/commit/adaee180c77b423dcfa7d87a2dacf376a204c8f7))
+* **webui:** recover from framework files stored as errors during a rollout ([#580](https://www.github.com/asbjorjo/VeloTimer/issues/580)) ([0760a13](https://www.github.com/asbjorjo/VeloTimer/commit/0760a134e9d71e594ea4958075107cbef473e647))
+
 <a name="2.16.1"></a>
 ## [2.16.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.16.1) (2026-12-25)
 
