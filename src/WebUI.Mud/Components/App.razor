@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="@documentLanguage" data-vt-theme="@(initialDarkMode ? "dark" : "light")" data-vt-sport="@(site.Skating ? "skating" : "cycling")">
 
 <head>
@@ -23,6 +23,7 @@
     <script src=@Assets["_content/MudBlazor/MudBlazor.min.js"]></script>
     <script src=@Assets["language.js"]></script>
     <script src=@Assets["sport.js"]></script>
+    <script src=@Assets["boot-resources.js"]></script>
     <script>
         // WebSockets only, without the negotiate request: the circuit's connection is then one request that stays on
         // one WebUI pod. With negotiation, the negotiate POST and the WebSocket upgrade could land on different
@@ -32,7 +33,11 @@
             circuit: {
                 configureSignalR: builder => builder.withUrl("_blazor", { skipNegotiation: true, transport: 1 })
             },
-            webAssembly: { applicationCulture: document.documentElement.lang }
+            webAssembly: {
+                applicationCulture: document.documentElement.lang,
+                // Replaces a stored 404 from a rollout instead of failing on every visit (boot-resources.js).
+                loadBootResource: window.velotimeBootResource
+            }
         });
     </script>
 </body>
