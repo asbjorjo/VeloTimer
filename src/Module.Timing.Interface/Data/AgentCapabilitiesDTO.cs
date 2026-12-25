@@ -32,6 +32,22 @@ public class PassingReplayCapabilityDTO
     /// <summary>Longest range one request may cover, in seconds; null when unlimited.</summary>
     public double? MaxRangeSeconds { get; set; }
     public bool SupportsLoopFilter { get; set; }
+    /// <summary>
+    /// What each loop can replay, for an agent whose loops do not all share one source; null when the limits above apply
+    /// to every loop.
+    /// </summary>
+    public List<PassingReplayLoopCapabilityDTO>? Loops { get; set; }
+}
+
+/// <summary>Whether one loop can be replayed right now.</summary>
+public class PassingReplayLoopCapabilityDTO
+{
+    /// <summary>The loop ID (timing point system ID).</summary>
+    public string LoopId { get; set; } = string.Empty;
+    /// <summary>False while the source behind the loop is away; requests that cover the loop are then refused.</summary>
+    public bool Available { get; set; }
+    /// <summary>Oldest passing time this loop can replay (UTC); null when it is that of the mode.</summary>
+    public DateTime? OldestAvailableUtc { get; set; }
 }
 
 /// <summary>Returned when a capability report was requested from the agent.</summary>

@@ -713,6 +713,28 @@
   <data name="StatisticsManualSaved" xml:space="preserve"><value>Manual validation state saved.</value></data>
   <data name="StatisticsSpeedUnavailable" xml:space="preserve"><value>Speed unavailable</value></data>
   <data name="StatisticsEntryChanged" xml:space="preserve"><value>This entry changed or is no longer available. Refresh before trying again.</value></data>
+  <data name="ManualReviews" xml:space="preserve"><value>Manual decisions to review</value></data>
+  <data name="ManualReviewsHelp" xml:space="preserve"><value>These results were marked invalid by hand, but a recalculation has since changed or removed them, so the marking was lifted. Mark the result that is there now, or dismiss.</value></data>
+  <data name="ManualReviewsCount" xml:space="preserve"><value>{0} open</value></data>
+  <data name="ManualReviewsCountMore" xml:space="preserve"><value>More than {0} open</value></data>
+  <data name="ManualReviewsMore" xml:space="preserve"><value>Show more</value></data>
+  <data name="ManualReviewOutcomeChanged" xml:space="preserve"><value>Result changed</value></data>
+  <data name="ManualReviewOutcomeRemoved" xml:space="preserve"><value>Result removed</value></data>
+  <data name="ManualReviewBefore" xml:space="preserve"><value>Marked invalid</value></data>
+  <data name="ManualReviewNow" xml:space="preserve"><value>Result now</value></data>
+  <data name="ManualReviewNoEntry" xml:space="preserve"><value>No result covers this time now.</value></data>
+  <data name="ManualReviewDecision" xml:space="preserve"><value>Decision</value></data>
+  <data name="ManualReviewDeletedItem" xml:space="preserve"><value>Deleted statistic</value></data>
+  <data name="ManualReviewDismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="ManualReviewDismissEntry" xml:space="preserve"><value>Dismiss the review of {0}</value></data>
+  <data name="ManualReviewReapply" xml:space="preserve"><value>Mark current result as invalid</value></data>
+  <data name="ManualReviewReapplyEntry" xml:space="preserve"><value>Mark the current result as invalid for {0}</value></data>
+  <data name="ManualReviewDismissQuestion" xml:space="preserve"><value>Dismiss this review?</value></data>
+  <data name="ManualReviewDismissConfirm" xml:space="preserve"><value>The current result stays as it is, and the review leaves the list. You can still mark results as invalid in the table below.</value></data>
+  <data name="ManualReviewDismissed" xml:space="preserve"><value>The review was dismissed.</value></data>
+  <data name="ManualReviewReapplied" xml:space="preserve"><value>The current result is marked as invalid.</value></data>
+  <data name="ManualReviewStale" xml:space="preserve"><value>This review or its result has changed. Refresh before trying again.</value></data>
+  <data name="ManualReviewsFailed" xml:space="preserve"><value>Could not load or save the reviews. Try again.</value></data>
   <data name="StatisticsEntriesFailed" xml:space="preserve"><value>Could not complete the request. Check your connection and retry using Refresh.</value></data>
   <data name="StatisticsInvalidReasonNonPositiveDuration" xml:space="preserve"><value>Duration is zero or negative</value></data>
   <data name="StatisticsInvalidReasonInvalidContributor" xml:space="preserve"><value>An underlying entry is invalid</value></data>
@@ -839,6 +861,7 @@
   <data name="ReplayMaxRangeUnlimited" xml:space="preserve"><value>no range limit</value></data>
   <data name="ReplayLoopFilter" xml:space="preserve"><value>can filter by loop</value></data>
   <data name="ReplayNoLoopFilter" xml:space="preserve"><value>all loops only</value></data>
+  <data name="ReplayLoopsUnavailable" xml:space="preserve"><value>not available now: {0}</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} hours</value></data>
   <data name="CapabilityReportRequested" xml:space="preserve"><value>Report requested. It shows here once the agent answers; refresh the page in a moment.</value></data>
@@ -849,6 +872,7 @@
   <data name="ReplayMode" xml:space="preserve"><value>Source</value></data>
   <data name="ReplayLoops" xml:space="preserve"><value>Loops</value></data>
   <data name="ReplayLoopsHelp" xml:space="preserve"><value>Leave empty for all loops.</value></data>
+  <data name="ReplayLoopUnavailable" xml:space="preserve"><value>{0} (not available now)</value></data>
   <data name="ReplayNote" xml:space="preserve"><value>Note</value></data>
   <data name="RequestReplay" xml:space="preserve"><value>Request replay</value></data>
   <data name="ReplayRequested" xml:space="preserve"><value>Requested</value></data>
@@ -873,6 +897,8 @@
   <data name="ReplayReasonRangeTooLong" xml:space="preserve"><value>The range is longer than the agent allows in one request.</value></data>
   <data name="ReplayReasonOutOfRetention" xml:space="preserve"><value>The agent no longer has passings that old.</value></data>
   <data name="ReplayReasonLoopFilterUnsupported" xml:space="preserve"><value>This source cannot filter by loop.</value></data>
+  <data name="ReplayReasonLoopUnavailable" xml:space="preserve"><value>One or more of the loops cannot be replayed right now. Select only the loops that are available.</value></data>
+  <data name="ReplayReasonLoopsNotCovered" xml:space="preserve"><value>Not every loop has passings for the whole range. Start later, or replay the loops separately.</value></data>
   <data name="ReplayReasonBusy" xml:space="preserve"><value>A replay is already running for this agent.</value></data>
   <data name="ReplayReasonPaused" xml:space="preserve"><value>The agent is paused. It sends no replayed passings until it is resumed.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>The agent received the request after it expired.</value></data>
