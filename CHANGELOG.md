@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.17.0-alpha.1"></a>
+## [2.17.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.17.0-alpha.1) (2026-12-25)
+
+### Features
+
+* **export:** save riders' lap points per track and use them for automatic Strava uploads ([#588](https://www.github.com/asbjorjo/VeloTimer/issues/588)) ([f5d9f92](https://www.github.com/asbjorjo/VeloTimer/commit/f5d9f92305dd6f3846f5016abec5a40214a2c984))
+* **timing:** review dead-lettered messages in Admin ([#590](https://www.github.com/asbjorjo/VeloTimer/issues/590)) ([04fd42c](https://www.github.com/asbjorjo/VeloTimer/commit/04fd42c726e2e28efdead4796ec2f4c2683c923c))
+
 <a name="2.17.0-alpha.0"></a>
 ## [2.17.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.17.0-alpha.0) (2026-12-25)
 
