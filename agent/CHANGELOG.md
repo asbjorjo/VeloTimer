@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="2.11.0-alpha.0"></a>
+## [2.11.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.11.0-alpha.0) (2026-12-25)
+
+### Features
+
+* **agent:** report passing replay availability per loop ([#587](https://www.github.com/asbjorjo/VeloTimer/issues/587)) ([09f35f5](https://www.github.com/asbjorjo/VeloTimer/commit/09f35f50162edf5edbfa3cd01500b4034e736221))
+
 <a name="2.10.0"></a>
 ## [2.10.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/agent-v2.10.0) (2026-12-25)
 
