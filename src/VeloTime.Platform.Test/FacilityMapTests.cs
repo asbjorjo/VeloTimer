@@ -64,12 +64,12 @@ public sealed class FacilityMapTests
         };
         var facilities = PlatformServiceTests.TestProxy.Create<Facilities.IFacilitiesClient>((method, arguments) => method.Name switch
         {
-            nameof(Facilities.IFacilitiesClient.FacilityAllAsync) => new List<Facilities.FacilityDTO>
+            nameof(Facilities.IFacilitiesClient.ListFacilitiesAsync) => new List<Facilities.FacilityDTO>
             {
                 new() { Id = mapped, Name = "Velodrome", TimeZone = "Europe/Oslo", Layouts = [current, retired], Latitude = 59.91, Longitude = 10.75 },
                 new() { Id = unmapped, Name = "Arena", TimeZone = "Europe/Oslo", Layouts = [] },
             },
-            nameof(Facilities.IFacilitiesClient.LayoutsAllAsync) => (Guid)arguments[0]! == mapped
+            nameof(Facilities.IFacilitiesClient.ListFacilityLayoutsAsync) => (Guid)arguments[0]! == mapped
                 ? new List<Facilities.CourseLayoutDTO> { Layout(retired, true), Layout(current, true), Layout(sprint, false) }
                 : new List<Facilities.CourseLayoutDTO>(),
             nameof(Facilities.IFacilitiesClient.GetFacilityCourseHistoryAsync) => new Facilities.FacilityCourseHistoryDTO

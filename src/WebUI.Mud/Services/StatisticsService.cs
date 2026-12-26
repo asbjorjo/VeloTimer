@@ -240,7 +240,7 @@ public class StatisticsService(
             "facility-name", "string-v1", facilityId.ToString("N"),
             async (IFacilitiesClient factoryClient, CancellationToken token) =>
             {
-                var facility = await factoryClient.Facility2Async(facilityId, token);
+                var facility = await factoryClient.GetFacilityAsync(facilityId, token);
                 if (facility is null || facility.Id != facilityId || string.IsNullOrWhiteSpace(facility.Name))
                     throw new HttpRequestException("The result facility could not be resolved.", null, HttpStatusCode.BadGateway);
                 return facility.Name;

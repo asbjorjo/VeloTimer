@@ -23,6 +23,13 @@ public interface IExportService
     Task<ExportJobDTO> SendSessionAsync(Guid sessionId, SendSessionRequest request, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>The facilities the rider saved lap points for; laps start at the lap line everywhere else.</summary>
+    Task<IReadOnlyList<ExportLapPointsDTO>> GetLapPointsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Saves the course points laps start at for a facility, for the session page and automatic sends; none for the
+    /// lap line.</summary>
+    Task<ExportLapPointsDTO> SaveLapPointsAsync(Guid facilityId, IReadOnlyList<Guid> coursePointIds, CancellationToken cancellationToken = default);
 }
 
 /// <summary>What the session page sends: the service and the activity's title and description in the rider's
@@ -67,5 +74,7 @@ public static class ExportRoutes
     public static string Authorize(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}/authorize";
     public static string Connection(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}";
     public static string AutoExport(string provider) => $"{Connections}/{Uri.EscapeDataString(provider)}/auto-export";
+    public const string LapPoints = "api/me/export/lap-points";
+    public static string FacilityLapPoints(Guid facilityId) => $"{LapPoints}/{facilityId:D}";
     public static string SessionExports(Guid sessionId) => $"api/me/sessions/{sessionId:D}/exports";
 }

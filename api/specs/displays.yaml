@@ -1,0 +1,1542 @@
+# The contract of the Displays API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Displays API
+  description: 'Information screens: public content and administration.'
+  version: 1.0.0
+tags:
+  - name: Displays
+    description: What an information screen shows.
+  - name: DisplaysAdministration
+    description: Information screens and their drafts, for administrators.
+  - name: DisplaysReferences
+    description: Usage lookups from other services.
+paths:
+  /api/displays/slug/{slug}:
+    get:
+      operationId: GetPublicDisplay
+      tags: [Displays]
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDisplayDTO'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/displays/slug/{slug}/content:
+    get:
+      operationId: GetPublicDisplayContent
+      tags: [Displays]
+      summary: Composed live content of an enabled display, with a strong ETag; 304 on a matching If-None-Match
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayContentDTO'
+        '304':
+          description: Not Modified
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/displays/slug/{slug}/access:
+    get:
+      operationId: GetPublicDisplayAccess
+      tags: [Displays]
+      summary: Who may open an enabled display; the key only as a hash
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayAccessRuleDTO'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/displays/assets/{id}:
+    get:
+      operationId: GetDisplayAssetContent
+      tags: [Displays]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            image/png:
+              schema:
+                $ref: '#/components/schemas/Stream'
+            image/jpeg:
+              schema:
+                $ref: '#/components/schemas/Stream'
+            image/webp:
+              schema:
+                $ref: '#/components/schemas/Stream'
+            image/svg+xml:
+              schema:
+                $ref: '#/components/schemas/Stream'
+        '304':
+          description: Not Modified
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/admin/displays:
+    get:
+      operationId: ListDisplays
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DisplaySummaryDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: CreateDisplay
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisplayDraftDTO'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/admin/displays/preview:
+    post:
+      operationId: PreviewDisplay
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisplayDraftDTO'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayContentDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/admin/displays/{id}:
+    get:
+      operationId: GetDisplay
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+    put:
+      operationId: UpdateDisplay
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDisplayRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    delete:
+      operationId: DeleteDisplay
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/admin/displays/{id}/duplicate:
+    post:
+      operationId: DuplicateDisplay
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateDisplayRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/admin/displays/facility-access/{facilityId}:
+    get:
+      operationId: GetFacilityScreenAccess
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityScreenAccessDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    put:
+      operationId: UpdateFacilityScreenAccess
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFacilityScreenAccessRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityScreenAccessDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/admin/displays/assets:
+    get:
+      operationId: ListDisplayAssets
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DisplayAssetDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: UploadDisplayAsset
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadDisplayAssetRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayAssetUploadDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/admin/displays/assets/{id}:
+    put:
+      operationId: RenameDisplayAsset
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameDisplayAssetRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayAssetDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+    delete:
+      operationId: DeleteDisplayAsset
+      tags: [DisplaysAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/displays/references/facilities/{id}/dependencies:
+    get:
+      operationId: GetDisplayFacilityDependencies
+      tags: [DisplaysReferences]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencySummary'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestValidationProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/HttpValidationProblemDetails'
+      description: Bad Request
+    UnauthorizedProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Unauthorized
+    ForbiddenProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Forbidden
+    NotFoundProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Not Found
+    ConflictProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Conflict
+    ServiceUnavailableProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Service Unavailable
+  schemas:
+    DependencySummary:
+      type: object
+      required: [count, description]
+      properties:
+        count:
+          type: integer
+          format: int32
+        description:
+          type: string
+    DisplayAccessRuleDTO:
+      type: object
+      required: [networks, keySha256]
+      properties:
+        networks:
+          type: array
+          items:
+            type: string
+        keySha256:
+          type: ['null', string]
+        facilityId:
+          type: ['null', string]
+          format: uuid
+    DisplayActivityDTO:
+      type: object
+      required: [activeNow, sessions, riders, distanceMetres, activeWindow]
+      properties:
+        activeNow:
+          type: integer
+          format: int32
+        sessions:
+          type: integer
+          format: int32
+        riders:
+          type: integer
+          format: int32
+        distanceMetres:
+          type: number
+          format: double
+        activeWindow:
+          type: string
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+    DisplayAdministrationDTO:
+      type: object
+      required: [id, version, display, updatedAtUtc, updatedBy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        display:
+          $ref: '#/components/schemas/DisplayDraftDTO'
+        updatedAtUtc:
+          type: string
+          format: date-time
+        updatedBy:
+          type: ['null', string]
+        lastSeenUtc:
+          type: ['null', string]
+          format: date-time
+        screenKey:
+          type: ['null', string]
+    DisplayAssetDTO:
+      type: object
+      required: [id, name, contentType, sizeBytes, width, height, sha256, uploadedAtUtc]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int32
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+        sha256:
+          type: string
+        uploadedAtUtc:
+          type: string
+          format: date-time
+    DisplayAssetUploadDTO:
+      type: object
+      required: [asset, sanitized, removed]
+      properties:
+        asset:
+          $ref: '#/components/schemas/DisplayAssetDTO'
+        sanitized:
+          type: boolean
+        removed:
+          type: array
+          items:
+            type: string
+    DisplayConditionsDTO:
+      type: object
+      required:
+        - indoor
+        - updatedAt
+        - airDensity
+        - airDensityEstimated
+        - airDensityMean
+        - pressure
+        - pressureSeaLevel
+        - temperature
+        - relativeHumidity
+        - outsideTemperature
+        - windSpeed
+        - windFromDirection
+        - credit
+        - creditUrl
+      properties:
+        indoor:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+        airDensity:
+          type: ['null', number]
+          format: double
+        airDensityEstimated:
+          type: boolean
+        airDensityMean:
+          type: ['null', number]
+          format: double
+        pressure:
+          type: ['null', number]
+          format: double
+        pressureSeaLevel:
+          type: ['null', number]
+          format: double
+        temperature:
+          type: ['null', number]
+          format: double
+        relativeHumidity:
+          type: ['null', number]
+          format: double
+        outsideTemperature:
+          type: ['null', number]
+          format: double
+        windSpeed:
+          type: ['null', number]
+          format: double
+        windFromDirection:
+          type: ['null', number]
+          format: double
+        credit:
+          type: ['null', string]
+        creditUrl:
+          type: ['null', string]
+    DisplayContentDTO:
+      type: object
+      required:
+        - id
+        - version
+        - slug
+        - name
+        - theme
+        - language
+        - refreshSeconds
+        - timeZone
+        - facility
+        - header
+        - footer
+        - pages
+        - generatedAtUtc
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        slug:
+          type: string
+        name:
+          type: string
+        theme:
+          $ref: '#/components/schemas/DisplayTheme'
+        language:
+          $ref: '#/components/schemas/DisplayLanguage'
+        refreshSeconds:
+          type: integer
+          format: int32
+        timeZone:
+          type: string
+        facility:
+          $ref: '#/components/schemas/DisplayContentFacilityDTO'
+        header:
+          $ref: '#/components/schemas/DisplayHeaderDTO'
+        footer:
+          $ref: '#/components/schemas/DisplayFooterDTO'
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayContentPageDTO'
+        generatedAtUtc:
+          type: string
+          format: date-time
+        isPreview:
+          type: boolean
+          default: false
+        isInactive:
+          type: boolean
+          default: false
+        notices:
+          type: ['null', array]
+          items:
+            $ref: '#/components/schemas/DisplayNoticeDTO'
+    DisplayContentFacilityDTO:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: ['null', string]
+        sport:
+          type: ['null', string]
+    DisplayContentPageDTO:
+      type: object
+      required: [id, order, title, durationSeconds, layout, panels]
+      properties:
+        id:
+          type: string
+          format: uuid
+        order:
+          type: integer
+          format: int32
+        title:
+          type: ['null', string]
+        durationSeconds:
+          type: integer
+          format: int32
+        layout:
+          $ref: '#/components/schemas/DisplayPageLayout'
+        panels:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayContentPanelDTO'
+    DisplayContentPanelDTO:
+      type: object
+      required: [id, slot, kind, title, settings, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slot:
+          type: integer
+          format: int32
+        kind:
+          $ref: '#/components/schemas/DisplayPanelKind'
+        title:
+          type: ['null', string]
+        settings:
+          $ref: '#/components/schemas/DisplayPanelSettingsDTO'
+        status:
+          $ref: '#/components/schemas/DisplayPanelStatus'
+        reason:
+          type: ['null', string]
+          enum:
+            - dependencyFailed
+            - itemNotAtFacility
+            - noDefaultLapItem
+            - periodTooLong
+            - noConditions
+            - noTrackOutline
+            - null
+        period:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayResolvedPeriodDTO'
+        itemName:
+          type: ['null', string]
+        latestResults:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayLatestResultsDTO'
+        leaderboard:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayLeaderboardDTO'
+        lapTotals:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayLapTotalsDTO'
+        activity:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayActivityDTO'
+        text:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayTextDTO'
+        image:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayImageDTO'
+        conditions:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayConditionsDTO'
+        trackMap:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayTrackMapDTO'
+    DisplayDraftDTO:
+      type: object
+      required:
+        - facilityId
+        - slug
+        - name
+        - isEnabled
+        - theme
+        - language
+        - timeZone
+        - seasonStartMonth
+        - seasonEndMonth
+        - refreshSeconds
+        - header
+        - footer
+        - pages
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        isEnabled:
+          type: boolean
+        theme:
+          $ref: '#/components/schemas/DisplayTheme'
+        language:
+          $ref: '#/components/schemas/DisplayLanguage'
+        timeZone:
+          type: string
+        seasonStartMonth:
+          type: integer
+          format: int32
+        seasonEndMonth:
+          type: integer
+          format: int32
+        refreshSeconds:
+          type: integer
+          format: int32
+        header:
+          $ref: '#/components/schemas/DisplayHeaderDTO'
+        footer:
+          $ref: '#/components/schemas/DisplayFooterDTO'
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayPageDTO'
+    DisplayFooterDTO:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          default: true
+        text:
+          type: ['null', string]
+        sponsorAssetIds:
+          type: ['null', array]
+          items:
+            type: string
+            format: uuid
+        showUpdatedTime:
+          type: boolean
+          default: true
+        showVeloTimeMark:
+          type: boolean
+          default: true
+        style:
+          type: string
+          enum: [standard, light, dark]
+          default: standard
+        showNotices:
+          type: boolean
+          default: true
+    DisplayHeaderDTO:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          default: true
+        leftAssetId:
+          type: ['null', string]
+          format: uuid
+        title:
+          type: ['null', string]
+        titleAssetId:
+          type: ['null', string]
+          format: uuid
+        subtitle:
+          type: ['null', string]
+        rightAssetId:
+          type: ['null', string]
+          format: uuid
+        showClock:
+          type: boolean
+          default: false
+        style:
+          type: string
+          enum: [standard, light, dark]
+          default: standard
+    DisplayImageDTO:
+      type: object
+      required: [assetId, fit]
+      properties:
+        assetId:
+          type: string
+          format: uuid
+        fit:
+          $ref: '#/components/schemas/DisplayImageFit'
+    DisplayImageFit:
+      type: string
+      enum: [fit, fill]
+    DisplayIntermediateTimeDTO:
+      type: object
+      required: [distanceMetres, elapsed]
+      properties:
+        distanceMetres:
+          type: ['null', number]
+          format: double
+        elapsed:
+          type: string
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+    DisplayLanguage:
+      type: string
+      enum: [en, nb-NO]
+    DisplayLapMeasure:
+      type: string
+      enum: [laps, distance]
+    DisplayLapTotalsDTO:
+      type: object
+      required: [isAvailable, measure, rows]
+      properties:
+        isAvailable:
+          type: boolean
+        measure:
+          $ref: '#/components/schemas/DisplayLapMeasure'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayLapTotalsRowDTO'
+    DisplayLapTotalsRowDTO:
+      type: object
+      required: [rank, profileName, lapCount, distanceMetres]
+      properties:
+        rank:
+          type: integer
+          format: int32
+        profileName:
+          type: string
+        lapCount:
+          type: integer
+          format: int64
+        distanceMetres:
+          type: number
+          format: double
+        isBirthday:
+          type: boolean
+          default: false
+    DisplayLatestResultRowDTO:
+      type: object
+      required:
+        - entryId
+        - profileName
+        - duration
+        - speedMetresPerSecond
+        - distanceMetres
+        - timeEndUtc
+        - splitDurations
+        - isNew
+      properties:
+        entryId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+        duration:
+          type: string
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        speedMetresPerSecond:
+          type: number
+          format: double
+        distanceMetres:
+          type: ['null', number]
+          format: double
+        timeEndUtc:
+          type: string
+          format: date-time
+        splitDurations:
+          type: array
+          items:
+            type: string
+            pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        isNew:
+          type: boolean
+        isBirthday:
+          type: boolean
+          default: false
+        isBestOfDay:
+          type: boolean
+          default: false
+        intermediates:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayIntermediateTimeDTO'
+        riderDayBest:
+          type: ['null', string]
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        riderLapCount:
+          type: ['null', integer]
+          format: int64
+    DisplayLatestResultsDTO:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayLatestResultRowDTO'
+    DisplayLeaderboardDTO:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayLeaderboardRowDTO'
+    DisplayLeaderboardRowDTO:
+      type: object
+      required: [rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc]
+      properties:
+        rank:
+          type: integer
+          format: int32
+        entryId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+        duration:
+          type: string
+          pattern: ^-?(\d+\.)?\d{2}:\d{2}:\d{2}(\.\d{1,7})?$
+        speedMetresPerSecond:
+          type: number
+          format: double
+        timeEndUtc:
+          type: string
+          format: date-time
+        isBirthday:
+          type: boolean
+          default: false
+    DisplayNoticeDTO:
+      type: object
+      required: [id, severity, title, body]
+      properties:
+        id:
+          type: string
+          format: uuid
+        severity:
+          $ref: '#/components/schemas/DisplayNoticeSeverity'
+        title:
+          type: string
+        body:
+          type: string
+    DisplayNoticeSeverity:
+      type: string
+      enum: [info, warning, error]
+    DisplayPageDTO:
+      type: object
+      required: [layout, durationSeconds, panels]
+      properties:
+        layout:
+          $ref: '#/components/schemas/DisplayPageLayout'
+        durationSeconds:
+          type: integer
+          format: int32
+        panels:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayPanelDTO'
+        title:
+          type: ['null', string]
+        id:
+          type: ['null', string]
+          format: uuid
+    DisplayPageLayout:
+      type: string
+      enum: [single, twoColumns, threeColumns, grid2x2]
+    DisplayPanelDTO:
+      type: object
+      required: [slot, kind, settings]
+      properties:
+        slot:
+          type: integer
+          format: int32
+        kind:
+          $ref: '#/components/schemas/DisplayPanelKind'
+        settings:
+          $ref: '#/components/schemas/DisplayPanelSettingsDTO'
+        title:
+          type: ['null', string]
+        id:
+          type: ['null', string]
+          format: uuid
+    DisplayPanelKind:
+      type: string
+      enum:
+        - latestResults
+        - leaderboard
+        - lapTotals
+        - activity
+        - text
+        - image
+        - conditions
+        - trackMap
+    DisplayPanelSettingsDTO:
+      type: object
+      properties:
+        itemId:
+          type: ['null', string]
+          format: uuid
+        period:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayPeriodDTO'
+        rows:
+          type: ['null', integer]
+          format: int32
+        columns:
+          type: ['null', array]
+          items:
+            type: string
+            enum: [time, speed, split, clockTime, dayBest, lapsToday]
+        measure:
+          type: ['null', string]
+          enum: [laps, distance, null]
+        columnCount:
+          type: ['null', integer]
+          format: int32
+        text:
+          type: ['null', string]
+        assetId:
+          type: ['null', string]
+          format: uuid
+        fit:
+          type: ['null', string]
+          enum: [fit, fill, null]
+        highlightSeconds:
+          type: ['null', integer]
+          format: int32
+        threshold:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayThresholdDTO'
+        hideTitle:
+          type: ['null', boolean]
+        excludeDernyPaced:
+          type: ['null', boolean]
+        hideBestOfDay:
+          type: ['null', boolean]
+        riderValues:
+          type: ['null', array]
+          items:
+            type: string
+            enum: [speed, time, laps]
+    DisplayPanelStatus:
+      type: string
+      enum: [ok, unavailable, notConfigured]
+    DisplayPeriodDTO:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DisplayPeriodKind'
+        days:
+          type: ['null', integer]
+          format: int32
+        fromUtc:
+          type: ['null', string]
+          format: date-time
+        toUtc:
+          type: ['null', string]
+          format: date-time
+    DisplayPeriodKind:
+      type: string
+      enum:
+        - today
+        - thisWeek
+        - thisMonth
+        - season
+        - previousSeason
+        - allTime
+        - lastNDays
+        - fixedWindow
+    DisplayResolvedPeriodDTO:
+      type: object
+      required: [kind, fromUtc, toUtc]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DisplayPeriodKind'
+        fromUtc:
+          type: ['null', string]
+          format: date-time
+        toUtc:
+          type: ['null', string]
+          format: date-time
+        days:
+          type: ['null', integer]
+          format: int32
+        seasonStartYear:
+          type: ['null', integer]
+          format: int32
+        seasonEndYear:
+          type: ['null', integer]
+          format: int32
+    DisplaySummaryDTO:
+      type: object
+      required:
+        - id
+        - facilityId
+        - slug
+        - name
+        - isEnabled
+        - pageCount
+        - version
+        - updatedAtUtc
+        - updatedBy
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        isEnabled:
+          type: boolean
+        pageCount:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        updatedAtUtc:
+          type: string
+          format: date-time
+        updatedBy:
+          type: ['null', string]
+        lastSeenUtc:
+          type: ['null', string]
+          format: date-time
+        isRestricted:
+          type: boolean
+          default: false
+        screenKey:
+          type: ['null', string]
+    DisplayTextDTO:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+    DisplayTheme:
+      type: string
+      enum: [light, dark]
+    DisplayThresholdDirection:
+      type: string
+      enum: [better, worse]
+    DisplayThresholdDTO:
+      type: object
+      required: [direction, seconds]
+      properties:
+        direction:
+          $ref: '#/components/schemas/DisplayThresholdDirection'
+        seconds:
+          type: number
+          format: double
+    DisplayTrackDTO:
+      type: object
+      required: [layoutId, closed, lapLengthMetres, outline, points]
+      properties:
+        layoutId:
+          type: string
+          format: uuid
+        closed:
+          type: boolean
+        lapLengthMetres:
+          type: number
+          format: double
+        outline:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              format: double
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayTrackPointDTO'
+    DisplayTrackMapDTO:
+      type: object
+      required: [tracks]
+      properties:
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayTrackDTO'
+    DisplayTrackPointDTO:
+      type: object
+      required: [id, name, offsetMetres, timed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        offsetMetres:
+          type: number
+          format: double
+        timed:
+          type: boolean
+    DuplicateDisplayRequest:
+      type: object
+      required: [slug]
+      properties:
+        slug:
+          type: string
+        name:
+          type: ['null', string]
+    FacilityScreenAccessDTO:
+      type: object
+      required: [facilityId, version, networks, key]
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        networks:
+          type: array
+          items:
+            type: string
+        key:
+          type: ['null', string]
+        updatedAtUtc:
+          type: ['null', string]
+          format: date-time
+        updatedBy:
+          type: ['null', string]
+    HttpValidationProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        code:
+          type: string
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        code:
+          type: string
+    PublicDisplayDTO:
+      type: object
+      required:
+        - id
+        - version
+        - facilityId
+        - slug
+        - name
+        - theme
+        - language
+        - timeZone
+        - seasonStartMonth
+        - seasonEndMonth
+        - refreshSeconds
+        - header
+        - footer
+        - pages
+        - updatedAtUtc
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        facilityId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        theme:
+          $ref: '#/components/schemas/DisplayTheme'
+        language:
+          $ref: '#/components/schemas/DisplayLanguage'
+        timeZone:
+          type: string
+        seasonStartMonth:
+          type: integer
+          format: int32
+        seasonEndMonth:
+          type: integer
+          format: int32
+        refreshSeconds:
+          type: integer
+          format: int32
+        header:
+          $ref: '#/components/schemas/DisplayHeaderDTO'
+        footer:
+          $ref: '#/components/schemas/DisplayFooterDTO'
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayPageDTO'
+        updatedAtUtc:
+          type: string
+          format: date-time
+    RenameDisplayAssetRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Stream:
+      type: string
+      format: binary
+    UpdateDisplayRequest:
+      type: object
+      required: [expectedVersion, display]
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+        display:
+          $ref: '#/components/schemas/DisplayDraftDTO'
+    UpdateFacilityScreenAccessRequest:
+      type: object
+      required: [expectedVersion, networks, useKey]
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+        networks:
+          type: array
+          items:
+            type: string
+        useKey:
+          type: boolean
+        newKey:
+          type: boolean
+          default: false
+    UploadDisplayAssetRequest:
+      type: object
+      required: [name, data]
+      properties:
+        name:
+          type: string
+        data:
+          type: string
+        contentType:
+          type: ['null', string]

@@ -57,6 +57,7 @@ public static class StatisticsOperations
             .OrderByDescending(r => r.NotBeforeUtc).Select(r => r.LastError).FirstOrDefaultAsync(cancellationToken);
         var unresolved = await storage.Set<UnresolvedPassing>().CountAsync(cancellationToken);
         var reviews = await storage.Set<ManualDecisionReview>().AsNoTracking()
+            .Where(r => r.ResolvedAtUtc == null)
             .GroupBy(_ => 1).Select(g => new { Count = g.Count(), Oldest = g.Min(r => r.CreatedAtUtc) })
             .FirstOrDefaultAsync(cancellationToken);
         return new StatisticsBacklogSnapshot(

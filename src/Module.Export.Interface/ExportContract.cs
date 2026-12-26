@@ -117,6 +117,17 @@ public sealed record ExportJobDTO(
     bool Automatic = false,
     bool OutOfDate = false);
 
+/// <summary>The course points a rider's exported laps start at for one facility (api/export-contract.md "Laps"): the session
+/// page starts with them and automatic sends use them. A facility without a saved choice uses the layout's lap line.</summary>
+/// <param name="FacilityId">The facility whose course the points are on.</param>
+/// <param name="CoursePointIds">The chosen course points; empty for the lap line.</param>
+public sealed record ExportLapPointsDTO(Guid FacilityId, IReadOnlyList<Guid> CoursePointIds);
+
+/// <summary>Replaces the rider's saved lap points for a facility.</summary>
+/// <param name="CoursePointIds">At most <see cref="ExportLimits.MaximumLapPoints"/> course points; empty goes back to the
+/// lap line.</param>
+public sealed record UpdateExportLapPointsRequest(IReadOnlyList<Guid> CoursePointIds);
+
 /// <summary>Limits shared by the API and its callers.</summary>
 public static class ExportLimits
 {
@@ -124,6 +135,10 @@ public static class ExportLimits
     public const int MaximumNameLength = 255;
     public const int MaximumDescriptionLength = 2000;
     public const int MaximumReturnPathLength = 500;
+    /// <summary>Course points laps can start at, per export and per saved choice.</summary>
+    public const int MaximumLapPoints = 20;
+    /// <summary>Facilities one rider can save lap points for.</summary>
+    public const int MaximumLapPointFacilities = 100;
 }
 
 /// <summary>The values <see cref="ExportTextSettings"/> accepts.</summary>

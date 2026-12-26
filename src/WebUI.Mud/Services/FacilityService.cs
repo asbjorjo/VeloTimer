@@ -68,7 +68,7 @@ namespace VeloTime.WebUI.Mud.Services
             // Detail views expose current timing-point IDs. A scheduled boundary can change
             // those IDs without a mutation/cache eviction, so always read the current projection.
             var layout = FacilityLookupSnapshots.From(
-                await facilities.LayoutsAsync(layoutId, cancellationToken: cancellationToken), layoutId);
+                await facilities.GetCourseLayoutAsync(layoutId, cancellationToken: cancellationToken), layoutId);
 
             return new CourseLayoutDetailView
             {
@@ -99,7 +99,7 @@ namespace VeloTime.WebUI.Mud.Services
             ICollection<CourseLayoutDTO> layouts;
             try
             {
-                layouts = await facilities.LayoutsAllAsync(facilityId, at, cancellationToken);
+                layouts = await facilities.ListFacilityLayoutsAsync(facilityId, at, cancellationToken);
             }
             catch (VeloTime.Module.Facilities.Client.ApiException exception)
             {
@@ -140,7 +140,7 @@ namespace VeloTime.WebUI.Mud.Services
             cache.GetPublicAsync(
                 "facility-list", "facility-view-v3", "all",
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
-                    FacilityLookupSnapshots.Facilities(await factoryClient.FacilityAllAsync(cancellationToken: factoryToken)),
+                    FacilityLookupSnapshots.Facilities(await factoryClient.ListFacilitiesAsync(cancellationToken: factoryToken)),
                 [FacilitiesCacheTags.Relationships], token);
 
         private async Task<IEnumerable<FacilityView>> GetFacilityListAsync(CancellationToken token)
@@ -162,7 +162,7 @@ namespace VeloTime.WebUI.Mud.Services
                 "facility-layout-list", "course-layout-geometry-view-v2", id.ToString("N"),
                 async (IFacilitiesClient factoryClient, CancellationToken factoryToken) =>
                     FacilityLookupSnapshots.GeometryLayouts(
-                        await factoryClient.LayoutsAllAsync(id, cancellationToken: factoryToken), id),
+                        await factoryClient.ListFacilityLayoutsAsync(id, cancellationToken: factoryToken), id),
                 [FacilitiesCacheTags.Relationships], token);
 
         /// <summary>
@@ -250,7 +250,7 @@ namespace VeloTime.WebUI.Mud.Services
 
         public async Task<IEnumerable<InstallationView>> GetInstallationsAsync(Guid id, CancellationToken cancellationToken)
         {
-            var i = await timing.InstallationsAllAsync(id, cancellationToken);
+            var i = await timing.ListInstallationsAsync(id, cancellationToken);
             var facilityName = await GetFacilityNameAsync(id, cancellationToken);
 
             return i.Select(i => new InstallationView
@@ -273,7 +273,7 @@ namespace VeloTime.WebUI.Mud.Services
                 "facility-name", "string-v1", facilityId.ToString("N"),
                 async (IFacilitiesClient factoryClient, CancellationToken token) =>
                 {
-                    var facility = await factoryClient.Facility2Async(facilityId, token);
+                    var facility = await factoryClient.GetFacilityAsync(facilityId, token);
                     if (facility is null || facility.Id != facilityId || string.IsNullOrWhiteSpace(facility.Name))
                         throw new InvalidDataException("A facility name could not be resolved.");
                     return facility.Name;

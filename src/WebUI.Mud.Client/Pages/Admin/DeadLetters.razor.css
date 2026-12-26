@@ -1,0 +1,25 @@
+.vt-dead-letter-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 16px;
+    margin: 0;
+}
+
+.vt-dead-letter-facts dt {
+    color: var(--mud-palette-text-secondary);
+}
+
+.vt-dead-letter-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.vt-dead-letter-body {
+    max-height: 360px;
+    margin: 4px 0 0;
+    padding: 12px;
+    overflow: auto;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 4px;
+    font-size: 0.8125rem;
+}

@@ -49,6 +49,11 @@
         </MudSelect>
         <MudButton OnClick="ApplyFilters" Disabled="Busy" Variant="Variant.Filled" Color="Color.Primary">@L["ApplyFilters"]</MudButton>
     </FilterBar>
+    @if (_ready)
+    {
+        <ManualDecisionReviews @ref="_reviews" Filter="@(new(_request.FacilityId, _request.StatisticsItemId, _request.StatisticsItemConfigId, _request.TransponderId))"
+                               FacilityName="FacilityName" ConfigurationName="ConfigurationLabel" Disabled="Busy" Reapplied="ReloadEntries" />
+    }
     @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Refresh" Retrying="_loading" /> }
     @if (_loading)
     {
@@ -326,6 +331,8 @@
     private bool _speedUnitInitialized;
     private bool _loading = true, _saving, _referencesLoading; // true until the first page loads (after the shared facility is known)
     private int _loadVersion;
+    private ManualDecisionReviews? _reviews;
+    private bool _ready; // the shared facility is known, so the reviews load once with the page's first filter
     private bool Busy => _loading || _saving || _referencesLoading;
 
     private sealed class EntryContributionsState
@@ -349,6 +356,7 @@
             _facilityId = shared;
             _request = _request with { FacilityId = shared };
         }
+        _ready = true;
         await Load(_request);
     }
 
@@ -635,7 +643,9 @@
         });
     }
 
-    private Task Refresh() => Busy ? Task.CompletedTask : Load(_request);
+    private Task Refresh() => Busy ? Task.CompletedTask : Task.WhenAll(Load(_request), ReloadReviews());
+    private Task ReloadEntries() => Load(_request);
+    private Task ReloadReviews() => _reviews?.ReloadAsync() ?? Task.CompletedTask;
     private Task Previous() => Busy || _page?.Previous is not { } cursor ? Task.CompletedTask : Load(_request with { Cursor = cursor, Direction = AdminStatisticsEntriesPageDirection.Previous });
     private Task Next() => Busy || _page?.Next is not { } cursor ? Task.CompletedTask : Load(_request with { Cursor = cursor, Direction = AdminStatisticsEntriesPageDirection.Next });
 
@@ -758,7 +768,8 @@
             await Administration.SetManualInvalidationAsync(entry.Id, request, _lifetime.Token);
             if (_lifetime.IsCancellationRequested) return;
             Snackbar.Add(L["StatisticsManualSaved"], Severity.Success);
-            await Load(_request);
+            // An open review may show the entry that was just changed.
+            await Task.WhenAll(Load(_request), ReloadReviews());
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) { _error = ErrorFor(exception); }

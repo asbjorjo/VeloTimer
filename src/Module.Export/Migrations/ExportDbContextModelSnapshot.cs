@@ -288,6 +288,31 @@ namespace VeloTime.Module.Export.Migrations
                     b.ToTable("job", "export");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Export.Model.ExportLapPointChoice", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("FacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facility_id");
+
+                    b.PrimitiveCollection<Guid[]>("CoursePointIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("course_point_ids");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId", "FacilityId")
+                        .HasName("pk_lap_point_choice");
+
+                    b.ToTable("lap_point_choice", "export");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Export.Model.ExportRateLimit", b =>
                 {
                     b.Property<string>("Provider")

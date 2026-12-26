@@ -23,13 +23,24 @@ public record AgentCapability(string Name, PassingReplayCapability? PassingRepla
 /// <summary>
 /// The limits of one passing replay mode. <paramref name="Mode"/> is one of <see cref="PassingReplayModes"/>.
 /// <paramref name="OldestAvailableUtc"/> is null when unknown; <paramref name="MaxRange"/> is the longest range one
-/// request may cover, null when unlimited.
+/// request may cover, null when unlimited. <paramref name="Loops"/> says which loops the mode can replay right now, for
+/// an agent whose loops do not all share one source (several decoders behind one agent). Null means the limits above
+/// apply to every loop; agents that predate it send none.
 /// </summary>
 public record PassingReplayCapability(
     string Mode,
     DateTime? OldestAvailableUtc,
     TimeSpan? MaxRange,
-    bool SupportsLoopFilter);
+    bool SupportsLoopFilter,
+    IReadOnlyList<PassingReplayLoopCapability>? Loops = null);
+
+/// <summary>
+/// Whether one loop can be replayed right now. <paramref name="Available"/> is false while the source behind the loop is
+/// away, for example a disconnected decoder; a request that covers the loop is then rejected as
+/// <see cref="PassingReplayRejectionReasons.LoopUnavailable"/>. <paramref name="OldestAvailableUtc"/> is the oldest
+/// passing time this loop can replay, null when it is that of the mode.
+/// </summary>
+public record PassingReplayLoopCapability(string LoopId, bool Available, DateTime? OldestAvailableUtc = null);
 
 /// <summary>
 /// Progress of a <see cref="Control.ReplayPassingsCommandV1"/>. <paramref name="State"/> is one of

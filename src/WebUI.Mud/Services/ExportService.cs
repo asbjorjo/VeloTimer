@@ -56,6 +56,11 @@ public sealed class ExportService(IExportClient export, IRiderSessionService ses
     public Task<IReadOnlyList<ExportJobDTO>> GetSessionExportsAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
         Call(async () => (IReadOnlyList<ExportJobDTO>)(await export.ListOwnSessionExportsAsync(sessionId, cancellationToken)).ToList());
 
+    public Task<IReadOnlyList<ExportLapPointsDTO>> GetLapPointsAsync(CancellationToken cancellationToken = default) =>
+        Call(async () => (IReadOnlyList<ExportLapPointsDTO>)(await export.ListOwnExportLapPointsAsync(cancellationToken)).ToList());
+
+    public Task<ExportLapPointsDTO> SaveLapPointsAsync(Guid facilityId, IReadOnlyList<Guid> coursePointIds, CancellationToken cancellationToken = default) =>
+        Call(() => export.SetOwnExportLapPointsAsync(facilityId, new UpdateExportLapPointsRequest(coursePointIds), cancellationToken));
 
     private static string Clip(string value, int length)
     {

@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Building an API writes the OpenAPI document that ApiContractTests compares with api/specs. The SDK writes it again
+    only when the API's own assembly changes, but the document also depends on code in the assemblies it references
+    (Module.Common's conventions, the DTOs). Forgetting the last run makes it run again.
+  -->
+  <Target Name="ForgetStaleOpenApiDocument" BeforeTargets="GenerateOpenApiDocuments"
+          Condition="'$(OpenApiDocumentsDirectory)' != ''"
+          Inputs="@(ReferenceCopyLocalPaths)" Outputs="$(_OpenApiDocumentsCache)">
+    <Delete Files="$(_OpenApiDocumentsCache)" />
+  </Target>
+  <Target Name="ForgetMissingOpenApiDocument" BeforeTargets="GenerateOpenApiDocuments"
+          Condition="'$(OpenApiDocumentsDirectory)' != '' and !Exists('$(OpenApiDocumentsDirectory)/$(MSBuildProjectName).json')">
+    <Delete Files="$(_OpenApiDocumentsCache)" />
+  </Target>
+</Project>

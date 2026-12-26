@@ -14,7 +14,7 @@ internal static class CourseLayoutEndpoints
     {
         var coursePoints = endpoints.MapGroup("layouts");
 
-        coursePoints.MapGet("{id}", GetCourseLayoutById);
+        coursePoints.MapGet("{id}", GetCourseLayoutById).WithName("GetCourseLayout");
     }
 
     async static Task<Results<Ok<CourseLayoutDTO>, NotFound>> GetCourseLayoutById(

@@ -246,7 +246,7 @@ builder.Services.AddSingleton(services => new FacilityLiveRelay(services.GetRequ
     services.GetService<TimeProvider>() ?? TimeProvider.System,
     services.GetRequiredService<IOptions<FacilityLiveRelayOptions>>(), services.GetRequiredService<ILogger<FacilityLiveRelay>>()));
 builder.Services.AddScoped<IRiderLiveService, RiderLiveService>();
-#pragma warning disable EXTEXP0001 // See AgentRegistryTimingClient: registry calls outlast the standard handler's timeouts.
+#pragma warning disable EXTEXP0001 // See AgentRegistryTimingClient and DeadLetterTimingClient: no standard handler retries or timeouts.
 builder.Services
     .AddHttpClient(AgentRegistryTimingClient.HttpClientName, client =>
     {
@@ -255,7 +255,17 @@ builder.Services
     })
     .RemoveAllResilienceHandlers()
     .AddSignedInUserAccessTokenHandler();
+builder.Services
+    .AddHttpClient(DeadLetterTimingClient.HttpClientName, client =>
+    {
+        client.BaseAddress = new("https+http://module-timing-api");
+        client.Timeout = DeadLetterTimingClient.Timeout;
+    })
+    .RemoveAllResilienceHandlers()
+    .AddSignedInUserAccessTokenHandler();
 #pragma warning restore EXTEXP0001
+builder.Services.AddScoped(services => new DeadLetterTimingClient(new VeloTime.Module.Timing.Client.TimingClient(
+    services.GetRequiredService<IHttpClientFactory>().CreateClient(DeadLetterTimingClient.HttpClientName))));
 builder.Services.AddScoped(services => new AgentRegistryTimingClient(new VeloTime.Module.Timing.Client.TimingClient(
     services.GetRequiredService<IHttpClientFactory>().CreateClient(AgentRegistryTimingClient.HttpClientName))));
 builder.Services.AddScoped<IStatisticsAdministrationService, StatisticsAdministrationService>();
@@ -264,6 +274,7 @@ builder.Services.AddScoped<ITransponderOwnerService, TransponderOwnerService>();
 builder.Services.AddScoped<ITransponderStatusService, TransponderStatusService>();
 builder.Services.AddScoped<IInfrastructureAdministrationService, InfrastructureAdministrationService>();
 builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministrationService>();
+builder.Services.AddScoped<IDeadLetterService, DeadLetterService>();
 builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenService>();
 builder.Services.AddScoped<IDernyTransponderService, DernyTransponderService>();
 builder.Services.AddScoped<IFacilityActivityService, FacilityActivityService>();

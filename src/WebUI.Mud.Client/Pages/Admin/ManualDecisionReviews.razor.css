@@ -1,0 +1,7 @@
+.manual-reviews { list-style: none; margin: 0; padding: 0; }
+.manual-review { padding: .75rem 0; border-top: 1px solid var(--vt-line); }
+.manual-review-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+.manual-review-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: .5rem 1.5rem; margin-top: .5rem; overflow-wrap: anywhere; }
+.manual-review-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: .5rem; }
+/* MudText captions are inline spans. */
+.manual-review-title ::deep .mud-typography { display: block; }

@@ -3,7 +3,7 @@
 Phases 1 and 3 (backend) of [docs/info-screens-plan.md](../docs/info-screens-plan.md): storage, admin CRUD, assets,
 the saved configuration, and the composed content with live data (content endpoint, preview, caching, last seen); see
 [Composed content](#composed-content). The OpenAPI
-document is [VeloTime.Module.Displays.Api.json](VeloTime.Module.Displays.Api.json); the NSwag client is
+specification is [specs/displays.yaml](specs/displays.yaml); the NSwag client is
 `Module.Displays.Client` (`AddDisplaysClient()`, service `module-displays-api`). DTOs and enums live in
 `Module.Displays.Interface`, and the generated client uses them directly.
 

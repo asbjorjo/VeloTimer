@@ -32,8 +32,30 @@ public interface IPassingReplaySource
     /// <summary>
     /// The current limits of the source, with <see cref="PassingReplayCapability.Mode"/> set to
     /// <c>PassingReplayModes.Source</c>, or <c>null</c> while the source cannot replay (for example the decoder is
-    /// disconnected). Called for every capability report, so keep it cheap.
+    /// disconnected). Called for every capability report and for every request, so keep it cheap.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Several sources behind one agent</b> (for example one decoder per loop). List every configured loop in
+    /// <see cref="PassingReplayCapability.Loops"/>, with <see cref="PassingReplayLoopCapability.Available"/> false while
+    /// its source is away and with its own <see cref="PassingReplayLoopCapability.OldestAvailableUtc"/> when the sources
+    /// remember different periods. Do not return <c>null</c> because one of them is away. The library then:
+    /// </para>
+    /// <list type="bullet">
+    /// <item>advertises the mode while at least one loop is available, back to the oldest time any available loop has;</item>
+    /// <item>rejects a request that covers an unavailable loop as <c>LoopUnavailable</c>, including one that names no
+    /// loops or one missing from the list, so an incomplete replay never looks complete;</item>
+    /// <item>rejects a request for several loops (or for all, by naming none) as <c>LoopsNotCovered</c> when it starts
+    /// before the oldest time of any of them;</item>
+    /// <item>rejects a request for one loop as <c>OutOfRetention</c> only when that loop has nothing left in the range;</item>
+    /// <item>advertises nothing while any loop is unavailable if <see cref="PassingReplayCapability.SupportsLoopFilter"/>
+    /// is false, because no request could then leave that loop out.</item>
+    /// </list>
+    /// <para>
+    /// Leave <see cref="PassingReplayCapability.Loops"/> null when one source serves every loop. The mode's oldest time
+    /// is then that of every loop, and a request for several loops that starts before it is <c>LoopsNotCovered</c> too.
+    /// </para>
+    /// </remarks>
     PassingReplayCapability? Describe();
 
     /// <summary>
@@ -53,7 +75,9 @@ public interface IPassingReplaySource
     /// </para>
     /// <para>
     /// <b>Failures.</b> Throw <see cref="PassingReplaySourceUnavailableException"/>, before or during enumeration, when
-    /// the source is not reachable; the replay fails with reason <c>SourceUnavailable</c>. Any other exception fails it
+    /// the source is not reachable; the replay fails with reason <c>SourceUnavailable</c>. With several sources, throw it
+    /// when any source the range covers goes away, after reading the others if possible, rather than leaving its loops out
+    /// silently. Any other exception fails it
     /// with the exception message as the reason. In both cases every passing yielded before the exception is published
     /// (publishing is idempotent), and the replay is not resumed: an admin starts a new one.
     /// </para>
@@ -69,6 +93,6 @@ public interface IPassingReplaySource
     /// </summary>
     bool ReadsInTimeOrder => false;
 
-    /// <summary>Raised when <see cref="Describe"/> would return something different, so a new report is sent.</summary>
+    /// <summary>Raised when <see cref="Describe"/> would return something different, including the availability of one loop, so a new report is sent.</summary>
     event EventHandler? CapabilityChanged;
 }

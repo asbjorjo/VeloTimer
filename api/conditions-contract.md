@@ -2,7 +2,7 @@
 
 Current atmospheric conditions and air density per facility
 ([docs/atmospheric-conditions-plan.md](../docs/atmospheric-conditions-plan.md), phases 1, 2 and 4). OpenAPI:
-[VeloTime.Module.Conditions.Api.json](VeloTime.Module.Conditions.Api.json). DTOs and routes live in
+[specs/conditions.yaml](specs/conditions.yaml). DTOs and routes live in
 `Module.Conditions.Interface` (`ConditionsRoutes`, `FacilityConditionsDTO`, `AirDensity`).
 
 ## Units

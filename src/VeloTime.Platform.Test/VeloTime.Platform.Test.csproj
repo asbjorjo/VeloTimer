@@ -22,6 +22,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +31,11 @@
     <ProjectReference Include="..\Module.Facilities.Api.Test\VeloTime.Module.Facilities.Api.Test.csproj" />
     <ProjectReference Include="..\ServiceDefaults\VeloTime.ServiceDefaults.csproj" />
     <ProjectReference Include="..\WebUI.Mud\VeloTime.WebUI.Mud.csproj" />
+  </ItemGroup>
+
+  <!-- Built, not referenced: building an API writes the document ApiContractTests compares with its specification. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Module.*.Api\*.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
   <ItemGroup>

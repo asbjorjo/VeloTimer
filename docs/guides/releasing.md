@@ -101,8 +101,8 @@ release. It covers public types only; [docs/reference/](../reference/) holds the
 exclusions (migrations, generated clients) and the front page. Pull requests that change that setup
 build the site without publishing it.
 
-The HTTP API page ([docs/reference/api/index.html](../reference/api/index.html)) shows the OpenAPI documents that the
-Release build writes to `api/` with [Scalar](https://github.com/scalar/scalar), pinned in
+The HTTP API page ([docs/reference/api/index.html](../reference/api/index.html)) shows the OpenAPI
+specifications in [api/specs](../../api/specs) with [Scalar](https://github.com/scalar/scalar), pinned in
 [docs/reference/package.json](../reference/package.json). It is read-only: it sends no requests. Add a new service to
 the list in that page; `ReferenceSiteTests` checks it.
 

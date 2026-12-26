@@ -130,7 +130,7 @@ public sealed class HallOfFameTests
         });
         var facilities = PlatformServiceTests.TestProxy.Create<IFacilitiesClient>((method, args) =>
         {
-            Assert.Equal("Facility2Async", method.Name);
+            Assert.Equal("GetFacilityAsync", method.Name);
             Assert.Equal(facilityId, args[0]);
             return new FacilityDTO { Id = facilityId, Name = "Arena" };
         });

@@ -1,4 +1,5 @@
 using System.Reflection;
+using VeloTime.Module.Common;
 using VeloTime.Module.Timing;
 using VeloTime.Module.Timing.Api;
 using VeloTime.Module.Timing.Api.Endpoints;
@@ -12,7 +13,7 @@ VeloTime.Module.Common.AdministrationReferences.AddServices(builder.Services);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddTimingOpenApi();
+builder.Services.AddOpenApi(o => o.UseModuleConventions());
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.AddModuleTiming();
@@ -24,6 +25,10 @@ builder.Services.AddScoped<VeloTime.Module.Timing.Service.TimingAdministrationSe
 // Reprocessing rejected passings records facts through the same path as the processor, writing to the shared outbox.
 builder.Services.AddScoped<VeloTime.Module.Timing.Service.IAgentService, VeloTime.Module.Timing.Service.AgentService>();
 builder.Services.AddScoped<VeloTime.Module.Timing.Service.RejectedPassingService>();
+// Dead-letter review for operators (docs/guides/administration.md). The client connects on first use.
+builder.Services.AddSingleton(services => new DeadLetterService(
+    DeadLetterService.CreateClient(VeloTime.Module.Common.Azure.MessageBusConnection.From(builder.Configuration)),
+    services.GetRequiredService<ILogger<DeadLetterService>>(), TimeProvider.System));
 // Agent enrollment and Service Bus tokens (docs/agent-onboarding-plan.md, section 3).
 builder.Services.AddSingleton<VeloTime.Module.Timing.Service.AgentTokenIssuer>();
 builder.Services.AddAgentEndpointRateLimits(builder.Configuration);

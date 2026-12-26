@@ -27,6 +27,8 @@ public static class PassingReplayValidationReasons
     public const string RangeTooLong = PassingReplayRejectionReasons.RangeTooLong;
     public const string OutOfRetention = PassingReplayRejectionReasons.OutOfRetention;
     public const string LoopFilterUnsupported = PassingReplayRejectionReasons.LoopFilterUnsupported;
+    public const string LoopUnavailable = PassingReplayRejectionReasons.LoopUnavailable;
+    public const string LoopsNotCovered = PassingReplayRejectionReasons.LoopsNotCovered;
     public const string Busy = PassingReplayRejectionReasons.Busy;
     public const string NoteTooLong = "NoteTooLong";
 }
@@ -111,10 +113,22 @@ public sealed class PassingReplayRequestService(TimingDbContext storage, IMessag
         if (from >= to) throw new PassingReplayValidationException(PassingReplayValidationReasons.InvalidRange);
         if (capability.MaxRangeSeconds is { } max && (to - from).TotalSeconds > max)
             throw new PassingReplayValidationException(PassingReplayValidationReasons.RangeTooLong);
-        if (capability.OldestAvailableUtc is { } oldest && to <= oldest)
-            throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
         if (loops.Count > 0 && !capability.SupportsLoopFilter)
             throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopFilterUnsupported);
+        // The rules of the agent's PassingReplayService.ValidateAsync, which has the last word.
+        var reported = capability.Loops ?? [];
+        var covered = reported.Where(l => loops.Count == 0 || loops.Contains(l.LoopId)).ToList();
+        if (covered.Any(l => !l.Available) || (reported.Count > 0 && loops.Any(id => reported.All(l => l.LoopId != id))))
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopUnavailable);
+        if (capability.OldestAvailableUtc is { } oldest && to <= oldest)
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
+        // Several loops must all cover the whole range; a single loop, or the agent store, may be cut short.
+        var single = (loops.Count > 0 ? loops.Count : reported.Count) == 1;
+        if (!single && mode == PassingReplayModes.Source
+            && (from < capability.OldestAvailableUtc || covered.Any(l => from < l.OldestAvailableUtc)))
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.LoopsNotCovered);
+        if (covered.Any(l => to <= l.OldestAvailableUtc))
+            throw new PassingReplayValidationException(PassingReplayValidationReasons.OutOfRetention);
     }
 
     public async Task<IReadOnlyList<PassingReplayRequest>> ListAsync(Guid installationId, int limit, CancellationToken cancellationToken)

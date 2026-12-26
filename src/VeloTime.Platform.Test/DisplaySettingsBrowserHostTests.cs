@@ -277,7 +277,17 @@ public sealed class DisplaySettingsBrowserHostTests
                 },
             nameof(IInfrastructureAdministrationService.GetInstallationsAsync) or nameof(IInfrastructureAdministrationService.GetManagedInstallationsAsync) => (IReadOnlyList<InstallationDTO>)
             [
-                new InstallationDTO { Id = MovedInstallationId, AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" } },
+                new InstallationDTO { Id = MovedInstallationId, AgentId = "x2-finish", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddSeconds(-20), TimingSystem = new() { Name = "MyLaps_X2" },
+                    // One agent in front of several decoders (#159): one remembers less, one is away.
+                    Capabilities = new() { ReportedAtUtc = DateTime.UtcNow.AddMinutes(-5), AgentType = "P3", AgentVersion = "2.1.0", ControlProtocolVersion = 2, Capabilities =
+                    [
+                        new() { Name = "passing-replay", PassingReplay = new() { Mode = "Source", SupportsLoopFilter = true, OldestAvailableUtc = DateTime.UtcNow.AddDays(-10), Loops =
+                        [
+                            new() { LoopId = "finish", Available = true, OldestAvailableUtc = DateTime.UtcNow.AddDays(-10) },
+                            new() { LoopId = "200m", Available = true, OldestAvailableUtc = DateTime.UtcNow.AddDays(-2) },
+                            new() { LoopId = "backstretch", Available = false }
+                        ] } }
+                    ] } },
                 new InstallationDTO { AgentId = "p3-backstretch", FacilityId = FacilityId, LastSeen = DateTime.UtcNow.AddMinutes(-25), TimingSystem = new() { Name = "MyLaps_P3" } },
                 new InstallationDTO { AgentId = "x2-old-venue", LastSeen = DateTime.UtcNow.AddDays(-3), TimingSystem = new() { Name = "Unknown" } },
                 new InstallationDTO { AgentId = "dummy", TimingSystem = new() { Name = "Unknown" } },
@@ -347,6 +357,11 @@ public sealed class DisplaySettingsBrowserHostTests
             nameof(IStatisticsAdministrationService.GetConfigurationsAsync) => StatisticsDefinitionSamples.Configurations,
             nameof(IStatisticsAdministrationService.GetConfigurationViewsAsync) => StatisticsDefinitionSamples.ConfigurationViews,
             nameof(IStatisticsAdministrationService.GetConfigurationVersionsAsync) => StatisticsDefinitionSamples.Versions((Guid)args[0]!),
+            // Entries (/admin/statistics/entries) with two manual decisions to review.
+            nameof(IStatisticsAdministrationService.ListEntriesAsync) => new Stats.AdminStatisticsEntriesPageDTO([], null, null),
+            nameof(IStatisticsAdministrationService.GetCoursePointNamesAsync) => StatisticsDefinitionSamples.PointNames,
+            nameof(IStatisticsAdministrationService.ListManualDecisionReviewsAsync) => new Stats.ManualDecisionReviewsPageDTO(StatisticsDefinitionSamples.Reviews, null),
+            nameof(IStatisticsAdministrationService.ResolveManualDecisionReviewAsync) => null,
             nameof(IStatisticsAdministrationService.SaveItemAsync) or nameof(IStatisticsAdministrationService.SaveConfigurationAsync) => null,
             _ => throw new NotSupportedException(method.Name)
         }));
@@ -410,6 +425,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
+        builder.Services.AddSingleton<IDeadLetterService, FakeDeadLetterService>();
         builder.Services.AddSingleton<IAdminFacilityService, FakeAdminFacilityService>();
         builder.Services.AddScoped<AdminFacilityChoice>();
         builder.Services.AddSingleton<IFacilityActivityService, FakeFacilityActivityService>();
@@ -1087,11 +1103,26 @@ public sealed class DisplaySettingsBrowserHostTests
 
     /// <summary>One sample session at /sessions/{SampleSessionId}: two sets with a long break, four items, invalid results
     /// (one of them a double read).</summary>
-    /// <summary>No export connections, so the session page's export menu has nothing to send to.</summary>
+    /// <summary>No export connections, so the session page's export menu has nothing to send to; with
+    /// VELOTIMER_HARNESS_STRAVA=1 a Strava connection with automatic sending on.</summary>
     public sealed class FakeExportService : IExportService
     {
         public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>> GetConnectionsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>>([]);
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportConnectionDTO>>(
+                Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_STRAVA") == "1"
+                    ? [new("strava", VeloTime.Module.Export.Interface.ExportConnectionStatus.Connected, DateTimeOffset.UnixEpoch, "42", true, true)]
+                    : []);
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, IReadOnlyList<Guid>> LapPoints = new();
+        public Task<IReadOnlyList<VeloTime.Module.Export.Interface.ExportLapPointsDTO>> GetLapPointsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<VeloTime.Module.Export.Interface.ExportLapPointsDTO>>(
+                LapPoints.Select(choice => new VeloTime.Module.Export.Interface.ExportLapPointsDTO(choice.Key, choice.Value)).ToList());
+        public Task<VeloTime.Module.Export.Interface.ExportLapPointsDTO> SaveLapPointsAsync(Guid facilityId, IReadOnlyList<Guid> coursePointIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (coursePointIds.Count == 0) LapPoints.TryRemove(facilityId, out _);
+            else LapPoints[facilityId] = coursePointIds;
+            return Task.FromResult(new VeloTime.Module.Export.Interface.ExportLapPointsDTO(facilityId, coursePointIds));
+        }
         public Task<string> StartConnectAsync(string provider, string returnPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DisconnectAsync(string provider, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<VeloTime.Module.Export.Interface.ExportConnectionDTO> SetAutoExportAsync(string provider, VeloTime.Module.Export.Interface.UpdateAutoExportRequest request,
@@ -1740,6 +1771,25 @@ public sealed class DisplaySettingsBrowserHostTests
                 {
                     FacilityId = FacilityId, FacilityName = "Harness Arena", LayoutId = LayoutId, PointId = point.Item1, PointName = point.Item2
                 }).ToArray());
+
+        internal static IReadOnlyDictionary<Guid, string> PointNames { get; } = Segments.ToDictionary(segment => segment.Start, segment => segment.StartName);
+
+        internal static IReadOnlyList<Stats.ManualDecisionReviewDTO> Reviews
+        {
+            get
+            {
+                var at = new DateTimeOffset(2026, 12, 20, 17, 42, 10, TimeSpan.Zero);
+                Stats.ManualDecisionReviewDTO Review(Stats.ManualDecisionReviewOutcome outcome, double seconds, string? note, Stats.ManualDecisionReviewEntryDTO? now) =>
+                    new(Guid.NewGuid(), outcome, Guid.NewGuid(), LapItem, "Lap 250 m", LapConfig, Stats.StatisticsConfigurationType.Simple, FacilityId,
+                        Guid.NewGuid(), at, at.AddSeconds(seconds), TimeSpan.FromSeconds(seconds), 250, UserId, at.AddHours(3), note, at.AddDays(2), now);
+                return
+                [
+                    Review(Stats.ManualDecisionReviewOutcome.Changed, 9.412, "Loop fault, far too fast for this rider",
+                        new(Guid.NewGuid(), FacilityId, at, at.AddSeconds(16.87), TimeSpan.FromSeconds(16.87), 250, true, null)),
+                    Review(Stats.ManualDecisionReviewOutcome.Removed, 31.204, null, null),
+                ];
+            }
+        }
 
         internal static IReadOnlyList<Stats.StatisticsConfigurationVersionDTO> Versions(Guid configurationId)
         {

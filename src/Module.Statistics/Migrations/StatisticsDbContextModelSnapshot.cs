@@ -282,6 +282,23 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("outcome");
 
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("resolution");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at_utc");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by_user_id");
+
+                    b.Property<Guid?>("ResolvedEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_entry_id");
+
                     b.Property<int>("StatisticsItemConfigKey")
                         .HasColumnType("integer")
                         .HasColumnName("statistics_item_config_key");

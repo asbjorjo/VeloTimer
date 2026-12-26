@@ -263,7 +263,10 @@ public sealed class StatisticsRecomputeOperationsPostgreSqlTests : IAsyncLifetim
                 new RecomputeRequest { TransponderId = Guid.NewGuid(), Reason = RecomputeReason.Passing, CreatedAtUtc = time.GetUtcNow().UtcDateTime.AddMinutes(-10) },
                 new RecomputeRequest { TransponderId = Guid.NewGuid(), Reason = RecomputeReason.Manual, CreatedAtUtc = time.GetUtcNow().UtcDateTime, Attempts = 1, LastError = "boom" },
                 new RecomputeRequest { Reason = RecomputeReason.Configuration, CreatedAtUtc = time.GetUtcNow().UtcDateTime },
-                new ManualDecisionReview { Id = Guid.NewGuid(), EntryId = Guid.NewGuid(), CreatedAtUtc = time.GetUtcNow().UtcDateTime.AddHours(-2) });
+                new ManualDecisionReview { Id = Guid.NewGuid(), EntryId = Guid.NewGuid(), CreatedAtUtc = time.GetUtcNow().UtcDateTime.AddHours(-2) },
+                // Resolved reviews are history, not backlog.
+                new ManualDecisionReview { Id = Guid.NewGuid(), EntryId = Guid.NewGuid(), CreatedAtUtc = time.GetUtcNow().UtcDateTime.AddDays(-9),
+                    Resolution = ManualDecisionReviewResolution.Dismissed, ResolvedAtUtc = time.GetUtcNow().UtcDateTime });
             await db.SaveChangesAsync();
         }
         var metrics = Metrics();

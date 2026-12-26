@@ -81,6 +81,10 @@
     {
         <MudNavLink Href="admin/access" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AdminPanelSettings">@L["AccessTitle"]</MudNavLink>
     }
+    @if (access.Satisfies(AdministrationPolicies.Messaging))
+    {
+        <MudNavLink Href="admin/dead-letters" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.SmsFailed">@L["DeadLetters"]</MudNavLink>
+    }
     </Authorized></AuthorizeView>
     @if (ShowAll)
     {

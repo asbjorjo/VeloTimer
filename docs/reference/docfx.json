@@ -97,9 +97,9 @@
         ]
       },
       {
-        "src": "../../api",
+        "src": "../../api/specs",
         "files": [
-          "VeloTime.Module.*.Api.json"
+          "*.yaml"
         ],
         "dest": "api"
       },

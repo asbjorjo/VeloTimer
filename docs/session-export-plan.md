@@ -50,7 +50,7 @@ One in-memory `ExportActivity` is built from Statistics data; every format is wr
   there. Positions came later with the track map (docs/track-map-plan.md "Export with positions"): when the layout
   has a map outline, points every second along it and `trainer=1` dropped on Strava.
 - Laps: from lap point to lap point (api/export-contract.md "Laps"): the layout's lap line, or the course points the
-  rider picked on the session page (2026-12-22). First built as one per closed loop from the first passing (consecutive
+  rider picked on the session page (2026-12-22) and may save per facility for automatic uploads (2026-12-25). First built as one per closed loop from the first passing (consecutive
   samples summing to `closed_loop_distance_metres`), which is still the fallback without a lap line. Each has start,
   elapsed and moving time, distance, average and max speed. Track exits (sets) become timer stop/start events, not
   laps.

@@ -41,6 +41,8 @@ public sealed class StatisticsManualInvalidationPageTests
                 Assert.Equal("Reviewed note", saved.Note);
                 Assert.Equal(2, test.Queries.Count);
                 Assert.Equal(test.Queries[0], test.Queries[1]);
+                // An open review may show the entry that was just changed.
+                Assert.Equal(2, test.ReviewQueries.Count);
             }
         });
     }
@@ -63,6 +65,9 @@ public sealed class StatisticsManualInvalidationPageTests
             await test.Invoke("ApplyFilters");
             var filter = test.Queries[^1];
             Assert.Equal(new(facility, item, config, transponder, IsValid: false), filter);
+            // The reviews above the table follow the same filters.
+            test.Rerender();
+            Assert.Equal(new(facility, item, config, transponder), test.ReviewQueries[^1]);
             await test.Invoke("Next");
             Assert.Equal(filter with { Cursor = test.Cursor, Direction = AdminStatisticsEntriesPageDirection.Next }, test.Queries[^1]);
             await test.Invoke("Previous");
@@ -127,6 +132,7 @@ public sealed class StatisticsManualInvalidationPageTests
         private StatisticsEntries component = default!;
         public readonly List<GetAdminStatisticsEntriesRequest> Queries = [];
         public readonly List<StatisticsEntryManualInvalidationRequest> Changes = [];
+        public readonly List<GetManualDecisionReviewsRequest> ReviewQueries = [];
         public readonly AdminStatisticsEntryDTO Entry = StatisticsManualInvalidationTransportTests.Entry() with
         { SpeedMetresPerSecond = 25, ManualInvalidationNote = "<script>audit</script>" };
         public AdminStatisticsEntryCursorDTO Cursor => new(Entry.TimeEnd, Entry.Id);
@@ -160,6 +166,9 @@ public sealed class StatisticsManualInvalidationPageTests
                     case nameof(IStatisticsAdministrationService.ListEntriesAsync):
                         Queries.Add((GetAdminStatisticsEntriesRequest)args[0]!);
                         return new AdminStatisticsEntriesPageDTO([Entry], Cursor, Cursor);
+                    case nameof(IStatisticsAdministrationService.ListManualDecisionReviewsAsync):
+                        ReviewQueries.Add((GetManualDecisionReviewsRequest)args[0]!);
+                        return new ManualDecisionReviewsPageDTO([], null);
                     case nameof(IStatisticsAdministrationService.SetManualInvalidationAsync):
                         Assert.Equal(Entry.Id, args[0]);
                         Changes.Add((StatisticsEntryManualInvalidationRequest)args[1]!);
@@ -191,6 +200,7 @@ public sealed class StatisticsManualInvalidationPageTests
             }));
             await action();
         });
+        public void Rerender() => typeof(ComponentBase).GetMethod("StateHasChanged", Hidden)!.Invoke(component, null);
         public void Set(string name, object? value) => typeof(StatisticsEntries).GetField(name, Hidden)!.SetValue(component, value);
         public T Field<T>(string name) => (T)typeof(StatisticsEntries).GetField(name, Hidden)!.GetValue(component)!;
         public Task Invoke(string name, params object?[] args) =>

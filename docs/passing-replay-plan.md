@@ -79,6 +79,33 @@ Status: approved plan (owner, 2026-11-28). Phases 1 to 3 implemented; Phase 4 (e
   `Dummy:ReplaySource:Retention` (default 30 days). Replaying a period the dummy ran gives duplicates, and a period it
   was down gives new passings.
 
+### Agents with several sources (issue #159)
+
+One agent can front several decoders, and one of them can be away or remember less than the others.
+
+- `PassingReplayCapability` has an optional `Loops` list of `PassingReplayLoopCapability(LoopId, Available,
+  OldestAvailableUtc)`. Null, as sent by older agents and by agents with one source, means the mode's limits apply to
+  every loop. An agent with several sources lists every configured loop.
+- `Source` is advertised while **any** loop is available. The library sets the mode's `OldestAvailableUtc` to the oldest
+  time any available loop has (null when one of them is unknown). `Describe()` returns `null` only when nothing can be
+  replayed; the library also withdraws the mode when no loop is available, or when some are not and the source has no
+  loop filter, since no request could then leave them out.
+- A request that covers an unavailable loop is rejected as `LoopUnavailable`. A request without `LoopIds` covers every
+  loop, so it is rejected too: replaying only the reachable loops would look complete when it is not. So is one naming
+  a loop that is missing from a reported list. A request for
+  several loops, or for all of them, must be covered by every one: if it starts before the oldest time of any, it is
+  rejected as `LoopsNotCovered` (owner decision 2026-12-25). A request for a single loop is cut short at that loop's
+  oldest time and is only rejected (`OutOfRetention`) when nothing is left. The agent, Timing and
+  the admin form all check this; the agent's answer is authoritative.
+- Timing stores the list with the report (`installation.agent_capabilities`, no migration) and returns it on
+  `InstallationDTO.capabilities`. The replay form disables unavailable loops and preselects the others, and the
+  capabilities panel names the unavailable ones.
+- A source that reports no `Loops` has one oldest time for every loop, so the same rule rejects a request for several
+  loops that starts before it.
+- `AgentStore` is exempt and still cut short. The agent has one store, and its oldest time is only the first passing in
+  it, not a limit on how far back it reaches, so rejecting would refuse harmless ranges.
+- A source that goes away after the request was accepted still fails the replay as `SourceUnavailable`.
+
 ### Replays while the agent is paused (issue #161)
 
 Decided by the owner 2026-11-28, in the shared library so every agent behaves the same:
@@ -166,7 +193,8 @@ public record PassingReplayCapability(
     string Mode,                    // "AgentStore" | "Source"
     DateTime? OldestAvailableUtc,   // null when unknown
     TimeSpan? MaxRange,             // longest range one request may cover
-    bool SupportsLoopFilter);
+    bool SupportsLoopFilter,
+    IReadOnlyList<PassingReplayLoopCapability>? Loops = null); // per loop, when they do not share one source
 ```
 
 Capability names are string constants in `Agent.Interface/AgentCapabilities.cs`:
@@ -229,7 +257,7 @@ public record PassingReplayStatusV1(
 ```
 
 The agent re-checks the request against its own current capabilities and rejects with a reason
-(`UnsupportedMode`, `RangeTooLong`, `OutOfRetention`, `SourceUnavailable`, `Expired`, `Busy`, `Paused`). The platform's
+(`UnsupportedMode`, `RangeTooLong`, `OutOfRetention`, `SourceUnavailable`, `LoopUnavailable`, `LoopsNotCovered`, `Expired`, `Busy`, `Paused`). The platform's
 check (below) is a convenience; the agent's check is authoritative because the platform's copy can be stale.
 
 Replayed passings carry an application property `ReplayRequestId` (header, not payload, so payload equality and
@@ -353,6 +381,7 @@ existing rule of no breaking-change markers on v2.
 - Does a replayed record carry exactly the same fields the agent uses for `PassingId.Create` on live reads
   (decoder ID, passing number, time at the same resolution)? If not, which fields are stable on both?
 - Does replaying disturb live reads on the same connection, or does it need a second connection or a pause?
-- With several decoders behind one agent, is replay per decoder, and should `SupportsLoopFilter` map to that?
+- With several decoders behind one agent, report each loop in `PassingReplayCapability.Loops`
+  (see [Agents with several sources](#agents-with-several-sources-issue-159)).
 - Are low battery / strength / hits flags returned on replay the same as live? A difference becomes a
   `SourcePassingIdPayloadMismatch` conflict.

@@ -17,9 +17,9 @@ public static class NotificationEndpoints
         var reader = app.MapGroup("").WithTags("Notifications").AddEndpointFilter(Problems);
         reader.MapGet(NotificationRoutes.Active, Active).AllowAnonymous().WithName("GetActiveNotifications");
         reader.MapPut(NotificationRoutes.Hide, Hide).RequireAuthorization().WithName("HideNotification")
-            .ProducesValidationProblem().ProducesProblem(400).ProducesProblem(401);
+            .Produces(204).ProducesValidationProblem().ProducesProblem(400).ProducesProblem(401);
         reader.MapDelete(NotificationRoutes.Hide, Unhide).RequireAuthorization().WithName("UnhideNotification")
-            .ProducesProblem(401);
+            .Produces(204).ProducesProblem(401);
 
         var admin = app.MapGroup("").WithTags("NotificationsAdministration").AddEndpointFilter(Problems)
             .RequireAuthorization(NotificationAuthorization.AdministrationPolicy)

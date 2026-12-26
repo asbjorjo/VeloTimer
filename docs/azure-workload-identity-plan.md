@@ -59,7 +59,7 @@ Each host has its own Keycloak client and managed identity, with only the roles 
 | --- | --- | --- |
 | Statistics processor (and replay lane) | `<release>-module-statistics-processor` | Data Receiver, Data Sender |
 | Timing processor (and replay lane) | `<release>-module-timing-processor` | Data Owner (the agent subscription reconciler manages subscriptions) |
-| Timing API | `<release>-module-timing-api` | Data Sender |
+| Timing API | `<release>-module-timing-api` | Data Sender, Data Receiver (reviewing [dead-lettered messages](guides/administration.md#dead-lettered-messages)) |
 | Facilities API | `<release>-module-facilities-api` | Data Sender |
 | Statistics API | `<release>-module-statistics-api` | Data Sender (device recording change events on `velotime-statistics`) |
 | Topology job (hook) | `<release>-messagebus-topology` (`messageBusTopology.azureIdentity`) | Data Owner |

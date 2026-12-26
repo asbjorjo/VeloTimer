@@ -713,6 +713,28 @@
   <data name="StatisticsManualSaved" xml:space="preserve"><value>Manuell valideringstilstand er lagret.</value></data>
   <data name="StatisticsSpeedUnavailable" xml:space="preserve"><value>Hastighet utilgjengelig</value></data>
   <data name="StatisticsEntryChanged" xml:space="preserve"><value>Oppføringen er endret eller ikke lenger tilgjengelig. Oppdater før du prøver igjen.</value></data>
+  <data name="ManualReviews" xml:space="preserve"><value>Manuelle avgjørelser til gjennomgang</value></data>
+  <data name="ManualReviewsHelp" xml:space="preserve"><value>Disse resultatene ble merket som ugyldige manuelt, men en ny beregning har siden endret eller fjernet dem, så merkingen ble opphevet. Merk resultatet som finnes nå, eller avvis.</value></data>
+  <data name="ManualReviewsCount" xml:space="preserve"><value>{0} åpne</value></data>
+  <data name="ManualReviewsCountMore" xml:space="preserve"><value>Flere enn {0} åpne</value></data>
+  <data name="ManualReviewsMore" xml:space="preserve"><value>Vis flere</value></data>
+  <data name="ManualReviewOutcomeChanged" xml:space="preserve"><value>Resultatet er endret</value></data>
+  <data name="ManualReviewOutcomeRemoved" xml:space="preserve"><value>Resultatet er fjernet</value></data>
+  <data name="ManualReviewBefore" xml:space="preserve"><value>Merket som ugyldig</value></data>
+  <data name="ManualReviewNow" xml:space="preserve"><value>Resultat nå</value></data>
+  <data name="ManualReviewNoEntry" xml:space="preserve"><value>Ingen resultater dekker dette tidsrommet nå.</value></data>
+  <data name="ManualReviewDecision" xml:space="preserve"><value>Avgjørelse</value></data>
+  <data name="ManualReviewDeletedItem" xml:space="preserve"><value>Slettet statistikk</value></data>
+  <data name="ManualReviewDismiss" xml:space="preserve"><value>Avvis</value></data>
+  <data name="ManualReviewDismissEntry" xml:space="preserve"><value>Avvis gjennomgangen av {0}</value></data>
+  <data name="ManualReviewReapply" xml:space="preserve"><value>Merk gjeldende resultat som ugyldig</value></data>
+  <data name="ManualReviewReapplyEntry" xml:space="preserve"><value>Merk gjeldende resultat som ugyldig for {0}</value></data>
+  <data name="ManualReviewDismissQuestion" xml:space="preserve"><value>Avvise denne gjennomgangen?</value></data>
+  <data name="ManualReviewDismissConfirm" xml:space="preserve"><value>Gjeldende resultat blir stående som det er, og gjennomgangen forsvinner fra listen. Du kan fortsatt merke resultater som ugyldige i tabellen under.</value></data>
+  <data name="ManualReviewDismissed" xml:space="preserve"><value>Gjennomgangen er avvist.</value></data>
+  <data name="ManualReviewReapplied" xml:space="preserve"><value>Gjeldende resultat er merket som ugyldig.</value></data>
+  <data name="ManualReviewStale" xml:space="preserve"><value>Gjennomgangen eller resultatet er endret. Oppdater før du prøver igjen.</value></data>
+  <data name="ManualReviewsFailed" xml:space="preserve"><value>Kunne ikke laste eller lagre gjennomgangene. Prøv igjen.</value></data>
   <data name="StatisticsEntriesFailed" xml:space="preserve"><value>Kunne ikke fullføre forespørselen. Kontroller tilkoblingen og prøv igjen med Oppdater.</value></data>
   <data name="StatisticsInvalidReasonNonPositiveDuration" xml:space="preserve"><value>Varigheten er null eller negativ</value></data>
   <data name="StatisticsInvalidReasonInvalidContributor" xml:space="preserve"><value>En underliggende oppføring er ugyldig</value></data>
@@ -839,6 +861,7 @@
   <data name="ReplayMaxRangeUnlimited" xml:space="preserve"><value>ingen grense for periode</value></data>
   <data name="ReplayLoopFilter" xml:space="preserve"><value>kan filtrere på sløyfe</value></data>
   <data name="ReplayNoLoopFilter" xml:space="preserve"><value>bare alle sløyfer</value></data>
+  <data name="ReplayLoopsUnavailable" xml:space="preserve"><value>ikke tilgjengelig nå: {0}</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} dager</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} timer</value></data>
   <data name="CapabilityReportRequested" xml:space="preserve"><value>Rapport bedt om. Den vises her når agenten svarer; last siden på nytt om litt.</value></data>
@@ -849,6 +872,7 @@
   <data name="ReplayMode" xml:space="preserve"><value>Kilde</value></data>
   <data name="ReplayLoops" xml:space="preserve"><value>Sløyfer</value></data>
   <data name="ReplayLoopsHelp" xml:space="preserve"><value>La stå tomt for alle sløyfer.</value></data>
+  <data name="ReplayLoopUnavailable" xml:space="preserve"><value>{0} (ikke tilgjengelig nå)</value></data>
   <data name="ReplayNote" xml:space="preserve"><value>Merknad</value></data>
   <data name="RequestReplay" xml:space="preserve"><value>Be om ny sending</value></data>
   <data name="ReplayRequested" xml:space="preserve"><value>Bedt om</value></data>
@@ -873,6 +897,8 @@
   <data name="ReplayReasonRangeTooLong" xml:space="preserve"><value>Perioden er lengre enn agenten tillater i én forespørsel.</value></data>
   <data name="ReplayReasonOutOfRetention" xml:space="preserve"><value>Agenten har ikke lenger så gamle passeringer.</value></data>
   <data name="ReplayReasonLoopFilterUnsupported" xml:space="preserve"><value>Denne kilden kan ikke filtrere på sløyfe.</value></data>
+  <data name="ReplayReasonLoopUnavailable" xml:space="preserve"><value>Én eller flere av sløyfene kan ikke sendes på nytt akkurat nå. Velg bare sløyfene som er tilgjengelige.</value></data>
+  <data name="ReplayReasonLoopsNotCovered" xml:space="preserve"><value>Ikke alle sløyfene har passeringer for hele perioden. Start senere, eller send sløyfene hver for seg.</value></data>
   <data name="ReplayReasonBusy" xml:space="preserve"><value>En ny sending kjører allerede for denne agenten.</value></data>
   <data name="ReplayReasonPaused" xml:space="preserve"><value>Agenten er satt på pause. Den sender ingen passeringer på nytt før den gjenopptas.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>Agenten mottok forespørselen etter at den var utløpt.</value></data>
@@ -1828,6 +1854,17 @@
   <data name="ExportLapPointsHelp" xml:space="preserve"><value>Hver gang du passerer et valgt punkt, starter en ny runde. Velg for eksempel 200 m og mål for å få hver sprint som en egen runde.</value></data>
   <data name="ExportLapPointsNone" xml:space="preserve"><value>Ingen punkter er valgt, så rundene starter ved rundelinjen.</value></data>
   <data name="ExportLapPointsNoLine" xml:space="preserve"><value>Ingen punkter er valgt. Rundelinjen har ikke tidtaking her, så rundene er hele runder fra der du begynte å sykle.</value></data>
+  <data name="ExportLapPointsSave" xml:space="preserve"><value>Lagre for denne banen</value></data>
+  <data name="ExportLapPointsSaveHelp" xml:space="preserve"><value>Øktene dine her starter med disse punktene, og automatiske opplastinger til Strava bruker dem.</value></data>
+  <data name="ExportLapPointsSaved" xml:space="preserve"><value>Lagret for denne banen. Automatiske opplastinger til Strava bruker også disse punktene.</value></data>
+  <data name="ExportLapPointsSavedLine" xml:space="preserve"><value>Lagret. Rundene på denne banen starter ved rundelinjen igjen.</value></data>
+  <data name="ExportLapPointsSaveFailed" xml:space="preserve"><value>Rundepunktene kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="ExportLapPointsHidden" xml:space="preserve"><value>Noen av punktene du har lagret for denne banen, har ikke tidtaking i denne økten. Lagrer du her, blir de erstattet.</value></data>
+  <data name="ExportLapPointsUnread" xml:space="preserve"><value>De lagrede punktene dine kunne ikke leses. Velg punktene du vil ha, før du eksporterer.</value></data>
+  <data name="ExportAutoLapsHelp" xml:space="preserve"><value>Nye runder starter ved rundelinjen, med mindre du har lagret andre punkter for banen. Du velger dem på siden til en av øktene dine der.</value></data>
+  <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>punktene du lagret har ikke tidtaking nå, så rundene starter ved rundelinjen</value></data>
+  <data name="ExportLapPointsReset" xml:space="preserve"><value>Bruk rundelinjen</value></data>
+  <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Bruk rundelinjen på {0}</value></data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Filer og Strava-opplastinger tar med puls, effekt og tråkkfrekvens fra enheten din.</value>
   </data>
@@ -2941,4 +2978,44 @@
   <data name="SteadyAirDensityEstimated" xml:space="preserve"><value>Luft {0} kg/m³ (anslått)</value></data>
   <data name="SteadyOtherRiders" xml:space="preserve"><value>Andre ryttere på banen: {0}</value></data>
   <data name="SteadyMethod" xml:space="preserve"><value>Regnet ut fra effekt, fart, lufttetthet og vekt, med antatt rullemotstand på {0} og at {1} av effekten når hjulet. En effektmåler som viser feil, et spor høyt på banen, ryttere uten transponder og luft som andre setter i bevegelse, flytter tallet, ofte med flere prosent.</value></data>
+  <data name="DeadLetters" xml:space="preserve"><value>Uleverte meldinger</value></data>
+  <data name="DeadLettersHelp" xml:space="preserve"><value>Meldinger mellom VeloTime-tjenester som feilet og ble lagt til side (dead-letter). Rett årsaken først, og send dem så på nytt eller slett dem.</value></data>
+  <data name="DeadLettersQueues" xml:space="preserve"><value>Køer</value></data>
+  <data name="DeadLettersQueue" xml:space="preserve"><value>Kø</value></data>
+  <data name="DeadLettersCount" xml:space="preserve"><value>Meldinger</value></data>
+  <data name="DeadLettersOldest" xml:space="preserve"><value>Eldste</value></data>
+  <data name="DeadLettersQueueUnavailable" xml:space="preserve"><value>Kunne ikke leses</value></data>
+  <data name="DeadLettersMessages" xml:space="preserve"><value>Uleverte meldinger</value></data>
+  <data name="DeadLettersMessagesIn" xml:space="preserve"><value>Meldinger i {0}</value></data>
+  <data name="DeadLettersMessage" xml:space="preserve"><value>Melding</value></data>
+  <data name="DeadLettersUnnamed" xml:space="preserve"><value>Ukjent melding</value></data>
+  <data name="DeadLettersReason" xml:space="preserve"><value>Årsak</value></data>
+  <data name="DeadLettersDescription" xml:space="preserve"><value>Beskrivelse</value></data>
+  <data name="DeadLettersEnqueued" xml:space="preserve"><value>Sendt</value></data>
+  <data name="DeadLettersDeliveries" xml:space="preserve"><value>Leveringsforsøk</value></data>
+  <data name="DeadLettersAgent" xml:space="preserve"><value>Agent</value></data>
+  <data name="DeadLettersFromAgent" xml:space="preserve"><value>Agent {0}</value></data>
+  <data name="DeadLettersSession" xml:space="preserve"><value>Sesjon</value></data>
+  <data name="DeadLettersMessageId" xml:space="preserve"><value>Meldings-ID</value></data>
+  <data name="DeadLettersBody" xml:space="preserve"><value>Innhold</value></data>
+  <data name="DeadLettersBodyBinary" xml:space="preserve"><value>Innholdet er ikke tekst og vises som base64.</value></data>
+  <data name="DeadLettersProperties" xml:space="preserve"><value>Egenskaper</value></data>
+  <data name="DeadLettersNone" xml:space="preserve"><value>Ingen uleverte meldinger</value></data>
+  <data name="DeadLettersSelected" xml:space="preserve"><value>{0} valgt</value></data>
+  <data name="DeadLettersSelect" xml:space="preserve"><value>Velg {0} {1}</value></data>
+  <data name="DeadLettersSelectAll" xml:space="preserve"><value>Velg alle meldinger i listen</value></data>
+  <data name="DeadLettersLoadMore" xml:space="preserve"><value>Last inn flere</value></data>
+  <data name="DeadLettersWorking" xml:space="preserve"><value>Behandler meldingene</value></data>
+  <data name="DeadLettersResubmit" xml:space="preserve"><value>Send på nytt</value></data>
+  <data name="DeadLettersDelete" xml:space="preserve"><value>Slett meldinger</value></data>
+  <data name="DeadLettersResubmitConfirm" xml:space="preserve"><value>Sende {0} meldinger til tjenesten sin på nytt? En melding som fortsatt feiler, kommer tilbake hit.</value></data>
+  <data name="DeadLettersDeleteConfirm" xml:space="preserve"><value>Slette {0} meldinger for godt? Dataene i dem går tapt, og dette kan ikke angres.</value></data>
+  <data name="DeadLettersResubmitted" xml:space="preserve"><value>Sendte {0} av {1} meldinger på nytt.</value></data>
+  <data name="DeadLettersDeleted" xml:space="preserve"><value>Slettet {0} av {1} meldinger.</value></data>
+  <data name="DeadLettersGone" xml:space="preserve"><value>Denne meldingen er ikke lenger i køen.</value></data>
+  <data name="DeadLettersUnavailable" xml:space="preserve"><value>Køene er ikke tilgjengelige: {0}</value></data>
+  <data name="DeadLettersLoadFailed" xml:space="preserve"><value>De uleverte meldingene kunne ikke lastes inn.</value></data>
+  <data name="DeadLettersReasonUnknown" xml:space="preserve"><value>Ikke oppgitt</value></data>
+  <data name="DeadLettersReasonMaxDelivery" xml:space="preserve"><value>Feilet ved alle leveringsforsøk</value></data>
+  <data name="DeadLettersReasonExpired" xml:space="preserve"><value>Utløp før den ble behandlet</value></data>
 </root>

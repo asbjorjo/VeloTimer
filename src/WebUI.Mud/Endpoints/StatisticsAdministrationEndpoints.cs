@@ -31,6 +31,21 @@ internal static class StatisticsAdministrationEndpoints
         entries.MapPut("/entries/{id:guid}/manual-invalidation", async (Guid id, StatisticsEntryManualInvalidationRequest request,
             IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.SetManualInvalidationAsync(id, request, cancellationToken)));
+        entries.MapGet("/entries/reviews", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken,
+            Guid? facilityId = null, Guid? statisticsItemId = null, Guid? statisticsItemConfigId = null, Guid? transponderId = null,
+            DateTimeOffset? from = null, DateTimeOffset? to = null, string? cursor = null,
+            int pageSize = GetManualDecisionReviewsRequest.DefaultPageSize) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.ListManualDecisionReviewsAsync(new(facilityId, statisticsItemId, statisticsItemConfigId,
+                transponderId, from, to, cursor, pageSize), cancellationToken));
+        });
+        entries.MapPut("/entries/reviews/{id:guid}/resolution", async (Guid id, ResolveManualDecisionReviewRequest request,
+            IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
+        {
+            await service.ResolveManualDecisionReviewAsync(id, request, cancellationToken);
+            return Results.NoContent();
+        });
         statistics.MapGet("/recompute", async (HttpContext http, IStatisticsAdministrationService service, CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";

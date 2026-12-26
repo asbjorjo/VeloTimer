@@ -245,7 +245,7 @@ public sealed class WebUiCacheRegressionTests
     {
         var id = Guid.NewGuid();
         var facilities = PlatformServiceTests.TestProxy.Create<Facilities.IFacilitiesClient>((method, _) =>
-            method.Name == nameof(Facilities.IFacilitiesClient.FacilityAllAsync)
+            method.Name == nameof(Facilities.IFacilitiesClient.ListFacilitiesAsync)
                 ? new List<Facilities.FacilityDTO> { new() { Id = id, Name = "Track", TimeZone = "Europe/Oslo", Layouts = [] } }
                 : throw new NotSupportedException(method.Name));
         var timing = PlatformServiceTests.TestProxy.Create<Timing.ITimingClient>((_, _) => throw new NotSupportedException());
@@ -281,7 +281,7 @@ public sealed class WebUiCacheRegressionTests
         };
         var facilities = PlatformServiceTests.TestProxy.Create<Facilities.IFacilitiesClient>((method, _) => throw new NotSupportedException(method.Name));
         var timing = PlatformServiceTests.TestProxy.Create<Timing.ITimingClient>((method, _) =>
-            method.Name == nameof(Timing.ITimingClient.InstallationsAllAsync)
+            method.Name == nameof(Timing.ITimingClient.ListInstallationsAsync)
                 ? new List<Timing.InstallationDTO> { unassigned }
                 : throw new NotSupportedException(method.Name));
         using var host = new WebUiCacheTestHost(facilities, timing);
@@ -392,7 +392,7 @@ public sealed class WebUiCacheRegressionTests
                     End = new() { Id = Guid.NewGuid(), Name = "End", TimingPointId = null }
                 }]
             };
-            return method.Name == nameof(Facilities.IFacilitiesClient.LayoutsAsync)
+            return method.Name == nameof(Facilities.IFacilitiesClient.GetCourseLayoutAsync)
                 ? (object)layout : new List<Facilities.CourseLayoutDTO> { layout };
         });
         var timing = PlatformServiceTests.TestProxy.Create<Timing.ITimingClient>((_, _) => throw new NotSupportedException());
@@ -405,9 +405,9 @@ public sealed class WebUiCacheRegressionTests
         Assert.Equal(after, Assert.Single((await service.GetCourseLayoutDetailAsync(layoutId)).Segments).StartPoint.TimingPoint);
         Assert.Equal(250, Assert.Single(Assert.Single(await service.GetFacilityLayoutsAsync(facilityId, default)).Segments).Distance);
         Assert.Equal(2, ((PlatformServiceTests.TestProxy)(object)layouts).Calls.Count(call =>
-            call.Method.Name == nameof(Facilities.IFacilitiesClient.LayoutsAsync)));
+            call.Method.Name == nameof(Facilities.IFacilitiesClient.GetCourseLayoutAsync)));
         Assert.Single(((PlatformServiceTests.TestProxy)(object)layouts).Calls, call =>
-            call.Method.Name == nameof(Facilities.IFacilitiesClient.LayoutsAllAsync));
+            call.Method.Name == nameof(Facilities.IFacilitiesClient.ListFacilityLayoutsAsync));
     }
     private static Profiles.IProfilesClient ProfilesClient() => PlatformServiceTests.TestProxy.Create<Profiles.IProfilesClient>((method, _) =>
         method.Name == nameof(Profiles.IProfilesClient.GetSupportedTimeZonesAsync)

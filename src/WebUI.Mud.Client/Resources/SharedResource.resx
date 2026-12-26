@@ -713,6 +713,28 @@
   <data name="StatisticsManualSaved" xml:space="preserve"><value>Manual validation state saved.</value></data>
   <data name="StatisticsSpeedUnavailable" xml:space="preserve"><value>Speed unavailable</value></data>
   <data name="StatisticsEntryChanged" xml:space="preserve"><value>This entry changed or is no longer available. Refresh before trying again.</value></data>
+  <data name="ManualReviews" xml:space="preserve"><value>Manual decisions to review</value></data>
+  <data name="ManualReviewsHelp" xml:space="preserve"><value>These results were marked invalid by hand, but a recalculation has since changed or removed them, so the marking was lifted. Mark the result that is there now, or dismiss.</value></data>
+  <data name="ManualReviewsCount" xml:space="preserve"><value>{0} open</value></data>
+  <data name="ManualReviewsCountMore" xml:space="preserve"><value>More than {0} open</value></data>
+  <data name="ManualReviewsMore" xml:space="preserve"><value>Show more</value></data>
+  <data name="ManualReviewOutcomeChanged" xml:space="preserve"><value>Result changed</value></data>
+  <data name="ManualReviewOutcomeRemoved" xml:space="preserve"><value>Result removed</value></data>
+  <data name="ManualReviewBefore" xml:space="preserve"><value>Marked invalid</value></data>
+  <data name="ManualReviewNow" xml:space="preserve"><value>Result now</value></data>
+  <data name="ManualReviewNoEntry" xml:space="preserve"><value>No result covers this time now.</value></data>
+  <data name="ManualReviewDecision" xml:space="preserve"><value>Decision</value></data>
+  <data name="ManualReviewDeletedItem" xml:space="preserve"><value>Deleted statistic</value></data>
+  <data name="ManualReviewDismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="ManualReviewDismissEntry" xml:space="preserve"><value>Dismiss the review of {0}</value></data>
+  <data name="ManualReviewReapply" xml:space="preserve"><value>Mark current result as invalid</value></data>
+  <data name="ManualReviewReapplyEntry" xml:space="preserve"><value>Mark the current result as invalid for {0}</value></data>
+  <data name="ManualReviewDismissQuestion" xml:space="preserve"><value>Dismiss this review?</value></data>
+  <data name="ManualReviewDismissConfirm" xml:space="preserve"><value>The current result stays as it is, and the review leaves the list. You can still mark results as invalid in the table below.</value></data>
+  <data name="ManualReviewDismissed" xml:space="preserve"><value>The review was dismissed.</value></data>
+  <data name="ManualReviewReapplied" xml:space="preserve"><value>The current result is marked as invalid.</value></data>
+  <data name="ManualReviewStale" xml:space="preserve"><value>This review or its result has changed. Refresh before trying again.</value></data>
+  <data name="ManualReviewsFailed" xml:space="preserve"><value>Could not load or save the reviews. Try again.</value></data>
   <data name="StatisticsEntriesFailed" xml:space="preserve"><value>Could not complete the request. Check your connection and retry using Refresh.</value></data>
   <data name="StatisticsInvalidReasonNonPositiveDuration" xml:space="preserve"><value>Duration is zero or negative</value></data>
   <data name="StatisticsInvalidReasonInvalidContributor" xml:space="preserve"><value>An underlying entry is invalid</value></data>
@@ -839,6 +861,7 @@
   <data name="ReplayMaxRangeUnlimited" xml:space="preserve"><value>no range limit</value></data>
   <data name="ReplayLoopFilter" xml:space="preserve"><value>can filter by loop</value></data>
   <data name="ReplayNoLoopFilter" xml:space="preserve"><value>all loops only</value></data>
+  <data name="ReplayLoopsUnavailable" xml:space="preserve"><value>not available now: {0}</value></data>
   <data name="DurationDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="DurationHours" xml:space="preserve"><value>{0} hours</value></data>
   <data name="CapabilityReportRequested" xml:space="preserve"><value>Report requested. It shows here once the agent answers; refresh the page in a moment.</value></data>
@@ -849,6 +872,7 @@
   <data name="ReplayMode" xml:space="preserve"><value>Source</value></data>
   <data name="ReplayLoops" xml:space="preserve"><value>Loops</value></data>
   <data name="ReplayLoopsHelp" xml:space="preserve"><value>Leave empty for all loops.</value></data>
+  <data name="ReplayLoopUnavailable" xml:space="preserve"><value>{0} (not available now)</value></data>
   <data name="ReplayNote" xml:space="preserve"><value>Note</value></data>
   <data name="RequestReplay" xml:space="preserve"><value>Request replay</value></data>
   <data name="ReplayRequested" xml:space="preserve"><value>Requested</value></data>
@@ -873,6 +897,8 @@
   <data name="ReplayReasonRangeTooLong" xml:space="preserve"><value>The range is longer than the agent allows in one request.</value></data>
   <data name="ReplayReasonOutOfRetention" xml:space="preserve"><value>The agent no longer has passings that old.</value></data>
   <data name="ReplayReasonLoopFilterUnsupported" xml:space="preserve"><value>This source cannot filter by loop.</value></data>
+  <data name="ReplayReasonLoopUnavailable" xml:space="preserve"><value>One or more of the loops cannot be replayed right now. Select only the loops that are available.</value></data>
+  <data name="ReplayReasonLoopsNotCovered" xml:space="preserve"><value>Not every loop has passings for the whole range. Start later, or replay the loops separately.</value></data>
   <data name="ReplayReasonBusy" xml:space="preserve"><value>A replay is already running for this agent.</value></data>
   <data name="ReplayReasonPaused" xml:space="preserve"><value>The agent is paused. It sends no replayed passings until it is resumed.</value></data>
   <data name="ReplayReasonExpired" xml:space="preserve"><value>The agent received the request after it expired.</value></data>
@@ -1828,6 +1854,17 @@
   <data name="ExportLapPointsHelp" xml:space="preserve"><value>Every time you pass a chosen point, a new lap starts. For example, choose 200 m and Finish to get each sprint as a lap of its own.</value></data>
   <data name="ExportLapPointsNone" xml:space="preserve"><value>No point chosen, so laps start at the lap line.</value></data>
   <data name="ExportLapPointsNoLine" xml:space="preserve"><value>No point chosen. The lap line is not timed here, so laps are full laps from where you started riding.</value></data>
+  <data name="ExportLapPointsSave" xml:space="preserve"><value>Save for this track</value></data>
+  <data name="ExportLapPointsSaveHelp" xml:space="preserve"><value>Your sessions here will start with these points, and automatic Strava uploads will use them.</value></data>
+  <data name="ExportLapPointsSaved" xml:space="preserve"><value>Saved for this track. Automatic Strava uploads use these points too.</value></data>
+  <data name="ExportLapPointsSavedLine" xml:space="preserve"><value>Saved. Laps at this track start at the lap line again.</value></data>
+  <data name="ExportLapPointsSaveFailed" xml:space="preserve"><value>The lap points could not be saved. Try again.</value></data>
+  <data name="ExportLapPointsHidden" xml:space="preserve"><value>Some points you saved for this track are not timed in this session. Saving here replaces them.</value></data>
+  <data name="ExportLapPointsUnread" xml:space="preserve"><value>Your saved points could not be read. Choose the points you want before you export.</value></data>
+  <data name="ExportAutoLapsHelp" xml:space="preserve"><value>New laps start at the lap line, unless you saved other points for the track. To choose them, open one of your sessions there.</value></data>
+  <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>the points you saved are not timed now, so laps start at the lap line</value></data>
+  <data name="ExportLapPointsReset" xml:space="preserve"><value>Use the lap line</value></data>
+  <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Use the lap line at {0}</value></data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Files and Strava uploads include heart rate, power and cadence from your device.</value>
   </data>
@@ -2941,4 +2978,44 @@
   <data name="SteadyAirDensityEstimated" xml:space="preserve"><value>Air {0} kg/m³ (estimated)</value></data>
   <data name="SteadyOtherRiders" xml:space="preserve"><value>Other riders on track: {0}</value></data>
   <data name="SteadyMethod" xml:space="preserve"><value>Worked out from power, speed, air density and weight, assuming a rolling resistance of {0} and {1} of the power reaching the wheel. A power meter that reads wrong, a line high on the track, riders without a transponder and air set moving by others all shift it, often by several percent.</value></data>
+  <data name="DeadLetters" xml:space="preserve"><value>Undelivered messages</value></data>
+  <data name="DeadLettersHelp" xml:space="preserve"><value>Messages between VeloTime services that failed and were set aside (dead-lettered). Fix the cause first, then resubmit them or delete them.</value></data>
+  <data name="DeadLettersQueues" xml:space="preserve"><value>Queues</value></data>
+  <data name="DeadLettersQueue" xml:space="preserve"><value>Queue</value></data>
+  <data name="DeadLettersCount" xml:space="preserve"><value>Messages</value></data>
+  <data name="DeadLettersOldest" xml:space="preserve"><value>Oldest</value></data>
+  <data name="DeadLettersQueueUnavailable" xml:space="preserve"><value>Could not be read</value></data>
+  <data name="DeadLettersMessages" xml:space="preserve"><value>Undelivered messages</value></data>
+  <data name="DeadLettersMessagesIn" xml:space="preserve"><value>Messages in {0}</value></data>
+  <data name="DeadLettersMessage" xml:space="preserve"><value>Message</value></data>
+  <data name="DeadLettersUnnamed" xml:space="preserve"><value>Unknown message</value></data>
+  <data name="DeadLettersReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="DeadLettersDescription" xml:space="preserve"><value>Description</value></data>
+  <data name="DeadLettersEnqueued" xml:space="preserve"><value>Sent</value></data>
+  <data name="DeadLettersDeliveries" xml:space="preserve"><value>Delivery attempts</value></data>
+  <data name="DeadLettersAgent" xml:space="preserve"><value>Agent</value></data>
+  <data name="DeadLettersFromAgent" xml:space="preserve"><value>Agent {0}</value></data>
+  <data name="DeadLettersSession" xml:space="preserve"><value>Session</value></data>
+  <data name="DeadLettersMessageId" xml:space="preserve"><value>Message ID</value></data>
+  <data name="DeadLettersBody" xml:space="preserve"><value>Content</value></data>
+  <data name="DeadLettersBodyBinary" xml:space="preserve"><value>The content is not text; it is shown as base64.</value></data>
+  <data name="DeadLettersProperties" xml:space="preserve"><value>Properties</value></data>
+  <data name="DeadLettersNone" xml:space="preserve"><value>No undelivered messages</value></data>
+  <data name="DeadLettersSelected" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="DeadLettersSelect" xml:space="preserve"><value>Select {0} {1}</value></data>
+  <data name="DeadLettersSelectAll" xml:space="preserve"><value>Select all listed messages</value></data>
+  <data name="DeadLettersLoadMore" xml:space="preserve"><value>Load more</value></data>
+  <data name="DeadLettersWorking" xml:space="preserve"><value>Working through the messages</value></data>
+  <data name="DeadLettersResubmit" xml:space="preserve"><value>Resubmit</value></data>
+  <data name="DeadLettersDelete" xml:space="preserve"><value>Delete messages</value></data>
+  <data name="DeadLettersResubmitConfirm" xml:space="preserve"><value>Send {0} messages to their service again? A message that still fails comes back here.</value></data>
+  <data name="DeadLettersDeleteConfirm" xml:space="preserve"><value>Delete {0} messages for good? The data in them is lost and this cannot be undone.</value></data>
+  <data name="DeadLettersResubmitted" xml:space="preserve"><value>Resubmitted {0} of {1} messages.</value></data>
+  <data name="DeadLettersDeleted" xml:space="preserve"><value>Deleted {0} of {1} messages.</value></data>
+  <data name="DeadLettersGone" xml:space="preserve"><value>This message is no longer in the queue.</value></data>
+  <data name="DeadLettersUnavailable" xml:space="preserve"><value>The queues are not available: {0}</value></data>
+  <data name="DeadLettersLoadFailed" xml:space="preserve"><value>The undelivered messages could not be loaded.</value></data>
+  <data name="DeadLettersReasonUnknown" xml:space="preserve"><value>Not given</value></data>
+  <data name="DeadLettersReasonMaxDelivery" xml:space="preserve"><value>Failed on every delivery attempt</value></data>
+  <data name="DeadLettersReasonExpired" xml:space="preserve"><value>Expired before it was handled</value></data>
 </root>

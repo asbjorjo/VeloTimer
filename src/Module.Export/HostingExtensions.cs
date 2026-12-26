@@ -43,6 +43,7 @@ public static class HostingExtensions
 #pragma warning restore EXTEXP0001
         builder.Services.AddScoped<ExportConnectionService>();
         builder.Services.AddScoped<ExportJobService>();
+        builder.Services.AddScoped<ExportLapPointService>();
         builder.Services.AddScoped<StravaWebhookService>();
         builder.Services.AddOptions<AutoExportOptions>().BindConfiguration(AutoExportOptions.Section);
         if (!openApiGeneration)

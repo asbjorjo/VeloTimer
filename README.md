@@ -32,7 +32,7 @@ Kubernetes with Helm. [AGENTS.md](AGENTS.md#architecture) describes the architec
 | --- | --- |
 | [src/](src) | Services, web app and their tests |
 | [agent/](agent/README.md) | Library and simulator for timing agents |
-| [api/](api) | OpenAPI documents and API contracts |
+| [api/](api) | OpenAPI specifications and API contracts |
 | [charts/](charts/velotime/README.md) | Helm charts |
 | [docs/](docs/README.md) | Guides, runbooks and design records |
 

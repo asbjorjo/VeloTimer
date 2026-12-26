@@ -47,14 +47,20 @@ internal static class AdminStatisticsEntryEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        entries.MapManualDecisionReviewEndpoints();
     }
 
     /// <summary>The facilities the caller moderates entries at; null means every facility (the platform).</summary>
-    private static async Task<IReadOnlyList<Guid>?> ModeratedFacilities(ClaimsPrincipal user, IAccessSnapshotResolver access,
+    internal static async Task<IReadOnlyList<Guid>?> ModeratedFacilities(ClaimsPrincipal user, IAccessSnapshotResolver access,
         CancellationToken cancellationToken) =>
         (await access.GetAsync(user, cancellationToken)).ObjectsWith(AccessPermissions.EntriesModerate, AccessObjectTypes.Facility);
 
-    private static bool Moderates(IReadOnlyList<Guid>? facilities, Guid facilityId) => facilities is null || facilities.Contains(facilityId);
+    internal static bool Moderates(IReadOnlyList<Guid>? facilities, Guid facilityId) => facilities is null || facilities.Contains(facilityId);
+
+    /// <summary>The caller's user ID for the audit; null when the token carries none.</summary>
+    internal static Guid? ActorId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && id != Guid.Empty
+            ? id : null;
 
     private static ForbidHttpResult NotModerated() => TypedResults.Forbid();
 
@@ -252,7 +258,7 @@ internal static class AdminStatisticsEntryEndpoints
             row.ManualInvalidationChangedAtUtc, row.ManualInvalidationNote, hidden, row.DernyPaced);
     }
 
-    private static DateTimeOffset Utc(DateTime value) =>
+    internal static DateTimeOffset Utc(DateTime value) =>
         new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 
     private static async Task<Results<Ok<AdminStatisticsEntryDTO>, NotFound, ValidationProblem, ForbidHttpResult, ProblemHttpResult>> SetManualInvalidation(
@@ -267,8 +273,7 @@ internal static class AdminStatisticsEntryEndpoints
             {
                 ["note"] = [$"Note must be at most {StatisticsEntryManualInvalidationRequest.MaximumNoteLength} characters."]
             });
-        if (!Guid.TryParse(user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId) || actorId == Guid.Empty)
-            return TypedResults.Forbid();
+        if (ActorId(user) is not { } actorId) return TypedResults.Forbid();
         var moderated = await ModeratedFacilities(user, access, cancellationToken);
 
         return await StatisticsDefinitionTransaction.RunAsync<Results<Ok<AdminStatisticsEntryDTO>, NotFound, ValidationProblem, ForbidHttpResult, ProblemHttpResult>>(
@@ -305,14 +310,10 @@ internal static class AdminStatisticsEntryEndpoints
                         detail: "Only a manually invalidated entry can be restored.",
                         statusCode: StatusCodes.Status409Conflict);
 
-                var wasValid = entry.IsValid;
-                if (request.IsManuallyInvalidated)
-                {
-                    entry.IsValid = false;
-                    entry.InvalidReason = StatisticsEntryInvalidReason.ManuallyInvalidated;
-                }
+                if (request.IsManuallyInvalidated) Invalidate(storage, entry, actorId, request.Note);
                 else
                 {
+                    var wasValid = entry.IsValid;
                     var contributorsValid = true;
                     if (entry.StatisticsItemConfig is MultiStatisticsItemConfig)
                     {
@@ -327,21 +328,37 @@ internal static class AdminStatisticsEntryEndpoints
                     var reason = StatisticsValidityEvaluator.Evaluate(entry.Duration, contributorsValid, bounds,
                         entry.RequiredCoursePointsSatisfied);
                     StatisticsValidityEvaluator.Apply(entry, reason, allowManualInvalidationOverride: true);
+                    RecordDecision(storage, entry, wasValid, actorId, request.Note);
                 }
-
-                entry.ManualInvalidationChangedByUserId = actorId;
-                entry.ManualInvalidationChangedAtUtc = DateTimeOffset.UtcNow;
-                entry.ManualInvalidationNote = request.Note;
-                // Multi entries built on this one re-derive their contributor validity in the recompute worker.
-                if (wasValid != entry.IsValid && entry.StatisticsItemConfig is SimpleStatisticsItemConfig)
-                    StatisticsRecomputeScheduler.TransponderJob(storage, entry.TransponderId, entry.TimeStart, entry.TimeEnd,
-                        RecomputeReason.Manual, new RecomputeCause(RecomputeJobTrigger.EntryDecision, entry.Id,
-                            RequestedByUserId: actorId));
                 await storage.SaveChangesAsync(cancellationToken);
 
                 await storage.Database.CurrentTransaction!.CommitAsync(cancellationToken);
                 return TypedResults.Ok(ToDto(entry, hidePrivateRiders: moderated is not null));
             }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Marks a tracked entry manually invalid. The caller holds the transponder lock, has loaded
+    /// <see cref="StatisticsEntry.StatisticsItemConfig"/> and saves.
+    /// </summary>
+    internal static void Invalidate(StatisticsDbContext storage, StatisticsEntry entry, Guid actorId, string? note)
+    {
+        var wasValid = entry.IsValid;
+        entry.IsValid = false;
+        entry.InvalidReason = StatisticsEntryInvalidReason.ManuallyInvalidated;
+        RecordDecision(storage, entry, wasValid, actorId, note);
+    }
+
+    private static void RecordDecision(StatisticsDbContext storage, StatisticsEntry entry, bool wasValid, Guid actorId, string? note)
+    {
+        entry.ManualInvalidationChangedByUserId = actorId;
+        entry.ManualInvalidationChangedAtUtc = DateTimeOffset.UtcNow;
+        entry.ManualInvalidationNote = note;
+        // Multi entries built on this one re-derive their contributor validity in the recompute worker.
+        if (wasValid != entry.IsValid && entry.StatisticsItemConfig is SimpleStatisticsItemConfig)
+            StatisticsRecomputeScheduler.TransponderJob(storage, entry.TransponderId, entry.TimeStart, entry.TimeEnd,
+                RecomputeReason.Manual, new RecomputeCause(RecomputeJobTrigger.EntryDecision, entry.Id,
+                    RequestedByUserId: actorId));
     }
 
     private static AdminStatisticsEntryDTO ToDto(StatisticsEntry entry, bool hidePrivateRiders)

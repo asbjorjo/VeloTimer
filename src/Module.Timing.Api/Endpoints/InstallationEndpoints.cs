@@ -22,17 +22,17 @@ internal static class InstallationEndpoints
         var installations = builder.MapGroup("/installations");
 
         // Reads need any authenticated caller (users through the WebUI BFF, the Statistics processor's service account).
-        installations.MapGet("", ListInstallations).RequireAuthorization();
-        installations.MapGet("{id}", GetInstallationById).RequireAuthorization();
+        installations.MapGet("", ListInstallations).WithName("ListInstallations").RequireAuthorization();
+        installations.MapGet("{id}", GetInstallationById).WithName("GetInstallation").RequireAuthorization();
         installations.MapGet("{id}/facility-assignments", GetFacilityAssignments).WithName("GetInstallationFacilityAssignments")
             .RequireAuthorization();
         // Facility-scoped like /admin/installations: creating needs the platform, edits need the current and new facility.
-        installations.MapPost("", CreateInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
+        installations.MapPost("", CreateInstallation).WithName("CreateInstallation").RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
             .Produces(StatusCodes.Status403Forbidden);
-        installations.MapPut("{id}", UpdateInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
+        installations.MapPut("{id}", UpdateInstallation).WithName("UpdateInstallation").RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
             .Produces(StatusCodes.Status403Forbidden);
 
-        installations.MapDelete("{id}", DeleteInstallation).RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
+        installations.MapDelete("{id}", DeleteInstallation).WithName("DeleteInstallation").RequireAuthorization(AccessPolicies.Installations).AddEndpointFilter<AdministrationDependencyFilter>()
             .RequireInstallationManage();
     }
     static async Task<Ok<IEnumerable<InstallationDTO>>> ListInstallations(TimingDbContext storage, [FromQuery] Guid? FacilityId)

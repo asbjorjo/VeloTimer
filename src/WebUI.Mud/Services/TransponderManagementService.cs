@@ -99,7 +99,7 @@ public sealed class TransponderManagementService(ITimingClient client, ITranspon
 
     public Task RegisterAsync(string code, bool administration, CancellationToken cancellationToken = default) => Execute(async () =>
     {
-        if (administration) await client.TranspondersPOSTAsync(null!, code, "ProChip", cancellationToken);
+        if (administration) await client.RegisterTransponderAsync(null!, code, "ProChip", cancellationToken);
         else await client.ClaimMyTransponderAsync(new ClaimTransponderRequest { Code = code }, cancellationToken);
         return true;
     });

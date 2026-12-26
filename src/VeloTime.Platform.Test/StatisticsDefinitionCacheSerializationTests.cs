@@ -100,9 +100,9 @@ public class StatisticsDefinitionCacheSerializationTests
             facilityCalls++;
             return method.Name switch
             {
-                nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.FacilityAllAsync) => new List<VeloTime.Module.Facilities.Client.FacilityDTO>
+                nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.ListFacilitiesAsync) => new List<VeloTime.Module.Facilities.Client.FacilityDTO>
                     { new() { Id = facilityId, Name = "Arena", TimeZone = "Europe/Oslo", Layouts = [layoutId] } },
-                nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.LayoutsAllAsync) => new List<VeloTime.Module.Facilities.Client.CourseLayoutDTO>
+                nameof(VeloTime.Module.Facilities.Client.IFacilitiesClient.ListFacilityLayoutsAsync) => new List<VeloTime.Module.Facilities.Client.CourseLayoutDTO>
                 {
                     new()
                     {

@@ -44,7 +44,7 @@ public sealed class TransponderStatusService(ITimingClient timing,
                     "facility-name", "string-v1", facilityId.ToString("N"),
                     async (IFacilitiesClient factoryClient, CancellationToken token) =>
                     {
-                        var facility = await factoryClient.Facility2Async(facilityId, token);
+                        var facility = await factoryClient.GetFacilityAsync(facilityId, token);
                         if (facility is null || facility.Id != facilityId || string.IsNullOrWhiteSpace(facility.Name))
                             throw new HttpRequestException("An assigned facility returned no name.", null, HttpStatusCode.BadGateway);
                         return facility.Name;

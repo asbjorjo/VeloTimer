@@ -392,6 +392,8 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-export-laps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .vt-export-laps > .mud-typography-caption { flex-basis: 100%; }
 .vt-export-auto { display: grid; gap: 2px; padding: 0 16px 4px; }
+.vt-export-lap-choices { margin: 4px 0 0; padding: 0; list-style: none; }
+.vt-export-lap-choices li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; overflow-wrap: anywhere; }
 .vt-assistant-setup { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; padding: 0 16px 4px; }
 .vt-assistant-setup dd { margin: 0; overflow-wrap: anywhere; }
 

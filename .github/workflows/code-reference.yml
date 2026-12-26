@@ -1,9 +1,9 @@
 name: Code Reference
 
 # The reference site: docfx turns the C# doc comments into pages (docs/reference/), the HTTP API
-# page shows the OpenAPI documents the build writes to api/, and GitHub Pages serves them. A push
-# to master publishes, so the site describes the latest stable release. Pull requests that change
-# the site's own setup only build it.
+# page shows the OpenAPI specifications in api/specs, and GitHub Pages serves them. A push to master
+# publishes, so the site describes the latest stable release. Pull requests that change the site's own
+# setup only build it.
 #
 # Needs Settings > Pages > Source set to "GitHub Actions" once. The github-pages environment
 # that creates accepts deployments from the default branch (master) only.
@@ -66,7 +66,7 @@ jobs:
         run: |
           missing=0
           for file in standalone.js scalar/LICENSE scalar/THIRD_PARTY_NOTICES \
-              $(basename -a src/Module.*.Api | sed 's/.*/VeloTime.&.json/'); do
+              $(basename -a api/specs/*.yaml); do
             [ -s "docs/reference/_site/api/$file" ] || { echo "::error::Not in the site: api/$file"; missing=1; }
           done
           exit $missing

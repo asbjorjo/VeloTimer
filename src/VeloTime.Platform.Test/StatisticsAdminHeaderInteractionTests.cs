@@ -288,6 +288,8 @@ public sealed partial class StatisticsAdminHeaderInteractionTests
                     case nameof(IStatisticsAdministrationService.GetItemsAsync): return Array.Empty<StatisticsItemDTO>();
                     case nameof(IStatisticsAdministrationService.GetConfigurationsAsync): return Array.Empty<StatisticsConfigurationDTO>();
                     case nameof(IStatisticsAdministrationService.GetConfigurationViewsAsync): return Array.Empty<StatisticsConfigurationView>();
+                    case nameof(IStatisticsAdministrationService.ListManualDecisionReviewsAsync):
+                        return new ManualDecisionReviewsPageDTO([], null);
                     case nameof(IStatisticsAdministrationService.ListEntriesAsync):
                         var request = (GetAdminStatisticsEntriesRequest)args[0]!;
                         var token = (CancellationToken)args[1]!;

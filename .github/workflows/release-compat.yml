@@ -2,7 +2,8 @@ name: Release compatibility
 
 # The previous release keeps serving while the pre-upgrade hooks apply the new schema and
 # topology. Fails when a new migration drops, renames or tightens schema, or when
-# topology.json removes or changes a rule, unless the pull request description ticks
+# topology.json removes or changes a rule, or when an API contract in api/specs changes so that
+# existing callers break, unless the pull request description ticks
 # Contract step or Maintenance release. Runs on description edits too, so ticking a box
 # re-runs it. See docs/production-cluster-plan.md#compatibility-rule-for-migrations-and-topology.
 
@@ -28,10 +29,24 @@ jobs:
         with:
           fetch-depth: '0'
 
+      # Compares the API contracts. The checksum is from the release's checksums.txt.
+      - name: Install oasdiff
+        env:
+          VERSION: '1.46.0'
+          SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${VERSION}/oasdiff_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/oasdiff"
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP/oasdiff" oasdiff
+          echo "$RUNNER_TEMP/oasdiff" >> "$GITHUB_PATH"
+
+      # After oasdiff, because some of the tests run it.
       - name: Test the check
         run: python3 -m unittest discover -s .github/scripts/tests -v
 
-      - name: Check migrations and topology
+      - name: Check migrations, topology and API contracts
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_REF: origin/${{ github.base_ref }}

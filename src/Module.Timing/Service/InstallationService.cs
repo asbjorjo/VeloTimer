@@ -294,7 +294,11 @@ public class InstallationService(TimingDbContext storage, HybridCache cache, ILo
             .Select(point => new TimingPointCacheIdentity(point.InstallationId, point.Id, point.SystemId))
             .ToListAsync(cancellationToken);
         foreach (var replay in capabilities.Select(capability => capability.PassingReplay).OfType<PassingReplayCapabilityEntry>())
+        {
             if (replay.OldestAvailableUtc is { } oldest) replay.OldestAvailableUtc = AsUtc(oldest);
+            foreach (var loop in replay.Loops ?? [])
+                if (loop.OldestAvailableUtc is { } loopOldest) loop.OldestAvailableUtc = AsUtc(loopOldest);
+        }
         installationToUpdate.CapabilitiesReportedAt = reportedAtUtc;
         installationToUpdate.AgentType = agentType;
         installationToUpdate.AgentVersion = agentVersion;

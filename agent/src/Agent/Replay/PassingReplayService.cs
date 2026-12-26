@@ -128,8 +128,23 @@ public sealed class PassingReplayService(
         }
         if (command.FromUtc >= command.ToUtc) return PassingReplayRejectionReasons.InvalidRange;
         if (capability.MaxRange is { } max && command.ToUtc - command.FromUtc > max) return PassingReplayRejectionReasons.RangeTooLong;
-        if (capability.OldestAvailableUtc is { } oldest && AsUtc(command.ToUtc) <= AsUtc(oldest)) return PassingReplayRejectionReasons.OutOfRetention;
-        if (command.LoopIds is { Count: > 0 } && !capability.SupportsLoopFilter) return PassingReplayRejectionReasons.LoopFilterUnsupported;
+        var named = command.LoopIds is { Count: > 0 } ids ? ids.Distinct().ToList() : null;
+        if (named is not null && !capability.SupportsLoopFilter) return PassingReplayRejectionReasons.LoopFilterUnsupported;
+        // No loops named means every loop. One that is away, or that the agent did not list, would silently be missing
+        // from the result. Checked before retention, which may be about to change once the loop's source is back.
+        var reported = capability.Loops ?? [];
+        var covered = reported.Where(l => named is null || named.Contains(l.LoopId)).ToList();
+        if (covered.Any(l => !l.Available) || (reported.Count > 0 && named?.Any(id => reported.All(l => l.LoopId != id)) == true))
+            return PassingReplayRejectionReasons.LoopUnavailable;
+        var (from, to) = (AsUtc(command.FromUtc), AsUtc(command.ToUtc));
+        if (capability.OldestAvailableUtc is { } oldest && to <= AsUtc(oldest)) return PassingReplayRejectionReasons.OutOfRetention;
+        // Several loops must all cover the whole range; a single loop may be cut short. The agent store is exempt: its
+        // oldest time is only its first passing, not a limit of the store.
+        var single = (named?.Count ?? reported.Count) == 1;
+        if (!single && command.Mode == PassingReplayModes.Source
+            && (from < AsUtc(capability.OldestAvailableUtc ?? DateTime.MinValue) || covered.Any(l => l.OldestAvailableUtc is { } o && from < AsUtc(o))))
+            return PassingReplayRejectionReasons.LoopsNotCovered;
+        if (covered.Any(l => l.OldestAvailableUtc is { } o && to <= AsUtc(o))) return PassingReplayRejectionReasons.OutOfRetention;
         return null;
     }
 

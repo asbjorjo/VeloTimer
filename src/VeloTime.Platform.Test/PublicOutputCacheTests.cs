@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using VeloTime.TestSupport;
 using VeloTime.WebUI.Mud.Caching;
+using ZiggyCreatures.Caching.Fusion;
 
 namespace VeloTime.Platform.Test;
 
@@ -141,6 +142,14 @@ public sealed class PublicOutputCacheTests
         await using var _ = first;
         var (second, secondApi) = await DisplayScreenTests.App(Api(), outputCache: true, configure: Valkey);
         await using var __ = second;
+
+        // A busy runner can hold a Valkey read for longer than the production limit; the second replica then renders a
+        // frame of its own, as it should. This test is about sharing, so it waits.
+        foreach (var app in new[] { first, second })
+        {
+            var entries = app.Services.GetRequiredService<IFusionCacheProvider>().GetCache(PublicOutputCache.CacheName).DefaultEntryOptions;
+            entries.DistributedCacheSoftTimeout = entries.DistributedCacheHardTimeout = TimeSpan.FromSeconds(30);
+        }
 
         var filled = await first.GetTestClient().GetAsync($"/bff/displays/{slug}/frame?page=0");
         // The store writes to Valkey in the background (the response does not wait for it), so wait for the entry

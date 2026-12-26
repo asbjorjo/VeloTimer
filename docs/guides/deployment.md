@@ -126,8 +126,9 @@ Every release must run against the schema and topology of the release after it (
 [the compatibility rule](../production-cluster-plan.md#compatibility-rule-for-migrations-and-topology)).
 The `release-compat` check on pull requests into `develop` fails when a new migration drops or
 renames a table, column or schema, makes a column `NOT NULL` (EF calls or raw SQL in
-`Up()`), or when `topology.json` removes or changes a subscription or rule. The pull
-request then ticks one box under **Release compatibility**:
+`Up()`), when `topology.json` removes or changes a subscription or rule, or when an API
+contract in `api/specs` changes so that existing callers break
+([oasdiff](https://github.com/oasdiff/oasdiff) compares them). The pull request then ticks one box under **Release compatibility**:
 
 - **Contract step**: the release before already stopped using what this removes, so the
   old pods are safe.

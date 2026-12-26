@@ -290,7 +290,7 @@ public sealed class StatisticsEntryContributionsTransportTests
         var calls = 0;
         var facilities = PlatformServiceTests.TestProxy.Create<FacilitiesApi.IFacilitiesClient>((method, args) =>
         {
-            Assert.Equal("CoursepointAsync", method.Name);
+            Assert.Equal("GetCoursePointAsync", method.Name);
             Assert.Equal(id, args[0]);
             calls++;
             return calls == 1 ? null : new FacilitiesApi.CoursePointDTO { Id = id, Name = "North finish" };

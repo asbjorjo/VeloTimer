@@ -106,7 +106,7 @@ public sealed class DisplayContentComposer(
         var lifetime = DisplayContentCache.PanelLifetime(display.RefreshSeconds);
         var items = new Lazy<Task<Dictionary<Guid, string>?>>(() => FacilityItemsAsync(display.FacilityId, ct));
         // Name and sport are cached apart but read from one Facilities call when both miss.
-        var facility = new SharedFetch<FacilitiesClient.FacilityDTO>(token => facilities.Facility2Async(display.FacilityId, token));
+        var facility = new SharedFetch<FacilitiesClient.FacilityDTO>(token => facilities.GetFacilityAsync(display.FacilityId, token));
         var facilityName = FacilityNameAsync(display.FacilityId, facility, ct);
         var facilitySport = FacilitySportAsync(display.FacilityId, facility, ct);
         var notices = display.Footer.ShowNotices ? NoticesAsync(display, lifetime, now, ct) : Task.FromResult<IReadOnlyList<DisplayNoticeDTO>>([]);
@@ -347,7 +347,7 @@ public sealed class DisplayContentComposer(
     /// <summary>The layouts the facility runs now, as far as they have an outline and a lap length to place riders on.</summary>
     private async Task<PanelData> TrackMapAsync(Guid facilityId, CancellationToken ct)
     {
-        var layouts = await facilities.LayoutsAllAsync(facilityId, cancellationToken: ct);
+        var layouts = await facilities.ListFacilityLayoutsAsync(facilityId, cancellationToken: ct);
         var tracks = layouts.Where(layout => layout.InUse).OrderBy(layout => layout.Id).Select(Track).OfType<DisplayTrackDTO>().ToArray();
         return tracks.Length == 0
             ? new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoTrackOutline)

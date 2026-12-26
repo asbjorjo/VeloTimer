@@ -124,12 +124,12 @@ internal static class TimingAdministrationEndpoints
         {
             var point = await storage.Set<TimingPoint>().Where(point => point.Id == id).Select(point => new EntityReference(point.Id, point.Installation.Facility)).SingleOrDefaultAsync(cancellationToken);
             return point is null ? Results.NotFound() : Results.Ok(point);
-        }).Produces<EntityReference>();
+        }).WithName("GetTimingPointReference").Produces<EntityReference>().Produces(StatusCodes.Status404NotFound);
         references.MapGet("/facilities/{id:guid}/dependencies", async (Guid id, TimingDbContext storage, CancellationToken cancellationToken) =>
         {
             var count = await storage.Set<Installation>().CountAsync(installation => installation.Facility == id, cancellationToken);
             return Results.Ok(new DependencySummary(count, $"This facility is assigned to {count} timing installation(s)."));
-        }).Produces<DependencySummary>();
+        }).WithName("GetFacilityTimingDependencies").Produces<DependencySummary>();
     }
 
     /// <summary>Creating an installation needs timing.manage on the platform (api/access-contract.md).</summary>

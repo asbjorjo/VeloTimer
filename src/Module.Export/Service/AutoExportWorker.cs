@@ -162,7 +162,11 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
             || connection.AutoExportFrom is not { } from || session.TimeStart.UtcDateTime < from || session.ValidEntryCount == 0)
             return null;
 
-        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course, data.Device);
+        var lapPoints = await storage.LapPointChoices.AsNoTracking()
+            .Where(choice => choice.UserId == watch.UserId && choice.FacilityId == session.FacilityId)
+            .Select(choice => choice.CoursePointIds)
+            .SingleOrDefaultAsync(cancellationToken);
+        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course, data.Device, lapPoints);
         var file = FitActivityWriter.Write(activity);
         var description = ExportActivityText.Build(session, data.Samples, data.FacilityName, settings, data.Device);
         if (await jobService.QueueAutomaticAsync(watch.UserId, watch.SessionId, provider, file, description, hash, activity.HasPositions,

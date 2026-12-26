@@ -63,6 +63,16 @@ public class ExportLapPointTests
     }
 
     [Fact]
+    public void Chosen_points_the_session_never_passed_leave_the_laps_at_the_lap_line()
+    {
+        var ride = Ride(first: 2, legs: 9);
+
+        Assert.Equal([125, 250, 250, 125], Laps(ride, Course(), Guid.NewGuid()));
+        // One that was passed is enough to split at.
+        Assert.Equal(Laps(ride, Course(), Sprint), Laps(ride, Course(), Sprint, Guid.NewGuid()));
+    }
+
+    [Fact]
     public void A_pause_ends_the_lap_at_any_point() =>
         Assert.Equal([250, 50, 200, 250], Laps(Ride(first: 0, legs: 9, pauseBefore: 4), Course()));
 

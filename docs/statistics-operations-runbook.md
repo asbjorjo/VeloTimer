@@ -163,16 +163,14 @@ The table is filled as each transponder is recomputed. **After deploying the rel
 
 ### Manual decision reviews
 
-When a recompute changes or removes an entry that an administrator invalidated, the decision is kept in `statistics.manual_decision_review`. There is no admin page for these yet ([#144](https://github.com/asbjorjo/VeloTimer/issues/144)). Until there is, review them in the database:
+When a recompute changes or removes an entry that an administrator invalidated, the decision is kept in `statistics.manual_decision_review` instead of being moved to another entry. Open reviews show above the table on **Admin → Statistics entries**, for the page's facility, item, configuration and transponder filters, newest first. Facility moderators see their own facilities' reviews.
 
-```sql
-SELECT r.created_at_utc, r.outcome, r.transponder_id, i.name AS item, r.time_start, r.time_end, r.duration, r.note, r.changed_by_user_id
-FROM statistics.manual_decision_review AS r
-JOIN statistics.statistics_item AS i ON i.key = r.statistics_item_key
-ORDER BY r.created_at_utc;
-```
+Each review shows the result as it was marked, the decision (who, when, note) and the result that is there now: the same entry when it still exists, otherwise the entry of the same configuration and transponder that overlaps it the longest.
 
-Re-apply the invalidation to the replacing entry on *Statistics entries* if it still applies, then delete the review row.
+- **Mark current result as invalid** applies the decision to that entry, with the original note and you as the actor, and closes the review. It is not offered when there is no such entry or it is already marked.
+- **Dismiss** closes the review and changes no entry. When the decision belongs to another entry than the one shown, for example one of several results a late passing split it into, mark that entry in the table first, then dismiss.
+
+Resolved reviews stay in the table with `resolution`, `resolved_by_user_id`, `resolved_at_utc` and `resolved_entry_id`. The backlog metrics and the recompute page count open reviews only.
 
 ### Replay passings
 
@@ -198,6 +196,11 @@ the passings of a time range again. Timing deduplicates them, so replaying a ran
    A paused agent refuses new requests as *Paused*. A replay that was already running when the agent was paused holds
    (shown as *Running: Paused*) and continues where it stopped when the agent is resumed, so pausing an agent stops
    replayed passings as well as live ones.
+   When one of several decoders behind an agent is away, its loops are marked *not available now* in the form and the
+   others are preselected. A request that covers such a loop, or that names no loops, is refused until the decoder is
+   back: replay the available loops now and the rest later. Loops can also remember different periods. A request for
+   several loops from the timing source is refused unless every one of them covers the whole range; start later or
+   replay them one at a time. A replay from the agent's store is cut short instead.
 
 The counts mean:
 
@@ -295,10 +298,10 @@ refuses it while its replay runs.
 
 ### Messages are dead-lettered
 
-1. Find the Error log entry from `DeadLetterMonitor`. It names the message and gives the dead-letter reason. `MaxDeliveryCountExceeded` means the handler failed on every delivery. Look up the handler's errors for that message ID in the consumer's logs.
+1. Open **Admin → Undelivered messages** ([guide](guides/administration.md#dead-lettered-messages)). It shows each message with its content and dead-letter reason; `DeadLetterMonitor` logs the same at Error level. `MaxDeliveryCountExceeded` means the handler failed on every delivery. Look up the handler's errors for that message ID in the consumer's logs.
 2. Fix the cause. Typical causes: an invalid message (the handler rejects it), cache eviction failing (configuration change handlers retry rather than enqueue on a stale cache, plan §4.3), or the database being unavailable for longer than the redeliveries took.
-3. Resubmit the message from the DLQ (for example with Service Bus Explorer in the Azure portal). All Statistics handlers are idempotent, so resubmitting a message that was partly processed is safe. A resubmitted configuration change queues its own recompute.
-4. If a message cannot be fixed, delete it from the DLQ. Then queue a recompute covering its time range, so the results reflect the facts and configuration Statistics has.
+3. Resubmit the message on the same page. All Statistics handlers are idempotent, so resubmitting a message that was partly processed is safe. A resubmitted configuration change queues its own recompute.
+4. If a message cannot be fixed, delete it there. Then queue a recompute covering its time range, so the results reflect the facts and configuration Statistics has.
 
 ## Configuration
 

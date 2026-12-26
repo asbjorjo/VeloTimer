@@ -45,7 +45,7 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
         string? name = null;
         try
         {
-            name = (await facilities.Facility2Async(facilityId, cancellationToken))?.Name;
+            name = (await facilities.GetFacilityAsync(facilityId, cancellationToken))?.Name;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

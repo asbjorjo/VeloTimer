@@ -106,6 +106,53 @@ public sealed class RiderSessionRenderingTests
     }
 
     [Fact]
+    public async Task Detail_StartsWithTheSavedLapPointsAndSavesAnotherChoice()
+    {
+        var points = new SessionLapPointView[] { new(Guid.NewGuid(), "Finish", true), new(Guid.NewGuid(), "Red", false) };
+        var saved = new Dictionary<Guid, IReadOnlyList<Guid>> { [FacilityId] = [points[1].Id], [Guid.NewGuid()] = [points[0].Id] };
+        async Task<string> Page(Guid? rider = null, string[]? clicks = null) =>
+            System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, lapPoints: () => points, savedLaps: saved, rider: rider, clicks: clicks));
+
+        var html = await Page();
+        Assert.Contains($"activity.fit?lap={points[1].Id:D}", html);
+        Assert.Contains("data-testid=\"export-lap-points-saved\"", html);
+        Assert.DoesNotContain("data-testid=\"export-lap-points-save\"", html);
+
+        // Coaches start at the lap line and have nothing to save.
+        var coached = await Page(rider: Guid.NewGuid());
+        Assert.DoesNotContain("activity.fit?lap=", coached);
+        Assert.DoesNotContain("export-lap-points-save", coached);
+
+        // A saved point this session doesn't time stays saved until the rider replaces it, and the page says so.
+        var gone = Guid.NewGuid();
+        saved[FacilityId] = [points[1].Id, gone];
+        var hidden = await Page();
+        Assert.Contains($"activity.fit?lap={points[1].Id:D}\"", hidden);
+        Assert.Contains("export-lap-points-hidden", hidden);
+        Assert.DoesNotContain("data-testid=\"export-lap-points-saved\"", hidden);
+        saved[FacilityId] = [gone];
+        Assert.Contains("export-lap-points-hidden", await Page());
+        // Saved at a session of another layout; here it is the lap line, so there is nothing to save (saving would remove it).
+        saved[FacilityId] = [points[0].Id];
+        var line = await Page();
+        Assert.DoesNotContain("data-testid=\"export-lap-points-save\"", line);
+        Assert.Contains("data-testid=\"export-lap-points-saved\"", line);
+        saved[FacilityId] = [points[1].Id];
+        Assert.DoesNotContain("export-lap-points-hidden", await Page());
+
+        // Unreadable: the rider learns the lap line is not their choice.
+        Assert.Contains("export-lap-points-unread", await Render(samplesFail: false, lapPoints: () => points));
+        Assert.DoesNotContain("export-lap-points-unread", await Render(samplesFail: false, lapPoints: () => points, rider: Guid.NewGuid()));
+
+        // Red off: only the lap line's default is left, which replaces the saved choice once saved.
+        Assert.Contains("data-testid=\"export-lap-points-save\"", await Page(clicks: ["lap-point-Red"]));
+        Assert.Equal([points[1].Id], saved[FacilityId]);
+        var cleared = await Page(clicks: ["lap-point-Red", "export-lap-points-save"]);
+        Assert.Contains("start at the lap line again", cleared);
+        Assert.Empty(saved[FacilityId]);
+    }
+
+    [Fact]
     public async Task Detail_OffersTheLapPointsWithTheLapLineChosen()
     {
         var points = new SessionLapPointView[] { new(Guid.NewGuid(), "Finish", true), new(Guid.NewGuid(), "Red", false) };
@@ -452,7 +499,8 @@ public sealed class RiderSessionRenderingTests
 
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
         bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null, bool? outOfDate = null,
-        Func<IReadOnlyList<SessionLapPointView>>? lapPoints = null, string[]? clicks = null)
+        Func<IReadOnlyList<SessionLapPointView>>? lapPoints = null, string[]? clicks = null,
+        Dictionary<Guid, IReadOnlyList<Guid>>? savedLaps = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -518,8 +566,11 @@ public sealed class RiderSessionRenderingTests
                 : samples,
             _ => throw new NotSupportedException(method.Name)
         }));
-        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IExportService>((method, _) => method.Name switch
+        services.AddSingleton(PlatformServiceTests.TestProxy.Create<IExportService>((method, arguments) => method.Name switch
         {
+            nameof(IExportService.GetLapPointsAsync) => savedLaps is null ? throw new HttpRequestException("down")
+                : (IReadOnlyList<ExportLapPointsDTO>)savedLaps.Select(choice => new ExportLapPointsDTO(choice.Key, choice.Value)).ToList(),
+            nameof(IExportService.SaveLapPointsAsync) => new ExportLapPointsDTO((Guid)arguments[0]!, savedLaps![(Guid)arguments[0]!] = (IReadOnlyList<Guid>)arguments[1]!),
             nameof(IExportService.GetConnectionsAsync) => strava is { } status
                 ? (IReadOnlyList<ExportConnectionDTO>)[new(ExportProviders.Strava, status, Start, "42")]
                 : (IReadOnlyList<ExportConnectionDTO>)[],

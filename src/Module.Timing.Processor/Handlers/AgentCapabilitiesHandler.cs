@@ -42,7 +42,11 @@ public class AgentCapabilitiesHandler(InstallationService installationService, I
                 Mode = replay.Mode,
                 OldestAvailableUtc = replay.OldestAvailableUtc,
                 MaxRangeSeconds = replay.MaxRange?.TotalSeconds,
-                SupportsLoopFilter = replay.SupportsLoopFilter
+                SupportsLoopFilter = replay.SupportsLoopFilter,
+                Loops = replay.Loops?.Select(loop => new PassingReplayLoopEntry
+                {
+                    LoopId = loop.LoopId, Available = loop.Available, OldestAvailableUtc = loop.OldestAvailableUtc
+                }).ToList()
             }
         }).ToList();
 

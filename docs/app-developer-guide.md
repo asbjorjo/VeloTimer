@@ -4,7 +4,7 @@ For developers of pacing apps, watch faces, coach tools and scripts. You can sig
 while they ride, and get each new time pushed within a few seconds of the passing. A coach can also follow the riders
 they coach. Background: [live-rider-feed-plan.md](live-rider-feed-plan.md). The precise contract is in
 [api/rider-sessions-contract.md](../api/rider-sessions-contract.md#live), and the full API is in
-[api/VeloTime.Module.Statistics.Api.json](../api/VeloTime.Module.Statistics.Api.json). Track names and timing points
+[api/specs/statistics.yaml](../api/specs/statistics.yaml). Track names and timing points
 come from the Facilities API ([Tracks and timing points](#tracks-and-timing-points)).
 
 Status: alpha. The API and its JSON can change without notice until VeloTime 2 is released.
