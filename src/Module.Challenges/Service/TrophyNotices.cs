@@ -69,24 +69,26 @@ public sealed class TrophyNotices(ChallengesDbContext db, ITrophyNoticeSender se
     private static ((string, string) English, (string, string) Norwegian) Texts(IReadOnlyList<Trophy> won)
     {
         var place = won.FirstOrDefault(t => t.Kind == ChallengeTrophyKind.Placement)?.Level;
+        var team = won.FirstOrDefault(t => t.Kind == ChallengeTrophyKind.TeamPlacement);
         var goal = won.FirstOrDefault(t => t.Kind == ChallengeTrophyKind.Goal)?.Level;
+        // The team's place comes last: it has another subject.
+        var english = Join("and", place is { } p ? $"you took {EnglishPlaces[p - 1]} place" : null, goal is { } g ? $"{(place is null ? "you " : "")}reached goal {g}" : null,
+            team is null ? null : $"your team {team.TeamName} took {EnglishPlaces[team.Level - 1]} place");
+        var norwegian = Join("og", place is { } q ? $"du tok {NorwegianPlaces[q - 1]}plassen" : null, goal is { } h ? $"{(place is null ? "du " : "")}nådde mål {h}" : null,
+            team is null ? null : $"laget ditt {team.TeamName} tok {NorwegianPlaces[team.Level - 1]}plassen");
         var several = won.Count > 1;
-        var english = (place, goal) switch
-        {
-            ({ } p, { } g) => $"You took {EnglishPlaces[p - 1]} place and reached goal {g}",
-            ({ } p, null) => $"You took {EnglishPlaces[p - 1]} place",
-            _ => $"You reached goal {goal}"
-        };
-        var norwegian = (place, goal) switch
-        {
-            ({ } p, { } g) => $"Du tok {NorwegianPlaces[p - 1]}plassen og nådde mål {g}",
-            ({ } p, null) => $"Du tok {NorwegianPlaces[p - 1]}plassen",
-            _ => $"Du nådde mål {goal}"
-        };
         return (
-            (several ? "You won two trophies" : "You won a trophy",
+            (several ? $"You won {(won.Count == 2 ? "two" : "three")} trophies" : "You won a trophy",
                 $"{english} in the challenge “{won[0].EnglishName}”. {(several ? "The trophies are" : "The trophy is")} on your Trophies page."),
-            (several ? "Du har vunnet to trofeer" : "Du har vunnet et trofé",
+            (several ? $"Du har vunnet {(won.Count == 2 ? "to" : "tre")} trofeer" : "Du har vunnet et trofé",
                 $"{norwegian} i utfordringen «{won[0].NorwegianName}». Du finner {(several ? "trofeene" : "trofeet")} på siden Trofeer."));
+    }
+
+    /// <summary>"A", "A and B" or "A, B and C", with a capital first.</summary>
+    private static string Join(string and, params string?[] parts)
+    {
+        var said = parts.OfType<string>().ToList();
+        var text = said.Count == 1 ? said[0] : $"{string.Join(", ", said.SkipLast(1))} {and} {said[^1]}";
+        return char.ToUpperInvariant(text[0]) + text[1..];
     }
 }

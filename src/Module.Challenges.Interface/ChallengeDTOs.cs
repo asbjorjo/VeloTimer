@@ -40,10 +40,27 @@ public enum ChallengeTrophyKind
     /// <summary>The highest goal level the rider reached.</summary>
     Goal = 0,
     /// <summary>First, second or third.</summary>
-    Placement = 1
+    Placement = 1,
+    /// <summary>First, second or third with a team, for every member whose score counted.</summary>
+    TeamPlacement = 2
+}
+
+/// <summary>How a team's score follows from its members'.</summary>
+public enum ChallengeTeamRule
+{
+    /// <summary>Every member's score added up. Not for a best time.</summary>
+    Total = 0,
+    /// <summary>The best scores added up; for a best time their average, once the team has that many times.</summary>
+    BestMembers = 1
 }
 
 public sealed record ChallengeTextDTO(string Name, string? Description);
+
+/// <summary>Teams in a challenge riders join. They are made before the start, and locked from then on.</summary>
+/// <param name="BestMembers">How many scores count, for <see cref="ChallengeTeamRule.BestMembers"/>; otherwise null.</param>
+/// <param name="MaximumMembers">The most riders in a team.</param>
+/// <param name="RankRiders">Riders are ranked too, and can win a place, besides the teams.</param>
+public sealed record ChallengeTeamRulesDTO(ChallengeTeamRule Rule, int? BestMembers, int MaximumMembers, bool RankRiders);
 
 /// <summary>Everything an admin sets on a challenge.</summary>
 /// <param name="AllFacilities">Every facility of the sport with an active Website subscription, instead of <paramref name="FacilityIds"/>.</param>
@@ -53,6 +70,7 @@ public sealed record ChallengeTextDTO(string Name, string? Description);
 /// <param name="Goals">Up to three goals in the metric's unit (laps, metres, days, seconds), easiest first.</param>
 /// <param name="PlacementTrophies">Trophies for first, second and third.</param>
 /// <param name="SettlingHours">Hours from the end, or from publishing when that is later, until the result is final.</param>
+/// <param name="Teams">Null when riders compete on their own.</param>
 public sealed record ChallengeDraftDTO(
     ChallengeTextDTO English,
     ChallengeTextDTO Norwegian,
@@ -67,7 +85,8 @@ public sealed record ChallengeDraftDTO(
     ChallengeEnrolment Enrolment,
     IReadOnlyList<double> Goals,
     bool PlacementTrophies,
-    int SettlingHours);
+    int SettlingHours,
+    ChallengeTeamRulesDTO? Teams = null);
 
 public sealed record UpdateChallengeRequest(long ExpectedVersion, ChallengeDraftDTO Challenge);
 
@@ -145,6 +164,8 @@ public sealed record ChallengeStandingRowDTO(
 
 /// <param name="RiderId">Null, as the name, when the rider's statistics are private.</param>
 /// <param name="Level">The goal level or the place, from 1.</param>
+/// <param name="Score">The rider's, or for <see cref="ChallengeTrophyKind.TeamPlacement"/> the team's.</param>
+/// <param name="TeamName">The team it was won with; null for a rider's own trophy.</param>
 /// <param name="WithdrawnReason">For platform admins only: it can say who a private rider is.</param>
 public sealed record ChallengeTrophyDTO(
     Guid Id,
@@ -155,7 +176,8 @@ public sealed record ChallengeTrophyDTO(
     double Score,
     DateTimeOffset AwardedAt,
     DateTimeOffset? WithdrawnAt,
-    string? WithdrawnReason);
+    string? WithdrawnReason,
+    string? TeamName);
 
 /// <param name="Action">A <see cref="ChallengeActions"/> value.</param>
 /// <param name="Actor">Who did it; null for VeloTime itself.</param>
@@ -175,4 +197,8 @@ public static class ChallengeActions
     public const string Archived = "archived";
     public const string Restored = "restored";
     public const string TrophyWithdrawn = "trophy_withdrawn";
+    public const string TeamCreated = "team_created";
+    public const string TeamRenamed = "team_renamed";
+    public const string TeamRemoved = "team_removed";
+    public const string TeamMemberMoved = "team_member_moved";
 }

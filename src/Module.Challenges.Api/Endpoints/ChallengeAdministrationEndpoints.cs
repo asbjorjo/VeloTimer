@@ -47,6 +47,16 @@ internal static class ChallengeAdministrationEndpoints
             .ProducesProblem(503);
         item.MapPost("/trophies/{trophyId:guid}/withdraw", Withdraw).WithName("WithdrawChallengeTrophy")
             .WithSummary("Withdraw a trophy, with a reason (platform admins only)").ProducesValidationProblem().ProducesProblem(409);
+        item.MapGet("/teams", Teams).WithName("ListChallengeTeams").WithSummary("Get the teams and everyone who has joined").ProducesProblem(503);
+        item.MapPost("/teams", CreateTeam).WithName("CreateChallengeTeam").WithSummary("Make an empty team, until the result is final")
+            .ProducesValidationProblem().ProducesProblem(409).ProducesProblem(503);
+        item.MapPut("/teams/{teamId:guid}", RenameTeam).WithName("RenameChallengeTeam").WithSummary("Rename a team, also once the result is final")
+            .ProducesValidationProblem().ProducesProblem(409).ProducesProblem(503);
+        item.MapDelete("/teams/{teamId:guid}", RemoveTeam).WithName("RemoveChallengeTeam")
+            .WithSummary("Remove a team, until the result is final; its members stay in the challenge").ProducesProblem(409).ProducesProblem(503);
+        item.MapPut("/teams/riders/{participantId:guid}", MoveRider).WithName("MoveChallengeRider")
+            .WithSummary("Put a rider in a team or take them out of it, until the result is final; their whole score moves along")
+            .ProducesProblem(409).ProducesProblem(503);
         item.MapGet("/history", History).WithName("GetChallengeHistory").WithSummary("Get what happened to the challenge, newest first");
     }
 
@@ -116,6 +126,33 @@ internal static class ChallengeAdministrationEndpoints
 
     private static async Task<Ok<IReadOnlyList<ChallengeHistoryEntryDTO>>> History(Guid id, ChallengeService service, ClaimsPrincipal user,
         IAccessSnapshotResolver access, CancellationToken ct) => TypedResults.Ok(await service.HistoryAsync(id, await AccessOf(user, access, ct), ct));
+
+    private static async Task<Ok<ChallengeTeamsAdministrationDTO>> Teams(Guid id, TeamAdministrationService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct) => TypedResults.Ok(await service.GetAsync(id, await AccessOf(user, access, ct), ct));
+
+    private static Task<Ok<ChallengeTeamsAdministrationDTO>> CreateTeam(Guid id, ChallengeTeamNameRequest request, TeamAdministrationService service,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        ChangeTeams(id, service, user, access, by => service.CreateAsync(id, request.Name, user.Author(), by, ct), ct);
+
+    private static Task<Ok<ChallengeTeamsAdministrationDTO>> RenameTeam(Guid id, Guid teamId, ChallengeTeamNameRequest request, TeamAdministrationService service,
+        ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        ChangeTeams(id, service, user, access, by => service.RenameAsync(id, teamId, request.Name, user.Author(), by, ct), ct);
+
+    private static Task<Ok<ChallengeTeamsAdministrationDTO>> RemoveTeam(Guid id, Guid teamId, TeamAdministrationService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, CancellationToken ct) =>
+        ChangeTeams(id, service, user, access, by => service.RemoveAsync(id, teamId, user.Author(), by, ct), ct);
+
+    private static Task<Ok<ChallengeTeamsAdministrationDTO>> MoveRider(Guid id, Guid participantId, MoveChallengeRiderRequest request,
+        TeamAdministrationService service, ClaimsPrincipal user, IAccessSnapshotResolver access, CancellationToken ct) =>
+        ChangeTeams(id, service, user, access, by => service.MoveAsync(id, participantId, request.TeamId, user.Author(), by, ct), ct);
+
+    private static async Task<Ok<ChallengeTeamsAdministrationDTO>> ChangeTeams(Guid id, TeamAdministrationService service, ClaimsPrincipal user,
+        IAccessSnapshotResolver access, Func<ChallengeAccess, Task> change, CancellationToken ct)
+    {
+        var by = await AccessOf(user, access, ct);
+        await change(by);
+        return TypedResults.Ok(await service.GetAsync(id, by, ct));
+    }
 
     private static Created<ChallengeAdministrationDTO> Created(ChallengeAdministrationDTO challenge) =>
         TypedResults.Created(ChallengeRoutes.Path(challenge.Id), challenge);

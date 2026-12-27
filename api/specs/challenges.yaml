@@ -540,6 +540,197 @@ paths:
           $ref: '#/components/responses/NotFoundProblem'
         '409':
           $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/teams:
+    get:
+      operationId: ListChallengeTeams
+      tags: [ChallengesAdministration]
+      summary: Get the teams and everyone who has joined
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamsAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    post:
+      operationId: CreateChallengeTeam
+      tags: [ChallengesAdministration]
+      summary: Make an empty team, until the result is final
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeTeamNameRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamsAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/administration/{id}/teams/{teamId}:
+    put:
+      operationId: RenameChallengeTeam
+      tags: [ChallengesAdministration]
+      summary: Rename a team, also once the result is final
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeTeamNameRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamsAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    delete:
+      operationId: RemoveChallengeTeam
+      tags: [ChallengesAdministration]
+      summary: Remove a team, until the result is final; its members stay in the challenge
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamsAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/administration/{id}/teams/riders/{participantId}:
+    put:
+      operationId: MoveChallengeRider
+      tags: [ChallengesAdministration]
+      summary: Put a rider in a team or take them out of it, until the result is final; their whole score moves along
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: participantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveChallengeRiderRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamsAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
   /api/challenges/administration/{id}/history:
     get:
       operationId: GetChallengeHistory
@@ -622,6 +813,11 @@ paths:
           schema:
             type: integer
             format: int32
+        - name: teams
+          in: query
+          description: Rank the teams instead of the riders, in a challenge with teams.
+          schema:
+            type: boolean
       responses:
         '200':
           description: OK
@@ -744,6 +940,279 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RiderChallengeDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/{id}/team:
+    get:
+      operationId: GetOwnTeam
+      tags: [Challenges]
+      summary: Get the caller's team with its members
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    post:
+      operationId: CreateTeam
+      tags: [Challenges]
+      summary: Make a team before the start, as its captain; joins the challenge too
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeTeamNameRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    put:
+      operationId: RenameTeam
+      tags: [Challenges]
+      summary: Rename the caller's team before the start (captain only)
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeTeamNameRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    delete:
+      operationId: LeaveTeam
+      tags: [Challenges]
+      summary: Leave the team before the start and stay in the challenge
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/{id}/team/preview:
+    post:
+      operationId: PreviewTeam
+      tags: [Challenges]
+      summary: Get the team an invite link leads to
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeTeamTokenRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamInviteDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/{id}/team/join:
+    post:
+      operationId: JoinTeam
+      tags: [Challenges]
+      summary: Join a team by its invite link before the start; joins the challenge too
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeTeamTokenRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/{id}/team/invite:
+    post:
+      operationId: ReplaceTeamInvite
+      tags: [Challenges]
+      summary: Replace the invite link before the start (captain only)
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/{id}/team/members/{memberId}:
+    delete:
+      operationId: RemoveTeamMember
+      tags: [Challenges]
+      summary: Take a member out of the team before the start and replace the invite link (captain only)
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeTeamDTO'
         '401':
           $ref: '#/components/responses/UnauthorizedProblem'
         '403':
@@ -1044,6 +1513,11 @@ components:
           type: integer
           format: int32
           description: Hours from the end, or from publishing when that is later, until the result is final.
+        teams:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ChallengeTeamRulesDTO'
+          description: Null when riders compete on their own.
     ChallengeEnrolment:
       type: integer
       description: 0 = Join, 1 = Everyone.
@@ -1068,7 +1542,7 @@ components:
           format: date-time
         action:
           type: string
-          description: created, updated, published, cancelled, held, released, finish_requested, finalised, archived, restored or trophy_withdrawn.
+          description: created, updated, published, cancelled, held, released, finish_requested, finalised, archived, restored, trophy_withdrawn, team_created, team_renamed, team_removed or team_member_moved.
         actor:
           type: ['null', string]
           description: Who did it; null for VeloTime itself.
@@ -1084,7 +1558,7 @@ components:
         BestTime: 3
     ChallengeProgressDTO:
       type: object
-      required: [joinedAt, score, rank, goalLevel, nextRank, nextRankScore]
+      required: [joinedAt, score, rank, goalLevel, nextRank, nextRankScore, team]
       properties:
         joinedAt:
           type: ['null', string]
@@ -1110,9 +1584,13 @@ components:
           type: ['null', number]
           format: double
           description: The score of that place.
+        team:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ChallengeTeamProgressDTO'
     ChallengeRankingDTO:
       type: object
-      required: [isFinal, at, riderCount, privateRiderCount, rows]
+      required: [isFinal, at, riderCount, privateRiderCount, rows, teams]
       properties:
         isFinal:
           type: boolean
@@ -1132,6 +1610,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ChallengeRankingRowDTO'
+        teams:
+          type: array
+          description: Every team, best first; empty when riders compete on their own.
+          items:
+            $ref: '#/components/schemas/ChallengeTeamRankingRowDTO'
     ChallengeRankingRowDTO:
       type: object
       required: [rank, riderName, isMe, score, goalLevel]
@@ -1265,6 +1748,193 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ChallengeTeamAdministrationDTO:
+      type: object
+      required: [id, name, memberCount, inviteToken, score, rank]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        memberCount:
+          type: integer
+          format: int32
+        inviteToken:
+          type: ['null', string]
+          description: What the team's invite link carries; null once the challenge has started.
+        score:
+          type: ['null', number]
+          format: double
+          description: Null until the team has a score that counts.
+        rank:
+          type: ['null', integer]
+          format: int32
+    ChallengeTeamDTO:
+      type: object
+      required: [name, maximumMembers, isCaptain, isLocked, inviteToken, score, rank, members]
+      properties:
+        name:
+          type: string
+        maximumMembers:
+          type: integer
+          format: int32
+        isCaptain:
+          type: boolean
+          description: The caller is the captain.
+        isLocked:
+          type: boolean
+          description: The challenge has started, so only an admin can change the team.
+        inviteToken:
+          type: ['null', string]
+          description: What the invite link carries; for the captain only, and null once locked.
+        score:
+          type: ['null', number]
+          format: double
+          description: Null until the team has a score that counts.
+        rank:
+          type: ['null', integer]
+          format: int32
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChallengeTeamMemberDTO'
+    ChallengeTeamInviteDTO:
+      type: object
+      required: [name, memberCount, maximumMembers]
+      properties:
+        name:
+          type: string
+        memberCount:
+          type: integer
+          format: int32
+        maximumMembers:
+          type: integer
+          format: int32
+    ChallengeTeamMemberDTO:
+      type: object
+      required: [id, name, isCaptain, isMe, score, counts]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Names the member in this challenge only; not a rider id.
+        name:
+          type: ['null', string]
+          description: Null, as the score, when the member's statistics are private.
+        isCaptain:
+          type: boolean
+        isMe:
+          type: boolean
+        score:
+          type: ['null', number]
+          format: double
+        counts:
+          type: boolean
+          description: The score is part of the team's.
+    ChallengeTeamNameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: At most 40 characters; no other team in the challenge may have it.
+    ChallengeTeamProgressDTO:
+      type: object
+      required: [name, memberCount, score, rank]
+      properties:
+        name:
+          type: string
+        memberCount:
+          type: integer
+          format: int32
+        score:
+          type: ['null', number]
+          format: double
+          description: Null until the team has a score that counts.
+        rank:
+          type: ['null', integer]
+          format: int32
+    ChallengeTeamRankingRowDTO:
+      type: object
+      required: [rank, name, memberCount, isMine, score]
+      properties:
+        rank:
+          type: ['null', integer]
+          format: int32
+          description: Null, as the score, until the team has a score that counts.
+        name:
+          type: string
+        memberCount:
+          type: integer
+          format: int32
+        isMine:
+          type: boolean
+        score:
+          type: ['null', number]
+          format: double
+    ChallengeTeamRiderDTO:
+      type: object
+      required: [id, name, teamId, isCaptain, score]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Names the rider in this challenge only; not a rider id.
+        name:
+          type: ['null', string]
+          description: Null, as the score, when the statistics of the rider are private.
+        teamId:
+          type: ['null', string]
+          format: uuid
+        isCaptain:
+          type: boolean
+        score:
+          type: ['null', number]
+          format: double
+    ChallengeTeamRule:
+      type: integer
+      description: 0 = Total, 1 = BestMembers. For a best time only BestMembers, which then is the average.
+      x-enum-values:
+        Total: 0
+        BestMembers: 1
+    ChallengeTeamRulesDTO:
+      type: object
+      required: [rule, bestMembers, maximumMembers, rankRiders]
+      properties:
+        rule:
+          $ref: '#/components/schemas/ChallengeTeamRule'
+        bestMembers:
+          type: ['null', integer]
+          format: int32
+          description: How many scores count with BestMembers; null with Total.
+        maximumMembers:
+          type: integer
+          format: int32
+          description: 2 to 100.
+        rankRiders:
+          type: boolean
+          description: Riders are ranked and can win a place too, besides the teams.
+    ChallengeTeamsAdministrationDTO:
+      type: object
+      required: [teams, riders]
+      properties:
+        teams:
+          type: array
+          description: Best first.
+          items:
+            $ref: '#/components/schemas/ChallengeTeamAdministrationDTO'
+        riders:
+          type: array
+          description: Everyone who has joined, those without a team first.
+          items:
+            $ref: '#/components/schemas/ChallengeTeamRiderDTO'
+    ChallengeTeamTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
     ChallengeTextDTO:
       type: object
       required: [name, description]
@@ -1275,7 +1945,7 @@ components:
           type: ['null', string]
     ChallengeTrophyDTO:
       type: object
-      required: [id, riderId, riderName, kind, level, score, awardedAt, withdrawnAt, withdrawnReason]
+      required: [id, riderId, riderName, kind, level, score, awardedAt, withdrawnAt, withdrawnReason, teamName]
       properties:
         id:
           type: string
@@ -1304,12 +1974,16 @@ components:
         withdrawnReason:
           type: ['null', string]
           description: Null for anyone but a platform admin; it can say who a private rider is.
+        teamName:
+          type: ['null', string]
+          description: The team it was won with, whose score it then has; null for a rider's own trophy.
     ChallengeTrophyKind:
       type: integer
-      description: 0 = Goal, 1 = Placement.
+      description: 0 = Goal, 1 = Placement, 2 = TeamPlacement.
       x-enum-values:
         Goal: 0
         Placement: 1
+        TeamPlacement: 2
     HttpValidationProblemDetails:
       type: object
       properties:
@@ -1332,6 +2006,14 @@ components:
               type: string
         code:
           type: string
+    MoveChallengeRiderRequest:
+      type: object
+      required: [teamId]
+      properties:
+        teamId:
+          type: ['null', string]
+          format: uuid
+          description: Null to take the rider out of their team.
     ProblemDetails:
       type: object
       properties:
@@ -1350,7 +2032,7 @@ components:
           type: string
     RiderChallengeDTO:
       type: object
-      required: [id, state, english, norwegian, sport, allFacilities, facilities, metric, itemName, from, to, timeZone, enrolment, goals, placementTrophies, settlesAt, finalAt, standingsAt, riderCount, progress]
+      required: [id, state, english, norwegian, sport, allFacilities, facilities, metric, itemName, from, to, timeZone, enrolment, goals, placementTrophies, settlesAt, finalAt, standingsAt, riderCount, progress, teams, teamCount]
       properties:
         id:
           type: string
@@ -1411,9 +2093,17 @@ components:
           oneOf:
             - type: 'null'
             - $ref: '#/components/schemas/ChallengeProgressDTO'
+        teams:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ChallengeTeamRulesDTO'
+          description: Null when riders compete on their own.
+        teamCount:
+          type: integer
+          format: int32
     RiderTrophyDTO:
       type: object
-      required: [id, challengeId, kind, level, englishName, norwegianName, places, from, to, timeZone, metric, itemName, score, rank, goalTarget, artwork, awardedAt]
+      required: [id, challengeId, kind, level, englishName, norwegianName, places, from, to, timeZone, metric, itemName, score, rank, goalTarget, artwork, awardedAt, teamName]
       properties:
         id:
           type: string
@@ -1465,9 +2155,12 @@ components:
         awardedAt:
           type: string
           format: date-time
+        teamName:
+          type: ['null', string]
+          description: The team it was won with, whose score and rank it then has; null for a rider's own trophy.
     ScreenChallengeDTO:
       type: object
-      required: [id, state, englishName, norwegianName, metric, itemName, from, to, goals, riderCount, rows]
+      required: [id, state, englishName, norwegianName, metric, itemName, from, to, goals, riderCount, rows, teamCount]
       properties:
         id:
           type: string
@@ -1499,6 +2192,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScreenChallengeRowDTO'
+        teamCount:
+          type: ['null', integer]
+          format: int32
+          description: The teams, when the rows are teams; null when they are riders.
     ScreenChallengeGoalDTO:
       type: object
       required: [target, reachedCount]

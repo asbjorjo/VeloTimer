@@ -146,6 +146,22 @@ namespace VeloTime.Module.Challenges.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
 
+                    b.Property<int?>("TeamBestMembers")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_best_members");
+
+                    b.Property<int?>("TeamMaximumMembers")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_maximum_members");
+
+                    b.Property<int?>("TeamRule")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_rule");
+
+                    b.Property<bool>("TeamsOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("teams_only");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -182,6 +198,8 @@ namespace VeloTime.Module.Challenges.Migrations
                             t.HasCheckConstraint("ck_challenge_final", "(status = 'Final') = (final_at_utc IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_challenge_period", "to_utc > from_utc");
+
+                            t.HasCheckConstraint("ck_challenge_teams", "(team_rule IS NULL) = (team_maximum_members IS NULL)");
                         });
                 });
 
@@ -282,6 +300,12 @@ namespace VeloTime.Module.Challenges.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.Property<DateTime>("JoinedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("joined_at_utc");
@@ -290,11 +314,22 @@ namespace VeloTime.Module.Challenges.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("left_at_utc");
 
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
                     b.HasKey("ChallengeId", "UserId")
                         .HasName("pk_challenge_participant");
 
+                    b.HasIndex("Id")
+                        .IsUnique()
+                        .HasDatabaseName("ix_challenge_participant_id");
+
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_challenge_participant_user_id");
+
+                    b.HasIndex("ChallengeId", "TeamId")
+                        .HasDatabaseName("ix_challenge_participant_challenge_id_team_id");
 
                     b.ToTable("challenge_participant", "challenges");
                 });
@@ -391,6 +426,67 @@ namespace VeloTime.Module.Challenges.Migrations
                     b.ToTable("challenge_score", "challenges");
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Challenges.Model.ChallengeTeam", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CaptainUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("captain_user_id");
+
+                    b.Property<Guid>("ChallengeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("challenge_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("InviteToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("invite_token");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_key");
+
+                    b.Property<int?>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank");
+
+                    b.Property<double?>("Score")
+                        .HasColumnType("double precision")
+                        .HasColumnName("score");
+
+                    b.HasKey("Id")
+                        .HasName("pk_challenge_team");
+
+                    b.HasAlternateKey("ChallengeId", "Id")
+                        .HasName("ak_teams_challenge_id_id");
+
+                    b.HasIndex("InviteToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_challenge_team_invite_token");
+
+                    b.HasIndex("ChallengeId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_challenge_team_challenge_id_name_key");
+
+                    b.ToTable("challenge_team", "challenges");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Challenges.Model.Trophy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -464,6 +560,11 @@ namespace VeloTime.Module.Challenges.Migrations
                     b.Property<double>("Score")
                         .HasColumnType("double precision")
                         .HasColumnName("score");
+
+                    b.Property<string>("TeamName")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("team_name");
 
                     b.Property<string>("TimeZone")
                         .IsRequired()
@@ -548,6 +649,13 @@ namespace VeloTime.Module.Challenges.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_challenge_participant_challenge_challenge_id");
+
+                    b.HasOne("VeloTime.Module.Challenges.Model.ChallengeTeam", null)
+                        .WithMany()
+                        .HasForeignKey("ChallengeId", "TeamId")
+                        .HasPrincipalKey("ChallengeId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_challenge_participant_teams_challenge_id_team_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Challenges.Model.ChallengeResult", b =>
@@ -568,6 +676,16 @@ namespace VeloTime.Module.Challenges.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_challenge_score_challenge_challenge_id");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Challenges.Model.ChallengeTeam", b =>
+                {
+                    b.HasOne("VeloTime.Module.Challenges.Model.Challenge", null)
+                        .WithMany()
+                        .HasForeignKey("ChallengeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_challenge_team_challenge_challenge_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Challenges.Model.Trophy", b =>

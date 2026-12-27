@@ -63,6 +63,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         else
         {
             if (state is ChallengeState.Running or ChallengeState.Settling) throw new ChallengeException(409, ChallengeErrorCodes.Locked);
+            await RequireTeamsFitAsync(id, normalised.Teams, ct);
             Apply(challenge, normalised, await CheckAsync(normalised, ct));
             if (state != ChallengeState.Draft)
             {
@@ -158,13 +159,13 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         await LoadAsync(id, access, ct);
         // Why a trophy was withdrawn can say who a private rider is, so only the platform reads it, here and in the history.
         var trophies = await db.Trophies.AsNoTracking().Where(t => t.ChallengeId == id)
-            .OrderByDescending(t => t.Kind).ThenBy(t => t.Kind == ChallengeTrophyKind.Placement ? t.Level : -t.Level).ThenBy(t => t.Id).ToListAsync(ct);
+            .OrderByDescending(t => t.Kind).ThenBy(t => t.Kind == ChallengeTrophyKind.Goal ? -t.Level : t.Level).ThenBy(t => t.Id).ToListAsync(ct);
         var names = await ChallengeRanking.NamesAsync(scores, trophies.Select(t => t.UserId), ct);
         return trophies.Select(t =>
         {
             var name = names.TryGetValue(t.UserId, out var known) && known.IsPublic ? known.Name : null;
             return new ChallengeTrophyDTO(t.Id, name is null ? null : t.UserId, name, t.Kind, t.Level, t.Score, Utc(t.AwardedAtUtc),
-                t.WithdrawnAtUtc is { } at ? Utc(at) : null, access.IsPlatform ? t.WithdrawnReason : null);
+                t.WithdrawnAtUtc is { } at ? Utc(at) : null, access.IsPlatform ? t.WithdrawnReason : null, t.TeamName);
         }).ToList();
     }
 
@@ -194,7 +195,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
             .Select(a => new ChallengeHistoryEntryDTO(Utc(a.AtUtc), a.Action, a.Actor, a.Detail)).ToList();
     }
 
-    private async Task<Challenge> LoadAsync(Guid id, ChallengeAccess access, CancellationToken ct, long? expectedVersion = null)
+    internal async Task<Challenge> LoadAsync(Guid id, ChallengeAccess access, CancellationToken ct, long? expectedVersion = null)
     {
         var challenge = await db.Challenges.Include(c => c.Facilities).Include(c => c.Goals).AsSplitQuery().SingleOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new ChallengeException(404, ChallengeErrorCodes.NotFound);
@@ -242,6 +243,18 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
     private void RequireJoinable(Challenge challenge)
     {
         if (challenge.Enrolment == ChallengeEnrolment.Join && challenge.ToUtc <= Now) throw Field("enrolment", ChallengeFieldCodes.AlreadyEnded);
+        if (challenge.TeamRule is not null && challenge.TeamsLockedAt(Now)) throw Field("from", ChallengeFieldCodes.AlreadyStarted);
+    }
+
+    /// <summary>Riders may have made teams since the challenge was published: they must still have a place in it.</summary>
+    private async Task RequireTeamsFitAsync(Guid id, ChallengeTeamRulesDTO? rules, CancellationToken ct)
+    {
+        if (rules is null)
+        {
+            if (await db.Teams.AnyAsync(t => t.ChallengeId == id, ct)) throw Field("teams", ChallengeFieldCodes.InUse);
+        }
+        else if (await ChallengeTeams.Members(db, id).GroupBy(p => p.TeamId).AnyAsync(g => g.Count() > rules.MaximumMembers, ct))
+            throw Field("teams.maximumMembers", ChallengeFieldCodes.TooFew);
     }
 
     private static void ApplyTexts(Challenge challenge, ChallengeDraftDTO draft)
@@ -264,6 +277,10 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         challenge.TimeZone = draft.TimeZone;
         challenge.Enrolment = draft.Enrolment;
         challenge.PlacementTrophies = draft.PlacementTrophies;
+        challenge.TeamRule = draft.Teams?.Rule;
+        challenge.TeamBestMembers = draft.Teams?.BestMembers;
+        challenge.TeamMaximumMembers = draft.Teams?.MaximumMembers;
+        challenge.TeamsOnly = draft.Teams is { RankRiders: false };
         challenge.Facilities.RemoveAll(f => !names.ContainsKey(f.FacilityId));
         foreach (var (id, name) in names)
             if (challenge.Facilities.Find(f => f.FacilityId == id) is { } facility) facility.Name = name;
@@ -276,7 +293,8 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
 
     private static ChallengeDraftDTO Draft(Challenge c) => new(new(c.EnglishName, c.EnglishDescription), new(c.NorwegianName, c.NorwegianDescription),
         c.Sport, c.AllFacilities, c.AllFacilities ? [] : c.Facilities.Select(f => f.FacilityId).Order().ToList(), c.Metric, c.StatisticsItemId,
-        Utc(c.FromUtc), Utc(c.ToUtc), c.TimeZone, c.Enrolment, c.Goals.OrderBy(g => g.Level).Select(g => g.Target).ToList(), c.PlacementTrophies, c.SettlingHours);
+        Utc(c.FromUtc), Utc(c.ToUtc), c.TimeZone, c.Enrolment, c.Goals.OrderBy(g => g.Level).Select(g => g.Target).ToList(), c.PlacementTrophies, c.SettlingHours,
+        ChallengeTeams.Rules(c));
 
     private ChallengeAdministrationDTO Dto(Challenge c) => new(c.Id, c.Version, c.StateAt(Now), Draft(c), Names(c), c.ItemName, Utc(c.PublishedAtUtc),
         c.Status == ChallengeStatus.Published ? Utc(c.SettlesAtUtc) : null, Utc(c.FinalAtUtc), c.HeldAtUtc is not null, c.HoldReason,

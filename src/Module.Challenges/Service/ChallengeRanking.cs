@@ -15,6 +15,8 @@ internal static class ChallengeRanking
         IQueryable<ChallengeStanding> standing = isFinal ? db.Results.AsNoTracking() : db.Scores.AsNoTracking();
         standing = standing.Where(s => s.ChallengeId == challenge.Id);
         var count = await standing.CountAsync(ct);
+        if (challenge is { TeamRule: not null, TeamsOnly: true })
+            return new(isFinal, challenge.StandingsAtUtc is { } read ? Utc(read) : null, count, 0, []);
         var rows = await standing.Where(s => s.Rank != null).OrderBy(s => s.Rank).ThenBy(s => s.UserId)
             .Take(maximumRows).ToListAsync(ct);
         var ranked = await standing.CountAsync(s => s.Rank != null, ct);

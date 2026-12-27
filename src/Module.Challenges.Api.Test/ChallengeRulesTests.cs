@@ -59,5 +59,30 @@ public sealed class ChallengeRulesTests
         Assert.Equal([ChallengeFieldCodes.TooLong], errors["to"]);
     }
 
+    [Fact]
+    public void TeamScore_AddsUpAveragesAndLetsTiesCount()
+    {
+        var (a, b, c, idle) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        (Guid, double)[] laps = [(a, 30), (b, 20), (c, 20), (idle, 0)];
+        var total = ChallengeRules.TeamScore(ChallengeMetric.Laps, ChallengeTeamRule.Total, null, laps)!.Value;
+        Assert.Equal((70, false), (total.Score, total.Counted.Contains(idle)));
+        var best = ChallengeRules.TeamScore(ChallengeMetric.Laps, ChallengeTeamRule.BestMembers, 2, laps)!.Value;
+        Assert.Equal((50, 3), (best.Score, best.Counted.Count));
+        Assert.Equal(30, ChallengeRules.TeamScore(ChallengeMetric.Laps, ChallengeTeamRule.BestMembers, 2, laps[..1])!.Value.Score);
+        Assert.Null(ChallengeRules.TeamScore(ChallengeMetric.BestTime, ChallengeTeamRule.BestMembers, 2, [(a, 11)]));
+        Assert.Null(ChallengeRules.TeamScore(ChallengeMetric.Laps, ChallengeTeamRule.Total, null, laps[3..]));
+    }
+
+    [Fact]
+    public void Normalize_ChecksTheTeamRules()
+    {
+        var draft = ChallengesApiTests.Draft() with { Enrolment = ChallengeEnrolment.Join };
+        Assert.Null(ChallengeRules.Normalize(draft with { Teams = new(ChallengeTeamRule.Total, 4, 6, true) }, out _)!.Teams!.BestMembers);
+        Assert.Null(ChallengeRules.Normalize(draft with { Enrolment = ChallengeEnrolment.Everyone, Teams = new(ChallengeTeamRule.BestMembers, 7, 6, true) }, out var errors));
+        Assert.Equal(["enrolment", "teams.bestMembers"], errors.Keys.Order());
+        Assert.Null(ChallengeRules.Normalize(draft with { Metric = ChallengeMetric.BestTime, StatisticsItemId = FakeStatistics.Item, Goals = [], Teams = new(ChallengeTeamRule.Total, null, 101, true) }, out errors));
+        Assert.Equal(["teams.maximumMembers", "teams.rule"], errors.Keys.Order());
+    }
+
     private static RiderScore Score(Guid id, double score, bool isPublic = true) => new(id, score, null, null, null, isPublic);
 }
