@@ -18,6 +18,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
 app.MapChallengeAdministrationEndpoints();
+app.MapRiderChallengeEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

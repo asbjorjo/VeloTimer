@@ -448,6 +448,10 @@ namespace VeloTime.Module.Challenges.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("norwegian_name");
 
+                    b.Property<DateTime?>("NoticeDueAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notice_due_at_utc");
+
                     b.PrimitiveCollection<string[]>("Places")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -491,6 +495,10 @@ namespace VeloTime.Module.Challenges.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_trophy");
+
+                    b.HasIndex("NoticeDueAtUtc")
+                        .HasDatabaseName("ix_trophy_notice_due")
+                        .HasFilter("notice_due_at_utc IS NOT NULL");
 
                     b.HasIndex("UserId", "AwardedAtUtc")
                         .HasDatabaseName("ix_trophy_user_id_awarded_at_utc");

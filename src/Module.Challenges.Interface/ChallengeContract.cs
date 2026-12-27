@@ -6,6 +6,9 @@ public static class ChallengeRoutes
     public const string Administration = "/api/challenges/administration";
     public const string AdministrationItem = Administration + "/{id:guid}";
 
+    /// <summary>For riders: every published challenge they may see.</summary>
+    public const string Riders = "/api/challenges";
+
     public static string Path(Guid id) => $"{Administration}/{id}";
 }
 
@@ -24,6 +27,8 @@ public static class ChallengeLimits
     public const int PodiumPlaces = 3;
     /// <summary>The most rows of a standing the admin page shows.</summary>
     public const int MaximumStandingRows = 500;
+    /// <summary>The most challenges a rider's list holds, the latest first.</summary>
+    public const int MaximumListed = 200;
 }
 
 /// <summary>Stable <c>code</c> values of Challenges problem responses.</summary>
