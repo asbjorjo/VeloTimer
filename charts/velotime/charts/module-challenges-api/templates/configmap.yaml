@@ -9,5 +9,7 @@ data:
   services__module-statistics-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "statistics")}}
   # The facilities a challenge counts and which of them have Website in effect.
   services__module-facilities-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "facilities")}}
+  # Notices to trophy winners.
+  services__module-notifications-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "notifications")}}
   # Permission snapshots for the admin routes (Module.Common AdministrationAuthorization).
   services__module-access-api__http__0: {{ include "velotime.moduleApiHttp" (dict "root" . "module" "access")}}
