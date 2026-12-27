@@ -556,7 +556,7 @@
         finally
         {
             await references;
-            await LoadArchivedChallenges();
+            await LoadUnlistedChallenges();
             UpdateItems();
             _loading = false;
         }
@@ -593,25 +593,25 @@
         catch (Exception) { _challenges = []; }
     }
 
-    /// <summary>Archived challenges are not listed, but a panel may still show one: read it for its name.</summary>
-    private async Task LoadArchivedChallenges()
+    /// <summary>Archived and cancelled challenges are not listed, but a panel may still name one: read it for its name.</summary>
+    private async Task LoadUnlistedChallenges()
     {
         foreach (var id in _draft.Pages.SelectMany(p => p.Panels).Where(p => p.Kind == DisplayPanelKind.Challenge).Select(p => p.ChallengeId).OfType<Guid>()
                      .Distinct().Where(id => _challenges.All(c => c.Id != id)).ToList())
         {
             try { _challenges.Add(await Challenges.GetAsync(id, _lifetime.Token)); }
             catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
-            catch (Exception) { /* Gone or cancelled: the panel says so. */ }
+            catch (Exception) { /* Gone: the panel says so. */ }
         }
     }
 
-    /// <summary>Only challenges that count the screen's facility; one across all facilities also has to be in its sport.</summary>
+    /// <summary>Only challenges that are not cancelled and count the screen's facility; one across all facilities also has to be in its sport.</summary>
     private IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO> ChallengeChoices
     {
         get
         {
             var sport = _facilities.FirstOrDefault(f => f.Id == _draft.FacilityId)?.Sport;
-            return _challenges.Where(c => c.AllFacilities ? sport is null || c.Sport == sport : c.Facilities.Any(f => f.Id == _draft.FacilityId)).ToList();
+            return _challenges.Where(c => c.State != VeloTime.Module.Challenges.Interface.ChallengeState.Cancelled && (c.AllFacilities ? sport is null || c.Sport == sport : c.Facilities.Any(f => f.Id == _draft.FacilityId))).ToList();
         }
     }
 

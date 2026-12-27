@@ -68,7 +68,9 @@ back, and one that began before someone joined does not make the result final.
 decides who may open the screen. It names riders, so it must stay inside the cluster: the Challenges API has no gateway
 route, a chart test keeps it so, and WebUI does not relay it.
 
-- 404 `challenges.not_found` for a draft, a cancelled challenge, and one that does not count the facility. Archived ones are
+- 404 `challenges.not_found` for a draft, a cancelled challenge, and one at chosen facilities that
+  does not count this one. A challenge at all facilities is answered for any facility id: whether the facility exists and has
+  the challenge's sport is not checked here, and the screen editor offers only those in its sport. Archived ones are
   still answered, so the winners stay on the screen. `rows` is 1–48, else 400.
 - `state`, both names, `metric`, `itemName`, `from`, `to`, and `goals` with how many riders have reached each one.
 - `riderCount` is the riders who have joined or, when everyone takes part, those with a score. Private riders who joined are

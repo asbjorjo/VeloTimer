@@ -72,7 +72,7 @@ internal static class DisplaySamples
             [
                 Page(0, DisplayPageLayout.Single, Panel(0, 0, FakeChallenges.RunningId, DisplayChallengeView.Ranking, 24, 2)),
                 Page(1, DisplayPageLayout.Single, Panel(1, 0, FakeChallenges.RunningId, DisplayChallengeView.Goals, 24, 2)),
-                Page(2, DisplayPageLayout.Single, Panel(2, 0, FakeChallenges.FinalId, DisplayChallengeView.Ranking, 23, 2)),
+                Page(2, DisplayPageLayout.Single, Panel(2, 0, FakeChallenges.FinalId, DisplayChallengeView.Ranking, 24, 2)),
                 Page(3, DisplayPageLayout.TwoColumns, Panel(3, 0, FakeChallenges.BestTimeId, DisplayChallengeView.Goals, 12), Panel(3, 1, FakeChallenges.UpcomingId, DisplayChallengeView.Goals, 10)),
                 Page(4, DisplayPageLayout.Grid2x2, Panel(4, 0, FakeChallenges.RunningId, DisplayChallengeView.Goals, 10), Panel(4, 1, FakeChallenges.FinalId, DisplayChallengeView.Ranking, 10),
                     Panel(4, 2, FakeChallenges.JoinedId, DisplayChallengeView.Ranking, 10, 2), Panel(4, 3, Guid.NewGuid(), DisplayChallengeView.Ranking, 10))

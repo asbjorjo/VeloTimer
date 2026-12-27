@@ -71,6 +71,7 @@ public sealed class DisplayChallengePanelTests
         Assert.Contains("The ranking shows here when the challenge has started", html);
         Assert.Contains("300 laps", html);
         Assert.DoesNotContain("reached it", html);
+        Assert.DoesNotContain("taking part", html);
     }
 
     [Fact]

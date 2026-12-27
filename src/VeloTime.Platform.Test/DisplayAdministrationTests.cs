@@ -281,6 +281,14 @@ public sealed class DisplayAdministrationTests
             await test.Render();
             Assert.Contains("Christmas laps", test.Html);
 
+            // A cancelled challenge keeps its name on the panel and cannot be chosen.
+            var challenges = test.Get<List<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("_challenges");
+            var index = challenges.FindIndex(c => c.Id == FakeChallenges.RunningId);
+            challenges[index] = challenges[index] with { State = VeloTime.Module.Challenges.Interface.ChallengeState.Cancelled };
+            await test.Render();
+            Assert.Contains("Christmas laps", test.Html);
+            Assert.DoesNotContain(test.Get<IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("ChallengeChoices"), c => c.Id == FakeChallenges.RunningId);
+
             draft.FacilityId = Guid.NewGuid();
             Assert.Empty(test.Get<IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("ChallengeChoices"));
         });

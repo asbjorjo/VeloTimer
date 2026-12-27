@@ -42,8 +42,8 @@ client address and replica; set it only where the gateway sees visitors' own add
 `node --test src/VeloTime.Platform.Test/DisplayTrack.test.mjs`.
 
 **Challenges.** A `challenge` panel shows one [challenge](challenges.md) that counts the screen's facility: its ranking, or how
-many have reached each goal and how far each rider is towards the last one. The standings are stored about once a minute,
-so a screen adds no load on Statistics. When the challenge is over the panel shows the winners until an admin changes the screen,
+many have reached each goal and how far each rider is towards the last one. The standings are stored about once a minute.
+A screen reads those, and asks Statistics only for the riders' names, at most every 10 s per panel. When the challenge is over the panel shows the winners until an admin changes the screen,
 also after the challenge is archived. A cancelled challenge leaves a message in the panel. Scripts are not needed, so it
 looks the same on basic screens; the bars are SVG because the screen's content security policy refuses inline styles.
 
