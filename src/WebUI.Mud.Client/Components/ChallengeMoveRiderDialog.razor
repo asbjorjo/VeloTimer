@@ -1,0 +1,27 @@
+@using VeloTime.Module.Challenges.Interface
+
+@* Picks the team an admin moves a rider to, or none. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">@L["ChallengesTeamMoveHelp", Rider]</MudText>
+        <MudSelect T="Guid?" @bind-Value="_team" Label="@L["ChallengeTeam"]" Variant="Variant.Outlined" ToStringFunc="Name" data-testid="move-team">
+            <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["ChallengesNoTeam"]</MudSelectItem>
+            @foreach (var team in Teams) { <MudSelectItem T="Guid?" Value="@((Guid?)team.Id)">@team.Name</MudSelectItem> }
+        </MudSelect>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@L["Cancel"]</MudButton>
+        <MudButton OnClick="() => Dialog.Close(DialogResult.Ok(_team))" Disabled="@(_team == Current)" Color="Color.Primary" Variant="Variant.Filled" data-testid="move-confirm">@L["ChallengesTeamMove"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string Rider { get; set; } = "";
+    [Parameter] public Guid? Current { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<ChallengeTeamAdministrationDTO> Teams { get; set; } = [];
+    private Guid? _team;
+
+    protected override void OnInitialized() => _team = Current;
+    private string Name(Guid? id) => Teams.FirstOrDefault(team => team.Id == id)?.Name ?? L["ChallengesNoTeam"];
+}

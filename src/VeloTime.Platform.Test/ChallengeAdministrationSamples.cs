@@ -13,6 +13,9 @@ internal sealed class FakeChallengesAdministration : IChallengesAdministrationSe
     public static readonly Guid SettlingId = Guid.Parse("0000c4a1-0000-0000-0000-000000000002");
     public static readonly Guid FinalId = Guid.Parse("0000c4a1-0000-0000-0000-000000000003");
     public static readonly Guid DraftId = Guid.Parse("0000c4a1-0000-0000-0000-000000000004");
+    /// <summary>Upcoming with teams; riders have joined and made two of them.</summary>
+    public static readonly Guid TeamsId = Guid.Parse("0000c4a1-0000-0000-0000-000000000005");
+    private ChallengeTeamsAdministrationDTO _teams = new([], []);
     private static readonly string[] Riders =
         ["Ida Solberg", "Jonas Berg", "Maja Lunde", "Emil Haugen", "Sara Nygård", "Oskar Dahl", "Nora Vik", "Henrik Moen", "Thea Strand", "Lars Bakke"];
 
@@ -36,6 +39,14 @@ internal sealed class FakeChallengesAdministration : IChallengesAdministrationSe
             StatisticsItemId = Guid.NewGuid()
         });
         Add(FinalId, ChallengeState.Final, Draft("Autumn days", "Høstdager", ChallengeMetric.ActiveDays, today.AddDays(-90), today.AddDays(-30), [10, 20]));
+        Add(TeamsId, ChallengeState.Upcoming, Draft("Club relay January", "Klubbstafetten januar", ChallengeMetric.Laps, today.AddDays(6), today.AddDays(37), []) with
+        {
+            Enrolment = ChallengeEnrolment.Join, Teams = new(ChallengeTeamRule.BestMembers, 3, 6, true)
+        });
+        ChallengeTeamAdministrationDTO Team(string name, int members) => new(Guid.NewGuid(), name, members, name.ToLowerInvariant().Replace(' ', '-'), null, null);
+        var (doctors, sprinters) = (Team("Spin doctors", 3), Team("The sprinters", 2));
+        _teams = new([doctors, sprinters], [.. Riders.Take(8).Select((rider, i) => new ChallengeTeamRiderDTO(Guid.NewGuid(), i == 2 ? null : rider,
+            i < 3 ? null : i < 6 ? doctors.Id : sprinters.Id, i is 3 or 6, null))]);
         _trophies[FinalId] = [
             .. Riders.Take(3).Select((rider, index) => Trophy(rider, ChallengeTrophyKind.Placement, index + 1, 24 - index)),
             Trophy(Riders[0], ChallengeTrophyKind.Goal, 2, 24), Trophy(null, ChallengeTrophyKind.Goal, 1, 14), Trophy(Riders[4], ChallengeTrophyKind.Goal, 1, 12)];
@@ -118,8 +129,31 @@ internal sealed class FakeChallengesAdministration : IChallengesAdministrationSe
     public Task<IReadOnlyList<ChallengeHistoryEntryDTO>> GetHistoryAsync(Guid id, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ChallengeHistoryEntryDTO>>(_history[id].ToList());
 
+    public Task<ChallengeTeamsAdministrationDTO> GetTeamsAsync(Guid id, CancellationToken ct) => Task.FromResult(id == TeamsId ? _teams : new([], []));
+
+    public Task<ChallengeTeamsAdministrationDTO> CreateTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        Teams(id, ChallengeActions.TeamCreated, request.Name, _teams with { Teams = [.. _teams.Teams, new(Guid.NewGuid(), request.Name!, 0, "made-by-admin", null, null)] });
+
+    public Task<ChallengeTeamsAdministrationDTO> RenameTeamAsync(Guid id, Guid teamId, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        Teams(id, ChallengeActions.TeamRenamed, request.Name, _teams with { Teams = _teams.Teams.Select(t => t.Id == teamId ? t with { Name = request.Name! } : t).ToList() });
+
+    public Task<ChallengeTeamsAdministrationDTO> RemoveTeamAsync(Guid id, Guid teamId, CancellationToken ct) => Teams(id, ChallengeActions.TeamRemoved, null,
+        new(_teams.Teams.Where(t => t.Id != teamId).ToList(), _teams.Riders.Select(r => r.TeamId == teamId ? r with { TeamId = null, IsCaptain = false } : r).ToList()));
+
+    public Task<ChallengeTeamsAdministrationDTO> MoveRiderAsync(Guid id, Guid participantId, MoveChallengeRiderRequest request, CancellationToken ct)
+    {
+        var riders = _teams.Riders.Select(r => r.Id == participantId ? r with { TeamId = request.TeamId, IsCaptain = false } : r).ToList();
+        return Teams(id, ChallengeActions.TeamMemberMoved, "Spin doctors → The sprinters", new(_teams.Teams.Select(t => t with { MemberCount = riders.Count(r => r.TeamId == t.Id) }).ToList(), riders));
+    }
+
+    private Task<ChallengeTeamsAdministrationDTO> Teams(Guid id, string action, string? detail, ChallengeTeamsAdministrationDTO teams)
+    {
+        _history[id].Insert(0, new(DateTimeOffset.UtcNow, action, "harness-admin", detail));
+        return Task.FromResult(_teams = teams);
+    }
+
     private static ChallengeTrophyDTO Trophy(string? rider, ChallengeTrophyKind kind, int level, double score) =>
-        new(Guid.NewGuid(), rider is null ? null : Guid.NewGuid(), rider, kind, level, score, DateTimeOffset.UtcNow.AddDays(-28), null, null);
+        new(Guid.NewGuid(), rider is null ? null : Guid.NewGuid(), rider, kind, level, score, DateTimeOffset.UtcNow.AddDays(-28), null, null, null);
 
     private ChallengeAdministrationDTO Add(Guid id, ChallengeState state, ChallengeDraftDTO draft)
     {

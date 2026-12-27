@@ -266,7 +266,7 @@ public sealed class DisplayAdministrationTests
         await using var test = Editor(new FakeDisplaysAdministration());
         await test.Run(async () =>
         {
-            Assert.Equal(5, test.Get<IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("ChallengeChoices").Count);
+            Assert.Equal(7, test.Get<IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("ChallengeChoices").Count);
             var draft = test.Get<DisplayEditorDraft>("_draft");
             var page = draft.Pages[0];
             await test.Invoke("EditPanel", page, page.Panels[0]);
@@ -280,6 +280,15 @@ public sealed class DisplayAdministrationTests
             test.Set("_tab", 2);
             await test.Render();
             Assert.Contains("Christmas laps", test.Html);
+
+            // Teams can be ranked where there are some, and the choice does not follow to a challenge without.
+            await test.Invoke("ChallengeChanged", panel, (Guid?)FakeChallenges.TeamsRunningId);
+            Assert.False(panel.ChallengeTeams);
+            panel.ChallengeTeams = true;
+            await test.Invoke("ChallengeChanged", panel, (Guid?)FakeChallenges.TeamsUpcomingId);
+            Assert.True(panel.ChallengeTeams);
+            await test.Invoke("ChallengeChanged", panel, (Guid?)FakeChallenges.RunningId);
+            Assert.False(panel.ChallengeTeams);
 
             // A cancelled challenge keeps its name on the panel and cannot be chosen.
             var challenges = test.Get<List<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("_challenges");

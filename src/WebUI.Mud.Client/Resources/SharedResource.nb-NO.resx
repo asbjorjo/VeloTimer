@@ -3268,7 +3268,7 @@
   <data name="ChallengeDidNotTakePart" xml:space="preserve"><value>Du var ikke med.</value></data>
   <data name="MeNoChallenges" xml:space="preserve"><value>Du er ikke med i noen utfordring nå.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Ikke med i noen utfordring nå.</value></data>
-  <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
+  <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. På et lag teller resultatet ditt også for laget, og de andre på laget ser navnet og resultatet ditt med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
   <data name="ScreenChallenge" xml:space="preserve"><value>Utfordring</value></data>
   <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} deltar</value></data>
   <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starter {0}</value></data>
@@ -3292,4 +3292,98 @@
   <data name="DisplaysChallengeViewRankingHelp" xml:space="preserve"><value>Rytterne i rekkefølge etter resultat.</value></data>
   <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>Hvor mange som har nådd hvert mål, og hvor langt hver rytter er på vei mot det siste. En utfordring uten mål viser rangeringen.</value></data>
   <data name="DisplaysChallengeAfter" xml:space="preserve"><value>Når utfordringen er over, viser panelet vinnerne til du endrer skjermen.</value></data>
+  <data name="ScreenChallengeTeam" xml:space="preserve"><value>{0} lag</value></data>
+  <data name="ScreenChallengeTeams" xml:space="preserve"><value>{0} lag</value></data>
+  <data name="ScreenColumnTeam" xml:space="preserve"><value>Lag</value></data>
+  <data name="DisplaysChallengeTeams" xml:space="preserve"><value>Ranger lag i stedet for ryttere</value></data>
+  <data name="ChallengeTeam" xml:space="preserve"><value>Lag</value></data>
+  <data name="ChallengeTeams" xml:space="preserve"><value>Lag</value></data>
+  <data name="ChallengeTeamName" xml:space="preserve"><value>Lagnavn</value></data>
+  <data name="ChallengeTeamMembers" xml:space="preserve"><value>Medlemmer</value></data>
+  <data name="ChallengeYourTeam" xml:space="preserve"><value>Laget ditt</value></data>
+  <data name="ChallengeCaptain" xml:space="preserve"><value>Kaptein</value></data>
+  <data name="ChallengeTeamYou" xml:space="preserve"><value>{0} (deg)</value></data>
+  <data name="ChallengeTeamYouAlone" xml:space="preserve"><value>Deg</value></data>
+  <data name="ChallengeTeamPlaces" xml:space="preserve"><value>{0} av {1} plasser tatt</value></data>
+  <data name="ChallengeTeamNotCounting" xml:space="preserve"><value>(teller ikke)</value></data>
+  <data name="ChallengeNoTeamYet" xml:space="preserve"><value>Lag et lag og inviter andre med en lenke, eller åpne lenken en kaptein har sendt deg. Lagene låses når utfordringen starter.</value></data>
+  <data name="ChallengeNoTeams" xml:space="preserve"><value>Ingen lag ennå</value></data>
+  <data name="ChallengeTeamsUntilStart" xml:space="preserve"><value>Lagene kan endres til utfordringen starter.</value></data>
+  <data name="ChallengeTeamCreate" xml:space="preserve"><value>Lag et lag</value></data>
+  <data name="ChallengeTeamCreated" xml:space="preserve"><value>Laget ditt er klart. Del invitasjonslenken med de andre.</value></data>
+  <data name="ChallengeTeamNameHelp" xml:space="preserve"><value>Navnet vises på nettsiden og på infoskjermer, så velg et som passer for alle.</value></data>
+  <data name="ChallengeTeamNameTaken" xml:space="preserve"><value>Et annet lag har dette navnet.</value></data>
+  <data name="ChallengeTeamRename" xml:space="preserve"><value>Endre navn</value></data>
+  <data name="ChallengeTeamRenamed" xml:space="preserve"><value>Laget har fått nytt navn.</value></data>
+  <data name="ChallengeTeamInvite" xml:space="preserve"><value>Invitasjonslenke</value></data>
+  <data name="ChallengeTeamInviteHelp" xml:space="preserve"><value>Alle som er logget inn og har denne lenken, kan bli med på laget ditt til utfordringen starter.</value></data>
+  <data name="ChallengeTeamInviteCopy" xml:space="preserve"><value>Kopier invitasjonslenken</value></data>
+  <data name="ChallengeTeamInviteReplace" xml:space="preserve"><value>Ny invitasjonslenke</value></data>
+  <data name="ChallengeTeamInviteReplaceHelp" xml:space="preserve"><value>Lenken du har delt, slutter å virke. Medlemmene blir værende på laget.</value></data>
+  <data name="ChallengeTeamInviteReplaced" xml:space="preserve"><value>Laget har fått en ny invitasjonslenke.</value></data>
+  <data name="ChallengeTeamRemoveMember" xml:space="preserve"><value>Ta av laget</value></data>
+  <data name="ChallengeTeamRemoveMemberHelp" xml:space="preserve"><value>{0} er fortsatt med i utfordringen uten lag. Invitasjonslenken byttes ut, så del den nye med de som ikke har blitt med ennå.</value></data>
+  <data name="ChallengeTeamMemberRemoved" xml:space="preserve"><value>Rytteren er ikke lenger på laget.</value></data>
+  <data name="ChallengeTeamLeave" xml:space="preserve"><value>Forlat laget</value></data>
+  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>Du er fortsatt med i utfordringen uten lag. Er du kaptein, tar medlemmet som meldte seg på utfordringen først, over. Et lag uten medlemmer fjernes.</value></data>
+  <data name="ChallengeTeamLeft" xml:space="preserve"><value>Du har forlatt laget.</value></data>
+  <data name="ChallengeTeamInviteTitle" xml:space="preserve"><value>Bli med på et lag</value></data>
+  <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>Du er invitert til dette laget i {0}.</value></data>
+  <data name="ChallengeTeamInviteHasTeam" xml:space="preserve"><value>Du er allerede på laget {0}. Forlat det først for å bli med på et annet.</value></data>
+  <data name="ChallengeTeamInviteGone" xml:space="preserve"><value>Denne invitasjonslenken virker ikke lenger. Be kapteinen om en ny.</value></data>
+  <data name="ChallengeTeamPrivacy" xml:space="preserve"><value>De andre på laget ser navnet og resultatet ditt. Er profilen din privat, teller resultatet ditt fortsatt for laget, men navnet og resultatet vises ikke.</value></data>
+  <data name="ChallengeTeamJoin" xml:space="preserve"><value>Bli med på laget</value></data>
+  <data name="ChallengeTeamJoined" xml:space="preserve"><value>Du er nå på laget {0}.</value></data>
+  <data name="ChallengeTeamToChallenge" xml:space="preserve"><value>Til utfordringen</value></data>
+  <data name="ChallengeTeamsLocked" xml:space="preserve"><value>Utfordringen har startet, så lagene er låst.</value></data>
+  <data name="ChallengeAlreadyInTeam" xml:space="preserve"><value>Du er allerede på et lag i denne utfordringen.</value></data>
+  <data name="ChallengeTeamFull" xml:space="preserve"><value>Laget er fullt.</value></data>
+  <data name="ChallengeTooManyTeams" xml:space="preserve"><value>Denne utfordringen kan ikke ha flere lag.</value></data>
+  <data name="ChallengeTrophyWithTeam" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="ChallengeTeamRuleTotal" xml:space="preserve"><value>Lagets resultat er det alle medlemmene har til sammen.</value></data>
+  <data name="ChallengeTeamRuleBest" xml:space="preserve"><value>Lagets resultat er summen av de {0} beste medlemmene.</value></data>
+  <data name="ChallengeTeamRuleAverage" xml:space="preserve"><value>Lagets resultat er snittiden til de {0} raskeste medlemmene. Et lag med færre tider blir ikke rangert.</value></data>
+  <data name="ChallengeTeamSize" xml:space="preserve"><value>Et lag har høyst {0} medlemmer.</value></data>
+  <data name="ChallengeTeamsAndRiders" xml:space="preserve"><value>Lag og ryttere har hver sin rangering.</value></data>
+  <data name="ChallengeTeamsOnly" xml:space="preserve"><value>Bare lag rangeres.</value></data>
+  <data name="ChallengeLeaveTeamHelp" xml:space="preserve"><value>Du forlater laget også. Du kan melde deg på igjen til utfordringen slutter, men ikke bytte lag etter start.</value></data>
+  <data name="ChallengeJoinThenTeam" xml:space="preserve"><value>Når du er påmeldt, kan du lage et lag eller bli med på et med en invitasjonslenke, til utfordringen starter.</value></data>
+  <data name="ChallengeJoinWithoutTeam" xml:space="preserve"><value>Lagene er låst, så du kjører uten lag.</value></data>
+  <data name="ChallengeTeamPrompt" xml:space="preserve"><value>Lag et lag nedenfor, åpne en kapteins invitasjonslenke, eller meld deg på uten lag.</value></data>
+  <data name="ChallengesTeamsHelp" xml:space="preserve"><value>Rytterne lager egne lag før start og inviterer andre med en lenke. Lagene låses når utfordringen starter.</value></data>
+  <data name="ChallengesTeamsSwitch" xml:space="preserve"><value>Lag konkurrerer</value></data>
+  <data name="ChallengesTeamRule" xml:space="preserve"><value>Lagets resultat</value></data>
+  <data name="ChallengesTeamRuleTotal" xml:space="preserve"><value>Summen av alle medlemmene</value></data>
+  <data name="ChallengesTeamRuleBestMembers" xml:space="preserve"><value>Summen av de beste medlemmene</value></data>
+  <data name="ChallengesTeamRuleAverage" xml:space="preserve"><value>Snittet av de raskeste medlemmene</value></data>
+  <data name="ChallengesTeamBest" xml:space="preserve"><value>Medlemmer som teller</value></data>
+  <data name="ChallengesTeamBestHelp" xml:space="preserve"><value>Gjør lag av ulik størrelse jevnbyrdige.</value></data>
+  <data name="ChallengesTeamBestTimeHelp" xml:space="preserve"><value>Et lag med færre tider enn dette blir ikke rangert.</value></data>
+  <data name="ChallengesTeamSize" xml:space="preserve"><value>Flest medlemmer på et lag</value></data>
+  <data name="ChallengesRankRiders" xml:space="preserve"><value>Ranger ryttere også</value></data>
+  <data name="ChallengesTeamsAlreadyStarted" xml:space="preserve"><value>En utfordring med lag må starte etter at den er publisert, så rytterne rekker å lage dem.</value></data>
+  <data name="ChallengesTeamsInUse" xml:space="preserve"><value>Det finnes allerede lag. Fjern dem først.</value></data>
+  <data name="ChallengesTeamsTooSmall" xml:space="preserve"><value>Et lag har allerede flere medlemmer enn dette.</value></data>
+  <data name="ChallengesTeamSizeInvalid" xml:space="preserve"><value>Bruk {0} til {1} medlemmer.</value></data>
+  <data name="ChallengesTeamBestInvalid" xml:space="preserve"><value>Bruk minst 1, og ikke flere enn et lag kan ha.</value></data>
+  <data name="ChallengesTeamRuleInvalid" xml:space="preserve"><value>Beste tider kan ikke summeres. Bruk snittet av de raskeste medlemmene.</value></data>
+  <data name="ChallengesTeamsNeedJoining" xml:space="preserve"><value>Lag krever en utfordring som rytterne melder seg på.</value></data>
+  <data name="ChallengesTeamsAdminHelp" xml:space="preserve"><value>Du kan endre lagene til resultatet er endelig. En rytter som flyttes, tar med seg hele resultatet sitt.</value></data>
+  <data name="ChallengesTeamsFinalHelp" xml:space="preserve"><value>Resultatet er endelig. Et navn kan fortsatt endres; trofeene beholder det gamle.</value></data>
+  <data name="ChallengesTeamsClosedHelp" xml:space="preserve"><value>Lag kan lages når utfordringen er publisert.</value></data>
+  <data name="ChallengesTeamRidersHelp" xml:space="preserve"><value>Ryttere som er påmeldt, de uten lag først.</value></data>
+  <data name="ChallengesNoRidersJoined" xml:space="preserve"><value>Ingen har meldt seg på ennå</value></data>
+  <data name="ChallengesTeamSizeOf" xml:space="preserve"><value>{0} av {1}</value></data>
+  <data name="ChallengesTeamCreated" xml:space="preserve"><value>Laget er laget. Del invitasjonslenken, eller flytt ryttere til det.</value></data>
+  <data name="ChallengesTeamRemove" xml:space="preserve"><value>Fjern lag</value></data>
+  <data name="ChallengesTeamRemoveHelp" xml:space="preserve"><value>{0} fjernes. Medlemmene er fortsatt med i utfordringen uten lag.</value></data>
+  <data name="ChallengesTeamRemoved" xml:space="preserve"><value>Laget er fjernet.</value></data>
+  <data name="ChallengesTeamMove" xml:space="preserve"><value>Flytt</value></data>
+  <data name="ChallengesTeamMoveHelp" xml:space="preserve"><value>Velg lag for {0}. Fulle lag vises ikke.</value></data>
+  <data name="ChallengesTeamMoved" xml:space="preserve"><value>Rytteren er flyttet.</value></data>
+  <data name="ChallengesNoTeam" xml:space="preserve"><value>Uten lag</value></data>
+  <data name="ChallengesAction_team_created" xml:space="preserve"><value>Lag laget</value></data>
+  <data name="ChallengesAction_team_renamed" xml:space="preserve"><value>Lag fikk nytt navn</value></data>
+  <data name="ChallengesAction_team_removed" xml:space="preserve"><value>Lag fjernet</value></data>
+  <data name="ChallengesAction_team_member_moved" xml:space="preserve"><value>Rytter flyttet mellom lag</value></data>
 </root>

@@ -183,6 +183,7 @@ public sealed class DisplayPanelDraft
     /// <summary>Challenge panel: which one, and what shows while it runs.</summary>
     public Guid? ChallengeId { get; set; }
     public DisplayChallengeView ChallengeView { get; set; } = DisplayChallengeView.Ranking;
+    public bool ChallengeTeams { get; set; }
     public string? Text { get; set; }
     public Guid? AssetId { get; set; }
     public DisplayImageFit Fit { get; set; } = DisplayImageFit.Fit;
@@ -252,7 +253,7 @@ public sealed class DisplayPanelDraft
             HideTitle = settings.HideTitle == true,
             ExcludeDernyPaced = settings.ExcludeDernyPaced == true,
             ShowBestOfDay = settings.HideBestOfDay != true,
-            ChallengeId = settings.ChallengeId, ChallengeView = settings.ChallengeView ?? DisplayChallengeView.Ranking
+            ChallengeId = settings.ChallengeId, ChallengeView = settings.ChallengeView ?? DisplayChallengeView.Ranking, ChallengeTeams = settings.ChallengeTeams == true
         };
         if (settings.Columns is { } columns) draft.Columns = [.. columns];
         if (settings.RiderValues is { } values) draft.RiderValues = [.. values];
@@ -289,7 +290,8 @@ public sealed class DisplayPanelDraft
             DisplayPanelKind.Leaderboard => new DisplayPanelSettingsDTO(ItemId: ItemId, Period: Period(zone), Rows: Rows,
                 Columns: Columns.Where(column => !DisplayColumnRules.LatestResultsOnly(column)).ToArray(), Threshold: Threshold),
             DisplayPanelKind.LapTotals => new DisplayPanelSettingsDTO(Period: Period(zone), Rows: Rows, Measure: Measure, ColumnCount: ColumnCount),
-            DisplayPanelKind.Challenge => new DisplayPanelSettingsDTO(Rows: Rows, ColumnCount: ColumnCount, ChallengeId: ChallengeId, ChallengeView: ChallengeView),
+            DisplayPanelKind.Challenge => new DisplayPanelSettingsDTO(Rows: Rows, ColumnCount: ColumnCount, ChallengeId: ChallengeId, ChallengeView: ChallengeView,
+                ChallengeTeams: ChallengeTeams ? true : null),
             DisplayPanelKind.Activity => new DisplayPanelSettingsDTO(Period: Period(zone)),
             DisplayPanelKind.Text => new DisplayPanelSettingsDTO(Text: Text),
             DisplayPanelKind.Image => new DisplayPanelSettingsDTO(AssetId: AssetId, Fit: Fit),

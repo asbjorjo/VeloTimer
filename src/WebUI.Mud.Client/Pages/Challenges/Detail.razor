@@ -36,6 +36,13 @@
                     @L[$"ChallengesMetricHelp{challenge.Metric}"]
                 </p>
                 <p class="vt-muted">@L[challenge.Enrolment == ChallengeEnrolment.Join ? "ChallengeRulesJoin" : "ChallengeRulesEveryone"]</p>
+                @if (challenge.Teams is { } teams)
+                {
+                    <p class="vt-muted" data-testid="challenge-team-rules">
+                        @ChallengeWords.TeamRule(L, challenge.Metric, teams) @L["ChallengeTeamSize", teams.MaximumMembers]
+                        @L[teams.RankRiders ? "ChallengeTeamsAndRiders" : "ChallengeTeamsOnly"]
+                    </p>
+                }
                 @if (challenge.Facilities.Count > 2) { <p class="vt-muted">@string.Join(", ", challenge.Facilities.Select(f => f.Name))</p> }
                 @if (challenge.Goals.Count > 0 || challenge.PlacementTrophies)
                 {
@@ -69,9 +76,21 @@
             </PageSection>
         </div>
 
-        @if (challenge.State is not (ChallengeState.Upcoming or ChallengeState.Cancelled))
+        @if (challenge.Teams is not null && challenge.State != ChallengeState.Cancelled)
         {
-            <PageSection Title="@L[challenge.State == ChallengeState.Final ? "ChallengesFinalResult" : "ChallengesCurrentStanding"]" Subtitle="@RankingSubtitle(challenge)" Class="mt-4" TestId="challenge-ranking">
+            <ChallengeTeam Challenge="challenge" Changed="Changed" />
+            <PageSection Title="@L["ChallengeTeams"]" Subtitle="@TeamsSubtitle(challenge)" Class="mt-4" TestId="challenge-teams">
+                @if (_rankingError is not null) { <ErrorState Message="@L[_rankingError]" OnRetry="LoadRanking" /> }
+                else
+                {
+                    <ResultsTable Rows="@TeamRows(challenge)" Loading="_ranking is null" LoadingText="@L["Loading"]" EmptyText="@L["ChallengeNoTeams"]" RiderHeader="@L["ChallengeTeamName"]"
+                                  PrimaryHeader="@L[$"ChallengesMetric{challenge.Metric}"]" SecondaryHeader="@L["ChallengeTeamMembers"]" />
+                }
+            </PageSection>
+        }
+        @if (challenge.State is not (ChallengeState.Upcoming or ChallengeState.Cancelled) && challenge.Teams is not { RankRiders: false })
+        {
+            <PageSection Title="@(challenge.Teams is not null ? SportWords.Participants(L, challenge.Sport) : L[challenge.State == ChallengeState.Final ? "ChallengesFinalResult" : "ChallengesCurrentStanding"].Value)" Subtitle="@RankingSubtitle(challenge)" Class="mt-4" TestId="challenge-ranking">
                 @if (_rankingError is not null) { <ErrorState Message="@L[_rankingError]" OnRetry="LoadRanking" /> }
                 else
                 {
@@ -131,7 +150,7 @@
 
     private async Task LoadRanking()
     {
-        if (_challenge is not { State: not (ChallengeState.Upcoming or ChallengeState.Cancelled) } challenge) return;
+        if (_challenge is not { } challenge || !HasRanking(challenge)) return;
         _rankingError = null;
         try
         {
@@ -180,7 +199,7 @@
         var challenge = await Challenges.GetAsync(shown.Id, _lifetime.Token);
         if (!ReferenceEquals(_challenge, shown)) return;
         _challenge = challenge;
-        if (challenge.State is not (ChallengeState.Upcoming or ChallengeState.Cancelled))
+        if (HasRanking(challenge))
         {
             var ranking = await Challenges.GetRankingAsync(challenge.Id, _lifetime.Token);
             if (!ReferenceEquals(_challenge, challenge)) return;
@@ -204,10 +223,15 @@
 
     private IReadOnlyList<RiderTrophyDTO> Mine => _trophies.Where(t => t.ChallengeId == ChallengeId).ToList();
 
+    /// <summary>Teams are listed from the moment they are made, riders from the start.</summary>
+    private static bool HasRanking(RiderChallengeDTO challenge) =>
+        challenge.State != ChallengeState.Cancelled && (challenge.State != ChallengeState.Upcoming || challenge.Teams is not null);
+
     private static string NotTakingPart(RiderChallengeDTO challenge) => challenge switch
     {
         { State: ChallengeState.Cancelled } => "ChallengesNextCancelled",
         { State: ChallengeState.Final or ChallengeState.Settling } => "ChallengeDidNotTakePart",
+        { State: ChallengeState.Upcoming, Teams: not null } => "ChallengeTeamPrompt",
         { Enrolment: ChallengeEnrolment.Join } => "ChallengeJoinPrompt",
         _ => "ChallengeRidePrompt"
     };
@@ -221,6 +245,14 @@
         if (ranking.PrivateRiderCount > 0) parts.Add(L["ChallengesPrivateCount", ranking.PrivateRiderCount]);
         return string.Join(" · ", parts);
     }
+
+    private string? TeamsSubtitle(RiderChallengeDTO challenge) => challenge.State == ChallengeState.Upcoming ? L["ChallengeTeamsUntilStart"].Value
+        : challenge.State == ChallengeState.Final ? L["ChallengesFinalResult"].Value
+        : _ranking?.At is { } at ? L["ChallengesStandingsAt", Display.ShortTimestamp(at)].Value : null;
+
+    private IReadOnlyList<ResultsTableRow> TeamRows(RiderChallengeDTO challenge) => (_ranking?.Teams ?? []).Select(team => new ResultsTableRow(team.Name,
+        team.Score is { } score ? ChallengeWords.Score(L, Display, challenge.Metric, score) : "–", team.MemberCount.ToString("N0", Display.NumberCulture),
+        Rank: team.Rank, Highlight: team.IsMine)).ToList();
 
     private IReadOnlyList<ResultsTableRow> Rows(RiderChallengeDTO challenge) => (_ranking?.Rows ?? []).Select(row => new ResultsTableRow(row.RiderName,
         ChallengeWords.Score(L, Display, challenge.Metric, row.Score), row.GoalLevel > 0 ? L["ChallengesGoalLevel", row.GoalLevel] : "–",

@@ -24,7 +24,7 @@
 
     private string Title => Trophy.GoalTarget is { } goal
         ? $"{ChallengeWords.Trophy(L, Trophy.Kind, Trophy.Level)}: {ChallengeWords.Score(L, Display, Trophy.Metric, goal)}"
-        : ChallengeWords.Trophy(L, Trophy.Kind, Trophy.Level);
+        : ChallengeWords.Trophy(L, Trophy.Kind, Trophy.Level, Trophy.TeamName);
 
     private string Result
     {

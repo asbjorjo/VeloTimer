@@ -747,6 +747,10 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-challenge-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--vt-text-muted) 22%, transparent); overflow: hidden; }
 .vt-challenge-bar i { display: block; height: 100%; border-radius: 4px; background: var(--vt-track-blue); }
 .vt-challenge-about p { margin: 0 0 8px; }
+.vt-challenge-team { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.vt-team-members { list-style: none; margin: 12px 0; padding: 0; }
+.vt-team-members li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; border-bottom: 1px solid var(--vt-line); }
+.vt-team-score { margin-left: auto; font-variant-numeric: tabular-nums; }
 .vt-challenge-text { white-space: pre-line; overflow-wrap: anywhere; }
 .vt-challenge-subtitle { margin: 16px 0 8px; font-size: 1rem; }
 .vt-challenge-prizes { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }

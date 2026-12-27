@@ -100,9 +100,13 @@
         else
         {
             <MudTabs Elevation="0" Rounded="false" Border="false" ApplyEffectsToContainer="true" Class="vt-tabs vt-tabs-fluid" KeepPanelsAlive="false"
-                     ActivePanelIndex="_tab" ActivePanelIndexChanged="TabChanged" aria-label="@Title">
+                     @key="@Tabs.Count" ActivePanelIndex="@Tabs.IndexOf(_tab)" ActivePanelIndexChanged="TabChanged" aria-label="@Title">
                 <MudTabPanel Text="@L["ChallengesTabSettings"]" ID="@("settings")">@Settings(_draft)</MudTabPanel>
                 <MudTabPanel Text="@L["ChallengesTabStandings"]" ID="@("standings")">@StandingsPanel</MudTabPanel>
+                @if (HasTeams && _saved is { } withTeams)
+                {
+                    <MudTabPanel Text="@L["ChallengeTeams"]" ID="@("teams")"><ChallengeTeamsAdministration Challenge="withTeams" /></MudTabPanel>
+                }
                 <MudTabPanel Text="@L["ChallengesTabTrophies"]" ID="@("trophies")">@TrophiesPanel</MudTabPanel>
                 <MudTabPanel Text="@L["ChallengesTabHistory"]" ID="@("history")">@HistoryPanel</MudTabPanel>
             </MudTabs>
@@ -111,7 +115,7 @@
 </MudContainer>
 
 @code {
-    private enum Tab { Settings, Standings, Trophies, History }
+    private enum Tab { Settings, Standings, Teams, Trophies, History }
 
     [Parameter] public Guid? ChallengeId { get; set; }
     /// <summary>The facility a new challenge starts with, from the list's filter.</summary>
@@ -122,7 +126,7 @@
     private readonly CancellationTokenSource _lifetime = new();
     private Guid? _loadedId;
     private bool _started, _loading = true, _busy, _conflict, _panelLoading, _zoneChosen;
-    private int _tab;
+    private Tab _tab;
     private ChallengeAdministrationDTO? _saved;
     private ChallengeEditorDraft? _draft;
     private string _original = "";
@@ -135,6 +139,8 @@
     private IReadOnlyList<ChallengeHistoryEntryDTO>? _history;
     private IDisposable? _dirtyRegistration;
 
+    private bool HasTeams => _saved?.Challenge.Teams is not null;
+    private List<Tab> Tabs => Enum.GetValues<Tab>().Where(tab => tab != Tab.Teams || HasTeams).ToList();
     private bool IsNew => ChallengeId is null;
     private bool OnPlatform => _access.OnPlatform(AccessPermissions.ChallengesManage);
     private bool Dirty => _draft is not null && _draft.Signature != _original;
@@ -173,7 +179,7 @@
             if (ChallengeId is { } id)
             {
                 Begin(await Challenges.GetAsync(id, _lifetime.Token));
-                _tab = (int)(Locked ? Tab.Standings : Tab.Settings);
+                _tab = Locked ? Tab.Standings : Tab.Settings;
                 await LoadPanel();
             }
             else
@@ -342,6 +348,32 @@
                 }
             </div>
         </PageSection>
+        @if (draft.Enrolment == ChallengeEnrolment.Join)
+        {
+            <PageSection Title="@L["ChallengeTeams"]" Subtitle="@L["ChallengesTeamsHelp"]">
+                <MudSwitch T="bool" @bind-Value="draft.Teams" Color="Color.Primary" Label="@L["ChallengesTeamsSwitch"]" Disabled="@(_busy || Locked)" data-testid="challenge-teams-switch" />
+                @if (Has("teams")) { <MudText Color="Color.Error" Typo="Typo.caption" role="alert">@Err("teams")</MudText> }
+                @if (draft.Teams)
+                {
+                    <div class="vt-display-form-grid mt-3">
+                        <MudSelect T="ChallengeTeamRule" @bind-Value="draft.TeamRule" Label="@L["ChallengesTeamRule"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
+                                   ToStringFunc="@(rule => TeamRule(draft, rule))" Error="@Has("teams.rule")" ErrorText="@Err("teams.rule")" data-testid="challenge-team-rule">
+                            @if (draft.Metric != ChallengeMetric.BestTime) { <MudSelectItem T="ChallengeTeamRule" Value="ChallengeTeamRule.Total">@TeamRule(draft, ChallengeTeamRule.Total)</MudSelectItem> }
+                            <MudSelectItem T="ChallengeTeamRule" Value="ChallengeTeamRule.BestMembers">@TeamRule(draft, ChallengeTeamRule.BestMembers)</MudSelectItem>
+                        </MudSelect>
+                        @if (draft.TeamRule == ChallengeTeamRule.BestMembers)
+                        {
+                            <MudNumericField T="int" @bind-Value="draft.TeamBestMembers" Label="@L["ChallengesTeamBest"]" HelperText="@L[draft.Metric == ChallengeMetric.BestTime ? "ChallengesTeamBestTimeHelp" : "ChallengesTeamBestHelp"]"
+                                             Variant="Variant.Outlined" Min="1" Max="ChallengeLimits.MaximumTeamSize" Disabled="@(_busy || Locked)" Error="@Has("teams.bestMembers")" ErrorText="@Err("teams.bestMembers")"
+                                             data-testid="challenge-team-best" />
+                        }
+                        <MudNumericField T="int" @bind-Value="draft.TeamMaximumMembers" Label="@L["ChallengesTeamSize"]" Variant="Variant.Outlined" Min="ChallengeLimits.MinimumTeamSize" Max="ChallengeLimits.MaximumTeamSize"
+                                         Disabled="@(_busy || Locked)" Error="@Has("teams.maximumMembers")" ErrorText="@Err("teams.maximumMembers")" data-testid="challenge-team-size" />
+                        <MudSwitch T="bool" @bind-Value="draft.RankRiders" Color="Color.Primary" Label="@L["ChallengesRankRiders"]" Disabled="@(_busy || Locked)" />
+                    </div>
+                }
+            </PageSection>
+        }
         <PageSection Title="@L["ChallengesTrophies"]" Subtitle="@L["ChallengesGoalsHelp"]">
             <div class="vt-display-form-grid">
                 @for (var index = 0; index < draft.Goals.Length; index++)
@@ -357,6 +389,9 @@
             </div>
         </PageSection>
     };
+
+    private string TeamRule(ChallengeEditorDraft draft, ChallengeTeamRule rule) =>
+        L[rule == ChallengeTeamRule.Total ? "ChallengesTeamRuleTotal" : draft.Metric == ChallengeMetric.BestTime ? "ChallengesTeamRuleAverage" : "ChallengesTeamRuleBestMembers"];
 
     private string? GoalUnit(ChallengeMetric metric) => metric switch
     {
@@ -426,7 +461,7 @@
                         @if (OnPlatform) { <MudTh /> }
                     </HeaderContent>
                     <RowTemplate>
-                        <MudTd DataLabel="@L["ChallengesTrophy"]">@ChallengeWords.Trophy(L, context.Kind, context.Level)</MudTd>
+                        <MudTd DataLabel="@L["ChallengesTrophy"]">@ChallengeWords.Trophy(L, context.Kind, context.Level, context.TeamName)</MudTd>
                         <MudTd DataLabel="@SportWords.Participant(L, saved.Challenge.Sport)" Class="vt-wrap">
                             @(context.RiderName ?? L["PrivateRider"])
                             @if (context.WithdrawnAt is { } withdrawn)
@@ -465,18 +500,18 @@
 
     /// <summary>The other actions keep counts and ids for support, not something to read here.</summary>
     private static bool HasReason(ChallengeHistoryEntryDTO entry) =>
-        entry.Action is ChallengeActions.Cancelled or ChallengeActions.Held or ChallengeActions.Released or ChallengeActions.FinishRequested;
+        entry.Action is ChallengeActions.Cancelled or ChallengeActions.Held or ChallengeActions.Released or ChallengeActions.FinishRequested
+        or ChallengeActions.TeamCreated or ChallengeActions.TeamRenamed or ChallengeActions.TeamRemoved or ChallengeActions.TeamMemberMoved;
 
-    private async Task TabChanged(int tab) { _tab = tab; await LoadPanel(); }
+    private async Task TabChanged(int index) { _tab = Tabs.ElementAtOrDefault(index); await LoadPanel(); }
 
     private async Task LoadPanel()
     {
-        if (_saved is not { } saved || _tab == (int)Tab.Settings) return;
-        var tab = (Tab)_tab;
+        if (_saved is not { } saved || _tab is Tab.Settings or Tab.Teams) return;
         _panelLoading = true; _panelError = null;
         try
         {
-            switch (tab)
+            switch (_tab)
             {
                 case Tab.Standings: _standings = await Challenges.GetStandingsAsync(saved.Id, _lifetime.Token); break;
                 case Tab.Trophies: _trophies = await Challenges.ListTrophiesAsync(saved.Id, _lifetime.Token); break;
@@ -545,7 +580,7 @@
         else _formError = e.ResourceKey;
     }
 
-    private void Invalid(IReadOnlyDictionary<string, string[]> errors) { _fieldErrors = errors; _formError = "ChallengesFixFields"; _tab = (int)Tab.Settings; }
+    private void Invalid(IReadOnlyDictionary<string, string[]> errors) { _fieldErrors = errors; _formError = "ChallengesFixFields"; _tab = Tab.Settings; }
 
     /// <summary>Replaces the draft with the version someone else saved.</summary>
     private Task LoadTheirs() => Latest(Begin);

@@ -1,0 +1,183 @@
+@using Microsoft.JSInterop
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesService Challenges
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IDisposable
+@* The rider's team in a challenge: who is in it and, until the start, making, inviting, leaving, and what a captain may do. *@
+@if (Challenge.Progress?.Team is not null || CanMake)
+{
+    <PageSection Title="@L["ChallengeYourTeam"]" Class="mt-4" TestId="challenge-team">
+        @if (Challenge.Progress?.Team is null)
+        {
+            <p class="vt-muted">@L["ChallengeNoTeamYet"]</p>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.GroupAdd" OnClick="Create" Disabled="_busy" data-testid="team-create">@L["ChallengeTeamCreate"]</MudButton>
+        }
+        else if (_team is not { } team)
+        {
+            @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
+            else { <LoadState Loading="true" Kind="LoadState.LoadKind.Block" Rows="3" /> }
+        }
+        else
+        {
+            <div class="vt-challenge-head">
+                <h3>@team.Name</h3>
+                <span class="vt-muted">@L["ChallengeTeamPlaces", team.Members.Count, team.MaximumMembers]</span>
+            </div>
+            <ul class="vt-team-members">
+                @foreach (var member in team.Members)
+                {
+                    <li @key="member.Id" data-testid="team-member">
+                        <span class="vt-wrap">@MemberName(member)</span>
+                        @if (member.IsCaptain) { <StatusChip Tone="StatusTone.Info" Text="@L["ChallengeCaptain"]" State="captain" /> }
+                        <span class="vt-team-score">
+                            @if (member.Score is { } score) { @ChallengeWords.Score(L, Display, Challenge.Metric, score) }
+                            @if (member.Score is not null && !member.Counts && Challenge.Teams?.Rule == ChallengeTeamRule.BestMembers) { <span class="vt-muted"> @L["ChallengeTeamNotCounting"]</span> }
+                        </span>
+                        @if (Leads && !member.IsMe)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.PersonRemove" Size="Size.Small" OnClick="() => Remove(member)" Disabled="_busy"
+                                           aria-label="@($"{L["ChallengeTeamRemoveMember"]}: {MemberName(member)}")" title="@L["ChallengeTeamRemoveMember"]" data-testid="team-remove-member" />
+                        }
+                    </li>
+                }
+            </ul>
+            @if (Leads && team.InviteToken is { } token)
+            {
+                <MudText Typo="Typo.subtitle2" HtmlTag="h4">@L["ChallengeTeamInvite"]</MudText>
+                <p class="vt-muted">@L["ChallengeTeamInviteHelp"]</p>
+                <div class="vt-invite-link">
+                    <code data-testid="team-invite">@Link(token)</code>
+                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="() => Copy(token)" aria-label="@L["ChallengeTeamInviteCopy"]" title="@L["ChallengeTeamInviteCopy"]" />
+                </div>
+            }
+            @if (Open)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    @if (Leads)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="Rename" Disabled="_busy" data-testid="team-rename">@L["ChallengeTeamRename"]</MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ReplaceInvite" Disabled="_busy">@L["ChallengeTeamInviteReplace"]</MudButton>
+                    }
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="Leave" Disabled="_busy" data-testid="team-leave">@L["ChallengeTeamLeave"]</MudButton>
+                </div>
+            }
+        }
+    </PageSection>
+}
+
+@code {
+    [Parameter, EditorRequired] public RiderChallengeDTO Challenge { get; set; } = default!;
+    /// <summary>The challenge again, after the team changed.</summary>
+    [Parameter] public EventCallback<RiderChallengeDTO> Changed { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private RiderChallengeDTO? _loadedFor;
+    private ChallengeTeamDTO? _team;
+    private string? _error;
+    private bool _busy;
+
+    private bool CanMake => Challenge is { Teams: not null, State: ChallengeState.Upcoming, Progress: null or { Team: null } };
+    private bool Open => _team is { IsLocked: false } && Challenge.State == ChallengeState.Upcoming;
+    private bool Leads => Open && _team!.IsCaptain;
+
+    private string MemberName(ChallengeTeamMemberDTO member) =>
+        member.IsMe ? member.Name is { } own ? L["ChallengeTeamYou", own] : L["ChallengeTeamYouAlone"] : member.Name ?? L["PrivateRider"];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The page hands over a new challenge whenever the standings are read again.
+        if (ReferenceEquals(_loadedFor, Challenge)) return;
+        if (_loadedFor?.Id != Challenge.Id || Challenge.Progress?.Team is null) _team = null;
+        _loadedFor = Challenge;
+        if (Challenge.Progress?.Team is not null) await Load();
+    }
+
+    private async Task Load()
+    {
+        var shown = Challenge;
+        _error = null;
+        try
+        {
+            var team = await Challenges.GetTeamAsync(shown.Id, _lifetime.Token);
+            if (ReferenceEquals(shown, Challenge)) _team = team;
+        }
+        catch (ChallengeUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "ChallengesRequestFailed"; }
+    }
+
+    private async Task Create()
+    {
+        if (await ChallengeTeamNameDialog.ShowAsync(Dialogs, L["ChallengeTeamCreate"], L["ChallengeTeamCreate"], null,
+                name => Challenges.CreateTeamAsync(Challenge.Id, new(name), _lifetime.Token)))
+            await Change(() => Task.CompletedTask, "ChallengeTeamCreated");
+    }
+
+    private async Task Rename()
+    {
+        if (await ChallengeTeamNameDialog.ShowAsync(Dialogs, L["ChallengeTeamRename"], L["Save"], _team?.Name, name => Challenges.RenameTeamAsync(Challenge.Id, new(name), _lifetime.Token)))
+            await Change(() => Task.CompletedTask, "ChallengeTeamRenamed");
+    }
+
+    private async Task Remove(ChallengeTeamMemberDTO member)
+    {
+        if (await Ask("ChallengeTeamRemoveMember", L["ChallengeTeamRemoveMemberHelp", MemberName(member)]))
+            await Change(() => Challenges.RemoveTeamMemberAsync(Challenge.Id, member.Id, _lifetime.Token), "ChallengeTeamMemberRemoved");
+    }
+
+    private async Task ReplaceInvite()
+    {
+        if (await Ask("ChallengeTeamInviteReplace", L["ChallengeTeamInviteReplaceHelp"]))
+            await Change(() => Challenges.ReplaceTeamInviteAsync(Challenge.Id, _lifetime.Token), "ChallengeTeamInviteReplaced");
+    }
+
+    private async Task Leave()
+    {
+        if (await Ask("ChallengeTeamLeave", L["ChallengeTeamLeaveHelp"])) await Change(() => Challenges.LeaveTeamAsync(Challenge.Id, _lifetime.Token), "ChallengeTeamLeft");
+    }
+
+    private async Task<bool> Ask(string action, string message) => await Dialogs.ShowMessageBoxAsync(L[action], message, yesText: L[action], cancelText: L["Cancel"]) == true;
+
+    /// <summary>Makes the change and reads the challenge again, also after a refusal: then something has happened meanwhile.</summary>
+    private async Task Change(Func<Task> change, string done)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            try
+            {
+                await change();
+                Snackbar.Add(L[done], Severity.Success);
+            }
+            catch (ChallengeUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+            await Changed.InvokeAsync(await Challenges.GetAsync(Challenge.Id, _lifetime.Token));
+        }
+        catch (ChallengeUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["ChallengesRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    private string Link(string token) => Navigation.ToAbsoluteUri(RiderRoutes.TeamInvite(Challenge.Id, token)).ToString();
+
+    private async Task Copy(string token)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Link(token));
+            Snackbar.Add(L["CoachInviteCopied"], Severity.Success);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            // No clipboard access: the link stays selectable.
+            Snackbar.Add(L["CoachInviteCopyFailed"], Severity.Warning);
+        }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

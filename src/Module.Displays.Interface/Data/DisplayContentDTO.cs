@@ -192,7 +192,7 @@ public sealed record DisplayTrackPointDTO(Guid Id, string Name, double OffsetMet
 /// <summary>
 /// A challenge, from the Challenges API (api/challenges-contract.md). Both names travel, so the screen picks its own
 /// language. Goals are easiest first. RiderCount and ReachedCount may count private riders; Rows never name
-/// them. Rows are empty before the start.
+/// them. Rows are empty before the start. TeamCount is set when Rows are teams, whose names then are the ProfileNames.
 /// </summary>
 public sealed record DisplayChallengeDTO(
     DisplayChallengeState State,
@@ -204,7 +204,8 @@ public sealed record DisplayChallengeDTO(
     DateTimeOffset ToUtc,
     IReadOnlyList<DisplayChallengeGoalDTO> Goals,
     int RiderCount,
-    IReadOnlyList<DisplayChallengeRowDTO> Rows);
+    IReadOnlyList<DisplayChallengeRowDTO> Rows,
+    int? TeamCount = null);
 
 /// <summary>Target is in the metric's unit; ReachedCount includes riders who went on to a harder goal.</summary>
 public sealed record DisplayChallengeGoalDTO(double Target, int ReachedCount);

@@ -9,6 +9,7 @@ using VeloTime.WebUI.Mud.Client.Layout;
 using VeloTime.WebUI.Mud.Client.Pages.Me;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Endpoints;
+using JoinTeam = VeloTime.WebUI.Mud.Client.Pages.Challenges.JoinTeam;
 using ChallengeDetail = VeloTime.WebUI.Mud.Client.Pages.Challenges.Detail;
 using ChallengeList = VeloTime.WebUI.Mud.Client.Pages.Challenges.Index;
 
@@ -30,10 +31,11 @@ public sealed class ChallengePagesTests
             Assert.All(groups, at => Assert.True(at >= 0));
             Assert.Equal(groups.Order(), groups);
             Assert.Contains("312 laps", html);
+            Assert.Contains("Watt and see", html);
             Assert.Contains("188 laps to goal 3", html);
             Assert.Contains("57 laps behind no. 2", html);
-            // Two are open and not joined.
-            Assert.Equal(2, html.Split("data-testid=\"challenge-join\"").Length - 1);
+            // Three are open and not joined.
+            Assert.Equal(3, html.Split("data-testid=\"challenge-join\"").Length - 1);
             return Task.CompletedTask;
         });
     }
@@ -148,7 +150,7 @@ public sealed class ChallengePagesTests
             var time = api.GetAsync(FakeChallenges.BestTimeId, default).Result;
             Assert.Equal("0,337 s bak nr. 1", ChallengeWords.ToNextPlace(L, display, time));
             Assert.Equal("0,418 s til mål 2", ChallengeWords.ToNextGoal(L, display, time));
-            Assert.Equal("Mål 1: 13,000", ChallengeWords.ToNextGoal(L, display, time with { Progress = new(null, null, null, 0, null, null) }));
+            Assert.Equal("Mål 1: 13,000", ChallengeWords.ToNextGoal(L, display, time with { Progress = new(null, null, null, 0, null, null, null) }));
             var laps = api.GetAsync(FakeChallenges.RunningId, default).Result;
             Assert.Equal("1 runde til mål 3", ChallengeWords.ToNextGoal(L, display, laps with { Progress = laps.Progress! with { Score = 499 } }));
             Assert.Null(ChallengeWords.ToNextGoal(L, display, laps with { Progress = laps.Progress! with { GoalLevel = 3 } }));
@@ -173,18 +175,105 @@ public sealed class ChallengePagesTests
 
         // The WebAssembly service through the same browser: every route it calls exists here.
         var service = new ChallengesHttpService(new HttpClient(new ChallengeAdministrationTests.ThroughBrowser(browser)) { BaseAddress = new("https://ui.invalid/") });
-        Assert.Equal(5, (await service.ListAsync(default)).Count);
+        Assert.Equal(7, (await service.ListAsync(default)).Count);
         Assert.NotNull((await service.JoinAsync(FakeChallenges.JoinedId, default)).Progress);
         Assert.Null((await service.LeaveAsync(FakeChallenges.JoinedId, default)).Progress);
         Assert.Equal(312, (await service.GetAsync(FakeChallenges.RunningId, default)).Progress!.Score);
         Assert.Equal(6, (await service.GetRankingAsync(FakeChallenges.RunningId, default)).Rows.Count);
         Assert.Equal(ChallengeErrorCodes.WrongState, (await Assert.ThrowsAsync<ChallengeUiException>(() => service.LeaveAsync(FakeChallenges.FinalId, default))).Code);
         var rider = Guid.NewGuid();
-        Assert.Equal(2, (await service.ListTakingPartAsync(null, default)).Count);
+        Assert.Equal(3, (await service.ListTakingPartAsync(null, default)).Count);
         await service.ListTakingPartAsync(rider, default);
         Assert.Equal(5, (await service.ListTrophiesAsync(null, default)).Count);
         await service.ListTrophiesAsync(rider, default);
         Assert.Equal([null, rider, null, rider], api.Riders);
+    }
+
+    [Fact]
+    public async Task TeamRoutesServeTheWebAssemblyTransport()
+    {
+        var id = FakeChallenges.TeamsUpcomingId;
+        var api = new FakeChallenges();
+        await using var app = await DisplayAdministrationTests.Bff<IChallengesService>(api, a => a.MapChallengeBffEndpoints());
+        var browser = new DisplayAdministrationTests.Browser(app.GetTestClient());
+        await browser.SignIn("nothing.special");
+        using (var noToken = await browser.Send(HttpMethod.Post, $"{Root}/{id}/team", new ChallengeTeamNameRequest("Hidden"))) Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
+        await browser.Antiforgery();
+        var service = new ChallengesHttpService(new HttpClient(new ChallengeAdministrationTests.ThroughBrowser(browser)) { BaseAddress = new("https://ui.invalid/") });
+        Assert.Equal(404, (await Assert.ThrowsAsync<ChallengeUiException>(() => service.GetTeamAsync(id, default))).Status);
+        Assert.Equal("The sprinters", (await service.PreviewTeamAsync(id, new(FakeChallenges.InviteToken), default)).Name);
+        Assert.Equal(4, (await service.JoinTeamAsync(id, new(FakeChallenges.InviteToken), default)).Members.Count);
+        await service.LeaveTeamAsync(id, default);
+        Assert.Equal([ChallengeFieldCodes.Taken], (await Assert.ThrowsAsync<ChallengeUiException>(() => service.CreateTeamAsync(id, new("The sprinters"), default))).Errors["name"]);
+        Assert.Equal("new-invite", (await service.CreateTeamAsync(id, new("Mine"), default)).InviteToken);
+        Assert.Equal("Ours", (await service.RenameTeamAsync(id, new("Ours"), default)).Name);
+        api.JoinedByAnother(id, "Lars Bakke");
+        var other = (await service.GetTeamAsync(id, default)).Members[1];
+        Assert.Single((await service.RemoveTeamMemberAsync(id, other.Id, default)).Members);
+        Assert.Equal("replaced-invite", (await service.ReplaceTeamInviteAsync(id, default)).InviteToken);
+        Assert.Equal(ChallengeErrorCodes.TeamsLocked, (await Assert.ThrowsAsync<ChallengeUiException>(() => service.LeaveTeamAsync(FakeChallenges.TeamsRunningId, default))).Code);
+    }
+
+    [Fact]
+    public async Task ACaptainSeesTheTeamAndItsLinkUntilTheStart()
+    {
+        var api = new FakeChallenges();
+        await using var test = Detail(api, FakeChallenges.TeamsUpcomingId);
+        await test.Run(async () =>
+        {
+            Assert.Contains("team-create", test.Html);
+            Assert.Contains("Spin doctors", test.Html);
+            Assert.DoesNotContain("data-testid=\"challenge-ranking\"", test.Html);
+            await api.CreateTeamAsync(FakeChallenges.TeamsUpcomingId, new("Mine"), default);
+            api.JoinedByAnother(FakeChallenges.TeamsUpcomingId, "Lars Bakke");
+            await test.Invoke("Changed", await api.GetAsync(FakeChallenges.TeamsUpcomingId, default));
+            Assert.DoesNotContain("team-create", test.Html);
+            Assert.Contains($"/challenges/{FakeChallenges.TeamsUpcomingId}/join/new-invite", test.Html);
+            Assert.Contains("Kari Nordmann (you)", test.Html);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(test.Html, "team-remove-member"));
+        });
+    }
+
+    [Fact]
+    public async Task ALockedTeamShowsWhoCountsAndNothingToChange()
+    {
+        await using var test = Detail(new(), FakeChallenges.TeamsRunningId);
+        await test.Run(() =>
+        {
+            Assert.Equal(5, test.Html.Split("data-testid=\"team-member\"").Length - 1);
+            Assert.Contains("Private rider", test.Html);
+            Assert.Equal(1, test.Html.Split("(does not count)").Length - 1);
+            Assert.Contains("1,042", test.Html);
+            foreach (var hidden in new[] { "team-invite", "team-rename", "team-leave", "team-remove-member" }) Assert.DoesNotContain($"\"{hidden}\"", test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task AnInviteLinkShowsTheTeamAndJoinsIt()
+    {
+        var api = new FakeChallenges();
+        await using var test = Page<JoinTeam>(api, new() { [nameof(JoinTeam.ChallengeId)] = FakeChallenges.TeamsUpcomingId, [nameof(JoinTeam.Token)] = FakeChallenges.InviteToken });
+        await test.Run(async () =>
+        {
+            Assert.Contains("The sprinters", test.Html);
+            Assert.Contains("3 of 6 places taken", test.Html);
+            await test.Invoke("Join");
+            Assert.EndsWith(RiderRoutes.Challenge(FakeChallenges.TeamsUpcomingId), test.Navigation.Uri);
+            Assert.Equal("The sprinters", (await api.GetAsync(FakeChallenges.TeamsUpcomingId, default)).Progress!.Team!.Name);
+        });
+    }
+
+    [Fact]
+    public async Task AnOldInviteLinkSaysSo()
+    {
+        await using var test = Page<JoinTeam>(new(), new() { [nameof(JoinTeam.ChallengeId)] = FakeChallenges.TeamsUpcomingId, [nameof(JoinTeam.Token)] = "old" });
+        await test.Run(() =>
+        {
+            Assert.Contains("This invite link does not work any more", test.Html);
+            Assert.DoesNotContain("team-join", test.Html);
+            return Task.CompletedTask;
+        });
     }
 
     [Fact]

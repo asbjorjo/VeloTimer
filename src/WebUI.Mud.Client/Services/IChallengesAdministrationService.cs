@@ -20,6 +20,13 @@ public interface IChallengesAdministrationService
     /// <summary>Platform admins only.</summary>
     Task WithdrawTrophyAsync(Guid id, Guid trophyId, WithdrawTrophyRequest request, CancellationToken ct);
     Task<IReadOnlyList<ChallengeHistoryEntryDTO>> GetHistoryAsync(Guid id, CancellationToken ct);
+
+    Task<ChallengeTeamsAdministrationDTO> GetTeamsAsync(Guid id, CancellationToken ct);
+    // Each change answers with the teams as they are then.
+    Task<ChallengeTeamsAdministrationDTO> CreateTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct);
+    Task<ChallengeTeamsAdministrationDTO> RenameTeamAsync(Guid id, Guid teamId, ChallengeTeamNameRequest request, CancellationToken ct);
+    Task<ChallengeTeamsAdministrationDTO> RemoveTeamAsync(Guid id, Guid teamId, CancellationToken ct);
+    Task<ChallengeTeamsAdministrationDTO> MoveRiderAsync(Guid id, Guid participantId, MoveChallengeRiderRequest request, CancellationToken ct);
 }
 
 /// <summary>The steps an admin takes a challenge through. Each is a route segment in lower case.</summary>
@@ -58,6 +65,10 @@ public sealed class ChallengeUiException(int status, string code, IReadOnlyDicti
         (_, ChallengeErrorCodes.VersionConflict) => "ChallengesVersionConflict",
         (_, ChallengeErrorCodes.Locked) => "ChallengesLocked",
         (_, ChallengeErrorCodes.WrongState) => "ChallengesWrongState",
+        (_, ChallengeErrorCodes.TeamsLocked) => "ChallengeTeamsLocked",
+        (_, ChallengeErrorCodes.AlreadyInTeam) => "ChallengeAlreadyInTeam",
+        (_, ChallengeErrorCodes.TeamFull) => "ChallengeTeamFull",
+        (_, ChallengeErrorCodes.TooManyTeams) => "ChallengeTooManyTeams",
         (_, ChallengeErrorCodes.DependencyUnavailable) => "ChallengesDependencyUnavailable",
         (400, _) => "ChallengesFixFields",
         _ => "ChallengesRequestFailed"

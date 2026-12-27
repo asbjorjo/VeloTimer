@@ -47,4 +47,18 @@ public sealed class ServerChallengesAdministrationService(IChallengesClient clie
 
     public async Task<IReadOnlyList<ChallengeHistoryEntryDTO>> GetHistoryAsync(Guid id, CancellationToken ct) =>
         (await ChallengeCalls.Call(() => client.GetChallengeHistoryAsync(id, ct))).ToList();
+
+    public Task<ChallengeTeamsAdministrationDTO> GetTeamsAsync(Guid id, CancellationToken ct) => ChallengeCalls.Call(() => client.ListChallengeTeamsAsync(id, ct));
+
+    public Task<ChallengeTeamsAdministrationDTO> CreateTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        ChallengeCalls.Call(() => client.CreateChallengeTeamAsync(id, request, ct));
+
+    public Task<ChallengeTeamsAdministrationDTO> RenameTeamAsync(Guid id, Guid teamId, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        ChallengeCalls.Call(() => client.RenameChallengeTeamAsync(id, teamId, request, ct));
+
+    public Task<ChallengeTeamsAdministrationDTO> RemoveTeamAsync(Guid id, Guid teamId, CancellationToken ct) =>
+        ChallengeCalls.Call(() => client.RemoveChallengeTeamAsync(id, teamId, ct));
+
+    public Task<ChallengeTeamsAdministrationDTO> MoveRiderAsync(Guid id, Guid participantId, MoveChallengeRiderRequest request, CancellationToken ct) =>
+        ChallengeCalls.Call(() => client.MoveChallengeRiderAsync(id, participantId, request, ct));
 }
