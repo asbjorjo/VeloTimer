@@ -1,3 +1,4 @@
+using VeloTime.Module.Challenges.Storage;
 using VeloTime.Module.Displays.Storage;
 using VeloTime.Module.Facilities.Storage;
 using VeloTime.Module.Statistics.Storage;
@@ -12,6 +13,7 @@ builder.AddModuleStorage<FacilityDbContext>(connectionName: "velotimedb");
 builder.AddModuleStorage<StatisticsDbContext>(connectionName: "velotimedb");
 builder.AddModuleStorage<TimingDbContext>(connectionName: "velotimedb");
 builder.AddModuleStorage<DisplaysDbContext>(connectionName: "velotimedb");
+builder.AddModuleStorage<ChallengesDbContext>(connectionName: "velotimedb");
 
 var host = builder.Build();
 host.Run();
