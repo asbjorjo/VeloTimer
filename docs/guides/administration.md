@@ -166,6 +166,15 @@ browser (docs/access-control-plan.md decision 4). Owner names are resolved with 
 (`POST /api/statistics/profiles/public-names`, public profiles only); owners it does not return, and every owner of a
 batch that fails, are shown as private.
 
+## Times left off leaderboards
+
+`/admin/leaderboard-exclusions` (policy `Facilities.Admin`, `facility.manage` on the facility; linked from the facility card
+on the Overview) lists periods whose times stay off leaderboards and the Hall of Fame: races, derny sessions the loops
+missed, and other periods with a reason. Dates and times are the facility's own. Saving queues a recompute of the period
+(trigger "Period left off leaderboards changed" under Statistics, Recompute); marks and leaderboards follow when it has
+run. Riders keep the times in their sessions and personal bests, with a badge, and the session page shows the reason. See
+[the contract](../../api/statistics-leaderboard-exclusions-contract.md).
+
 ## Transponder Status
 
 Click a transponder label in the personal or administrative list, or a transponder

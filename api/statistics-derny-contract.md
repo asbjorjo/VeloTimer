@@ -14,6 +14,8 @@ recompute details: [docs/derny-paced-plan.md](../docs/derny-paced-plan.md).
 - Marking is undated: adding or removing a derny transponder re-marks its whole history at the facility.
 - Derny-paced entries stay valid. They are left out of Hall of Fame times and can be hidden on info screens; lap
   totals (Hall of Fame `laps`, info screen lap totals, rider lap counts) still count them.
+- When the loops cannot read the derny, an admin can enter the session as a `Derny` period instead, which marks its
+  track cycling entries the same way ([statistics-leaderboard-exclusions-contract.md](statistics-leaderboard-exclusions-contract.md)).
 
 ## Admin API (Statistics)
 
