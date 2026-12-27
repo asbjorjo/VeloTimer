@@ -3331,7 +3331,7 @@
   <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>You are invited to this team in {0}.</value></data>
   <data name="ChallengeTeamInviteHasTeam" xml:space="preserve"><value>You are already on the team {0}. Leave it first to join another.</value></data>
   <data name="ChallengeTeamInviteGone" xml:space="preserve"><value>This invite link does not work any more. Ask the captain for a new one.</value></data>
-  <data name="ChallengeTeamPrivacy" xml:space="preserve"><value>The others on the team see your name and result. If your profile is private, your result still counts for the team, but your name and result are not shown.</value></data>
+  <data name="ChallengeTeamPrivacy" xml:space="preserve"><value>The others on the team see your name and result. If your profile is private, your result still counts for the team, but your name and result are not shown. In a small team the others may work it out from the total.</value></data>
   <data name="ChallengeTeamJoin" xml:space="preserve"><value>Join the team</value></data>
   <data name="ChallengeTeamJoined" xml:space="preserve"><value>You are now on the team {0}.</value></data>
   <data name="ChallengeTeamToChallenge" xml:space="preserve"><value>To the challenge</value></data>

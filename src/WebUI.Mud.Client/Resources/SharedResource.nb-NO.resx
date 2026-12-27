@@ -3331,7 +3331,7 @@
   <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>Du er invitert til dette laget i {0}.</value></data>
   <data name="ChallengeTeamInviteHasTeam" xml:space="preserve"><value>Du er allerede på laget {0}. Forlat det først for å bli med på et annet.</value></data>
   <data name="ChallengeTeamInviteGone" xml:space="preserve"><value>Denne invitasjonslenken virker ikke lenger. Be kapteinen om en ny.</value></data>
-  <data name="ChallengeTeamPrivacy" xml:space="preserve"><value>De andre på laget ser navnet og resultatet ditt. Er profilen din privat, teller resultatet ditt fortsatt for laget, men navnet og resultatet vises ikke.</value></data>
+  <data name="ChallengeTeamPrivacy" xml:space="preserve"><value>De andre på laget ser navnet og resultatet ditt. Er profilen din privat, teller resultatet ditt fortsatt for laget, men navnet og resultatet vises ikke. På et lite lag kan de andre regne det ut fra totalen.</value></data>
   <data name="ChallengeTeamJoin" xml:space="preserve"><value>Bli med på laget</value></data>
   <data name="ChallengeTeamJoined" xml:space="preserve"><value>Du er nå på laget {0}.</value></data>
   <data name="ChallengeTeamToChallenge" xml:space="preserve"><value>Til utfordringen</value></data>

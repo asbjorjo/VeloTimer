@@ -84,7 +84,8 @@
                 else
                 {
                     <ResultsTable Rows="@TeamRows(challenge)" Loading="_ranking is null" LoadingText="@L["Loading"]" EmptyText="@L["ChallengeNoTeams"]" RiderHeader="@L["ChallengeTeamName"]"
-                                  PrimaryHeader="@L[$"ChallengesMetric{challenge.Metric}"]" SecondaryHeader="@L["ChallengeTeamMembers"]" />
+                                  ShowRank="@Started(challenge)" PrimaryHeader="@L[Started(challenge) ? $"ChallengesMetric{challenge.Metric}" : "ChallengeTeamMembers"]"
+                                  SecondaryHeader="@(Started(challenge) ? L["ChallengeTeamMembers"].Value : null)" />
                 }
             </PageSection>
         }
@@ -250,9 +251,16 @@
         : challenge.State == ChallengeState.Final ? L["ChallengesFinalResult"].Value
         : _ranking?.At is { } at ? L["ChallengesStandingsAt", Display.ShortTimestamp(at)].Value : null;
 
-    private IReadOnlyList<ResultsTableRow> TeamRows(RiderChallengeDTO challenge) => (_ranking?.Teams ?? []).Select(team => new ResultsTableRow(team.Name,
-        team.Score is { } score ? ChallengeWords.Score(L, Display, challenge.Metric, score) : "–", team.MemberCount.ToString("N0", Display.NumberCulture),
-        Rank: team.Rank, Highlight: team.IsMine)).ToList();
+    private static bool Started(RiderChallengeDTO challenge) => challenge.State != ChallengeState.Upcoming;
+
+    /// <summary>Before the start only the members are known.</summary>
+    private IReadOnlyList<ResultsTableRow> TeamRows(RiderChallengeDTO challenge) => (_ranking?.Teams ?? []).Select(team =>
+    {
+        var members = team.MemberCount.ToString("N0", Display.NumberCulture);
+        return Started(challenge)
+            ? new ResultsTableRow(team.Name, team.Score is { } score ? ChallengeWords.Score(L, Display, challenge.Metric, score) : "–", members, Rank: team.Rank, Highlight: team.IsMine)
+            : new ResultsTableRow(team.Name, members, Highlight: team.IsMine);
+    }).ToList();
 
     private IReadOnlyList<ResultsTableRow> Rows(RiderChallengeDTO challenge) => (_ranking?.Rows ?? []).Select(row => new ResultsTableRow(row.RiderName,
         ChallengeWords.Score(L, Display, challenge.Metric, row.Score), row.GoalLevel > 0 ? L["ChallengesGoalLevel", row.GoalLevel] : "–",

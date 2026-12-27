@@ -19,6 +19,11 @@
           "nb": "Nå et mål eller bli blant de tre beste, så vinner du et trofé. Du får et varsel når resultatet er endelig, og trofeene blir liggende på siden Trofeer."
         },
         {
+          "audience": "riders",
+          "en": "Compete as a team in challenges that have teams: make one before the start and share its invite link, or open the link you were sent. Your rides count both for you and for the team, and the best three teams win trophies.",
+          "nb": "Konkurrer som lag i utfordringer med lag: lag et lag før start og del invitasjonslenken, eller åpne lenken du har fått. Turene dine teller både for deg og for laget, og de tre beste lagene vinner trofeer."
+        },
+        {
           "audience": "coaches",
           "en": "The overview of a rider you coach shows their challenges and trophies.",
           "nb": "Oversikten til en rytter du trener, viser utfordringene og trofeene til rytteren."
@@ -27,6 +32,11 @@
           "audience": "admins",
           "en": "Set up challenges for your facility under Admin, Challenges, for riders who join or for everyone who rides.",
           "nb": "Lag utfordringer for anlegget ditt under Admin, Utfordringer, for de som melder seg på eller for alle som kjører."
+        },
+        {
+          "audience": "admins",
+          "en": "Let teams compete in a challenge: choose how a team is scored and how many can be on it. Under Teams on the challenge you can make, rename and remove teams and move riders, and an info screen can rank the teams.",
+          "nb": "La lag konkurrere i en utfordring: velg hvordan laget får resultatet sitt, og hvor mange som kan være med på det. Under Lag på utfordringen kan du lage, endre navn på og fjerne lag og flytte ryttere, og en infoskjerm kan rangere lagene."
         },
         {
           "audience": "admins",

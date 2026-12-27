@@ -14,11 +14,12 @@
     <LoadState Loading="_loading || !Display.IsReady">
         @if (_challenge is { } challenge && _team is { } team)
         {
-            <PageSection TestId="team-invite-offer">
-                <MudText Typo="Typo.h6" HtmlTag="h2" Class="vt-wrap">@team.Name</MudText>
+            <PageSection TestId="team-invite-offer" Class="vt-challenge-about">
+                <MudText Typo="Typo.h6" HtmlTag="h2" Class="vt-wrap mb-2">@team.Name</MudText>
                 <p>@L["ChallengeTeamInviteOffer", ChallengeWords.Name(challenge)] @L["ChallengeTeamPlaces", team.MemberCount, team.MaximumMembers].</p>
                 <p class="vt-muted">@ChallengeWords.Where(L, challenge) · @ChallengeWords.Period(Display, challenge.From, challenge.To, challenge.TimeZone)</p>
-                <p class="vt-muted">@L["ChallengeJoinHelp"] @L["ChallengeTeamPrivacy"]</p>
+                <p class="vt-muted">@L["ChallengeJoinHelp"]</p>
+                <p class="vt-muted">@L["ChallengeTeamPrivacy"]</p>
                 @if (_joinError is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@L[_joinError]</MudAlert> }
                 @if (challenge.Progress?.Team is { } own)
                 {

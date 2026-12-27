@@ -14,6 +14,7 @@
         @if (Challenge.Progress?.Team is null)
         {
             <p class="vt-muted">@L["ChallengeNoTeamYet"]</p>
+            <p class="vt-muted mb-3">@L["ChallengeTeamPrivacy"]</p>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.GroupAdd" OnClick="Create" Disabled="_busy" data-testid="team-create">@L["ChallengeTeamCreate"]</MudButton>
         }
         else if (_team is not { } team)
@@ -35,7 +36,7 @@
                         @if (member.IsCaptain) { <StatusChip Tone="StatusTone.Info" Text="@L["ChallengeCaptain"]" State="captain" /> }
                         <span class="vt-team-score">
                             @if (member.Score is { } score) { @ChallengeWords.Score(L, Display, Challenge.Metric, score) }
-                            @if (member.Score is not null && !member.Counts && Challenge.Teams?.Rule == ChallengeTeamRule.BestMembers) { <span class="vt-muted"> @L["ChallengeTeamNotCounting"]</span> }
+                            @if (member.Score is not null && !member.Counts && Challenge.Teams?.Rule == ChallengeTeamRule.BestMembers) { <span class="vt-muted ml-1">@L["ChallengeTeamNotCounting"]</span> }
                         </span>
                         @if (Leads && !member.IsMe)
                         {

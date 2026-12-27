@@ -1,9 +1,9 @@
 # Challenges
 
-Riders compete in laps, distance, active days or a best time over a period, at one facility, several, or all of them. When
+Riders, alone or in teams, compete in laps, distance, active days or a best time over a period, at one facility, several, or all of them. When
 the result is final, riders who reached a goal or a top three place get a trophy that is never recalculated. Challenges are
 run at Admin → Challenges; the [contract](../../api/challenges-contract.md) has the rules and the
-[plan](../challenges-plan.md) the reasons. Teams are a later phase of the plan.
+[plan](../challenges-plan.md) the reasons.
 
 ## Who runs them
 
@@ -19,6 +19,24 @@ texts and the hours until the result is final can be changed. WebAssembly reache
 "Who takes part" is a choice per challenge: riders who join (the standard), or everyone with public statistics who rides in
 the period. A challenge over a period that has already ended can only be the second kind, since nobody could join it.
 
+## Teams
+
+Turn on **Teams compete** in a challenge that riders join, and choose:
+
+- **Team score**: the total of all members suits teams of the same size. The sum of the best members suits uneven teams. For
+  a best time it is the average of the fastest members, and a team with fewer times is not ranked.
+- **Most members on a team**, and whether riders are ranked as well.
+
+Publish it before the start: riders make their own teams until then. The one who makes a team is its captain and shares an
+invite link, which works for anyone signed in. The teams are locked when the challenge starts. After that only an admin can
+change them, under the challenge's Teams tab, until the result is final. A rider who is moved takes their whole score along.
+
+Team names are free text that shows on the website and on open screens. Rename or remove an unsuitable one under Teams; a
+name can be changed even after the final result, but trophies keep the name the team had then.
+
+Every member whose score counted for one of the first three teams gets the team's trophy. Goals are for each rider. Riders
+with private statistics count for their team without being named. Copying a challenge copies the team settings, not the teams.
+
 ## What riders see
 
 Signed-in riders find challenges under Results → Challenges; signed-out visitors are asked to sign in.
@@ -28,6 +46,8 @@ Signed-in riders find challenges under Results → Challenges; signed-out visito
   subscription.
 - `/challenges/{id}` has the rules, the rider's own score, place and distance to the next place and goal, and the ranking,
   which becomes the final result. A cancelled or archived challenge still opens from its address.
+  In a challenge with teams it also has the rider's team and the ranking of teams.
+- `/challenges/{id}/join/{token}` is where a team's invite link leads. It shows the team before the rider joins it.
 - `/me` shows the challenges under way and the latest trophies, and `/me/trophies` all of them. Trophies stay when a
   challenge is archived or a subscription ends. A coach sees both on the rider's overview under `/coach`.
 
@@ -42,7 +62,7 @@ Notifications API does not answer, the notice is tried again every five minutes 
 
 Add a panel of the type Challenge to a screen under Admin → Info screens and pick the challenge. The list has the published
 challenges that count the screen's facility. The panel shows the ranking or the progress to the goals, and the winners when
-it is over. Screens are open without signing in, by the screen's own access rule, so the names of riders with public
+it is over. In a challenge with teams it can rank the teams instead of the riders. Screens are open without signing in, by the screen's own access rule, so the names of riders with public
 statistics are visible there. See [info screens](info-screens.md).
 
 ## What happens by itself
