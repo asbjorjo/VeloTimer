@@ -1,11 +1,11 @@
 # Challenges API contract
 
-Phase 1 of [docs/challenges-plan.md](../docs/challenges-plan.md): individual challenges, their standings, final results and
-trophies, run by administrators. The OpenAPI specification is [specs/challenges.yaml](specs/challenges.yaml); the NSwag
+Phases 1 and 2 of [docs/challenges-plan.md](../docs/challenges-plan.md): individual challenges, their standings, final
+results and trophies, run by administrators and joined by riders. The OpenAPI specification is [specs/challenges.yaml](specs/challenges.yaml); the NSwag
 client is `Module.Challenges.Client` (`AddChallengesClient()`, service `module-challenges-api`). DTOs, limits and codes live
-in `Module.Challenges.Interface`, and the generated client uses them directly. Pages for riders come in phase 2.
+in `Module.Challenges.Interface`, and the generated client uses them directly.
 
-## Routes
+## Administration routes
 
 All under `/api/challenges/administration`, policy `Challenges.Admin` (`challenges.manage` on any facility), `no-store`.
 Every operation then needs the permission on **every** facility the challenge counts; one at all facilities needs the
@@ -35,6 +35,32 @@ version counts admin changes and the final result, not refreshed standings.
 Problems use `ProblemDetails` with a `code` (`ChallengeErrorCodes`); validation problems have
 `errors: { field: [code] }` with `ChallengeFieldCodes`. 503 `challenges.dependency_unavailable`: Facilities or Statistics
 could not be reached.
+
+## Rider routes
+
+All under `/api/challenges`, for any signed-in user. The rider is the token's subject; service accounts get 403. Answers are
+`no-store` and carry the caller's own progress.
+
+| Route | Result |
+| --- | --- |
+| `GET ?facilityId=` | `RiderChallengeDTO[]`, the one that ends last first, at most 200. Not drafts, cancelled or archived ones |
+| `GET /{id}` | `RiderChallengeDTO`, cancelled and archived ones included |
+| `GET /{id}/ranking` | `ChallengeRankingDTO`: names, never rider ids; `isMe` marks the caller. At most 500 riders |
+| `PUT /{id}/participation` | Joins until the end. Joining twice changes nothing |
+| `DELETE /{id}/participation` | Leaves until the result is final, and removes the caller's score at once. Leaving twice changes nothing |
+| `GET /me/challenges` | Those the caller takes part in that are not final, the one that ends first first |
+| `GET /me/trophies` | `RiderTrophyDTO[]`, latest first, without withdrawn ones |
+| `GET /riders/{riderId}/challenges`, `/trophies` | The same for the rider or a coach with `rider.view` on them, else 403 |
+
+A challenge is 404 `challenges.not_found` for riders while it is a draft or when none of its facilities has an active
+Website subscription; trophies are listed regardless. Joining or leaving one that riders do not join, or in the wrong state,
+is 409 `challenges.wrong_state`.
+
+`progress` is null when the caller does not take part. `score` and `rank` are null until the first reading with a ride in it,
+and `rank` stays null for a private rider. `nextRank` and `nextRankScore` are the place just ahead and the score it has.
+
+Joining, leaving and storing a reading take the same row lock. A reading that began before someone left does not bring them
+back, and one that began before someone joined does not make the result final.
 
 ## Settings
 
@@ -78,3 +104,7 @@ goes private after the end leaves the final list and keeps the trophies.
 At most one per rider and kind: `Goal` (the highest level reached) when the challenge has goals, and `Placement` (ranks 1 to
 3) when `placementTrophies` is on. Equal scores share a rank, so there can be two in first place and none in second. Each
 row holds a copy of the names, places, period, metric, score, rank and goal.
+
+The worker sends each winner one notice per challenge (`PUT /api/system/notifications/{id}`, permission
+`notifications.send`), whose id is the lowest of the rider's trophy ids there, so a repeat replaces it. It is tried again
+every five minutes and given up after seven days. A trophy withdrawn before the notice is sent is not mentioned.

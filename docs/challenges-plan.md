@@ -1,6 +1,6 @@
 # Challenges, teams and trophies
 
-Status: phase 1 (core and administration) implemented; phases 2 to 5 planned. How it works now is in the
+Status: phases 1 (core and administration) and 2 (riders) implemented; phases 3 to 5 planned. How it works now is in the
 [guide](guides/challenges.md) and the [contract](../api/challenges-contract.md). Requested by the owner on 2026-12-27, who
 confirmed every recommendation the same day (see [Decisions](#decisions)). Surveyed `develop` at 2.17.0 on 2026-12-27.
 
