@@ -28,7 +28,7 @@ internal static class BestStatisticsResultsEndpoints
             return TypedResults.Problem(detail: "Provide a nonempty facility ID and a time range with from before to.", statusCode: 400);
 
         var entries = storage.Set<StatisticsEntry>().AsNoTracking()
-            .Where(entry => entry.IsValid && entry.StatsProfile != null && entry.StatsProfile.IsPublic);
+            .Where(entry => entry.IsValid && entry.LeaderboardExclusion == LeaderboardExclusionKind.None && entry.StatsProfile != null && entry.StatsProfile.IsPublic);
         var visible = await gate.ScopeAsync(cancellationToken);
         if (facilityId is { } single && !visible.Allows(single)) return FacilityInactive.Problem();
         if (!await gate.AllowsWindowAsync(facilityId, from, to, cancellationToken)) return SignedOutWindow.Problem();

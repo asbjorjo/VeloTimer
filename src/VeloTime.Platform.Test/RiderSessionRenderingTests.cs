@@ -80,6 +80,26 @@ public sealed class RiderSessionRenderingTests
     }
 
     [Fact]
+    public async Task Detail_SaysWhichPartOfTheSessionStaysOffLeaderboardsAndWhy()
+    {
+        Assert.DoesNotContain("session-exclusions", await Render(samplesFail: false));
+
+        // A race from twenty minutes in, past the end of the session: only the part ridden shows.
+        var race = new SessionLeaderboardExclusionDTO(LeaderboardExclusionKind.Race, "Winter Cup", Start.AddMinutes(20), Start.AddHours(3));
+        var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, exclusions: [race]));
+        Assert.Contains("Some times in this session do not count on leaderboards.", html);
+        Assert.Matches(@"<strong>Race</strong>: Winter Cup \(5:20\sPM – 5:30\sPM\)", html);
+        Assert.Matches("exclusion-badge[^>]*>Race<", html);
+
+        // The whole session: no times to name. A derny period shows one Derny badge, not two.
+        var derny = new SessionLeaderboardExclusionDTO(LeaderboardExclusionKind.Derny, "Derny night", Start.AddHours(-1), Start.AddHours(3));
+        html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, exclusions: [derny]));
+        Assert.Contains("Times in this session do not count on leaderboards.", html);
+        Assert.Contains("<strong>Derny</strong>: Derny night</li>", html);
+        Assert.DoesNotContain("derny-badge", html);
+    }
+
+    [Fact]
     public async Task List_RendersSessionsAndTheTrendForTheFirstSavedItem()
     {
         var html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, list: true));
@@ -500,7 +520,7 @@ public sealed class RiderSessionRenderingTests
     private static async Task<string> Render(bool samplesFail, bool list = false, int? breakAfter = null, ExportConnectionStatus? strava = null, ExportJobStatus? job = null, bool automatic = false,
         bool dropOff = false, List<string>? calls = null, bool breakdown = false, FakeDeviceRecordingService? devices = null, Guid? rider = null, bool? outOfDate = null,
         Func<IReadOnlyList<SessionLapPointView>>? lapPoints = null, string[]? clicks = null,
-        Dictionary<Guid, IReadOnlyList<Guid>>? savedLaps = null)
+        Dictionary<Guid, IReadOnlyList<Guid>>? savedLaps = null, IReadOnlyList<SessionLeaderboardExclusionDTO>? exclusions = null)
     {
         var detail = new RiderSessionDetailDTO(
             new(SessionId, FacilityId, Start, Start.AddMinutes(30), TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(25), 10000, 6.6, 15,
@@ -509,8 +529,8 @@ public sealed class RiderSessionRenderingTests
                 new(Lap, "Lap", 250, Guid.NewGuid(), TimeSpan.FromSeconds(17.5), 250 / 17.5, Start.AddMinutes(5), 2, 3,
                     true, Guid.NewGuid(), Start.AddDays(-7), TimeSpan.FromSeconds(18.1)),
                 new(Kilometre, "1 km", 1000, Guid.NewGuid(), TimeSpan.FromSeconds(75), 1000 / 75.0, Start.AddMinutes(10), 1, 1,
-                    false, null, null, null)
-            ]);
+                    false, null, null, null, BestLeaderboardExclusion: exclusions?[0].Kind)
+            ]) { LeaderboardExclusions = exclusions ?? [] };
         IReadOnlyList<RiderSessionEntryDTO> entries =
         [
             new(Guid.NewGuid(), Lap, Start.AddMinutes(4), Start.AddMinutes(4).AddSeconds(18), TimeSpan.FromSeconds(18), 250 / 18.0, 250, true, null),

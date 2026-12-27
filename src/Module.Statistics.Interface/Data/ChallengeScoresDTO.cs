@@ -18,7 +18,7 @@ public enum ChallengeScoreMetric
 /// <param name="From">Results that end from this instant count.</param>
 /// <param name="To">Results that end before this instant count.</param>
 /// <param name="TimeZone">IANA zone days are counted in.</param>
-/// <param name="ExcludeDernyPaced">Leave derny-paced results out of the best time. Laps always count.</param>
+/// <param name="ExcludeDernyPaced">Leave derny-paced results out of the best time. Laps always count. Periods a facility keeps off leaderboards never count for a best time.</param>
 /// <param name="RiderIds">The riders to score, private ones included; null for every rider with public statistics.</param>
 public sealed record ChallengeScoresRequest(ChallengeScoreMetric Metric, Guid? StatisticsItemId, IReadOnlyList<Guid> FacilityIds,
     DateTimeOffset From, DateTimeOffset To, string TimeZone, bool ExcludeDernyPaced = false, IReadOnlyList<Guid>? RiderIds = null);

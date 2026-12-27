@@ -64,7 +64,7 @@ internal static class PublicFacilityStatisticsEndpoints
             .Select(entry => new
             {
                 entry.Id, UserId = entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName, entry.Duration, entry.Speed,
-                entry.DistanceMetres, entry.TimeEnd, IsMulti = entry.StatisticsItemConfig is MultiStatisticsItemConfig
+                entry.DistanceMetres, entry.TimeEnd, entry.LeaderboardExclusion, IsMulti = entry.StatisticsItemConfig is MultiStatisticsItemConfig
             })
             .ToListAsync(cancellationToken);
         var splits = await MultiSplits(storage, rows.Where(row => row.IsMulti).Select(row => row.Id).ToArray(), cancellationToken);
@@ -74,9 +74,10 @@ internal static class PublicFacilityStatisticsEndpoints
         var birthdays = await PublicHighlights.BirthdaysAsync(storage, rows.Select(row => row.UserId), today, cancellationToken);
         // The day's best counts every valid public entry of the item at the facility today (the derny filter applies,
         // the threshold does not): a bounded walk of today's slice of the same index. Only asked when a row is today's.
+        // A time in a period left out of leaderboards is never the day's best, so it is never compared with it either.
         TimeSpan? dayBest = null;
         if (today is { } day && rows.Any(row => row.TimeEnd >= day.StartUtc && row.TimeEnd < day.EndUtc))
-            dayBest = await scoped.Where(entry => entry.TimeEnd >= day.StartUtc && entry.TimeEnd < day.EndUtc)
+            dayBest = await scoped.Where(entry => entry.LeaderboardExclusion == LeaderboardExclusionKind.None && entry.TimeEnd >= day.StartUtc && entry.TimeEnd < day.EndUtc)
                 .MinAsync(entry => (TimeSpan?)entry.Duration, cancellationToken);
         // Each shown rider's day (best today, running laps today) only on rows from today; older rows get null, so both
         // columns mean the same day and the reads stay inside today's slice of the (facility, item, time) index.
@@ -99,7 +100,7 @@ internal static class PublicFacilityStatisticsEndpoints
         return TypedResults.Ok(new PublicLatestEntriesDTO(rows.Select(row => new PublicLatestEntryDTO(
             row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), row.DistanceMetres, Utc(row.TimeEnd),
             splits.GetValueOrDefault(row.Id, []), birthdays.Contains(row.UserId),
-            dayBest is { } best && row.Duration <= best && today is { } shown && row.TimeEnd >= shown.StartUtc && row.TimeEnd < shown.EndUtc)
+            dayBest is { } best && row.LeaderboardExclusion == LeaderboardExclusionKind.None && row.Duration <= best && today is { } shown && row.TimeEnd >= shown.StartUtc && row.TimeEnd < shown.EndUtc)
         {
             Intermediates = intermediates.GetValueOrDefault(row.Id, []),
             RiderDayBest = riderBests is not null && todayIds.Contains(row.Id) && riderBests.TryGetValue(row.UserId, out var riderBest)

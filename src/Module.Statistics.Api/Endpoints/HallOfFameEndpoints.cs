@@ -211,10 +211,11 @@ internal static class HallOfFameEndpoints
     private static async Task<IQueryable<Guid?>?> SpeedProbeAsync(StatisticsDbContext storage, int itemKey,
         FacilityScope facilities, OfficialStarts official, RankingFilter ranking, CancellationToken cancellationToken)
     {
-        // Hall of Fame times never include derny-paced entries (lap totals still count them) nor times ridden before a
+        // Hall of Fame times never include derny-paced entries or entries in a period left out of leaderboards (lap totals still count them) nor times ridden before a
         // facility's opening (a residual filter on the probe, like the facility keys below).
         var entries = official.Official(storage.Set<StatisticsEntry>().AsNoTracking().Where(entry =>
             entry.StatisticsItemKey == itemKey && entry.IsValid && !entry.DernyPaced &&
+            entry.LeaderboardExclusion == LeaderboardExclusionKind.None &&
             entry.Speed > 0 && entry.Speed <= double.MaxValue));
         if (facilities.Visible is { } visible)
         {

@@ -167,6 +167,7 @@ internal static class BffEndpoints
         api.MapDeadLetterEndpoints();
         api.MapTranspondersSeenEndpoints();
         api.MapDernyTransponderEndpoints();
+        api.MapLeaderboardExclusionEndpoints();
         api.MapFacilityConditionsAdminEndpoints();
         api.MapFacilityActivityEndpoints();
         api.MapAdminLookupEndpoints();

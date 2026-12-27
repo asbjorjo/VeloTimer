@@ -131,6 +131,27 @@ public sealed class ChallengeScoresTests
     }
 
     [PublicStatisticsPostgreSqlFact]
+    public async Task Periods_left_off_leaderboards_never_give_a_best_time_but_their_laps_count()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var (lap, sprint) = (Lap(), Sprint());
+        var (ann, bo) = (Profile("Ann"), Profile("Bo"));
+        var raced = Entry(sprint, ann, 9, From.AddHours(1));
+        var racedOnly = Entry(sprint, bo, 8, From.AddHours(1));
+        var racedLap = Entry(lap, ann, 20, From.AddHours(1));
+        raced.LeaderboardExclusion = racedOnly.LeaderboardExclusion = racedLap.LeaderboardExclusion = LeaderboardExclusionKind.Race;
+        await host.SeedAsync(raced, racedOnly, racedLap, Entry(sprint, ann, 12, From.AddHours(2)));
+        using var service = Service(host);
+
+        foreach (var excludeDernyPaced in new[] { false, true })
+        {
+            var best = Assert.Single((await Scores(service, Best(sprint) with { ExcludeDernyPaced = excludeDernyPaced })).Riders);
+            Assert.Equal((ann.UserId, 12d), (best.RiderId, best.Score));
+        }
+        Assert.Equal(1, Score(await Scores(service, Request(ChallengeScoreMetric.Laps)), ann));
+    }
+
+    [PublicStatisticsPostgreSqlFact]
     public async Task Results_before_the_official_opening_never_count_and_unknown_openings_stop_the_read()
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);

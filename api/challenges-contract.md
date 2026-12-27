@@ -45,7 +45,9 @@ could not be reached.
 - **Period:** `from` (inclusive) to `to` (exclusive) in whole seconds, at most 370 days. A ride counts when it ends inside
   it. It may lie in the past. `timeZone` (IANA) decides where a day starts for active days.
 - **Metric:** 0 laps, 1 distance in metres, 2 active days, 3 best time in seconds for `statisticsItemId`. Derny-paced times
-  never count for a best time.
+  and times in a period a facility keeps off leaderboards
+  ([statistics-leaderboard-exclusions-contract.md](statistics-leaderboard-exclusions-contract.md)) never count for a best
+  time; laps, distance and active days count them.
 - **Goals:** up to three in the metric's unit, returned easiest first.
 - **Enrolment:** 0 riders join, 1 everyone with public statistics.
 - **`settlingHours`:** 0 to 336 from the end, or from publishing (or the last change of the rules before the start) when that is later. The standard is 48.

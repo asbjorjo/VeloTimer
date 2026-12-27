@@ -6,6 +6,7 @@ using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -415,7 +416,7 @@ internal static class RiderSessionEndpoints
             {
                 e.Id, StatisticsItemId = e.StatisticsItem.Id, Name = e.StatisticsItem.Name, ItemDistance = e.StatisticsItem.Distance,
                 IsLap = e.StatisticsItem.DistanceMode == StatisticsDistanceMode.CourseLayout,
-                e.TimeEnd, e.Duration, e.Speed, e.IsValid, e.DernyPaced
+                e.TimeEnd, e.Duration, e.Speed, e.IsValid, e.DernyPaced, e.LeaderboardExclusion
             })
             .ToListAsync(cancellationToken);
         var itemIds = entries.Select(e => e.StatisticsItemId).Distinct().ToList();
@@ -436,12 +437,20 @@ internal static class RiderSessionEndpoints
                 return new RiderSessionItemBestDTO(group.Key, first.Name, first.ItemDistance, best?.Id, best?.Duration, best?.Speed,
                     best is null ? null : Utc(best.TimeEnd), group.Count(e => e.IsValid), group.Count(),
                     best is not null && allTime.GetValueOrDefault(group.Key) == best.Id,
-                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration, best?.DernyPaced == true, first.IsLap);
+                    before?.SessionId, before is null ? null : Utc(before.TimeStart), before?.Duration, best?.DernyPaced == true, first.IsLap,
+                    best?.LeaderboardExclusion.Shown());
             })
             .OrderBy(b => b.ItemDistanceMetres).ThenBy(b => b.Name, StringComparer.Ordinal).ThenBy(b => b.StatisticsItemId)
             .ToList();
         var items = bests.Select(b => new RiderSessionItemDTO(b.StatisticsItemId, b.Name, b.IsLap)).ToList();
-        return TypedResults.Ok(new RiderSessionDetailDTO(Summary(session, items), bests));
+        var exclusions = await storage.Set<LeaderboardExclusion>().AsNoTracking()
+            .Where(p => p.FacilityId == session.FacilityId && p.EndsAtUtc > session.TimeStart && p.StartsAtUtc < session.TimeEnd)
+            .OrderBy(p => p.StartsAtUtc).ThenBy(p => p.Id).ToListAsync(cancellationToken);
+        return TypedResults.Ok(new RiderSessionDetailDTO(Summary(session, items), bests)
+        {
+            LeaderboardExclusions = exclusions
+                .Select(p => new SessionLeaderboardExclusionDTO(p.Kind, p.Reason, Utc(p.StartsAtUtc), Utc(p.EndsAtUtc))).ToList()
+        });
     }
 
     private static async Task<Results<Ok<IReadOnlyList<RiderSessionEntryDTO>>, NotFound, ProblemHttpResult, ForbidHttpResult>> ListEntries(
@@ -460,7 +469,7 @@ internal static class RiderSessionEndpoints
         if (statisticsItemId is { } item) query = query.Where(e => e.StatisticsItem.Id == item);
         var entries = await query
             .Select(e => new { e.Id, StatisticsItemId = e.StatisticsItem.Id, e.TimeStart, e.TimeEnd, e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced,
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced, e.LeaderboardExclusion,
                 PartCount = e.StatisticsItemConfig is MultiStatisticsItemConfig ? (int?)((MultiStatisticsItemConfig)e.StatisticsItemConfig).Repetitions : null })
             .ToListAsync(cancellationToken);
         var intermediates = await IntermediateTimes.ForEntriesAsync(storage, entries.Select(e => e.Id).ToArray(), cancellationToken);
@@ -468,7 +477,7 @@ internal static class RiderSessionEndpoints
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(entries
             .OrderBy(e => e.TimeEnd).ThenBy(e => e.TimeStart).ThenBy(e => e.Id)
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced)
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced, e.LeaderboardExclusion.Shown())
             {
                 Intermediates = intermediates.GetValueOrDefault(e.Id, []), Breakdown = breakdowns.GetValueOrDefault(e.Id), PartCount = e.PartCount
             })
@@ -508,13 +517,13 @@ internal static class RiderSessionEndpoints
                     && parent.TimeStart >= entry.TimeStart && parent.TimeEnd <= entry.TimeEnd
                 orderby parent.TimeEnd, parent.Id
                 select new { parent.Id, StatisticsItemId = parent.StatisticsItem.Id, parent.TimeStart, parent.TimeEnd, parent.Duration, parent.Speed,
-                    parent.DistanceMetres, parent.IsValid, parent.InvalidReason, parent.DernyPaced })
+                    parent.DistanceMetres, parent.IsValid, parent.InvalidReason, parent.DernyPaced, parent.LeaderboardExclusion })
             .Take(MaxParts)
             .ToListAsync(cancellationToken);
         var intermediates = await IntermediateTimes.ForEntriesAsync(storage, parts.Select(e => e.Id).ToArray(), cancellationToken);
         return TypedResults.Ok<IReadOnlyList<RiderSessionEntryDTO>>(parts
             .Select(e => new RiderSessionEntryDTO(e.Id, e.StatisticsItemId, Utc(e.TimeStart), Utc(e.TimeEnd), e.Duration, e.Speed,
-                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced) { Intermediates = intermediates.GetValueOrDefault(e.Id, []) })
+                e.DistanceMetres, e.IsValid, e.InvalidReason, e.DernyPaced, e.LeaderboardExclusion.Shown()) { Intermediates = intermediates.GetValueOrDefault(e.Id, []) })
             .ToList());
     }
 

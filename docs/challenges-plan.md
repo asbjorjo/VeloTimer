@@ -73,7 +73,7 @@ Name and description are entered in English and Norwegian, like notices.
 | Laps | Hourly rollup | 1 | Not fair across tracks of different length |
 | Distance | Hourly rollup | 1 | The default when more than one facility is chosen |
 | Active days | Hourly rollup, distinct local days with a lap | 1 | Rewards turning up rather than strength |
-| Best time for an item | `RiderBest` | 1 | Derny-paced times left out. Across facilities the editor warns that tracks differ |
+| Best time for an item | `RiderBest` | 1 | Derny-paced times and periods left off leaderboards do not count. Across facilities the editor warns that tracks differ |
 | Number of results for an item | Hourly rollup | 5 | For example, most 200 m efforts |
 | Riding time | `riding_session.moving_time` | 5 | A session that crosses the start or end needs a rule |
 | Improvement | Best time in the period against the rider's best before it | 5 | Good for mixed groups; needs a rule for riders with no earlier time |

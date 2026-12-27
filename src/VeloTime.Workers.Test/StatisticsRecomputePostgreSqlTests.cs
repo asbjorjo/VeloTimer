@@ -904,6 +904,21 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         var kept = await verify.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfig.Id == best.Id)
             .OrderBy(e => e.TimeEnd).Select(e => e.Duration).ToListAsync();
         Assert.Equal([TimeSpan.FromSeconds(37), TimeSpan.FromSeconds(39)], kept);
+
+        // A race over set 1's last lap takes its best window off leaderboards; the 38 s window before it ranks instead.
+        await using (var db = Db())
+        {
+            db.Add(new LeaderboardExclusion { Id = Guid.NewGuid(), FacilityId = Facility, Kind = LeaderboardExclusionKind.Race, Reason = "Race",
+                StartsAtUtc = T0.AddSeconds(40), EndsAtUtc = T0.AddSeconds(100), CreatedAtUtc = T0, UpdatedAtUtc = T0 });
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using var raced = Db();
+        var marked = await raced.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfig.Id == best.Id)
+            .OrderBy(e => e.TimeEnd).Select(e => new { e.Duration, e.LeaderboardExclusion }).ToListAsync();
+        Assert.Equal([(38d, LeaderboardExclusionKind.None), (37d, LeaderboardExclusionKind.Race), (39d, LeaderboardExclusionKind.None)],
+            marked.Select(e => (e.Duration.TotalSeconds, e.LeaderboardExclusion)));
     }
 
     [PostgreSqlStatisticsFact]
@@ -1202,6 +1217,56 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         {
             Assert.Empty(await db.Set<DernyPresence>().ToListAsync());
             Assert.False(await db.Set<StatisticsEntry>().AnyAsync(e => e.DernyPaced));
+        }
+    }
+
+    [PostgreSqlStatisticsFact]
+    public async Task ExcludedPeriodsMarkTheEntriesTheyOverlapUntilTheyAreRemoved()
+    {
+        await DefineLapAsync();
+        var (before, after) = (Guid.NewGuid(), Guid.NewGuid());
+        LeaderboardExclusion Period(LeaderboardExclusionKind kind, int from, int to, Guid? facility = null) => new()
+        {
+            Id = Guid.NewGuid(), FacilityId = facility ?? Facility, Kind = kind, Reason = "Test", StartsAtUtc = T0.AddSeconds(from),
+            EndsAtUtc = T0.AddSeconds(to), CreatedAtUtc = DateTime.UtcNow, UpdatedAtUtc = DateTime.UtcNow
+        };
+        await RecordAsync(before, 0, 20, 40, 60, 80, 100, 120, 140);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        // A race over [50, 80), a derny session over [70, 105) and another facility's race over everything.
+        await using (var db = Db())
+        {
+            db.AddRange(Period(LeaderboardExclusionKind.Race, 50, 80), Period(LeaderboardExclusionKind.Derny, 70, 105),
+                Period(LeaderboardExclusionKind.Race, 0, 200, Guid.NewGuid()));
+            StatisticsRecomputeScheduler.Facility(db, Facility, RecomputeReason.Configuration, null, T0, T0.AddMinutes(5));
+            await db.SaveChangesAsync();
+        }
+        // Riders recomputed before and after the periods were saved get the same marks.
+        await RecordAsync(after, 0, 20, 40, 60, 80, 100, 120, 140);
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        (int, LeaderboardExclusionKind, bool)[] marked =
+        [
+            (0, LeaderboardExclusionKind.None, false), (20, LeaderboardExclusionKind.None, false), (40, LeaderboardExclusionKind.Race, false),
+            (60, LeaderboardExclusionKind.Race, true), (80, LeaderboardExclusionKind.Derny, true), (100, LeaderboardExclusionKind.Derny, true),
+            (120, LeaderboardExclusionKind.None, false)
+        ];
+        Assert.Equal(marked, await LapsAsync(before));
+        Assert.Equal(marked, await LapsAsync(after));
+
+        await using (var db = Db())
+        {
+            Assert.True(await db.Set<StatisticsEntry>().AllAsync(e => e.IsValid));
+            await db.Set<LeaderboardExclusion>().Where(p => p.FacilityId == Facility).ExecuteDeleteAsync();
+            StatisticsRecomputeScheduler.Facility(db, Facility, RecomputeReason.Configuration, null, T0, T0.AddMinutes(5));
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        Assert.All((await LapsAsync(before)).Concat(await LapsAsync(after)), lap => Assert.Equal((LeaderboardExclusionKind.None, false), (lap.Kind, lap.Paced)));
+
+        async Task<List<(int Start, LeaderboardExclusionKind Kind, bool Paced)>> LapsAsync(Guid rider)
+        {
+            await using var db = Db();
+            return (await db.Set<StatisticsEntry>().Where(e => e.TransponderId == rider).OrderBy(e => e.TimeStart).ToListAsync())
+                .Select(e => ((int)Math.Round((e.TimeStart - T0).TotalSeconds), e.LeaderboardExclusion, e.DernyPaced)).ToList();
         }
     }
 

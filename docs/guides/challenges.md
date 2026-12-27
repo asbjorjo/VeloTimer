@@ -33,6 +33,10 @@ A result that does not become final has its reason on the challenge's page:
 | No facility counts now | A challenge at all facilities has found none with an active Website subscription | Check the facilities' subscriptions. The result does not become final until one counts |
 | The statistics or facilities could not be read | The service did not answer | The standing is kept and the read repeated every minute |
 
+Races and derny sessions the loops missed should be added under
+[Times left off leaderboards](administration.md#times-left-off-leaderboards) before the result is final: those times then
+do not count for a best time. Their laps, distance and active days still count.
+
 After the result is final, recomputes, replays and changed ownership do not touch it. If a trophy was given wrongly, a
 platform admin withdraws it with a reason, which only platform admins can read.
 

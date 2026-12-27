@@ -30,6 +30,8 @@ tags:
     description: Riders' scores for a period, for the Challenges service.
   - name: DernyTransponders
     description: Transponders carried by dernys.
+  - name: LeaderboardExclusions
+    description: Periods at a facility that are left out of leaderboards and records.
 paths:
   /api/statistics/best-results:
     get:
@@ -4024,6 +4026,134 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/statistics/admin/facilities/{facilityId}/leaderboard-exclusions:
+    get:
+      operationId: ListLeaderboardExclusions
+      tags: [LeaderboardExclusions]
+      summary: List the periods at a facility that are left out of leaderboards, latest first
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaderboardExclusionsDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: AddLeaderboardExclusion
+      tags: [LeaderboardExclusions]
+      summary: Leave a period at a facility out of leaderboards and recompute it
+      description: Results that overlap the period stop counting once the recompute runs. A period may lie in
+        the future.
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveLeaderboardExclusionDTO'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaderboardExclusionDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/statistics/admin/facilities/{facilityId}/leaderboard-exclusions/{exclusionId}:
+    put:
+      operationId: ReplaceLeaderboardExclusion
+      tags: [LeaderboardExclusions]
+      summary: Change a period left out of leaderboards and recompute the old and the new period
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: exclusionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveLeaderboardExclusionDTO'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaderboardExclusionDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: RemoveLeaderboardExclusion
+      tags: [LeaderboardExclusions]
+      summary: Let a period count on leaderboards again and recompute it
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: exclusionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/statistics/admin/facilities/{facilityId}/activity:
     get:
       operationId: GetFacilityActivity
@@ -4412,6 +4542,10 @@ components:
         dernyPaced:
           type: boolean
           default: false
+        leaderboardExclusion:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/LeaderboardExclusionKind'
     AdminStatisticsEntrySamplesDTO:
       type: object
       required: [entryId, transponderId, timeStart, timeEnd, samples, truncated]
@@ -4604,7 +4738,7 @@ components:
           description: The IANA zone active days are counted in.
           type: string
         excludeDernyPaced:
-          description: Leave derny-paced results out of the best time. Laps always count.
+          description: Leave derny-paced results out of the best time. Laps always count. Periods a facility keeps off leaderboards never count for a best time.
           type: boolean
           default: false
         riderIds:
@@ -4999,6 +5133,51 @@ components:
     IFormFile:
       type: string
       format: binary
+    LeaderboardExclusionDTO:
+      type: object
+      required: [id, facilityId, kind, reason, startsAtUtc, endsAtUtc, createdAtUtc, updatedAtUtc]
+      properties:
+        id:
+          type: string
+          format: uuid
+        facilityId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/LeaderboardExclusionKind'
+        reason:
+          type: string
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: string
+          format: date-time
+        createdAtUtc:
+          type: string
+          format: date-time
+        updatedAtUtc:
+          type: string
+          format: date-time
+    LeaderboardExclusionKind:
+      type: integer
+      description: 0 = None (never sent), 1 = Race, 2 = Derny, 3 = Other.
+      x-enum-values:
+        None: 0
+        Race: 1
+        Derny: 2
+        Other: 3
+    LeaderboardExclusionsDTO:
+      type: object
+      required: [facilityId, exclusions]
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        exclusions:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaderboardExclusionDTO'
     ManualDecisionReviewDTO:
       type: object
       required:
@@ -5596,6 +5775,10 @@ components:
         dernyPaced:
           type: boolean
           default: false
+        leaderboardExclusion:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/LeaderboardExclusionKind'
     PublicStatisticsResultsPageDTO:
       type: object
       required: [items, previous, next]
@@ -5905,7 +6088,8 @@ components:
     RecomputeJobTrigger:
       type: integer
       description: 0 = Admin, 1 = StatisticsConfiguration, 2 = CourseConfiguration, 3 = FacilitySport, 4 = InstallationFacility,
-        5 = TransponderOwnership, 6 = DernyTransponder, 7 = DernyPeriods, 8 = EntryDecision, 9 = Migration.
+        5 = TransponderOwnership, 6 = DernyTransponder, 7 = DernyPeriods, 8 = EntryDecision, 9 = Migration,
+        10 = LeaderboardExclusion.
       x-enum-values:
         Admin: 0
         StatisticsConfiguration: 1
@@ -5917,6 +6101,7 @@ components:
         DernyPeriods: 7
         EntryDecision: 8
         Migration: 9
+        LeaderboardExclusion: 10
     RecomputeOverviewDTO:
       type: object
       required: [backlog, jobs]
@@ -6390,6 +6575,10 @@ components:
         dernyPaced:
           type: boolean
           default: false
+        leaderboardExclusion:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/LeaderboardExclusionKind'
         intermediates:
           type: array
           items:
@@ -6537,6 +6726,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RiderSessionItemBestDTO'
+        leaderboardExclusions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionLeaderboardExclusionDTO'
     RiderSessionDropOffPointDTO:
       type: object
       required:
@@ -6612,6 +6805,10 @@ components:
         dernyPaced:
           type: boolean
           default: false
+        leaderboardExclusion:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/LeaderboardExclusionKind'
         intermediates:
           type: array
           items:
@@ -6683,6 +6880,10 @@ components:
         isLap:
           type: boolean
           default: false
+        bestLeaderboardExclusion:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/LeaderboardExclusionKind'
     RiderSessionItemDTO:
       type: object
       required: [statisticsItemId, name]
@@ -6889,6 +7090,20 @@ components:
         closesAt:
           type: ['null', string]
           format: date-time
+    SaveLeaderboardExclusionDTO:
+      type: object
+      required: [kind, reason, startsAtUtc, endsAtUtc]
+      properties:
+        kind:
+          $ref: '#/components/schemas/LeaderboardExclusionKind'
+        reason:
+          type: string
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: string
+          format: date-time
     SaveStatisticsConfigurationRequest:
       type: object
       required:
@@ -7000,6 +7215,20 @@ components:
           type: ['null', array]
           items:
             $ref: '#/components/schemas/DevicePowerBestDTO'
+    SessionLeaderboardExclusionDTO:
+      type: object
+      required: [kind, reason, startsAtUtc, endsAtUtc]
+      properties:
+        kind:
+          $ref: '#/components/schemas/LeaderboardExclusionKind'
+        reason:
+          type: string
+        startsAtUtc:
+          type: string
+          format: date-time
+        endsAtUtc:
+          type: string
+          format: date-time
     SessionSteadyEffortsDTO:
       type: object
       required:
