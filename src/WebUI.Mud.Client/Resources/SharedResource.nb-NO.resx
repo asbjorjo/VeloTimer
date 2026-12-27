@@ -3249,7 +3249,7 @@
   <data name="ChallengeLeftMessage" xml:space="preserve"><value>Du er meldt av utfordringen.</value></data>
   <data name="ChallengeJoined" xml:space="preserve"><value>Påmeldt</value></data>
   <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Ingenting er telt ennå</value></data>
-  <data name="ChallengeNoResult" xml:space="preserve"><value>Ingen resultat</value></data>
+  <data name="ChallengeNoResult" xml:space="preserve"><value>Uten resultat</value></data>
   <data name="ChallengeRank" xml:space="preserve"><value>Nr. {0}</value></data>
   <data name="ChallengeBehindPlace" xml:space="preserve"><value>{0} bak nr. {1}</value></data>
   <data name="ChallengeToGoal" xml:space="preserve"><value>{0} til mål {1}</value></data>
