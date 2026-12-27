@@ -1,7 +1,7 @@
 # Challenges, teams and trophies
 
-Status: proposal, not implemented. Requested by the owner on 2026-12-27. Surveyed `develop` at 2.17.0 on 2026-12-27. The
-[open questions](#open-questions) should be settled before phase 1.
+Status: plan, not implemented. Requested by the owner on 2026-12-27, who confirmed every recommendation the same day (see
+[Decisions](#decisions)). Surveyed `develop` at 2.17.0 on 2026-12-27.
 
 ## Summary
 
@@ -265,17 +265,15 @@ Deploy order in phase 1: Challenges migration, Access and Statistics APIs, Chall
 - A challenge ranking equals the info screen leaderboard for the same period, facility and metric.
 - Start and end are right across a daylight saving change.
 
-## Open questions
+## Decisions
 
-Each has a recommendation, used if the owner has no other preference.
+Confirmed by the owner on 2026-12-27.
 
-1. **Who takes part?** Offer both "riders join" and "everyone who rides", chosen per challenge. *Recommended: both, with
-   joining as the default.*
-2. **Riders and teams together?** Two rankings side by side from the same rides, or one ranking where a lone rider competes
-   against teams? *Recommended: two rankings.*
-3. **Who may create challenges?** *Recommended: facility admins for their own facility, platform admins across facilities.*
-   Letting riders make their own private challenges is left out.
-4. **How are teams made?** *Recommended: riders make them and invite by link; admins can correct them. Locked at the start.*
-5. **Trophies without manual approval?** *Recommended: automatic after 48 hours unless an admin holds the result.*
-6. **Can signed-out visitors open challenge pages?** *Recommended: no, only info screens, as for other named results.*
-7. **Paid feature?** *Recommended: part of the Website subscription for now, no separate switch.*
+1. **Who takes part.** Each challenge chooses between "riders join" (the default) and "everyone who rides".
+2. **Riders and teams together.** Two rankings side by side, fed by the same rides. No mixed ranking.
+3. **Who creates challenges.** Facility admins for their own facility, platform admins across facilities. Riders cannot
+   make their own private challenges.
+4. **How teams are made.** Riders make them and invite by link, and admins can correct them. Teams lock at the start.
+5. **Trophies.** Given automatically 48 hours after the end, unless an admin holds the result.
+6. **Signed-out visitors.** They cannot open challenge pages, only info screens, as for other named results.
+7. **Subscription.** Part of the Website subscription for now, with no separate switch.
