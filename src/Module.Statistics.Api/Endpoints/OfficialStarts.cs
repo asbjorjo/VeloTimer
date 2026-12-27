@@ -109,7 +109,8 @@ internal sealed class OfficialStartGate(IFacilityVisibility visibility, Statisti
 {
     private OfficialStarts? _starts;
 
-    public async Task<OfficialStarts> StartsAsync(StatisticsDbContext storage, CancellationToken cancellationToken)
+    /// <param name="required">Throw while the opening dates cannot be read, for answers that are stored for good.</param>
+    public async Task<OfficialStarts> StartsAsync(StatisticsDbContext storage, CancellationToken cancellationToken, bool required = false)
     {
         if (_starts is not null) return _starts;
         IReadOnlyDictionary<Guid, DateTimeOffset> found;
@@ -117,7 +118,7 @@ internal sealed class OfficialStartGate(IFacilityVisibility visibility, Statisti
         {
             found = (await visibility.GetAsync(cancellationToken)).OfficialStarts();
         }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (!required && !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Facility visibility could not be read; opening dates are not applied until it can.");
             return OfficialStarts.None;

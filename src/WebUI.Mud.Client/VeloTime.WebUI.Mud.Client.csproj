@@ -63,6 +63,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Module.Access.Interface\VeloTime.Module.Access.Interface.csproj" />
     <ProjectReference Include="..\Ui.Tokens\VeloTime.Ui.Tokens.csproj" />
+    <ProjectReference Include="..\Module.Challenges.Interface\VeloTime.Module.Challenges.Interface.csproj" />
     <ProjectReference Include="..\Module.Displays.Interface\VeloTime.Module.Displays.Interface.csproj" />
     <ProjectReference Include="..\Module.Export.Interface\VeloTime.Module.Export.Interface.csproj" />
     <ProjectReference Include="..\Module.Conditions.Interface\VeloTime.Module.Conditions.Interface.csproj" />

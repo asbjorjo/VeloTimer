@@ -1,0 +1,10 @@
+apiVersion: v2
+name: module-challenges-api
+description: VeloTime Challenges API
+type: application
+version: 0.1.0
+appVersion: "2.17.0"
+dependencies:
+  - name: velotime-library
+    version: 0.2.4
+    repository: "file://../../../velotime-library"

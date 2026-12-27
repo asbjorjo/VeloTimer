@@ -1,0 +1,174 @@
+@page "/admin/challenges"
+@attribute [Authorize(Policy = AdministrationPolicies.Challenges)]
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesAdministrationService Challenges
+@inject IFacilityService Facilities
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject AdminFacilityChoice Choice
+@implements IDisposable
+
+<PageTitle>@L["ChallengesTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_facility" FacilityName="@(_facility is { } shown ? FacilityName(shown) : null)" />
+    <PageHeader Title="@L["ChallengesTitle"]" Subtitle="@L["ChallengesSubtitle"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+            <MudButton Href="@NewHref" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" data-testid="challenges-new">@L["ChallengesNew"]</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" Retrying="_loading" /> }
+    <FilterBar Active="ActiveFilters" OnClearAll="ClearFilters">
+        <MudTextField @bind-Value="_search" Placeholder="@L["ChallengesSearch"]" Immediate="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["ChallengesSearch"]" />
+        <MudSelect T="Guid?" Value="_facility" ValueChanged="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" ToStringFunc="FacilityFilterName"
+                   data-testid="challenges-facility">
+            <MudSelectItem T="Guid?" Value="null">@L["All"]</MudSelectItem>
+            @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.PickerName(L)</MudSelectItem> }
+        </MudSelect>
+        <MudSwitch T="bool" @bind-Value="_archived" Color="Color.Primary" Label="@L["ChallengesShowArchived"]" data-testid="challenges-archived" />
+    </FilterBar>
+    <AdminTable T="ChallengeSummaryDTO" Items="@Visible" Loading="_loading" OnRowClick="Open"
+                EmptyTitle="@L[_items.Count == 0 ? "ChallengesEmpty" : "ChallengesNoneMatch"]" EmptyMessage="@(_items.Count == 0 ? L["ChallengesEmptyHelp"].Value : null)"
+                EmptyIcon="@Icons.Material.Outlined.EmojiEvents">
+        <HeaderContent>
+            <MudTh>@L["Name"]</MudTh><MudTh>@L["Status"]</MudTh><MudTh>@L["ChallengesPeriod"]</MudTh><MudTh>@L["ChallengesMetric"]</MudTh><MudTh>@L["ChallengesFacilities"]</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@L["Name"]" Class="vt-wrap"><span class="font-weight-medium">@NameOf(context)</span></MudTd>
+            <MudTd DataLabel="@L["Status"]">
+                <StatusChip Tone="@ChallengeWords.Tone(context.State)" Text="@L[$"ChallengesState{context.State}"]" State="@context.State.ToString().ToLowerInvariant()" Class="mr-1" />
+                @if (context.IsHeld) { <StatusChip Tone="StatusTone.Warning" Text="@L["ChallengesHeld"]" State="held" Class="mr-1" /> }
+                @if (context.IsArchived) { <StatusChip Tone="StatusTone.Neutral" Text="@L["ChallengesArchived"]" State="archived" /> }
+            </MudTd>
+            <MudTd DataLabel="@L["ChallengesPeriod"]" title="@context.TimeZone">@Period(context)</MudTd>
+            <MudTd DataLabel="@L["ChallengesMetric"]">@L[$"ChallengesMetric{context.Metric}"]</MudTd>
+            <MudTd DataLabel="@L["ChallengesFacilities"]" Class="vt-wrap" title="@string.Join(", ", context.Facilities.Select(facility => facility.Name))">@Where(context)</MudTd>
+        </RowTemplate>
+        <RowActions>
+            <MudMenuItem Href="@($"/admin/challenges/{context.Id}")" Icon="@Icons.Material.Filled.Edit">@L["ChallengesOpen"]</MudMenuItem>
+            <MudMenuItem OnClick="() => Copy(context)" Disabled="_busy" Icon="@Icons.Material.Filled.ContentCopy">@L["ChallengesCopy"]</MudMenuItem>
+            @if (context.State == ChallengeState.Draft)
+            {
+                <MudMenuItem OnClick="() => Delete(context)" Disabled="_busy" Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error">@L["Delete"]</MudMenuItem>
+            }
+        </RowActions>
+    </AdminTable>
+</MudContainer>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private FacilityAccess _access = FacilityAccess.For(null);
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<ChallengeSummaryDTO> _items = [];
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private bool _loading = true, _busy, _archived;
+    private string? _error;
+    private string _search = "";
+    private Guid? _facility;
+
+    /// <summary>The facilities the user runs challenges at (every facility for a platform grant).</summary>
+    private IReadOnlyList<FacilityView> FacilityOptions => _access.Filter(_facilities, facility => facility.Id, AccessPermissions.ChallengesManage);
+    private string NewHref => _facility is { } id ? $"/admin/challenges/new?facility={id:D}" : "/admin/challenges/new";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _access = await FacilityAccess.ForAsync(AuthenticationState);
+        await Load();
+        // Opens on the shared admin facility; "All" stays a choice.
+        _facility = await Choice.PickAsync(FacilityOptions.Select(facility => facility.Id), cancellationToken: _lifetime.Token);
+    }
+
+    private async Task Load()
+    {
+        _loading = true; _error = null;
+        var facilities = LoadFacilities();
+        try { _items = await Challenges.ListAsync(_lifetime.Token); }
+        catch (ChallengeUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "ChallengesRequestFailed"; }
+        finally { await facilities; _loading = false; }
+    }
+
+    private async Task LoadFacilities()
+    {
+        try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _facilities = []; }
+    }
+
+    private async Task FacilityChanged(Guid? facility)
+    {
+        _facility = facility;
+        if (facility is { } id) await Choice.RememberAsync(id, _lifetime.Token);
+    }
+
+    private IEnumerable<ChallengeSummaryDTO> Visible => _items
+        .Where(c => _archived || !c.IsArchived)
+        .Where(c => _facility is not { } id || c.AllFacilities || c.Facilities.Any(f => f.Id == id))
+        .Where(c => string.IsNullOrWhiteSpace(_search) ||
+            $"{c.EnglishName} {c.NorwegianName} {string.Join(' ', c.Facilities.Select(f => f.Name))}".Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    private static string NameOf(ChallengeSummaryDTO challenge) => ChallengeWords.Name(challenge.EnglishName, challenge.NorwegianName);
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
+    private string FacilityFilterName(Guid? id) => id is { } value ? FacilityName(value) : L["All"];
+    private string Period(ChallengeSummaryDTO challenge)
+    {
+        var display = ChallengeEditorDraft.InZone(Display, challenge.TimeZone);
+        return $"{display.ShortTimestamp(challenge.From)} – {display.ShortTimestamp(challenge.To)}";
+    }
+    private string Where(ChallengeSummaryDTO challenge) => challenge.AllFacilities ? L["ChallengesAllFacilities"]
+        : challenge.Facilities.Count > 2 ? L["ChallengesFacilityCount", challenge.Facilities.Count] : string.Join(", ", challenge.Facilities.Select(f => f.Name));
+
+    private IReadOnlyList<ActiveFilter> ActiveFilters
+    {
+        get
+        {
+            var active = new List<ActiveFilter>();
+            if (!string.IsNullOrWhiteSpace(_search)) active.Add(new($"“{_search}”", () => { _search = ""; return Task.CompletedTask; }));
+            if (_facility is { } facility) active.Add(new(FacilityName(facility), () => { _facility = null; return Task.CompletedTask; }));
+            return active;
+        }
+    }
+    private Task ClearFilters() { _search = ""; _facility = null; return Task.CompletedTask; }
+
+    private void Open(TableRowClickEventArgs<ChallengeSummaryDTO> args)
+    {
+        if (args.Item is { } item) Navigation.NavigateTo($"/admin/challenges/{item.Id}");
+    }
+
+    private Task Copy(ChallengeSummaryDTO challenge) => Run(async () =>
+    {
+        var copy = await Challenges.CopyAsync(challenge.Id, _lifetime.Token);
+        Snackbar.Add(L["ChallengesCopied"], Severity.Success);
+        Navigation.NavigateTo($"/admin/challenges/{copy.Id}");
+    });
+
+    private async Task Delete(ChallengeSummaryDTO challenge)
+    {
+        if (await Dialogs.ShowMessageBoxAsync(L["ChallengesDeleteQuestion"], L["ChallengesDeleteConfirm", NameOf(challenge)],
+                yesText: L["Delete"], cancelText: L["Cancel"]) != true) return;
+        await Run(async () =>
+        {
+            await Challenges.DeleteAsync(challenge.Id, _lifetime.Token);
+            _items = _items.Where(c => c.Id != challenge.Id).ToList();
+            Snackbar.Add(L["ChallengesDeleted"], Severity.Success);
+        });
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await action(); }
+        catch (ChallengeUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["ChallengesRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

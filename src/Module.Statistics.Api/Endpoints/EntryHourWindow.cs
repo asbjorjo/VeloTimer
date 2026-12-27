@@ -26,15 +26,17 @@ internal sealed record EntryHourWindow(DateTime From, DateTime? To, DateTime Hou
     private static DateTime Floor(DateTime utc) =>
         new(utc.Ticks - utc.Ticks % TimeSpan.TicksPerHour, DateTimeKind.Utc);
 
-    /// <summary>The rollup's whole hours of the item, at <paramref name="facilityId"/> when given, for public profiles.</summary>
-    internal IQueryable<StatisticsEntryHour> Hours(StatisticsDbContext storage, Guid itemId, Guid? facilityId)
+    /// <summary>The rollup's whole hours of the item, at <paramref name="facilityId"/> when given, for
+    /// <paramref name="riders"/> (the public profiles when not given).</summary>
+    internal IQueryable<StatisticsEntryHour> Hours(StatisticsDbContext storage, Guid itemId, Guid? facilityId,
+        IQueryable<StatsProfile>? riders = null)
     {
-        var profiles = storage.Set<StatsProfile>();
+        var profiles = riders ?? storage.Set<StatsProfile>().Where(profile => profile.IsPublic);
         var hourFrom = HourFrom;
         var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
         var hours = storage.Set<StatisticsEntryHour>().AsNoTracking()
             .Where(hour => hour.StatisticsItemKey == itemKey.First() && hour.HourStart >= hourFrom &&
-                profiles.Any(profile => profile.UserId == hour.StatsProfileUserId && profile.IsPublic))
+                profiles.Any(profile => profile.UserId == hour.StatsProfileUserId))
             .InFacilities(storage, facilityId, FacilityScope.All, hour => hour.FacilityKey);
         if (HourTo is { } hourTo) hours = hours.Where(hour => hour.HourStart < hourTo);
         return hours;

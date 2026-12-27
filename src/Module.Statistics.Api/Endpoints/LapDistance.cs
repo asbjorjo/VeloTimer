@@ -145,15 +145,16 @@ internal static class LapDistance
 
     /// <summary>
     /// Windowed <see cref="PerProfileAsync"/> on PostgreSQL: sums the trigger-kept <see cref="StatisticsEntryHour"/>
-    /// rows of the window's whole hours (public profiles, at <paramref name="facilityId"/> when given, within
-    /// <paramref name="facilities"/>) and adds one pass over the partial edge hours of <paramref name="entries"/>,
-    /// which must hold the valid public entries of the item in the same scope.
+    /// rows of the window's whole hours (<paramref name="riders"/>, or the public profiles when not given, at
+    /// <paramref name="facilityId"/> when given, within <paramref name="facilities"/>) and adds one pass over the
+    /// partial edge hours of <paramref name="entries"/>, which must hold the same riders' valid entries of the item in
+    /// the same scope.
     /// </summary>
     internal static async Task<List<ProfileTotals>> WindowPerProfileAsync(StatisticsDbContext storage, EntryHourWindow window,
         IQueryable<StatisticsEntry> entries, StatisticsItem item, Guid? facilityId, FacilityScope facilities,
-        OfficialStarts official, CancellationToken cancellationToken)
+        OfficialStarts official, CancellationToken cancellationToken, IQueryable<StatsProfile>? riders = null)
     {
-        var hours = window.Hours(storage, item.Id, facilityId);
+        var hours = window.Hours(storage, item.Id, facilityId, riders);
         hours = official.Official(hours.InFacilities(storage, null, facilities, hour => hour.FacilityKey));
         var rows = await hours.GroupBy(hour => hour.StatsProfileUserId)
             .Select(group => new

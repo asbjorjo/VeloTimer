@@ -14,6 +14,7 @@ CONSUMERS = (
     "module-profiles-api",
     "module-notifications-api",
     "module-displays-api",
+    "module-challenges-api",
     "webui",
 )
 APPHOST_CONSUMERS = (
@@ -24,6 +25,7 @@ APPHOST_CONSUMERS = (
     "notificationsapi",
     "displaysapi",
     "conditionsapi",
+    "challengesapi",
 )
 
 

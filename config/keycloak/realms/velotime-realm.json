@@ -53,6 +53,10 @@
         "description": "Read a rider's own sessions to send them to the rider's connected services"
       },
       {
+        "name": "challenges-api",
+        "description": "Read riders' scores and names for challenges"
+      },
+      {
         "name": "velotime-user",
         "description": "User role"
       },
@@ -123,6 +127,19 @@
       "name": "VeloTime Export API",
       "enabled": true,
       "secret": "${EXPORT_API_SECRET}",
+      "clientAuthenticatorType": "client-secret",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "velotime.challenges.api",
+      "name": "VeloTime Challenges API",
+      "enabled": true,
+      "secret": "${CHALLENGES_API_SECRET}",
       "clientAuthenticatorType": "client-secret",
       "protocol": "openid-connect",
       "publicClient": false,
@@ -272,6 +289,14 @@
       "serviceAccountClientId": "velotime.export.api",
       "realmRoles": [
         "export-api"
+      ]
+    },
+    {
+      "username": "service-account-velotime.challenges.api",
+      "enabled": true,
+      "serviceAccountClientId": "velotime.challenges.api",
+      "realmRoles": [
+        "challenges-api"
       ]
     },
     {

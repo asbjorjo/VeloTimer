@@ -425,6 +425,8 @@ public sealed class DisplaySettingsBrowserHostTests
             ? VeloTime.Module.Displays.Interface.DisplayNetworks.Hash(screenKey) : null);
         builder.Services.AddSingleton<VeloTime.WebUI.Mud.Displays.DisplayAccessRules>();
         builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
+        // Challenge admin (/admin/challenges): one challenge in each state.
+        builder.Services.AddSingleton<IChallengesAdministrationService>(new FakeChallengesAdministration());
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
         builder.Services.AddSingleton<IDeadLetterService, FakeDeadLetterService>();
