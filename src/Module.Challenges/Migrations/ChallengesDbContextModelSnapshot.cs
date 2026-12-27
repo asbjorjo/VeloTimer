@@ -150,6 +150,13 @@ namespace VeloTime.Module.Challenges.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("team_best_members");
 
+                    b.PrimitiveCollection<double[]>("TeamGoals")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("double precision[]")
+                        .HasColumnName("team_goals")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<int?>("TeamMaximumMembers")
                         .HasColumnType("integer")
                         .HasColumnName("team_maximum_members");
@@ -440,9 +447,19 @@ namespace VeloTime.Module.Challenges.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("challenge_id");
 
+                    b.Property<Guid?>("CopiedFromTeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("copied_from_team_id");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
+
+                    b.Property<int>("GoalLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("goal_level");
 
                     b.Property<string>("InviteToken")
                         .IsRequired()
@@ -475,6 +492,9 @@ namespace VeloTime.Module.Challenges.Migrations
 
                     b.HasAlternateKey("ChallengeId", "Id")
                         .HasName("ak_teams_challenge_id_id");
+
+                    b.HasIndex("CopiedFromTeamId")
+                        .HasDatabaseName("ix_challenge_team_copied_from_team_id");
 
                     b.HasIndex("InviteToken")
                         .IsUnique()
@@ -686,6 +706,12 @@ namespace VeloTime.Module.Challenges.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_challenge_team_challenge_challenge_id");
+
+                    b.HasOne("VeloTime.Module.Challenges.Model.ChallengeTeam", null)
+                        .WithMany()
+                        .HasForeignKey("CopiedFromTeamId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_challenge_team_challenge_team_copied_from_team_id");
                 });
 
             modelBuilder.Entity("VeloTime.Module.Challenges.Model.Trophy", b =>

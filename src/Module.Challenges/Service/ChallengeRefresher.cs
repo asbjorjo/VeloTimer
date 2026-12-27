@@ -209,6 +209,9 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         if (challenge.PlacementTrophies)
             foreach (var (team, counted) in teams.Where(t => t.Key.Rank <= ChallengeLimits.PodiumPlaces))
                 foreach (var member in counted) Give(member, ChallengeTrophyKind.TeamPlacement, team.Rank!.Value, team.Score!.Value, team.Rank, team: team.Name);
+        foreach (var (team, counted) in teams.Where(t => t.Key.GoalLevel > 0))
+            foreach (var member in counted)
+                Give(member, ChallengeTrophyKind.TeamGoal, team.GoalLevel, team.Score!.Value, team.Rank, read.TeamGoals[team.GoalLevel - 1], team.Name);
         db.Trophies.AddRange(trophies);
         challenge.Status = ChallengeStatus.Final;
         challenge.FinalAtUtc = now;

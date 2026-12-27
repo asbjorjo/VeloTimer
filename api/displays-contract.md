@@ -254,7 +254,7 @@ from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount
   [challenges-contract.md](challenges-contract.md#info-screen-route)). `404` (gone, a draft, cancelled, or not counting the
   facility) is `notConfigured`/`challengeNotAvailable`; other failures are `unavailable`. The panel's title defaults to
   the challenge's name and its period is the challenge's. While it runs, `ranking` lists the riders (or the teams, with `challengeTeams`) and `goals` shows how
-  many have reached each goal and each rider's way to the last one; without goals it is the ranking. From the end on, both
+  many have reached each goal and each rider's (or team's, with the goals of the teams) way to the last one; without goals it is the ranking. From the end on, both
   show the winners above the rest, first marked as waiting for late rides and then as the final result.
 - `text`, `image`: from the settings, always `ok`.
 - `latestResults` and `leaderboard` also check the item against Statistics discovery (`GET public/discovery`): an item

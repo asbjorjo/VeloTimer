@@ -180,7 +180,7 @@ public sealed class ChallengesApiTests(PostgresFixture database) : IClassFixture
         Assert.Equal(ChallengeState.Final, (await admin.GetChallengeAsync(id)).State);
 
         // A new challenge over a past period: publishing leaves the settling time, and an admin can end it early.
-        var copy = await admin.CopyChallengeAsync(id);
+        var copy = await admin.CopyChallengeAsync(id, null);
         Assert.Equal((ChallengeState.Draft, 1L), (copy.State, copy.Version));
         Assert.Equivalent(challenge.Challenge, copy.Challenge);
         copy = await admin.PublishChallengeAsync(copy.Id, new(copy.Version));
@@ -265,7 +265,7 @@ public sealed class ChallengesApiTests(PostgresFixture database) : IClassFixture
         var final = await admin.GetChallengeAsync(id);
         Assert.Equal(["Bergen", "Oslo"], final.Facilities.Select(f => f.Name));
         Assert.Empty(final.Challenge.FacilityIds);
-        Assert.True((await admin.CopyChallengeAsync(id)).Challenge.AllFacilities);
+        Assert.True((await admin.CopyChallengeAsync(id, null)).Challenge.AllFacilities);
     }
 
     [PostgresFact]
@@ -286,7 +286,7 @@ public sealed class ChallengesApiTests(PostgresFixture database) : IClassFixture
         Assert.Equal(1, (await admin.GetChallengeStandingsAsync(id)).RiderCount);
 
         app.Facilities.All = [FakeFacilities.Unsubscribed];
-        var empty = (await admin.CopyChallengeAsync(id)).Id;
+        var empty = (await admin.CopyChallengeAsync(id, null)).Id;
         await admin.PublishChallengeAsync(empty, new(1));
         app.Time.Advance(TimeSpan.FromDays(3));
         Assert.True(await app.RefreshAsync());

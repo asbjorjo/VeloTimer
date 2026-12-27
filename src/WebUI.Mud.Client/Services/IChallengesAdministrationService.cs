@@ -13,7 +13,7 @@ public interface IChallengesAdministrationService
     Task<ChallengeAdministrationDTO> CreateAsync(ChallengeDraftDTO draft, CancellationToken ct);
     Task<ChallengeAdministrationDTO> UpdateAsync(Guid id, UpdateChallengeRequest request, CancellationToken ct);
     Task DeleteAsync(Guid id, CancellationToken ct);
-    Task<ChallengeAdministrationDTO> CopyAsync(Guid id, CancellationToken ct);
+    Task<ChallengeAdministrationDTO> CopyAsync(Guid id, bool teams, CancellationToken ct);
     Task<ChallengeAdministrationDTO> ActAsync(Guid id, ChallengeAdminAction action, ChallengeActionRequest request, CancellationToken ct);
     Task<ChallengeStandingsDTO> GetStandingsAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<ChallengeTrophyDTO>> ListTrophiesAsync(Guid id, CancellationToken ct);

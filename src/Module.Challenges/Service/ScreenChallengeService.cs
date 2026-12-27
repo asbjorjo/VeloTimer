@@ -33,16 +33,19 @@ public sealed class ScreenChallengeService(ChallengesDbContext db, IChallengeSco
         {
             var ranked = state == ChallengeState.Upcoming ? [] : await db.Teams.AsNoTracking().Where(t => t.ChallengeId == id && t.Rank != null)
                 .OrderBy(t => t.Rank).ThenBy(t => t.NameKey).Take(rows).ToListAsync(ct);
-            return Answer(ranked.Select(t => new ScreenChallengeRowDTO(t.Rank!.Value, t.Name, t.Score!.Value, 0)),
-                await db.Teams.CountAsync(t => t.ChallengeId == id, ct));
+            var reached = state == ChallengeState.Upcoming || challenge.TeamGoals.Length == 0 ? []
+                : await db.Teams.AsNoTracking().Where(t => t.ChallengeId == id && t.GoalLevel > 0).Select(t => t.GoalLevel).ToListAsync(ct);
+            return Answer(ranked.Select(t => new ScreenChallengeRowDTO(t.Rank!.Value, t.Name, t.Score!.Value, t.GoalLevel)),
+                challenge.TeamGoals.Select((target, index) => new ScreenChallengeGoalDTO(target, reached.Count(level => level > index))),
+                await ChallengeTeams.Members(db, id).Select(p => p.TeamId).Distinct().CountAsync(ct));
         }
         // A few more than asked for, so that riders who have just gone private do not leave the screen short.
         var ranking = state == ChallengeState.Upcoming ? [] : (await ChallengeRanking.ReadAsync(db, scores, challenge, ct, rows + Spare)).Rows.Take(rows);
-        return Answer(ranking.Select(r => new ScreenChallengeRowDTO(r.Rank, r.RiderName, r.Score, r.GoalLevel)), null);
+        return Answer(ranking.Select(r => new ScreenChallengeRowDTO(r.Rank, r.RiderName, r.Score, r.GoalLevel)),
+            challenge.Goals.OrderBy(g => g.Level).Select(g => new ScreenChallengeGoalDTO(g.Target, levels.Where(l => l.Level >= g.Level).Sum(l => l.Count))), null);
 
-        ScreenChallengeDTO Answer(IEnumerable<ScreenChallengeRowDTO> shown, int? teamCount) => new(id, state, challenge.EnglishName, challenge.NorwegianName, challenge.Metric, challenge.ItemName, Utc(challenge.FromUtc), Utc(challenge.ToUtc),
-            challenge.Goals.OrderBy(g => g.Level).Select(g => new ScreenChallengeGoalDTO(g.Target, levels.Where(l => l.Level >= g.Level).Sum(l => l.Count))).ToList(),
-            riders, shown.ToList(), teamCount);
+        ScreenChallengeDTO Answer(IEnumerable<ScreenChallengeRowDTO> shown, IEnumerable<ScreenChallengeGoalDTO> goals, int? teamCount) => new(id, state,
+            challenge.EnglishName, challenge.NorwegianName, challenge.Metric, challenge.ItemName, Utc(challenge.FromUtc), Utc(challenge.ToUtc), goals.ToList(), riders, shown.ToList(), teamCount);
     }
 
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

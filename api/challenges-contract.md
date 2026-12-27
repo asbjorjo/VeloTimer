@@ -18,7 +18,7 @@ platform. Otherwise 403 `challenges.forbidden`. The list leaves out what the cal
 | `GET /{id}` | `ChallengeAdministrationDTO` |
 | `PUT /{id}` | `UpdateChallengeRequest(expectedVersion, challenge)`. Once started, only the texts and `settlingHours` may differ, else 409 `challenges.locked`. Final and cancelled ones: 409 `challenges.wrong_state` |
 | `DELETE /{id}` | 204, drafts only |
-| `POST /{id}/copy` | 201 new draft with the same settings |
+| `POST /{id}/copy?teams=` | 201 new draft with the same settings. With `teams=true` also the teams by name, without members and with new invite tokens |
 | `POST /{id}/publish` | Checks facilities and item again. A challenge riders join must not have ended (`enrolment`: `already_ended`) |
 | `POST /{id}/cancel` | Any published challenge that is not final |
 | `POST /{id}/hold`, `/release` | Keeps the result from becoming final. Holding also withdraws a request to finish |
@@ -78,8 +78,13 @@ back, and one that began before someone joined does not make the result final.
 
 Riders can change teams until the start; after that 409 `challenges.teams_locked`. Other refusals are
 `challenges.already_in_team`, `challenges.team_full` and `challenges.too_many_teams` (500). When a captain leaves, the
-member who has been in the challenge longest takes over, and a team nobody is left in is removed. Leaving the challenge
+member who has been in the challenge longest takes over, and a team nobody is left in is removed, except a
+copied one, which stays for those who were on it before. Leaving the challenge
 leaves the team as well.
+
+In a challenge copied with its teams, `previousTeam` names the team the caller was on in the one it was copied from, while
+joining still puts them back on it: before the start, when the team has room, and only the first time they join.
+`teamCount` counts teams with a member, and from the start the ranking leaves out teams without.
 
 ## Info screen route
 
@@ -91,12 +96,13 @@ route, a chart test keeps it so, and WebUI does not relay it.
   does not count this one. A challenge at all facilities is answered for any facility id: whether the facility exists and has
   the challenge's sport is not checked here, and the screen editor offers only those in its sport. Archived ones are
   still answered, so the winners stay on the screen. `rows` is 1–48, else 400.
-- `state`, both names, `metric`, `itemName`, `from`, `to`, and `goals` with how many riders have reached each one.
+- `state`, both names, `metric`, `itemName`, `from`, `to`, and `goals` with how many have reached each one. They are the goals
+  of those the rows rank: the riders' or, with teams, the teams'.
 - `riderCount` is the riders who have joined or, when everyone takes part, those with a score. Private riders who joined are
   counted, never named.
 - `rows`: the standing or, when final, the result, best first, without rider ids. Empty before the start.
-- With `teams=true` in a challenge that has teams, `rows` ranks the teams: `riderName` is the team's name, `goalLevel` is 0,
-  and `teamCount` is set. It is null when the rows are riders.
+- With `teams=true` in a challenge that has teams, `rows` ranks the teams: `riderName` is the team's name and
+  `teamCount` is the teams with a member. It is null when the rows are riders.
 
 ## Settings
 
@@ -112,12 +118,13 @@ route, a chart test keeps it so, and WebUI does not relay it.
   time; laps, distance and active days count them.
 - **Goals:** up to three in the metric's unit, returned easiest first.
 - **Enrolment:** 0 riders join, 1 everyone with public statistics.
-- **Teams:** `teams` is null, or `ChallengeTeamRulesDTO(rule, bestMembers, maximumMembers, rankRiders)`, only when riders
+- **Teams:** `teams` is null, or `ChallengeTeamRulesDTO(rule, bestMembers, maximumMembers, rankRiders, goals)`, only when riders
   join (`enrolment`: `needs_joining`). `rule` 0 adds up all members and cannot be used for best time; 1 adds up the
   `bestMembers` best, which for best time is the average of that many fastest, and a team with fewer times has no score.
   A team has at most `maximumMembers` (2 to 100). Such a challenge must be published before its start (`from`:
   `already_started`), so that riders can make teams. Once there are teams, the rules cannot be taken away (`teams`:
-  `in_use`), nor the size set below the largest team (`too_few`). A copy keeps the rules, not the teams.
+  `in_use`), nor the size set below the largest team (`too_few`); a draft's teams, which have no members, go with the rules.
+  `goals` are up to three for a team's score, checked as the riders' are (`teams.goals`); leaving them out means none.
 - **`settlingHours`:** 0 to 336 from the end, or from publishing (or the last change of the rules before the start) when that is later. The standard is 48.
 
 ## States
@@ -148,7 +155,7 @@ A private rider counts in their team's score. Members and admins see them withou
 At most one per rider and kind: `Goal` (the highest level reached) when the challenge has goals, and `Placement` (ranks 1 to
 3) when `placementTrophies` is on. Equal scores share a rank, so there can be two in first place and none in second.
 `TeamPlacement` is the same for the first three teams: every member whose score counted gets one, with the team's score and
-name. Goals are for riders, also in a team. Each
+name. `TeamGoal` is the highest of the teams' goals the team reached, for the same members. Each
 row holds a copy of the names, places, period, metric, score, rank and goal.
 
 The worker sends each winner one notice per challenge (`PUT /api/system/notifications/{id}`, permission

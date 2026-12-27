@@ -222,6 +222,7 @@ public sealed class ChallengePagesTests
         await test.Run(async () =>
         {
             Assert.Contains("team-create", test.Html);
+            Assert.Contains("You were on Watt and see last time.", test.Html);
             Assert.Contains("Spin doctors", test.Html);
             Assert.DoesNotContain("data-testid=\"challenge-ranking\"", test.Html);
             await api.CreateTeamAsync(FakeChallenges.TeamsUpcomingId, new("Mine"), default);
@@ -244,6 +245,8 @@ public sealed class ChallengePagesTests
             Assert.Contains("Private rider", test.Html);
             Assert.Equal(1, test.Html.Split("(does not count)").Length - 1);
             Assert.Contains("1,042", test.Html);
+            Assert.Contains("The team has 189 laps to goal 2", test.Html);
+            Assert.Equal(2, test.Html.Split("challenge-team-goal-prize").Length - 1);
             foreach (var hidden in new[] { "team-invite", "team-rename", "team-leave", "team-remove-member" }) Assert.DoesNotContain($"\"{hidden}\"", test.Html);
             return Task.CompletedTask;
         });

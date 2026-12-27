@@ -26,6 +26,7 @@ Turn on **Teams compete** in a challenge that riders join, and choose:
 - **Team score**: the total of all members suits teams of the same size. The sum of the best members suits uneven teams. For
   a best time it is the average of the fastest members, and a team with fewer times is not ranked.
 - **Most members on a team**, and whether riders are ranked as well.
+- **Team goals**: up to three, measured on the team's score. They come besides the goals for each rider.
 
 Publish it before the start: riders make their own teams until then. The one who makes a team is its captain and shares an
 invite link, which works for anyone signed in. The teams are locked when the challenge starts. After that only an admin can
@@ -34,8 +35,14 @@ change them, under the challenge's Teams tab, until the result is final. A rider
 Team names are free text that shows on the website and on open screens. Rename or remove an unsuitable one under Teams; a
 name can be changed even after the final result, but trophies keep the name the team had then.
 
-Every member whose score counted for one of the first three teams gets the team's trophy. Goals are for each rider. Riders
-with private statistics count for their team without being named. Copying a challenge copies the team settings, not the teams.
+Every member whose score counted for one of the first three teams gets the team's trophy, and so does every member whose
+score counted when the team reached a goal, for the hardest one. Riders with private statistics count for their team without
+being named.
+
+To run a challenge again with the same teams, choose **Copy with the teams** under Actions. The new draft has the teams by
+name, without riders: nobody takes part without joining. A rider who was on a team is back on it when they join before the
+start, as long as it has room, and the first one back is its captain. Rename or remove teams in the draft as needed. A team
+nobody came back to is not listed once the challenge has started. The ordinary copy has the team settings and no teams.
 
 ## What riders see
 
@@ -62,7 +69,8 @@ Notifications API does not answer, the notice is tried again every five minutes 
 
 Add a panel of the type Challenge to a screen under Admin → Info screens and pick the challenge. The list has the published
 challenges that count the screen's facility. The panel shows the ranking or the progress to the goals, and the winners when
-it is over. In a challenge with teams it can rank the teams instead of the riders. Screens are open without signing in, by the screen's own access rule, so the names of riders with public
+it is over. In a challenge with teams it can rank the teams instead of the riders, and then shows the goals of
+the teams. Screens are open without signing in, by the screen's own access rule, so the names of riders with public
 statistics are visible there. See [info screens](info-screens.md).
 
 ## What happens by itself

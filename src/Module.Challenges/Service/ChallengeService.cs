@@ -28,6 +28,15 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
 
     public async Task<ChallengeAdministrationDTO> CreateAsync(ChallengeDraftDTO draft, string? author, ChallengeAccess access, CancellationToken ct)
     {
+        var challenge = await AddAsync(draft, author, access, ct);
+        Audit(challenge, ChallengeActions.Created, author);
+        await db.SaveChangesAsync(ct);
+        return Dto(challenge);
+    }
+
+    /// <summary>A checked draft, not saved yet.</summary>
+    private async Task<Challenge> AddAsync(ChallengeDraftDTO draft, string? author, ChallengeAccess access, CancellationToken ct)
+    {
         var normalised = Normalize(draft);
         access.Require(normalised.AllFacilities, normalised.FacilityIds);
         var challenge = new Challenge
@@ -36,17 +45,19 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         };
         Apply(challenge, normalised, await CheckAsync(normalised, ct));
         db.Challenges.Add(challenge);
-        Audit(challenge, ChallengeActions.Created, author);
-        await db.SaveChangesAsync(ct);
-        return Dto(challenge);
+        return challenge;
     }
 
-    /// <summary>A new draft with the same settings.</summary>
-    public async Task<ChallengeAdministrationDTO> CopyAsync(Guid id, string? author, ChallengeAccess access, CancellationToken ct)
+    /// <summary>A new draft with the same settings and, when asked, the same teams.</summary>
+    public async Task<ChallengeAdministrationDTO> CopyAsync(Guid id, bool teams, string? author, ChallengeAccess access, CancellationToken ct)
     {
         var source = await LoadAsync(id, access, ct);
         // A challenge at all facilities holds the ones that counted; the copy is at all facilities again.
-        return await CreateAsync(Draft(source), author, access, ct);
+        var copy = await AddAsync(Draft(source), author, access, ct);
+        var copied = teams && source.TeamRule is not null ? await ChallengeTeams.CopyAsync(db, source, copy, Now, ct) : 0;
+        Audit(copy, ChallengeActions.Created, author, copied > 0 ? $"teams={copied}" : null);
+        await db.SaveChangesAsync(ct);
+        return Dto(copy);
     }
 
     public async Task<ChallengeAdministrationDTO> UpdateAsync(Guid id, UpdateChallengeRequest request, string? author, ChallengeAccess access, CancellationToken ct)
@@ -67,7 +78,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
             // Riders change teams under the row lock without a new version: hold it from the check until the new rules are saved.
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.Database.ExecuteSqlAsync($"SELECT 1 FROM challenges.challenge WHERE id = {id} FOR UPDATE", ct);
-            await RequireTeamsFitAsync(id, normalised.Teams, ct);
+            await RequireTeamsFitAsync(challenge, normalised.Teams, ct);
             Apply(challenge, normalised, names);
             if (state != ChallengeState.Draft)
             {
@@ -166,7 +177,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         await LoadAsync(id, access, ct);
         // Why a trophy was withdrawn can say who a private rider is, so only the platform reads it, here and in the history.
         var trophies = await db.Trophies.AsNoTracking().Where(t => t.ChallengeId == id)
-            .OrderByDescending(t => t.Kind).ThenBy(t => t.Kind == ChallengeTrophyKind.Goal ? -t.Level : t.Level).ThenBy(t => t.Id).ToListAsync(ct);
+            .OrderByDescending(t => t.Kind).ThenBy(t => t.Kind == ChallengeTrophyKind.Goal || t.Kind == ChallengeTrophyKind.TeamGoal ? -t.Level : t.Level).ThenBy(t => t.Id).ToListAsync(ct);
         var names = await ChallengeRanking.NamesAsync(scores, trophies.Select(t => t.UserId), ct);
         return trophies.Select(t =>
         {
@@ -253,12 +264,17 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         if (challenge.TeamRule is not null && challenge.TeamsLockedAt(Now)) throw Field("from", ChallengeFieldCodes.AlreadyStarted);
     }
 
-    /// <summary>Riders may have made teams since the challenge was published: they must still have a place in it.</summary>
-    private async Task RequireTeamsFitAsync(Guid id, ChallengeTeamRulesDTO? rules, CancellationToken ct)
+    /// <summary>
+    /// Riders may have made teams since the challenge was published: they must still have a place in it. A draft only has
+    /// teams without members, copied or made by an admin, and they go with the rules.
+    /// </summary>
+    private async Task RequireTeamsFitAsync(Challenge challenge, ChallengeTeamRulesDTO? rules, CancellationToken ct)
     {
+        var id = challenge.Id;
         if (rules is null)
         {
-            if (await db.Teams.AnyAsync(t => t.ChallengeId == id, ct)) throw Field("teams", ChallengeFieldCodes.InUse);
+            if (challenge.Status == ChallengeStatus.Draft) await db.Teams.Where(t => t.ChallengeId == id).ExecuteDeleteAsync(ct);
+            else if (await db.Teams.AnyAsync(t => t.ChallengeId == id, ct)) throw Field("teams", ChallengeFieldCodes.InUse);
         }
         else if (await ChallengeTeams.Members(db, id).GroupBy(p => p.TeamId).AnyAsync(g => g.Count() > rules.MaximumMembers, ct))
             throw Field("teams.maximumMembers", ChallengeFieldCodes.TooFew);
@@ -288,6 +304,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         challenge.TeamBestMembers = draft.Teams?.BestMembers;
         challenge.TeamMaximumMembers = draft.Teams?.MaximumMembers;
         challenge.TeamsOnly = draft.Teams is { RankRiders: false };
+        challenge.TeamGoals = draft.Teams?.Goals?.ToArray() ?? [];
         challenge.Facilities.RemoveAll(f => !names.ContainsKey(f.FacilityId));
         foreach (var (id, name) in names)
             if (challenge.Facilities.Find(f => f.FacilityId == id) is { } facility) facility.Name = name;

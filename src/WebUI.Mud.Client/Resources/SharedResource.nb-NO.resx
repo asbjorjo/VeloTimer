@@ -3290,7 +3290,7 @@
   <data name="DisplaysChallengeViewRanking" xml:space="preserve"><value>Rangering</value></data>
   <data name="DisplaysChallengeViewGoals" xml:space="preserve"><value>Veien til målene</value></data>
   <data name="DisplaysChallengeViewRankingHelp" xml:space="preserve"><value>Rytterne i rekkefølge etter resultat.</value></data>
-  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>Hvor mange som har nådd hvert mål, og hvor langt hver rytter er på vei mot det siste. En utfordring uten mål viser rangeringen.</value></data>
+  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>Hvor mange som har nådd hvert mål, og hvor langt hver rytter eller hvert lag er på vei mot det siste. En utfordring uten mål viser rangeringen.</value></data>
   <data name="DisplaysChallengeAfter" xml:space="preserve"><value>Når utfordringen er over, viser panelet vinnerne til du endrer skjermen.</value></data>
   <data name="ScreenChallengeTeam" xml:space="preserve"><value>{0} lag</value></data>
   <data name="ScreenChallengeTeams" xml:space="preserve"><value>{0} lag</value></data>
@@ -3325,7 +3325,7 @@
   <data name="ChallengeTeamRemoveMemberHelp" xml:space="preserve"><value>{0} er fortsatt med i utfordringen uten lag. Invitasjonslenken byttes ut, så del den nye med de som ikke har blitt med ennå.</value></data>
   <data name="ChallengeTeamMemberRemoved" xml:space="preserve"><value>Rytteren er ikke lenger på laget.</value></data>
   <data name="ChallengeTeamLeave" xml:space="preserve"><value>Forlat laget</value></data>
-  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>Du er fortsatt med i utfordringen uten lag. Er du kaptein, tar medlemmet som meldte seg på utfordringen først, over. Et lag uten medlemmer fjernes.</value></data>
+  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>Du er fortsatt med i utfordringen uten lag. Er du kaptein, tar medlemmet som meldte seg på utfordringen først, over. Et lag uten medlemmer fjernes, med mindre det kommer fra en tidligere utfordring.</value></data>
   <data name="ChallengeTeamLeft" xml:space="preserve"><value>Du har forlatt laget.</value></data>
   <data name="ChallengeTeamInviteTitle" xml:space="preserve"><value>Bli med på et lag</value></data>
   <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>Du er invitert til dette laget i {0}.</value></data>
@@ -3370,7 +3370,7 @@
   <data name="ChallengesTeamsNeedJoining" xml:space="preserve"><value>Lag krever en utfordring som rytterne melder seg på.</value></data>
   <data name="ChallengesTeamsAdminHelp" xml:space="preserve"><value>Du kan endre lagene til resultatet er endelig. En rytter som flyttes, tar med seg hele resultatet sitt.</value></data>
   <data name="ChallengesTeamsFinalHelp" xml:space="preserve"><value>Resultatet er endelig. Et navn kan fortsatt endres; trofeene beholder det gamle.</value></data>
-  <data name="ChallengesTeamsClosedHelp" xml:space="preserve"><value>Lag kan lages når utfordringen er publisert.</value></data>
+  <data name="ChallengesTeamsClosedHelp" xml:space="preserve"><value>Utfordringen er avlyst, så lagene kan ikke lenger endres.</value></data>
   <data name="ChallengesTeamRidersHelp" xml:space="preserve"><value>Ryttere som er påmeldt, de uten lag først.</value></data>
   <data name="ChallengesNoRidersJoined" xml:space="preserve"><value>Ingen har meldt seg på ennå</value></data>
   <data name="ChallengesTeamSizeOf" xml:space="preserve"><value>{0} av {1}</value></data>
@@ -3387,4 +3387,14 @@
   <data name="ChallengesAction_team_removed" xml:space="preserve"><value>Lag fjernet</value></data>
   <data name="ChallengesAction_team_member_moved" xml:space="preserve"><value>Rytter flyttet mellom lag</value></data>
   <data name="ChallengesTeamMoveLink" xml:space="preserve"><value>Laget rytteren forlater, får en ny invitasjonslenke, så den gamle slutter å virke.</value></data>
+  <data name="ChallengesCopyTeams" xml:space="preserve"><value>Kopier med lagene</value></data>
+  <data name="ChallengesCopiedTeams" xml:space="preserve"><value>Kopiert med lagene. Rytterne er tilbake på laget sitt når de melder seg på.</value></data>
+  <data name="ChallengeTeamGoal" xml:space="preserve"><value>Lagmål {0}</value></data>
+  <data name="ChallengesTeamGoalsHelp" xml:space="preserve"><value>Opptil tre mål for resultatet til laget. Alle medlemmer med et resultat som teller, får trofé for det vanskeligste målet laget har nådd.</value></data>
+  <data name="ChallengeTeamGoalIs" xml:space="preserve"><value>Lagmål {0}: {1}</value></data>
+  <data name="ChallengeToTeamGoal" xml:space="preserve"><value>Laget har {0} igjen til mål {1}</value></data>
+  <data name="ChallengeJoinPreviousTeam" xml:space="preserve"><value>Du var med på {0} sist, og er tilbake på laget når du melder deg på.</value></data>
+  <data name="ChallengePreviousTeam" xml:space="preserve"><value>Du var med på {0} sist. Meld deg på for å være tilbake på laget, eller lag et nytt lag.</value></data>
+  <data name="ChallengesTeamsDraftHelp" xml:space="preserve"><value>Lagene har ingen ryttere ennå. Ryttere som var med på et kopiert lag, er tilbake på det når de melder seg på før start.</value></data>
+  <data name="ChallengesTeamCreatedDraft" xml:space="preserve"><value>Laget er laget. Invitasjonslenken vises her når utfordringen er publisert.</value></data>
 </root>

@@ -30,6 +30,7 @@ else if (CanLeave)
         && Challenge.State is (ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling);
 
     private string JoinHelp => Challenge.Teams is null ? L["ChallengeJoinHelp"]
+        : Challenge.PreviousTeam is { } team ? $"{L["ChallengeJoinHelp"]} {L["ChallengeJoinPreviousTeam", team]}"
         : $"{L["ChallengeJoinHelp"]} {L[Challenge.State == ChallengeState.Upcoming ? "ChallengeJoinThenTeam" : "ChallengeJoinWithoutTeam"]}";
 
     private async Task Join()

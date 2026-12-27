@@ -37,20 +37,28 @@ public sealed class RiderChallengeService(ChallengesDbContext db, IChallengeFaci
     {
         var challenge = await (await VisibleAsync(ct)).SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw NotFound();
         var standings = await ChallengeRanking.ReadAsync(db, scores, challenge, ct);
+        var started = challenge.TeamsLockedAt(Now);
         return new(standings.IsFinal, standings.At, standings.RiderCount, standings.PrivateRiderCount,
             standings.Rows.Select(r => new ChallengeRankingRowDTO(r.Rank, r.RiderName, r.RiderId == rider, r.Score, r.GoalLevel)).ToList(),
-            challenge.TeamRule is null ? [] : (await db.Teams.AsNoTracking().Where(t => t.ChallengeId == id).OrderBy(t => t.Rank ?? int.MaxValue).ThenBy(t => t.NameKey)
+            challenge.TeamRule is null ? [] : (await db.Teams.AsNoTracking().Where(t => t.ChallengeId == id)
+                // A team nobody came to is only of interest while someone still can.
+                .Where(t => !started || ChallengeTeams.Members(db, id).Any(p => p.TeamId == t.Id)).OrderBy(t => t.Rank ?? int.MaxValue).ThenBy(t => t.NameKey)
                 .Select(t => new ChallengeTeamRankingRowDTO(t.Rank, t.Name, ChallengeTeams.Members(db, id).Count(p => p.TeamId == t.Id),
-                    ChallengeTeams.Members(db, id).Any(p => p.TeamId == t.Id && p.UserId == rider), t.Score)).ToListAsync(ct)));
+                    ChallengeTeams.Members(db, id).Any(p => p.TeamId == t.Id && p.UserId == rider), t.Score, t.GoalLevel)).ToListAsync(ct)));
     }
 
-    /// <summary>Joins, until the challenge ends. Everything the rider rode in the period counts. Joining twice changes nothing.</summary>
+    /// <summary>
+    /// Joins, until the challenge ends. Everything the rider rode in the period counts. Joining twice changes nothing. Before
+    /// the start of a challenge copied with its teams, riders are back on the team they were on.
+    /// </summary>
     public async Task<RiderChallengeDTO> JoinAsync(Guid id, Guid rider, CancellationToken ct)
     {
         await ChangeAsync(id, async (challenge, now) =>
         {
             if (now >= challenge.ToUtc) throw WrongState();
-            await EnrolAsync(db, id, rider, now, ct);
+            var team = challenge.TeamsLockedAt(now) ? null : await ChallengeTeams.Previous(db, rider).FirstOrDefaultAsync(t => t.ChallengeId == id, ct);
+            var participant = await EnrolAsync(db, id, rider, now, ct);
+            if (team is not null) await ChallengeTeams.AddMemberAsync(db, challenge, team, participant, ct);
         }, ct);
         return await GetAsync(id, rider, ct);
     }
@@ -120,16 +128,19 @@ public sealed class RiderChallengeService(ChallengesDbContext db, IChallengeFaci
             .GroupBy(p => p.ChallengeId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var mine = await db.Participants.AsNoTracking().Where(p => ids.Contains(p.ChallengeId) && p.UserId == rider && p.LeftAtUtc == null)
             .ToDictionaryAsync(p => p.ChallengeId, ct);
-        var teamCounts = await db.Teams.AsNoTracking().Where(t => ids.Contains(t.ChallengeId))
-            .GroupBy(t => t.ChallengeId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        var teamCounts = await db.Participants.AsNoTracking().Where(p => ids.Contains(p.ChallengeId) && p.LeftAtUtc == null && p.TeamId != null)
+            .GroupBy(p => p.ChallengeId).Select(g => new { g.Key, Count = g.Select(p => p.TeamId).Distinct().Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var teamIds = mine.Values.Select(p => p.TeamId).OfType<Guid>().ToList();
         var teams = teamIds.Count == 0 ? [] : await db.Teams.AsNoTracking().Where(t => teamIds.Contains(t.Id))
-            .Select(t => new { t.Id, t.Name, t.Score, t.Rank, Members = db.Participants.Count(p => p.ChallengeId == t.ChallengeId && p.TeamId == t.Id && p.LeftAtUtc == null) })
+            .Select(t => new { t.Id, t.Name, t.Score, t.Rank, t.GoalLevel, Members = db.Participants.Count(p => p.ChallengeId == t.ChallengeId && p.TeamId == t.Id && p.LeftAtUtc == null) })
             .ToDictionaryAsync(t => t.Id, ct);
+        var now = Now;
+        var open = challenges.Where(c => c is { TeamRule: not null, Status: ChallengeStatus.Published } && !c.TeamsLockedAt(now)).Select(c => c.Id).ToList();
+        var previous = open.Count == 0 ? [] : (await ChallengeTeams.Previous(db, rider).AsNoTracking().Where(t => open.Contains(t.ChallengeId))
+            .Select(t => new { t.ChallengeId, t.Name }).ToListAsync(ct)).DistinctBy(t => t.ChallengeId).ToDictionary(t => t.ChallengeId, t => t.Name);
         // A challenge has either current scores or a frozen result.
         var current = await StandingAsync(db.Scores, ids, rider, ct);
         var frozen = await StandingAsync(db.Results, ids, rider, ct);
-        var now = Now;
         return challenges.Select(c =>
         {
             var standing = c.Status == ChallengeStatus.Final ? frozen : current;
@@ -137,7 +148,7 @@ public sealed class RiderChallengeService(ChallengesDbContext db, IChallengeFaci
             var participant = signUp ? mine.GetValueOrDefault(c.Id) : null;
             var joinedAt = participant?.JoinedAtUtc;
             var team = c.TeamRule is not null && participant?.TeamId is { } teamId && teams.TryGetValue(teamId, out var known)
-                ? new ChallengeTeamProgressDTO(known.Name, known.Members, known.Score, known.Rank) : null;
+                ? new ChallengeTeamProgressDTO(known.Name, known.Members, known.Score, known.Rank, known.GoalLevel) : null;
             standing.Own.TryGetValue(c.Id, out var own);
             // Between leaving and the next reading nothing is left of the rider; a former everyone-challenge has no joiners.
             var takesPart = joinedAt is not null || own is not null && (!signUp || c.Status == ChallengeStatus.Final);
@@ -149,7 +160,7 @@ public sealed class RiderChallengeService(ChallengesDbContext db, IChallengeFaci
                 signUp ? joined.GetValueOrDefault(c.Id) : standing.Counts.GetValueOrDefault(c.Id),
                 takesPart ? new(Utc(joinedAt), own?.Score, own?.Rank, own?.GoalLevel ?? 0, ahead?.Rank,
                     ahead is null ? null : ChallengeRules.LowerIsBetter(c.Metric) ? ahead.Highest : ahead.Lowest, team) : null,
-                ChallengeTeams.Rules(c), c.TeamRule is null ? 0 : teamCounts.GetValueOrDefault(c.Id));
+                ChallengeTeams.Rules(c), c.TeamRule is null ? 0 : teamCounts.GetValueOrDefault(c.Id), previous.GetValueOrDefault(c.Id));
         }).ToList();
     }
 

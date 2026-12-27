@@ -43,18 +43,19 @@ internal static class DisplaySamples
         var state = Enum.Parse<DisplayChallengeState>(challenge.State.ToString());
         var metric = Enum.Parse<DisplayChallengeMetric>(challenge.Metric.ToString());
         var best = metric == DisplayChallengeMetric.BestTime;
-        var top = challenge.Goals[^1] * (best ? 0.95 : 1.08);
         var teams = panel.Settings.ChallengeTeams == true && challenge.Teams is not null;
+        var goals = teams ? challenge.Teams!.Goals ?? [] : challenge.Goals;
+        var top = goals[^1] * (best ? 0.95 : 1.08);
         string[] teamNames = ["Spin doctors", "Watt and see", "The sprinters", "Chain reaction", "Late starters"];
         var rows = state == DisplayChallengeState.Upcoming ? [] : (teams ? teamNames : Names).Take(panel.Settings.Rows ?? 10).Select((name, i) =>
         {
             var score = best ? top + i * 0.213 : Math.Round(top * Math.Pow(0.9, i));
-            return new DisplayChallengeRowDTO(i + 1, name, score, teams ? 0 : challenge.Goals.Count(goal => best ? score <= goal : score >= goal));
+            return new DisplayChallengeRowDTO(i + 1, name, score, goals.Count(goal => best ? score <= goal : score >= goal));
         }).ToArray();
         return panel with
         {
             Challenge = new(state, challenge.English.Name, challenge.Norwegian.Name, metric, challenge.ItemName, challenge.From, challenge.To,
-                challenge.Goals.Select((goal, i) => new DisplayChallengeGoalDTO(goal, rows.Count(r => r.GoalLevel > i))).ToArray(), Math.Max(challenge.RiderCount, rows.Length), rows,
+                goals.Select((goal, i) => new DisplayChallengeGoalDTO(goal, rows.Count(r => r.GoalLevel > i))).ToArray(), Math.Max(challenge.RiderCount, rows.Length), rows,
                 teams ? challenge.TeamCount : null)
         };
     }
@@ -80,7 +81,8 @@ internal static class DisplaySamples
                 Page(3, DisplayPageLayout.TwoColumns, Panel(3, 0, FakeChallenges.BestTimeId, DisplayChallengeView.Goals, 12), Panel(3, 1, FakeChallenges.UpcomingId, DisplayChallengeView.Goals, 10)),
                 Page(4, DisplayPageLayout.Grid2x2, Panel(4, 0, FakeChallenges.RunningId, DisplayChallengeView.Goals, 10), Panel(4, 1, FakeChallenges.FinalId, DisplayChallengeView.Ranking, 10),
                     Panel(4, 2, FakeChallenges.JoinedId, DisplayChallengeView.Ranking, 10, 2), Panel(4, 3, Guid.NewGuid(), DisplayChallengeView.Ranking, 10)),
-                Page(5, DisplayPageLayout.TwoColumns, Panel(5, 0, FakeChallenges.TeamsRunningId, DisplayChallengeView.Ranking, 10, teams: true), Panel(5, 1, FakeChallenges.TeamsRunningId, DisplayChallengeView.Ranking, 10))
+                Page(5, DisplayPageLayout.TwoColumns, Panel(5, 0, FakeChallenges.TeamsRunningId, DisplayChallengeView.Ranking, 10, teams: true), Panel(5, 1, FakeChallenges.TeamsRunningId, DisplayChallengeView.Ranking, 10)),
+                Page(6, DisplayPageLayout.Single, Panel(6, 0, FakeChallenges.TeamsRunningId, DisplayChallengeView.Goals, 10, teams: true))
             ]
         };
     }

@@ -35,8 +35,8 @@ internal static class ChallengeAdministrationBffEndpoints
             await challenges.DeleteAsync(id, ct);
             return Results.NoContent();
         });
-        item.MapPost("/copy", async (Guid id, IChallengesAdministrationService challenges, CancellationToken ct) =>
-            Created(await challenges.CopyAsync(id, ct)));
+        item.MapPost("/copy", async (Guid id, IChallengesAdministrationService challenges, CancellationToken ct, bool teams = false) =>
+            Created(await challenges.CopyAsync(id, teams, ct)));
         foreach (var action in Enum.GetValues<ChallengeAdminAction>())
             item.MapPost("/" + action.ToString().ToLowerInvariant(),
                 (Guid id, ChallengeActionRequest body, IChallengesAdministrationService challenges, CancellationToken ct) =>

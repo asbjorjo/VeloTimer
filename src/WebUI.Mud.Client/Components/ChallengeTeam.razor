@@ -13,7 +13,7 @@
     <PageSection Title="@L["ChallengeYourTeam"]" Class="mt-4" TestId="challenge-team">
         @if (Challenge.Progress?.Team is null)
         {
-            <p class="vt-muted">@L["ChallengeNoTeamYet"]</p>
+            <p class="vt-muted">@(Challenge.PreviousTeam is { } previous ? L["ChallengePreviousTeam", previous] : L["ChallengeNoTeamYet"])</p>
             <p class="vt-muted mb-3">@L["ChallengeTeamPrivacy"]</p>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.GroupAdd" OnClick="Create" Disabled="_busy" data-testid="team-create">@L["ChallengeTeamCreate"]</MudButton>
         }

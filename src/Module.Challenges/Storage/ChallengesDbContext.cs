@@ -49,6 +49,8 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
             entity.Property(c => c.StandingsProblem).HasMaxLength(64);
             entity.Property(c => c.UpdatedBy).HasMaxLength(200);
             entity.Property(c => c.Version).IsConcurrencyToken();
+            // With a default, because the release before inserts challenges without it.
+            entity.Property(c => c.TeamGoals).HasDefaultValueSql("'{}'");
             entity.Ignore(c => c.SettlesAtUtc);
             entity.HasMany(c => c.Facilities).WithOne().HasForeignKey(f => f.ChallengeId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(c => c.Goals).WithOne().HasForeignKey(g => g.ChallengeId).OnDelete(DeleteBehavior.Cascade);
@@ -88,8 +90,10 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
             entity.Property(t => t.NameKey).HasMaxLength(Service.ChallengeRules.MaximumTeamNameKeyLength);
             entity.Property(t => t.InviteToken).HasMaxLength(64);
             entity.HasOne<Challenge>().WithMany().HasForeignKey(t => t.ChallengeId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(t => t.GoalLevel).HasDefaultValue(0);
             entity.HasIndex(t => new { t.ChallengeId, t.NameKey }).IsUnique();
             entity.HasIndex(t => t.InviteToken).IsUnique();
+            entity.HasOne<ChallengeTeam>().WithMany().HasForeignKey(t => t.CopiedFromTeamId).OnDelete(DeleteBehavior.SetNull);
         });
         modelBuilder.Entity<ChallengeScore>(entity => Standing(entity, "challenge_score"));
         modelBuilder.Entity<ChallengeResult>(entity => Standing(entity, "challenge_result"));

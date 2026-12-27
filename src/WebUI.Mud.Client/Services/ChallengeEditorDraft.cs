@@ -39,6 +39,7 @@ public sealed class ChallengeEditorDraft
     public int TeamBestMembers { get; set; } = 3;
     public int TeamMaximumMembers { get; set; } = ChallengeLimits.DefaultTeamSize;
     public bool RankRiders { get; set; } = true;
+    public string?[] TeamGoals { get; } = new string?[ChallengeLimits.MaximumGoals];
 
     /// <summary>A comparable text of every field, for the unsaved-changes question.</summary>
     [JsonIgnore]
@@ -73,13 +74,19 @@ public sealed class ChallengeEditorDraft
             (draft.Teams, draft.TeamRule, draft.TeamMaximumMembers, draft.RankRiders) = (true, teams.Rule, teams.MaximumMembers, teams.RankRiders);
             if (teams.BestMembers is { } best) draft.TeamBestMembers = best;
         }
-        for (var index = 0; index < Math.Min(challenge.Goals.Count, draft.Goals.Length); index++)
-        {
-            var text = GoalText(challenge.Metric, challenge.Goals[index], display);
-            draft.Goals[index] = text;
-            draft._stored[text] = challenge.Goals[index];
-        }
+        Fill(draft.Goals, challenge.Goals);
+        Fill(draft.TeamGoals, challenge.Teams?.Goals ?? []);
         return draft;
+
+        void Fill(string?[] texts, IReadOnlyList<double> goals)
+        {
+            for (var index = 0; index < Math.Min(goals.Count, texts.Length); index++)
+            {
+                var text = GoalText(challenge.Metric, goals[index], display);
+                texts[index] = text;
+                draft._stored[text] = goals[index];
+            }
+        }
     }
 
     /// <summary>The viewer's formats in the challenge's zone; the viewer's own zone when this host does not know it.</summary>
@@ -92,6 +99,7 @@ public sealed class ChallengeEditorDraft
         if (metric == Metric) return;
         Metric = metric;
         Array.Clear(Goals);
+        Array.Clear(TeamGoals);
         _stored.Clear();
         if (metric != ChallengeMetric.BestTime) StatisticsItemId = null;
         // Best times do not add up.
@@ -118,19 +126,26 @@ public sealed class ChallengeEditorDraft
         var settings = InZone(display, TimeZone);
         var from = Resolve(From, settings, "from", errors);
         var to = Resolve(To, settings, "to", errors);
+        var withTeams = Teams && Enrolment == ChallengeEnrolment.Join;
+        var goals = Read(Goals, "goals", display, errors);
+        var teamGoals = withTeams ? Read(TeamGoals, "teams.goals", display, errors) : [];
+        if (errors.Count > 0) return null;
+        return new(new(EnglishName, EnglishDescription), new(NorwegianName, NorwegianDescription), Sport, AllFacilities,
+            AllFacilities ? [] : FacilityIds.ToArray(), Metric, StatisticsItemId, from, to, TimeZone, Enrolment, goals, PlacementTrophies, SettlingHours,
+            withTeams ? new(TeamRule, TeamRule == ChallengeTeamRule.BestMembers ? TeamBestMembers : null, TeamMaximumMembers, RankRiders, teamGoals) : null);
+    }
+
+    private List<double> Read(IEnumerable<string?> texts, string field, EffectiveDisplaySettings display, Dictionary<string, string[]> errors)
+    {
         var goals = new List<double>();
-        foreach (var text in Goals)
+        foreach (var text in texts)
         {
             if (string.IsNullOrWhiteSpace(text)) continue;
             if (_stored.TryGetValue(text, out var stored)) goals.Add(stored);
             else if (TryGoal(Metric, text, display, out var goal)) goals.Add(goal);
-            else errors["goals"] = [ChallengeFieldCodes.Invalid];
+            else errors[field] = [ChallengeFieldCodes.Invalid];
         }
-        if (errors.Count > 0) return null;
-        return new(new(EnglishName, EnglishDescription), new(NorwegianName, NorwegianDescription), Sport, AllFacilities,
-            AllFacilities ? [] : FacilityIds.ToArray(), Metric, StatisticsItemId, from, to, TimeZone, Enrolment, goals, PlacementTrophies, SettlingHours,
-            Teams && Enrolment == ChallengeEnrolment.Join
-                ? new(TeamRule, TeamRule == ChallengeTeamRule.BestMembers ? TeamBestMembers : null, TeamMaximumMembers, RankRiders) : null);
+        return goals;
     }
 
     private static DateTimeOffset Resolve(ZonedInstantDraft draft, EffectiveDisplaySettings settings, string field, Dictionary<string, string[]> errors)

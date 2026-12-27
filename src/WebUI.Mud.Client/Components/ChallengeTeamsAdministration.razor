@@ -6,7 +6,7 @@
 @inject NavigationManager Navigation
 @implements IDisposable
 @* A challenge's teams and riders for its admins: make, rename and remove teams, and move riders until the result is final. *@
-<PageSection Title="@L["ChallengeTeams"]" Subtitle="@L[Open ? "ChallengesTeamsAdminHelp" : Final ? "ChallengesTeamsFinalHelp" : "ChallengesTeamsClosedHelp"]">
+<PageSection Title="@L["ChallengeTeams"]" Subtitle="@L[Draft ? "ChallengesTeamsDraftHelp" : Open ? "ChallengesTeamsAdminHelp" : Final ? "ChallengesTeamsFinalHelp" : "ChallengesTeamsClosedHelp"]">
     <Actions>
         @if (Open) { <MudButton StartIcon="@Icons.Material.Filled.GroupAdd" Variant="Variant.Outlined" OnClick="Create" Disabled="_busy" data-testid="admin-team-create">@L["ChallengeTeamCreate"]</MudButton> }
         <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
@@ -64,7 +64,9 @@
     private bool _loading, _busy;
 
     private ChallengeMetric Metric => Challenge.Challenge.Metric;
-    private bool Open => Challenge.State is ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling;
+    private bool Draft => Challenge.State == ChallengeState.Draft;
+    /// <summary>In a draft for the teams it was copied with; it has no riders yet.</summary>
+    private bool Open => Challenge.State is ChallengeState.Draft or ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling;
     private bool Final => Challenge.State == ChallengeState.Final;
 
     private string? TeamName(Guid? id) => id is null ? null : _teams?.Teams.FirstOrDefault(team => team.Id == id)?.Name;
@@ -95,7 +97,7 @@
     {
         if (await ChallengeTeamNameDialog.ShowAsync(Dialogs, L["ChallengeTeamCreate"], L["ChallengeTeamCreate"], null,
                 async name => _teams = await Challenges.CreateTeamAsync(Challenge.Id, new(name), _lifetime.Token)))
-            Snackbar.Add(L["ChallengesTeamCreated"], Severity.Success);
+            Snackbar.Add(L[Draft ? "ChallengesTeamCreatedDraft" : "ChallengesTeamCreated"], Severity.Success);
     }
 
     private async Task Rename(ChallengeTeamAdministrationDTO team)

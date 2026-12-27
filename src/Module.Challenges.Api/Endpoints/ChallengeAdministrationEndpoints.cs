@@ -81,7 +81,7 @@ internal static class ChallengeAdministrationEndpoints
     }
 
     private static async Task<Created<ChallengeAdministrationDTO>> Copy(Guid id, ChallengeService service, ClaimsPrincipal user, IAccessSnapshotResolver access,
-        CancellationToken ct) => Created(await service.CopyAsync(id, user.Author(), await AccessOf(user, access, ct), ct));
+        CancellationToken ct, bool teams = false) => Created(await service.CopyAsync(id, teams, user.Author(), await AccessOf(user, access, ct), ct));
 
     private static async Task<Ok<ChallengeAdministrationDTO>> Publish(Guid id, ChallengeActionRequest request, ChallengeService service, ClaimsPrincipal user,
         IAccessSnapshotResolver access, CancellationToken ct) =>

@@ -3290,7 +3290,7 @@
   <data name="DisplaysChallengeViewRanking" xml:space="preserve"><value>Ranking</value></data>
   <data name="DisplaysChallengeViewGoals" xml:space="preserve"><value>Progress to the goals</value></data>
   <data name="DisplaysChallengeViewRankingHelp" xml:space="preserve"><value>Riders in order of their score.</value></data>
-  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>How many have reached each goal, and how far each rider is towards the last one. A challenge without goals shows the ranking.</value></data>
+  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>How many have reached each goal, and how far each rider or team is towards the last one. A challenge without goals shows the ranking.</value></data>
   <data name="DisplaysChallengeAfter" xml:space="preserve"><value>When the challenge is over, the panel shows the winners until you change the screen.</value></data>
   <data name="ScreenChallengeTeam" xml:space="preserve"><value>{0} team</value></data>
   <data name="ScreenChallengeTeams" xml:space="preserve"><value>{0} teams</value></data>
@@ -3325,7 +3325,7 @@
   <data name="ChallengeTeamRemoveMemberHelp" xml:space="preserve"><value>{0} stays in the challenge without a team. The invite link is replaced, so share the new one with those who have not joined yet.</value></data>
   <data name="ChallengeTeamMemberRemoved" xml:space="preserve"><value>The rider is no longer on the team.</value></data>
   <data name="ChallengeTeamLeave" xml:space="preserve"><value>Leave the team</value></data>
-  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>You stay in the challenge without a team. If you are the captain, the member who joined the challenge first takes over. A team without members is removed.</value></data>
+  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>You stay in the challenge without a team. If you are the captain, the member who joined the challenge first takes over. A team without members is removed, unless it comes from an earlier challenge.</value></data>
   <data name="ChallengeTeamLeft" xml:space="preserve"><value>You have left the team.</value></data>
   <data name="ChallengeTeamInviteTitle" xml:space="preserve"><value>Join a team</value></data>
   <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>You are invited to this team in {0}.</value></data>
@@ -3370,7 +3370,7 @@
   <data name="ChallengesTeamsNeedJoining" xml:space="preserve"><value>Teams need a challenge that riders join.</value></data>
   <data name="ChallengesTeamsAdminHelp" xml:space="preserve"><value>You can change the teams until the result is final. A rider who moves takes their whole score along.</value></data>
   <data name="ChallengesTeamsFinalHelp" xml:space="preserve"><value>The result is final. A name can still be changed; trophies keep the old one.</value></data>
-  <data name="ChallengesTeamsClosedHelp" xml:space="preserve"><value>Teams can be made when the challenge is published.</value></data>
+  <data name="ChallengesTeamsClosedHelp" xml:space="preserve"><value>The challenge is cancelled, so the teams can no longer be changed.</value></data>
   <data name="ChallengesTeamRidersHelp" xml:space="preserve"><value>Riders who have joined, those without a team first.</value></data>
   <data name="ChallengesNoRidersJoined" xml:space="preserve"><value>No one has joined yet</value></data>
   <data name="ChallengesTeamSizeOf" xml:space="preserve"><value>{0} of {1}</value></data>
@@ -3387,4 +3387,14 @@
   <data name="ChallengesAction_team_removed" xml:space="preserve"><value>Team removed</value></data>
   <data name="ChallengesAction_team_member_moved" xml:space="preserve"><value>Rider moved between teams</value></data>
   <data name="ChallengesTeamMoveLink" xml:space="preserve"><value>The team they leave gets a new invite link, so the old one stops working.</value></data>
+  <data name="ChallengesCopyTeams" xml:space="preserve"><value>Copy with the teams</value></data>
+  <data name="ChallengesCopiedTeams" xml:space="preserve"><value>Copied with the teams. Riders are back on their team when they join.</value></data>
+  <data name="ChallengeTeamGoal" xml:space="preserve"><value>Team goal {0}</value></data>
+  <data name="ChallengesTeamGoalsHelp" xml:space="preserve"><value>Up to three goals for a team's score. Every member whose result counted gets a trophy for the hardest goal the team reached.</value></data>
+  <data name="ChallengeTeamGoalIs" xml:space="preserve"><value>Team goal {0}: {1}</value></data>
+  <data name="ChallengeToTeamGoal" xml:space="preserve"><value>The team has {0} to goal {1}</value></data>
+  <data name="ChallengeJoinPreviousTeam" xml:space="preserve"><value>You were on {0} last time, and are back on it when you join.</value></data>
+  <data name="ChallengePreviousTeam" xml:space="preserve"><value>You were on {0} last time. Join the challenge to be back on it, or make a new team.</value></data>
+  <data name="ChallengesTeamsDraftHelp" xml:space="preserve"><value>The teams have no riders yet. Riders who were on a copied team are back on it when they join before the start.</value></data>
+  <data name="ChallengesTeamCreatedDraft" xml:space="preserve"><value>The team is made. Its invite link is here once the challenge is published.</value></data>
 </root>

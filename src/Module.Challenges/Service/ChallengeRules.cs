@@ -31,11 +31,7 @@ public static class ChallengeRules
         else if (to - from > TimeSpan.FromDays(ChallengeLimits.MaximumDays)) found["to"] = [ChallengeFieldCodes.TooLong];
         if (!FacilityTimeZone.IsValid(draft.TimeZone)) found["timeZone"] = [ChallengeFieldCodes.Invalid];
 
-        var goals = (draft.Goals ?? []).Select(goal => draft.Metric == ChallengeMetric.Distance ? Math.Round(goal, 3) : goal).Distinct().ToList();
-        goals = (LowerIsBetter(draft.Metric) ? goals.OrderDescending() : goals.Order()).ToList();
-        if (goals.Count > ChallengeLimits.MaximumGoals) found["goals"] = [ChallengeFieldCodes.TooMany];
-        else if (goals.Any(goal => !double.IsFinite(goal) || goal <= 0 || goal > 1e9 || !WholeUnits(draft.Metric, goal)))
-            found["goals"] = [ChallengeFieldCodes.Invalid];
+        var goals = Goals(draft.Goals, "goals");
         var teams = Teams();
         if (draft.SettlingHours is < 0 or > ChallengeLimits.MaximumSettlingHours) found["settlingHours"] = [ChallengeFieldCodes.Invalid];
 
@@ -46,9 +42,20 @@ public static class ChallengeRules
             Teams = teams
         };
 
+        List<double> Goals(IReadOnlyList<double>? wanted, string field)
+        {
+            var goals = (wanted ?? []).Select(goal => draft.Metric == ChallengeMetric.Distance ? Math.Round(goal, 3) : goal).Distinct().ToList();
+            goals = (LowerIsBetter(draft.Metric) ? goals.OrderDescending() : goals.Order()).ToList();
+            if (goals.Count > ChallengeLimits.MaximumGoals) found[field] = [ChallengeFieldCodes.TooMany];
+            else if (goals.Any(goal => !double.IsFinite(goal) || goal <= 0 || goal > 1e9 || !WholeUnits(draft.Metric, goal)))
+                found[field] = [ChallengeFieldCodes.Invalid];
+            return goals;
+        }
+
         ChallengeTeamRulesDTO? Teams()
         {
             if (draft.Teams is not { } rules) return null;
+            rules = rules with { Goals = Goals(rules.Goals, "teams.goals") };
             if (draft.Enrolment == ChallengeEnrolment.Everyone) found["enrolment"] = [ChallengeFieldCodes.NeedsJoining];
             if (!Enum.IsDefined(rules.Rule) || rules.Rule == ChallengeTeamRule.Total && draft.Metric == ChallengeMetric.BestTime)
                 found["teams.rule"] = [ChallengeFieldCodes.Invalid];
@@ -151,14 +158,21 @@ public static class ChallengeRules
             ChallengeMetric.ActiveDays => "days",
             _ => "time"
         };
-        return kind == ChallengeTrophyKind.Goal ? $"{picture}-goal-{level}" : $"{picture}-{level switch { 1 => "gold", 2 => "silver", _ => "bronze" }}";
+        return IsGoal(kind) ? $"{picture}-goal-{level}" : $"{picture}-{level switch { 1 => "gold", 2 => "silver", _ => "bronze" }}";
     }
+
+    /// <summary>For a goal, a rider's or a team's, rather than a place.</summary>
+    public static bool IsGoal(ChallengeTrophyKind kind) => kind is ChallengeTrophyKind.Goal or ChallengeTrophyKind.TeamGoal;
 
     /// <summary>What must not change once the challenge has started: everything but the texts and the settling time.</summary>
     public static bool SameRules(ChallengeDraftDTO a, ChallengeDraftDTO b) =>
-        (a.Sport, a.AllFacilities, a.Metric, a.StatisticsItemId, a.From.UtcDateTime, a.To.UtcDateTime, a.TimeZone, a.Enrolment, a.PlacementTrophies, a.Teams) ==
-        (b.Sport, b.AllFacilities, b.Metric, b.StatisticsItemId, b.From.UtcDateTime, b.To.UtcDateTime, b.TimeZone, b.Enrolment, b.PlacementTrophies, b.Teams) &&
-        a.FacilityIds.Order().SequenceEqual(b.FacilityIds.Order()) && a.Goals.SequenceEqual(b.Goals);
+        (a.Sport, a.AllFacilities, a.Metric, a.StatisticsItemId, a.From.UtcDateTime, a.To.UtcDateTime, a.TimeZone, a.Enrolment, a.PlacementTrophies, Rules(a)) ==
+        (b.Sport, b.AllFacilities, b.Metric, b.StatisticsItemId, b.From.UtcDateTime, b.To.UtcDateTime, b.TimeZone, b.Enrolment, b.PlacementTrophies, Rules(b)) &&
+        a.FacilityIds.Order().SequenceEqual(b.FacilityIds.Order()) && a.Goals.SequenceEqual(b.Goals) &&
+        (a.Teams?.Goals ?? []).SequenceEqual(b.Teams?.Goals ?? []);
+
+    /// <summary>Without the goals, which records compare by reference.</summary>
+    private static ChallengeTeamRulesDTO? Rules(ChallengeDraftDTO draft) => draft.Teams is { } rules ? rules with { Goals = null } : null;
 
     private static bool SportIsKnown(ChallengeDraftDTO draft) => Facilities.Interface.Sports.SportProfiles.IsKnown(draft.Sport);
 

@@ -80,6 +80,16 @@ public static class ChallengeWords
             : L["ChallengeToGoal", Gap(L, display, challenge.Metric, goal - (progress.Score ?? 0)), progress.GoalLevel + 1];
     }
 
+    /// <summary>How far the rider's team is to the easiest of its goals not reached yet, or null when there is none.</summary>
+    public static string? ToNextTeamGoal(IStringLocalizer L, EffectiveDisplaySettings display, RiderChallengeDTO challenge)
+    {
+        if (challenge.Progress?.Team is not { } team || challenge.Teams?.Goals is not { } goals || team.GoalLevel >= goals.Count) return null;
+        var goal = goals[team.GoalLevel];
+        return team.Score is null && challenge.Metric == ChallengeMetric.BestTime
+            ? L["ChallengeTeamGoalIs", team.GoalLevel + 1, Score(L, display, challenge.Metric, goal)]
+            : L["ChallengeToTeamGoal", Gap(L, display, challenge.Metric, goal - (team.Score ?? 0)), team.GoalLevel + 1];
+    }
+
     private static string Gap(IStringLocalizer L, EffectiveDisplaySettings display, ChallengeMetric metric, double difference)
     {
         var gap = Math.Abs(difference);
@@ -94,7 +104,7 @@ public static class ChallengeWords
     /// <summary>What a trophy is for; with <paramref name="team"/> the team it was won with.</summary>
     public static string Trophy(IStringLocalizer L, ChallengeTrophyKind kind, int level, string? team = null)
     {
-        var name = kind == ChallengeTrophyKind.Goal ? L["ChallengesGoalLevel", level] : L[$"ChallengesPlace{level}"];
+        var name = kind is ChallengeTrophyKind.Goal or ChallengeTrophyKind.TeamGoal ? L["ChallengesGoalLevel", level] : L[$"ChallengesPlace{level}"];
         return team is null ? name : L["ChallengeTrophyWithTeam", name.Value, team];
     }
 
@@ -113,7 +123,7 @@ public static class ChallengeWords
         ("statisticsItemId", ChallengeFieldCodes.NotFound) => L["ChallengesItemNotFound"],
         ("to", ChallengeFieldCodes.EndsBeforeStart) => L["ChallengesEndsBeforeStart"],
         ("to", ChallengeFieldCodes.TooLong) => L["ChallengesPeriodTooLong", ChallengeLimits.MaximumDays],
-        ("goals", _) => L["ChallengesGoalsInvalid"],
+        ("goals" or "teams.goals", _) => L["ChallengesGoalsInvalid"],
         ("timeZone", _) => L["DisplaysTimeZoneInvalid"],
         ("settlingHours", _) => L["ChallengesSettlingInvalid", ChallengeLimits.MaximumSettlingHours],
         ("from", ChallengeFieldCodes.AlreadyStarted) => L["ChallengesTeamsAlreadyStarted"],

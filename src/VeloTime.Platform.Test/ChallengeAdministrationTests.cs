@@ -243,12 +243,19 @@ public sealed class ChallengeAdministrationTests
     {
         var saved = FakeChallengesAdministration.Draft("A", "B", ChallengeMetric.Laps, new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), new(2027, 2, 1, 0, 0, 0, TimeSpan.Zero), []) with
         {
-            Enrolment = ChallengeEnrolment.Join, Teams = new(ChallengeTeamRule.Total, null, 8, false)
+            Enrolment = ChallengeEnrolment.Join, Teams = new(ChallengeTeamRule.Total, null, 8, false, [500, 1000])
         };
         var draft = ChallengeEditorDraft.FromSaved(saved, English);
-        Assert.Equal(saved.Teams, draft.Build(English, out _)!.Teams);
+        var teams = draft.Build(English, out _)!.Teams!;
+        Assert.Equal(saved.Teams, teams with { Goals = saved.Teams!.Goals });
+        Assert.Equal([500, 1000], teams.Goals!);
+        draft.TeamGoals[1] = "many";
+        Assert.Null(draft.Build(English, out var errors));
+        Assert.Equal(["teams.goals"], errors.Keys);
         draft.SetMetric(ChallengeMetric.BestTime);
-        Assert.Equal(new ChallengeTeamRulesDTO(ChallengeTeamRule.BestMembers, 3, 8, false), draft.Build(English, out _)!.Teams);
+        teams = draft.Build(English, out _)!.Teams!;
+        Assert.Equal(new ChallengeTeamRulesDTO(ChallengeTeamRule.BestMembers, 3, 8, false), teams with { Goals = null });
+        Assert.Empty(teams.Goals!);
         draft.Enrolment = ChallengeEnrolment.Everyone;
         Assert.Null(draft.Build(English, out _)!.Teams);
     }
@@ -318,7 +325,10 @@ public sealed class ChallengeAdministrationTests
         Assert.True((await Assert.ThrowsAsync<ChallengeUiException>(() => service.UpdateAsync(draft.Id, new(draft.Version, draft.Challenge), default))).IsVersionConflict);
         var invalid = await Assert.ThrowsAsync<ChallengeUiException>(() => service.CreateAsync(draft.Challenge with { FacilityIds = [] }, default));
         Assert.Equal([ChallengeFieldCodes.Required], invalid.Errors["facilityIds"]);
-        var copy = await service.CopyAsync(draft.Id, default);
+        var copy = await service.CopyAsync(draft.Id, true, default);
+        Assert.True(api.CopiedTeams);
+        await service.DeleteAsync((await service.CopyAsync(draft.Id, false, default)).Id, default);
+        Assert.False(api.CopiedTeams);
         await service.DeleteAsync(copy.Id, default);
         Assert.Equal("ChallengesNotFound", (await Assert.ThrowsAsync<ChallengeUiException>(() => service.GetAsync(copy.Id, default))).ResourceKey);
         var version = updated.Version;
