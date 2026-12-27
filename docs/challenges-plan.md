@@ -252,8 +252,11 @@ Deploy order in phase 1: Challenges migration, Access and Statistics APIs, Chall
 - **Fair play.** Lending a transponder gives someone else's laps to its owner. Nothing in the timing data shows this, so
   admins need the hold step before trophies.
 - **Lap count against lap length.** With several facilities, laps favour the shortest track. The editor suggests distance.
-- **Season-long challenges at all facilities** read more rollup rows each minute than any info screen does now. Measure in
-  phase 1 on production-like data, and refresh long challenges less often if needed.
+- **Season-long challenges at all facilities** read more rollup rows each minute than any info screen does now. Measured in
+  phase 1 on 1.8 million generated results for 500 riders (PostgreSQL 18, production's planner statistics): laps,
+  distance and active days take under 0.1 s for a week, 90 days or a year, at one or two facilities. A best time over a
+  week took 7 s, because the planner misjudged the index; it now walks the best-time index like the age-group boards
+  (25 ms). So long challenges refresh every minute too.
 - **Screen names.** Team names are free text on a public screen. Admin rename and remove must ship together with teams.
 
 ## Tests that decide it works

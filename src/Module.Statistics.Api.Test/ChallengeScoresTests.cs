@@ -119,6 +119,12 @@ public sealed class ChallengeScoresTests
         Assert.Equal("200m", unpaced.ItemName);
         Assert.Equal(9, Score(await Scores(service, Best(sprint)), ann));
         Assert.Equal(11, Score(await Scores(service, Best(sprint) with { FacilityIds = [Facility, Other] }), bo));
+
+        // A period's bests walk the ordered index (RankingFilter.ProbeAsync): PostgreSQL would sort riders' histories instead.
+        var commands = host.Sql.Commands.Select(command => command.Text).ToList();
+        var probes = commands.Where(text => text.Contains("statistics_entry_total", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, probes.Count);
+        Assert.All(probes, probe => Assert.StartsWith("SET LOCAL enable_sort = off;", commands[commands.IndexOf(probe) - 1]));
     }
 
     [PublicStatisticsPostgreSqlFact]

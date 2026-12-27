@@ -81,19 +81,21 @@ internal sealed record RankingFilter(string? Gender, AgeGroup? Age)
     }
 
     /// <summary>
-    /// Runs a query of per-rider LIMIT 1 probes. For an age group on PostgreSQL it runs with sorting, hash joins and JIT off,
-    /// because the planner must not get to choose there: it does not know the window of <see cref="RidersInGroup"/>
+    /// Runs a query of per-rider LIMIT 1 probes. For an age group or a <paramref name="period"/> on PostgreSQL it runs
+    /// with sorting, hash joins and JIT off, because the planner must not get to choose there: it does not know the window of <see cref="RidersInGroup"/>
     /// when it plans, guesses that it holds 0.5% of the entries, and prices the ordered index as one descent per
     /// distinct duration or speed (skip scan, PostgreSQL 18). On production's data it then read and sorted each
     /// rider's whole history instead (over 10 seconds). Without sorting, the probe walks the best-time index, which
     /// already has its order. The same inflated price is charged again for every best entry looked up by id, so with
     /// enough riders a hash join over every entry looks cheaper than the lookups; without hash joins the lookups use
-    /// the primary key. The estimate would also start a pointless JIT compilation. The settings end with the
-    /// transaction, so they never reach another request on a pooled connection.
+    /// the primary key. A period of days or weeks is mispriced the same way: on 1.8 million entries a week's bests took
+    /// 7 seconds, and 25 milliseconds this way. The estimate would also start a pointless JIT
+    /// compilation. The settings end with the transaction, so they never reach another request on a pooled connection.
     /// </summary>
-    internal async Task<List<T>> ProbeAsync<T>(StatisticsDbContext storage, IQueryable<T> probes, CancellationToken cancellationToken)
+    internal async Task<List<T>> ProbeAsync<T>(StatisticsDbContext storage, IQueryable<T> probes, CancellationToken cancellationToken,
+        bool period = false)
     {
-        if (Age is null || !storage.Database.IsNpgsql()) return await probes.ToListAsync(cancellationToken);
+        if ((Age is null && !period) || !storage.Database.IsNpgsql()) return await probes.ToListAsync(cancellationToken);
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         await storage.Database.ExecuteSqlRawAsync(
             "SET LOCAL enable_sort = off; SET LOCAL enable_incremental_sort = off; SET LOCAL enable_hashjoin = off; SET LOCAL jit = off", cancellationToken);

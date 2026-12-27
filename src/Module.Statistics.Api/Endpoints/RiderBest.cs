@@ -107,7 +107,8 @@ internal static class RiderBest
         var probes = PerRiderAndFacility(storage, itemId, facilityId, facilities, official, from, to, below, excludeDernyPaced, ranking, riders)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
                 entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id));
-        var candidates = await (ranking ?? RankingFilter.Open).ProbeAsync(storage, probes, cancellationToken);
+        var candidates = await (ranking ?? RankingFilter.Open).ProbeAsync(storage, probes, cancellationToken,
+            period: from is not null || to is not null);
         return candidates
             .GroupBy(best => best.UserId)
             .Select(group => group.OrderBy(best => best.Duration).ThenBy(best => best.TimeEnd).ThenBy(best => best.EntryId).First())
