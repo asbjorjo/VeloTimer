@@ -26,6 +26,8 @@ tags:
     description: Single results, for administrators.
   - name: StatisticsRecompute
     description: Recompute jobs, for administrators.
+  - name: ChallengeScores
+    description: Riders' scores for a period, for the Challenges service.
   - name: DernyTransponders
     description: Transponders carried by dernys.
 paths:
@@ -221,6 +223,65 @@ paths:
           $ref: '#/components/responses/ConflictProblem'
         '503':
           $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/challenge-scores:
+    post:
+      operationId: GetChallengeScores
+      tags: [ChallengeScores]
+      summary: Score riders on a metric for results that end in a UTC period at the given facilities (Challenges service
+        account only)
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeScoresRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeScoresDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/challenge-scores/rider-names:
+    post:
+      operationId: GetChallengeRiderNames
+      tags: [ChallengeScores]
+      summary: Get the current names of riders with statistics (Challenges service account only)
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeRiderNamesRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChallengeRiderNameDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/statistics/owner-profiles/me:
     get:
       operationId: GetOwnOwnerProfile
@@ -4416,6 +4477,106 @@ components:
         speed:
           type: number
           format: double
+    ChallengeRiderNameDTO:
+      type: object
+      required: [riderId, name, isPublic]
+      properties:
+        riderId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        isPublic:
+          type: boolean
+    ChallengeRiderNamesRequest:
+      type: object
+      required: [riderIds]
+      properties:
+        riderIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    ChallengeRiderScoreDTO:
+      type: object
+      required: [riderId, score, laps, distanceMetres, resultAt, isPublic]
+      properties:
+        riderId:
+          type: string
+          format: uuid
+        score:
+          description: Laps, metres, days or seconds, by the metric.
+          type: number
+          format: double
+        laps:
+          type: ['null', integer]
+          format: int64
+        distanceMetres:
+          type: ['null', number]
+          format: double
+        resultAt:
+          description: When a best time was ridden.
+          type: ['null', string]
+          format: date-time
+        isPublic:
+          description: Private riders must not be listed or ranked.
+          type: boolean
+    ChallengeScoreMetric:
+      type: integer
+      description: 0 = Laps, 1 = Distance, 2 = ActiveDays, 3 = BestTime.
+      x-enum-values:
+        Laps: 0
+        Distance: 1
+        ActiveDays: 2
+        BestTime: 3
+    ChallengeScoresDTO:
+      type: object
+      required: [itemName, recomputePending, riders]
+      properties:
+        itemName:
+          description: The scored item; null when the facilities have none.
+          type: ['null', string]
+        recomputePending:
+          description: Recomputes that can change these scores were queued when the read started.
+          type: boolean
+        riders:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChallengeRiderScoreDTO'
+    ChallengeScoresRequest:
+      type: object
+      required: [metric, statisticsItemId, facilityIds, from, to, timeZone]
+      properties:
+        metric:
+          $ref: '#/components/schemas/ChallengeScoreMetric'
+        statisticsItemId:
+          description: The item of a best time; null for the lap metrics.
+          type: ['null', string]
+          format: uuid
+        facilityIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        timeZone:
+          description: The IANA zone active days are counted in.
+          type: string
+        excludeDernyPaced:
+          description: Leave derny-paced results out of the best time. Laps always count.
+          type: boolean
+          default: false
+        riderIds:
+          description: The riders to score, private ones included; null for every rider with public statistics.
+          type: ['null', array]
+          items:
+            type: string
+            format: uuid
     CreateRecomputeJobRequest:
       type: object
       required: [fromUtc, toUtc, transponderId, installationId, note]

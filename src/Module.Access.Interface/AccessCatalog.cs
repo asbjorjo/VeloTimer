@@ -46,17 +46,25 @@ public static class AccessPermissions
     /// docs/session-export-plan.md phase 3).</summary>
     public const string SessionsExport = "statistics.sessions.export";
 
+    /// <summary>Run a facility's challenges (docs/challenges-plan.md). On the platform: also across facilities, and
+    /// withdrawing trophies.</summary>
+    public const string ChallengesManage = "challenges.manage";
+
+    /// <summary>Service clients only: read riders' scores for a period, private riders included (Challenges).</summary>
+    public const string ScoresRead = "statistics.scores.read";
+
     public static readonly IReadOnlyList<string> All =
     [
         AccessManage, FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate,
         StatisticsDefinitionsManage, StatisticsRecompute, NotificationsManage, RiderView, TimingOwnershipRead, FacilitySubscriptionManage,
-        NotificationsSend, SessionsExport, MessagingManage
+        NotificationsSend, SessionsExport, MessagingManage, ChallengesManage, ScoresRead
     ];
 
     /// <summary>The permissions the facility roles grant on a facility; any of them opens the admin Overview.</summary>
     public static readonly string[] FacilityScoped =
     [
-        FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate, AccessManage, NotificationsManage
+        FacilityManage, DisplaysManage, TimingView, TimingManage, TranspondersView, EntriesModerate, AccessManage, NotificationsManage,
+        ChallengesManage
     ];
 }
 
@@ -85,7 +93,7 @@ public static class AccessRoles
         [
             AccessPermissions.FacilityManage, AccessPermissions.DisplaysManage, AccessPermissions.TimingView,
             AccessPermissions.TimingManage, AccessPermissions.TranspondersView, AccessPermissions.EntriesModerate,
-            AccessPermissions.AccessManage, AccessPermissions.NotificationsManage
+            AccessPermissions.AccessManage, AccessPermissions.NotificationsManage, AccessPermissions.ChallengesManage
         ]),
         new(FacilityDisplayAdmin, AccessObjectTypes.Facility, [AccessPermissions.DisplaysManage]),
         new(FacilityTimingViewer, AccessObjectTypes.Facility, [AccessPermissions.TimingView, AccessPermissions.TranspondersView]),
@@ -126,11 +134,14 @@ public static class AccessRealmRoles
     public const string StatisticsProcessor = "statistics-processor";
     /// <summary>The Export API's service client (<c>velotime.export.api</c>).</summary>
     public const string ExportApi = "export-api";
+    /// <summary>The Challenges API's service client (<c>velotime.challenges.api</c>).</summary>
+    public const string ChallengesApi = "challenges-api";
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ServicePermissions =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead, AccessPermissions.NotificationsSend],
             [ExportApi] = [AccessPermissions.SessionsExport, AccessPermissions.NotificationsSend],
+            [ChallengesApi] = [AccessPermissions.ScoresRead],
         };
 }

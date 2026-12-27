@@ -19,7 +19,8 @@ internal static class RiderBest
     /// <summary>The best entry of every (public rider, facility) pair in scope; callers keep each rider's best.</summary>
     internal static IQueryable<StatisticsEntry> PerRiderAndFacility(StatisticsDbContext storage, Guid itemId,
         Guid? facilityId, FacilityScope facilities, OfficialStarts official, DateTime? from = null, DateTime? to = null,
-        TimeSpan? below = null, bool excludeDernyPaced = false, RankingFilter? ranking = null)
+        TimeSpan? below = null, bool excludeDernyPaced = false, RankingFilter? ranking = null,
+        IQueryable<StatsProfile>? riders = null)
     {
         // Keys as scalar subqueries, so the probe compares the index columns directly.
         var itemKey = storage.Set<StatisticsItem>().Where(item => item.Id == itemId).Select(item => item.Key);
@@ -53,10 +54,10 @@ internal static class RiderBest
         if (ranking.Age is not null)
         {
             // Only results ridden while the rider was in the age group (RankingFilter.RidersInGroup).
-            var riders = ranking.RidersInGroup(storage,
+            var ridersInGroup = ranking.RidersInGroup(storage,
                 storage.Set<StatisticsEntryHour>().Where(hour => hour.StatisticsItemKey == itemKey.First()));
             bestIds = from pair in pairs
-                      join rider in riders on pair.UserId equals rider.UserId
+                      join rider in ridersInGroup on pair.UserId equals rider.UserId
                       select entries
                           .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey &&
                               entry.TimeEnd >= rider.From && entry.TimeEnd < rider.Until)
@@ -66,9 +67,10 @@ internal static class RiderBest
         }
         else
         {
-            // The ranking's riders: public, in its gender.
+            // The ranking's riders: public, in its gender. A challenge names its riders instead, private ones included.
+            var profiles = riders ?? ranking.Profiles(storage.Set<StatsProfile>().AsNoTracking());
             bestIds = from pair in pairs
-                      join profile in ranking.Profiles(storage.Set<StatsProfile>().AsNoTracking()) on pair.UserId equals profile.UserId
+                      join profile in profiles on pair.UserId equals profile.UserId
                       select entries
                           .Where(entry => entry.StatsProfileUserId == pair.UserId && entry.FacilityKey == pair.FacilityKey)
                           .OrderBy(entry => entry.Duration).ThenBy(entry => entry.TimeEnd).ThenBy(entry => entry.Id)
@@ -95,13 +97,14 @@ internal static class RiderBest
     /// with a window function. <paramref name="below"/> and <paramref name="above"/> keep only riders whose best is
     /// strictly faster or slower than them: below bounds the probe (the best under a bound is the best overall, if
     /// any), above filters the reduced bests, so a rider with a faster best is left out rather than shown with a
-    /// slower entry.
+    /// slower entry. <paramref name="riders"/> replaces the public profiles (PostgreSQL only).
     /// </summary>
     internal static async Task<List<Best>> PerRiderAsync(StatisticsDbContext storage, Guid itemId, Guid? facilityId,
         FacilityScope facilities, OfficialStarts official, int limit, CancellationToken cancellationToken, DateTime? from = null, DateTime? to = null,
-        TimeSpan? below = null, TimeSpan? above = null, bool excludeDernyPaced = false, RankingFilter? ranking = null)
+        TimeSpan? below = null, TimeSpan? above = null, bool excludeDernyPaced = false, RankingFilter? ranking = null,
+        IQueryable<StatsProfile>? riders = null)
     {
-        var probes = PerRiderAndFacility(storage, itemId, facilityId, facilities, official, from, to, below, excludeDernyPaced, ranking)
+        var probes = PerRiderAndFacility(storage, itemId, facilityId, facilities, official, from, to, below, excludeDernyPaced, ranking, riders)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
                 entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id));
         var candidates = await (ranking ?? RankingFilter.Open).ProbeAsync(storage, probes, cancellationToken);
