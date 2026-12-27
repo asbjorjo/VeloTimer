@@ -5,17 +5,18 @@ using VeloTime.Module.Challenges.Storage;
 
 namespace VeloTime.Module.Challenges.Service;
 
-/// <summary>The ranked list of a challenge with names, for admins and riders alike.</summary>
+/// <summary>The ranked list of a challenge with names, for admins, riders and info screens alike.</summary>
 internal static class ChallengeRanking
 {
-    public static async Task<ChallengeStandingsDTO> ReadAsync(ChallengesDbContext db, IChallengeScoreSource scores, Challenge challenge, CancellationToken ct)
+    public static async Task<ChallengeStandingsDTO> ReadAsync(ChallengesDbContext db, IChallengeScoreSource scores, Challenge challenge, CancellationToken ct,
+        int maximumRows = ChallengeLimits.MaximumStandingRows)
     {
         var isFinal = challenge.Status == ChallengeStatus.Final;
         IQueryable<ChallengeStanding> standing = isFinal ? db.Results.AsNoTracking() : db.Scores.AsNoTracking();
         standing = standing.Where(s => s.ChallengeId == challenge.Id);
         var count = await standing.CountAsync(ct);
         var rows = await standing.Where(s => s.Rank != null).OrderBy(s => s.Rank).ThenBy(s => s.UserId)
-            .Take(ChallengeLimits.MaximumStandingRows).ToListAsync(ct);
+            .Take(maximumRows).ToListAsync(ct);
         var ranked = await standing.CountAsync(s => s.Rank != null, ct);
         var names = await NamesAsync(scores, rows.Select(r => r.UserId), ct);
         // Someone who went private after the result was frozen drops out of the list, and keeps the trophies.

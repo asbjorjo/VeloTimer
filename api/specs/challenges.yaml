@@ -597,6 +597,44 @@ paths:
           $ref: '#/components/responses/ForbiddenProblem'
         '503':
           $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/screens/{facilityId}/{id}:
+    get:
+      operationId: GetScreenChallenge
+      tags: [Challenges]
+      summary: Get a challenge as an info screen at the facility shows it; inside the cluster only
+      security: []
+      parameters:
+        - name: facilityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: rows
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenChallengeDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
   /api/challenges/{id}:
     get:
       operationId: GetRiderChallenge
@@ -1427,6 +1465,65 @@ components:
         awardedAt:
           type: string
           format: date-time
+    ScreenChallengeDTO:
+      type: object
+      required: [id, state, englishName, norwegianName, metric, itemName, from, to, goals, riderCount, rows]
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/ChallengeState'
+        englishName:
+          type: string
+        norwegianName:
+          type: string
+        metric:
+          $ref: '#/components/schemas/ChallengeMetric'
+        itemName:
+          type: ['null', string]
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScreenChallengeGoalDTO'
+        riderCount:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScreenChallengeRowDTO'
+    ScreenChallengeGoalDTO:
+      type: object
+      required: [target, reachedCount]
+      properties:
+        target:
+          type: number
+          format: double
+        reachedCount:
+          type: integer
+          format: int32
+    ScreenChallengeRowDTO:
+      type: object
+      required: [rank, riderName, score, goalLevel]
+      properties:
+        rank:
+          type: integer
+          format: int32
+        riderName:
+          type: string
+        score:
+          type: number
+          format: double
+        goalLevel:
+          type: integer
+          format: int32
     SportType:
       type: string
       enum:

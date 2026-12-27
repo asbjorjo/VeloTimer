@@ -373,7 +373,8 @@ public sealed class ChallengesApiTests(PostgresFixture database) : IClassFixture
     [PostgresFact]
     public void EveryRoute_RequiresAuthorization()
     {
-        var violations = EndpointAuthorizationInventory.Violations(app.Services, ["* /alive", "* /health"]);
+        // Info screens read theirs without a token, inside the cluster only (charts/tests/test_challenges_platform.py).
+        var violations = EndpointAuthorizationInventory.Violations(app.Services, ["* /alive", "* /health", "GET " + ChallengeRoutes.Screen]);
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 

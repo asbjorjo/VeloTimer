@@ -9,6 +9,9 @@ public static class ChallengeRoutes
     /// <summary>For riders: every published challenge they may see.</summary>
     public const string Riders = "/api/challenges";
 
+    /// <summary>Anonymous, inside the cluster only: a challenge as an info screen at the facility shows it.</summary>
+    public const string Screen = Riders + "/screens/{facilityId:guid}/{id:guid}";
+
     public static string Path(Guid id) => $"{Administration}/{id}";
 }
 
@@ -29,6 +32,8 @@ public static class ChallengeLimits
     public const int MaximumStandingRows = 500;
     /// <summary>The most challenges a rider's list holds, the latest first.</summary>
     public const int MaximumListed = 200;
+    /// <summary>The most riders an info screen may ask for.</summary>
+    public const int MaximumScreenRows = 48;
 }
 
 /// <summary>Stable <c>code</c> values of Challenges problem responses.</summary>
