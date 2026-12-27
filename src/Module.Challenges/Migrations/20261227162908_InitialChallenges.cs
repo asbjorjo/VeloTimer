@@ -38,6 +38,7 @@ namespace VeloTime.Module.Challenges.Migrations
                     settling_hours = table.Column<int>(type: "integer", nullable: false),
                     status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                     published_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    rules_set_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     held_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     hold_reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     finish_requested_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),

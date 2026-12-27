@@ -62,4 +62,6 @@ public static class ChallengeProblems
     public const string FacilitiesUnavailable = "facilities_unavailable";
     /// <summary>Laps without a valid distance need correcting in Statistics first.</summary>
     public const string LapsNeedCorrection = "laps_need_correction";
+    /// <summary>A challenge at all facilities has none to count: no facility of the sport has an active Website subscription.</summary>
+    public const string NoFacilities = "no_facilities";
 }

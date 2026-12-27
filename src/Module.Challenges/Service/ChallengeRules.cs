@@ -29,7 +29,7 @@ public static class ChallengeRules
         else if (to - from > TimeSpan.FromDays(ChallengeLimits.MaximumDays)) found["to"] = [ChallengeFieldCodes.TooLong];
         if (!FacilityTimeZone.IsValid(draft.TimeZone)) found["timeZone"] = [ChallengeFieldCodes.Invalid];
 
-        var goals = (draft.Goals ?? []).Distinct().ToList();
+        var goals = (draft.Goals ?? []).Select(goal => draft.Metric == ChallengeMetric.Distance ? Math.Round(goal, 3) : goal).Distinct().ToList();
         goals = (LowerIsBetter(draft.Metric) ? goals.OrderDescending() : goals.Order()).ToList();
         if (goals.Count > ChallengeLimits.MaximumGoals) found["goals"] = [ChallengeFieldCodes.TooMany];
         else if (goals.Any(goal => !double.IsFinite(goal) || goal <= 0 || goal > 1e9 || !WholeUnits(draft.Metric, goal)))
@@ -59,6 +59,16 @@ public static class ChallengeRules
     public static int GoalLevel(ChallengeMetric metric, double score, IEnumerable<(int Level, double Target)> goals) =>
         goals.Where(goal => LowerIsBetter(metric) ? score <= goal.Target : score >= goal.Target)
             .Select(goal => goal.Level).DefaultIfEmpty(0).Max();
+
+    /// <summary>
+    /// The score with distances in whole millimetres. Statistics adds laps up in floating point, so 8 laps of 199.8 m can come
+    /// back a hair under 1598.4 m, which would miss a goal or break a tie for good.
+    /// </summary>
+    public static RiderScore Exact(ChallengeMetric metric, RiderScore rider) => rider with
+    {
+        Score = metric == ChallengeMetric.Distance ? Math.Round(rider.Score, 3) : rider.Score,
+        DistanceMetres = rider.DistanceMetres is { } metres ? Math.Round(metres, 3) : null
+    };
 
     /// <summary>Competition ranks (1, 1, 3) of the public riders; private riders get none.</summary>
     public static IReadOnlyDictionary<Guid, int> Ranks(ChallengeMetric metric, IEnumerable<RiderScore> riders)

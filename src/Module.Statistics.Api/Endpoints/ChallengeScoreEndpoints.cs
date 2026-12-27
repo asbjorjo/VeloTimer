@@ -34,6 +34,8 @@ internal static class ChallengeScoreEndpoints
         group.MapPost("", Scores).WithName("GetChallengeScores")
             .WithSummary("Score riders on a metric for results that end in a UTC period at the given facilities (Challenges service account only)")
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        group.MapGet("/items/{itemId:guid}", Item).WithName("GetChallengeItem")
+            .WithSummary("Get the name of a statistics item a challenge can be ranked by (Challenges service account only)");
         group.MapPost("/rider-names", Names).WithName("GetChallengeRiderNames")
             .WithSummary("Get the current names of riders with statistics (Challenges service account only)");
     }
@@ -178,6 +180,16 @@ internal static class ChallengeScoreEndpoints
         var found = (await storage.Set<StatsProfile>().AsNoTracking().Where(profile => profile.IsPublic && ids.Contains(profile.UserId))
             .Select(profile => profile.UserId).ToListAsync(cancellationToken)).ToHashSet();
         return found.Contains;
+    }
+
+    private static async Task<Results<Ok<ChallengeItemDTO>, NotFound, ForbidHttpResult>> Item(
+        Guid itemId, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
+    {
+        if (!AdministrationAuthorization.IsServiceAccount(user)) return TypedResults.Forbid();
+        http.Response.Headers.CacheControl = "no-store";
+        return await storage.Set<StatisticsItem>().AsNoTracking().Where(item => item.Id == itemId)
+            .Select(item => new ChallengeItemDTO(item.Id, item.Name)).SingleOrDefaultAsync(cancellationToken) is { } found
+            ? TypedResults.Ok(found) : TypedResults.NotFound();
     }
 
     private static async Task<Results<Ok<IReadOnlyList<ChallengeRiderNameDTO>>, ValidationProblem, ForbidHttpResult>> Names(

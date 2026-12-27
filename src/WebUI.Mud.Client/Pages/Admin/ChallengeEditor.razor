@@ -427,7 +427,7 @@
                             @(context.RiderName ?? L["PrivateRider"])
                             @if (context.WithdrawnAt is { } withdrawn)
                             {
-                                <StatusChip Tone="StatusTone.Error" Text="@L["ChallengesWithdrawn"]" State="withdrawn" Class="ml-2" Title="@($"{Local.ShortTimestamp(withdrawn)} {context.WithdrawnReason}")" />
+                                <StatusChip Tone="StatusTone.Error" Text="@L["ChallengesWithdrawn"]" State="withdrawn" Class="ml-2" Title="@($"{Local.ShortTimestamp(withdrawn)} {context.WithdrawnReason}".TrimEnd())" />
                             }
                         </MudTd>
                         <MudTd DataLabel="@L[$"ChallengesMetric{saved.Challenge.Metric}"]">@ChallengeWords.Score(L, Display, saved.Challenge.Metric, context.Score)</MudTd>
@@ -501,6 +501,7 @@
     {
         ChallengeProblems.LapsNeedCorrection => "ChallengesProblemLaps",
         ChallengeProblems.FacilitiesUnavailable => "ChallengesProblemFacilities",
+        ChallengeProblems.NoFacilities => "ChallengesProblemNoFacilities",
         _ => "ChallengesProblemStatistics"
     };
 

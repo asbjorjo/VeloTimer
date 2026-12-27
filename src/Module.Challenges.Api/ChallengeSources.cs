@@ -53,8 +53,11 @@ internal sealed class StatisticsChallengeScoreSource(IStatisticsClient statistic
             (await statistics.GetChallengeRiderNamesAsync(new ChallengeRiderNamesRequest { RiderIds = [.. userIds] }, cancellationToken))
                 .ToDictionary(r => r.RiderId, r => new RiderName(r.Name, r.IsPublic)), cancellationToken);
 
-    public Task<string?> ItemNameAsync(Guid statisticsItemId, CancellationToken cancellationToken) => Ask(async () =>
-        (await statistics.ListStatisticsItemsAsync(cancellationToken)).FirstOrDefault(item => item.Id == statisticsItemId)?.Name, cancellationToken);
+    public Task<string?> ItemNameAsync(Guid statisticsItemId, CancellationToken cancellationToken) => Ask<string?>(async () =>
+    {
+        try { return (await statistics.GetChallengeItemAsync(statisticsItemId, cancellationToken)).Name; }
+        catch (Statistics.Client.ApiException e) when (e.StatusCode == StatusCodes.Status404NotFound) { return null; }
+    }, cancellationToken);
 
     private static async Task<T> Ask<T>(Func<Task<T>> read, CancellationToken cancellationToken)
     {

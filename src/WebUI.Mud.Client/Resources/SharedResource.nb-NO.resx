@@ -3156,6 +3156,7 @@
   <data name="ChallengesRecomputePending" xml:space="preserve"><value>Rettelser er fortsatt under behandling. Resultatet venter på dem.</value></data>
   <data name="ChallengesProblemLaps" xml:space="preserve"><value>Noen runder mangler gyldig lengde, så stillingen oppdateres ikke. Rett baneoppsettet, så fortsetter den av seg selv.</value></data>
   <data name="ChallengesProblemFacilities" xml:space="preserve"><value>Anleggene kunne ikke leses, så stillingen er fra tidligere. Den prøver igjen av seg selv.</value></data>
+  <data name="ChallengesProblemNoFacilities" xml:space="preserve"><value>Ingen anlegg teller nå: ingen har et aktivt nettsideabonnement. Stillingen er fra tidligere, og resultatet blir ikke endelig før et anlegg har det.</value></data>
   <data name="ChallengesProblemStatistics" xml:space="preserve"><value>Statistikken kunne ikke leses, så stillingen er fra tidligere. Den prøver igjen av seg selv.</value></data>
   <data name="ChallengesLocked" xml:space="preserve"><value>Utfordringen har startet, så bare tekstene og timene til resultatet er endelig kan endres.</value></data>
   <data name="ChallengesNotFound" xml:space="preserve"><value>Utfordringen finnes ikke, eller du styrer den ikke.</value></data>

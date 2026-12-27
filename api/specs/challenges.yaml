@@ -686,7 +686,7 @@ components:
           description: When the standings were last read.
         standingsProblem:
           type: ['null', string]
-          description: Why the last read failed (statistics_unavailable, facilities_unavailable, laps_need_correction); null when it did not.
+          description: Why the last read failed (statistics_unavailable, facilities_unavailable, laps_need_correction, no_facilities); null when it did not.
         recomputePending:
           type: boolean
           description: Statistics still had corrections queued, which holds back the final result.
@@ -949,6 +949,7 @@ components:
           format: date-time
         withdrawnReason:
           type: ['null', string]
+          description: Null for anyone but a platform admin; it can say who a private rider is.
     ChallengeTrophyKind:
       type: integer
       description: 0 = Goal, 1 = Placement.

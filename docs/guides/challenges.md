@@ -30,10 +30,11 @@ A result that does not become final has its reason on the challenge's page:
 | On hold | An admin put the result on hold | Take the result off hold |
 | Corrections are still being worked through | Statistics is recomputing results for these facilities and this period | Wait; see the [recompute runbook](../statistics-operations-runbook.md) if it does not end |
 | Some laps have no valid distance | A lap has no valid distance, which also stops the lap leaderboards | Correct the facility's layout or the statistics configuration, then recompute |
+| No facility counts now | A challenge at all facilities has found none with an active Website subscription | Check the facilities' subscriptions. The result does not become final until one counts |
 | The statistics or facilities could not be read | The service did not answer | The standing is kept and the read repeated every minute |
 
 After the result is final, recomputes, replays and changed ownership do not touch it. If a trophy was given wrongly, a
-platform admin withdraws it with a reason.
+platform admin withdraws it with a reason, which only platform admins can read.
 
 ## Deployment
 

@@ -175,7 +175,8 @@ flowchart LR
 - **In:** metric, item, facility ids, UTC start and end, time zone (for active days), whether to leave out derny-paced
   results, and either a list of rider ids or "all public riders".
 - **Out:** per rider: id, score, laps, distance, when a best time was set, and whether their statistics are public. Also
-  whether recomputes are still queued for that scope. A second read, `POST /challenge-scores/rider-names`, gives the names.
+  whether recomputes are still queued for that scope. A second read, `POST /challenge-scores/rider-names`, gives the names, and
+  `GET /challenge-scores/items/{itemId}` an item's name.
 
 It reuses `LapDistance`, `RiderBest`, `EntryHourWindow` and the official opening filter, so a challenge and a leaderboard
 cannot disagree. Like the other reads, its queries need PostgreSQL 18 tests with production-like data.

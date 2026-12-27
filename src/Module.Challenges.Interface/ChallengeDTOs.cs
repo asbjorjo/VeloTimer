@@ -145,6 +145,7 @@ public sealed record ChallengeStandingRowDTO(
 
 /// <param name="RiderId">Null, as the name, when the rider's statistics are private.</param>
 /// <param name="Level">The goal level or the place, from 1.</param>
+/// <param name="WithdrawnReason">For platform admins only: it can say who a private rider is.</param>
 public sealed record ChallengeTrophyDTO(
     Guid Id,
     Guid? RiderId,

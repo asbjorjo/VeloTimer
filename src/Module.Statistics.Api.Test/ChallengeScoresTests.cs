@@ -1,5 +1,8 @@
+extern alias ChallengesApi;
+
 using System.Net;
 using System.Net.Http.Json;
+using VeloTime.Module.Challenges.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 
@@ -212,6 +215,30 @@ public sealed class ChallengeScoresTests
         using var response = await client.PostAsJsonAsync(Route, request);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<ChallengeScoresDTO>())!;
+    }
+
+    /// <summary>The Challenges service's own reader against the real routes, with nothing but its service role.</summary>
+    [PublicStatisticsPostgreSqlFact]
+    public async Task The_challenges_service_can_make_every_read_it_needs()
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres: true);
+        var sprint = Sprint();
+        var ann = Profile("Ann");
+        await host.SeedAsync(Entry(sprint, ann, 12, From.AddHours(2)));
+        using var service = Service(host);
+        var source = new ChallengesApi::VeloTime.Module.Challenges.Api.StatisticsChallengeScoreSource(new Client.StatisticsClient(service));
+
+        Assert.Equal("200m", await source.ItemNameAsync(sprint.StatisticsItem.Id, default));
+        Assert.Null(await source.ItemNameAsync(Guid.NewGuid(), default));
+        Assert.Equal(new("Ann", true), (await source.NamesAsync([ann.UserId], default))[ann.UserId]);
+        var reading = await source.ReadAsync(new(ChallengeMetric.BestTime, sprint.StatisticsItem.Id, [Facility], From, To, "Europe/Oslo", null), default);
+        Assert.Equal((ann.UserId, 12d), reading.Riders.Select(r => (r.UserId, r.Score)).Single());
+
+        foreach (var role in new[] { "export-api", "velotime-user" })
+        {
+            using var other = Service(host, role);
+            Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync($"{Route}/items/{sprint.StatisticsItem.Id}")).StatusCode);
+        }
     }
 
     private static HttpClient Service(PublicStatisticsTestHost host, string role = "challenges-api")

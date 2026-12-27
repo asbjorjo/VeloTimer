@@ -33,27 +33,44 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         try
         {
             var known = await facilities.ListAsync(ct);
-            // A chosen facility counts even when its subscription ends meanwhile; "all" is the published ones of the sport.
-            var counted = challenge.AllFacilities
-                ? known.Where(f => f.IsPublished && f.Sport == challenge.Sport).Select(f => f.Id).ToList()
-                : challenge.Facilities.Select(f => f.FacilityId).ToList();
+            var counted = Counted(challenge, known, readAt);
+            if (counted.Count == 0)
+            {
+                // Never final on nothing: an empty result would be kept for good.
+                logger.LogWarning("Challenge {ChallengeId} at all facilities has no facility to count.", id);
+                await ProblemAsync(id, ChallengeProblems.NoFacilities, readAt, ct);
+                return true;
+            }
             var joined = challenge.Enrolment == ChallengeEnrolment.Everyone
                 ? null
                 : await db.Participants.AsNoTracking().Where(p => p.ChallengeId == id && p.LeftAtUtc == null).Select(p => p.UserId).ToListAsync(ct);
-            var reading = counted.Count == 0
-                ? new ScoreReading(challenge.ItemName, false, [])
-                : await scores.ReadAsync(new(challenge.Metric, challenge.StatisticsItemId, counted, challenge.FromUtc, challenge.ToUtc,
-                    challenge.TimeZone, joined), ct);
+            var reading = await scores.ReadAsync(new(challenge.Metric, challenge.StatisticsItemId, counted, challenge.FromUtc, challenge.ToUtc,
+                challenge.TimeZone, joined), ct);
             await StoreAsync(challenge, readAt, reading, counted, known.ToDictionary(f => f.Id, f => f.Name), ct);
         }
         catch (ChallengeSourceException e)
         {
             logger.LogWarning(e, "Standings of challenge {ChallengeId} could not be read ({Problem}); the last ones are kept.", id, e.Problem);
-            await db.Challenges.Where(c => c.Id == id).ExecuteUpdateAsync(set => set
-                .SetProperty(c => c.StandingsProblem, e.Problem).SetProperty(c => c.RefreshDueAtUtc, readAt + Interval), ct);
+            await ProblemAsync(id, e.Problem, readAt, ct);
         }
         return true;
     }
+
+    /// <summary>
+    /// The facilities that count. A chosen one counts even when its subscription ends meanwhile. "All" is the published ones
+    /// of the sport, and one that has counted keeps counting for the same reason; none is added after the end.
+    /// </summary>
+    private static List<Guid> Counted(Challenge challenge, IReadOnlyList<FacilityInfo> known, DateTime now)
+    {
+        var counted = challenge.Facilities.Select(f => f.FacilityId).ToList();
+        if (challenge.AllFacilities && (now < challenge.ToUtc || counted.Count == 0))
+            counted.AddRange(known.Where(f => f.IsPublished && f.Sport == challenge.Sport).Select(f => f.Id).Except(counted).ToList());
+        return counted;
+    }
+
+    private Task ProblemAsync(Guid id, string problem, DateTime readAt, CancellationToken ct) =>
+        db.Challenges.Where(c => c.Id == id).ExecuteUpdateAsync(set => set
+            .SetProperty(c => c.StandingsProblem, problem).SetProperty(c => c.RefreshDueAtUtc, readAt + Interval), ct);
 
     private async Task<Guid?> TakeAsync(CancellationToken ct)
     {
@@ -94,13 +111,14 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         challenge.ItemName = reading.ItemName ?? challenge.ItemName;
         challenge.RefreshDueAtUtc = readAt + Interval;
 
+        var places = await PlacesAsync(challenge, counted, names, ct);
         var rows = Rows(read, reading.Riders);
         // The reading was made after the settling time, so everything that came in until then is in it.
         var settled = readAt >= challenge.SettlesAtUtc || challenge.FinishRequestedAtUtc is not null && readAt >= challenge.ToUtc;
         if (settled && challenge.HeldAtUtc is null && !reading.RecomputePending)
         {
             await db.Scores.Where(s => s.ChallengeId == read.Id).ExecuteDeleteAsync(ct);
-            await FinaliseAsync(challenge, read, readAt, rows, counted, names, ct);
+            Finalise(challenge, read, readAt, rows, places);
         }
         else
         {
@@ -111,8 +129,24 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         db.ChangeTracker.Clear();
     }
 
-    private static List<ChallengeScore> Rows(Challenge challenge, IReadOnlyList<RiderScore> riders)
+    /// <summary>Stores the counted facilities with their current names, and returns the names.</summary>
+    private async Task<string[]> PlacesAsync(Challenge challenge, IReadOnlyList<Guid> counted, IReadOnlyDictionary<Guid, string> names,
+        CancellationToken ct)
     {
+        var stored = await db.Facilities.Where(f => f.ChallengeId == challenge.Id).ToDictionaryAsync(f => f.FacilityId, ct);
+        foreach (var facilityId in counted)
+        {
+            // A facility removed since the challenge was made keeps the name it had.
+            if (!stored.TryGetValue(facilityId, out var facility))
+                db.Facilities.Add(stored[facilityId] = new ChallengeFacility { ChallengeId = challenge.Id, FacilityId = facilityId, Name = names[facilityId] });
+            else if (names.TryGetValue(facilityId, out var name)) facility.Name = name;
+        }
+        return counted.Select(id => stored[id].Name).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static List<ChallengeScore> Rows(Challenge challenge, IReadOnlyList<RiderScore> read)
+    {
+        var riders = read.Select(rider => ChallengeRules.Exact(challenge.Metric, rider)).ToList();
         var ranks = ChallengeRules.Ranks(challenge.Metric, riders);
         var goals = challenge.Goals.Select(goal => (goal.Level, goal.Target)).ToList();
         return riders.Select(rider => Fill(new ChallengeScore { ChallengeId = challenge.Id, UserId = rider.UserId }, rider)).ToList();
@@ -141,18 +175,8 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         db.Scores.RemoveRange(stored.Values);
     }
 
-    private async Task FinaliseAsync(Challenge challenge, Challenge read, DateTime now, List<ChallengeScore> rows, IReadOnlyList<Guid> counted,
-        IReadOnlyDictionary<Guid, string> names, CancellationToken ct)
+    private void Finalise(Challenge challenge, Challenge read, DateTime now, List<ChallengeScore> rows, string[] places)
     {
-        var chosen = await db.Facilities.Where(f => f.ChallengeId == challenge.Id).ToDictionaryAsync(f => f.FacilityId, ct);
-        foreach (var facilityId in counted)
-        {
-            // A facility removed since the challenge was made keeps the name it had.
-            if (!chosen.TryGetValue(facilityId, out var facility))
-                db.Facilities.Add(chosen[facilityId] = new ChallengeFacility { ChallengeId = challenge.Id, FacilityId = facilityId, Name = names[facilityId] });
-            else if (names.TryGetValue(facilityId, out var name)) facility.Name = name;
-        }
-        var places = counted.Select(id => chosen[id].Name).Order(StringComparer.Ordinal).ToArray();
         var goals = read.Goals.ToDictionary(goal => goal.Level, goal => goal.Target);
         var trophies = new List<Trophy>();
         foreach (var row in rows)

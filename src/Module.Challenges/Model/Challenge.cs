@@ -34,6 +34,8 @@ public sealed class Challenge
 
     public ChallengeStatus Status { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
+    /// <summary>When the rules last changed for riders: at publishing, or by a change before the start.</summary>
+    public DateTime? RulesSetAtUtc { get; set; }
     public DateTime? HeldAtUtc { get; set; }
     public string? HoldReason { get; set; }
     public DateTime? FinishRequestedAtUtc { get; set; }
@@ -55,8 +57,9 @@ public sealed class Challenge
     public List<ChallengeFacility> Facilities { get; set; } = [];
     public List<ChallengeGoal> Goals { get; set; } = [];
 
-    /// <summary>When the result may become final; publishing late still leaves the whole settling time.</summary>
-    public DateTime? SettlesAtUtc => PublishedAtUtc is { } published ? (published > ToUtc ? published : ToUtc).AddHours(SettlingHours) : null;
+    /// <summary>When the result may become final; publishing late, or moving the period into the past, still
+    /// leaves the whole settling time.</summary>
+    public DateTime? SettlesAtUtc => RulesSetAtUtc is { } set ? (set > ToUtc ? set : ToUtc).AddHours(SettlingHours) : null;
 
     public ChallengeState StateAt(DateTime nowUtc) => Status switch
     {
@@ -67,7 +70,7 @@ public sealed class Challenge
     };
 }
 
-/// <summary>A facility that counts: chosen by an admin or, for a final challenge at all facilities, the ones that counted.</summary>
+/// <summary>A facility that counts: chosen by an admin or, for a challenge at all facilities, the ones counted so far.</summary>
 public sealed class ChallengeFacility
 {
     public Guid ChallengeId { get; init; }

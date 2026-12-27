@@ -3156,6 +3156,7 @@
   <data name="ChallengesRecomputePending" xml:space="preserve"><value>Corrections are still being worked through. The result waits for them.</value></data>
   <data name="ChallengesProblemLaps" xml:space="preserve"><value>Some laps have no valid distance, so the standing is not updated. Correct the track layout and it continues by itself.</value></data>
   <data name="ChallengesProblemFacilities" xml:space="preserve"><value>The facilities could not be read, so the standing is from earlier. It tries again by itself.</value></data>
+  <data name="ChallengesProblemNoFacilities" xml:space="preserve"><value>No facility counts now: none has an active Website subscription. The standing is from earlier, and the result does not become final until one does.</value></data>
   <data name="ChallengesProblemStatistics" xml:space="preserve"><value>The statistics could not be read, so the standing is from earlier. It tries again by itself.</value></data>
   <data name="ChallengesLocked" xml:space="preserve"><value>The challenge has started, so only the texts and the hours until the result is final can be changed.</value></data>
   <data name="ChallengesNotFound" xml:space="preserve"><value>The challenge does not exist, or you do not run it.</value></data>

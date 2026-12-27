@@ -25,7 +25,7 @@ platform. Otherwise 403 `challenges.forbidden`. The list leaves out what the cal
 | `POST /{id}/finish` | Settling and not held: the result becomes final from the next reading |
 | `POST /{id}/archive`, `/restore` | Final or cancelled ones |
 | `GET /{id}/standings` | `ChallengeStandingsDTO`: the current standing or, when `isFinal`, the frozen result; at most 500 riders |
-| `GET /{id}/trophies` | Every trophy given, withdrawn ones included |
+| `GET /{id}/trophies` | Every trophy given, withdrawn ones included; `withdrawnReason` for platform admins only |
 | `POST /{id}/trophies/{trophyId}/withdraw` | 204; platform admins only, `reason` required. The row is kept, so the trophy cannot be given again |
 | `GET /{id}/history` | What happened, newest first; `actor` is null for VeloTime itself |
 
@@ -39,14 +39,16 @@ could not be reached.
 ## Settings
 
 - **Places:** `facilityIds` of one sport, or `allFacilities`: every facility of the sport whose Website subscription is
-  active at each reading. A chosen facility keeps counting when its subscription ends.
+  active at a reading between start and end. A facility that has counted, or was chosen, keeps counting when its
+  subscription ends. A period that was over before the first reading counts the ones active then. `facilities` in the
+  answer lists those counted so far.
 - **Period:** `from` (inclusive) to `to` (exclusive) in whole seconds, at most 370 days. A ride counts when it ends inside
   it. It may lie in the past. `timeZone` (IANA) decides where a day starts for active days.
 - **Metric:** 0 laps, 1 distance in metres, 2 active days, 3 best time in seconds for `statisticsItemId`. Derny-paced times
   never count for a best time.
 - **Goals:** up to three in the metric's unit, returned easiest first.
 - **Enrolment:** 0 riders join, 1 everyone with public statistics.
-- **`settlingHours`:** 0 to 336 from the end, or from publishing when that is later. The standard is 48.
+- **`settlingHours`:** 0 to 336 from the end, or from publishing (or the last change of the rules before the start) when that is later. The standard is 48.
 
 ## States
 
@@ -55,8 +57,9 @@ are stored; the rest follows from the clock.
 
 A worker in the API reads each started challenge once a minute from Statistics
 (`POST /api/statistics/challenge-scores`) with the Keycloak service client `velotime.challenges.api`. When a reading fails,
-the last standing stays and `standingsProblem` says why: `statistics_unavailable`, `facilities_unavailable` or
-`laps_need_correction` (laps without a valid distance, as on the leaderboards).
+the last standing stays and `standingsProblem` says why: `statistics_unavailable`, `facilities_unavailable`,
+`laps_need_correction` (laps without a valid distance, as on the leaderboards) or `no_facilities` (at all facilities, but
+none has counted). Distances are kept in whole millimetres, so equal rides tie and reach the same goals.
 
 The result becomes final with the first reading made after `settlesAt`, or after an admin asked to finish, unless the
 challenge is held or Statistics still has corrections queued. The frozen result, the trophies and the state are saved in one

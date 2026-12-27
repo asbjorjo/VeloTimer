@@ -45,7 +45,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
     public async Task<ChallengeAdministrationDTO> CopyAsync(Guid id, string? author, ChallengeAccess access, CancellationToken ct)
     {
         var source = await LoadAsync(id, access, ct);
-        // A final challenge at all facilities holds the ones that counted; the copy is at all facilities again.
+        // A challenge at all facilities holds the ones that counted; the copy is at all facilities again.
         return await CreateAsync(Draft(source), author, access, ct);
     }
 
@@ -64,7 +64,11 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         {
             if (state is ChallengeState.Running or ChallengeState.Settling) throw new ChallengeException(409, ChallengeErrorCodes.Locked);
             Apply(challenge, normalised, await CheckAsync(normalised, ct));
-            if (state != ChallengeState.Draft) RequireJoinable(challenge);
+            if (state != ChallengeState.Draft)
+            {
+                RequireJoinable(challenge);
+                challenge.RulesSetAtUtc = Now;
+            }
         }
         return await SaveAsync(challenge, ChallengeActions.Updated, author, null, ct);
     }
@@ -87,7 +91,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         Apply(challenge, draft, await CheckAsync(draft, ct));
         RequireJoinable(challenge);
         challenge.Status = ChallengeStatus.Published;
-        challenge.PublishedAtUtc = Now;
+        challenge.PublishedAtUtc = challenge.RulesSetAtUtc = Now;
         return await SaveAsync(challenge, ChallengeActions.Published, author, null, ct);
     }
 
@@ -165,6 +169,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
     public async Task<IReadOnlyList<ChallengeTrophyDTO>> TrophiesAsync(Guid id, ChallengeAccess access, CancellationToken ct)
     {
         await LoadAsync(id, access, ct);
+        // Why a trophy was withdrawn can say who a private rider is, so only the platform reads it, here and in the history.
         var trophies = await db.Trophies.AsNoTracking().Where(t => t.ChallengeId == id)
             .OrderByDescending(t => t.Kind).ThenBy(t => t.Kind == ChallengeTrophyKind.Placement ? t.Level : -t.Level).ThenBy(t => t.Id).ToListAsync(ct);
         var names = await NamesAsync(trophies.Select(t => t.UserId), ct);
@@ -172,7 +177,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         {
             var name = names.TryGetValue(t.UserId, out var known) && known.IsPublic ? known.Name : null;
             return new ChallengeTrophyDTO(t.Id, name is null ? null : t.UserId, name, t.Kind, t.Level, t.Score, Utc(t.AwardedAtUtc),
-                t.WithdrawnAtUtc is { } at ? Utc(at) : null, t.WithdrawnReason);
+                t.WithdrawnAtUtc is { } at ? Utc(at) : null, access.IsPlatform ? t.WithdrawnReason : null);
         }).ToList();
     }
 
@@ -189,7 +194,7 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
             .SetProperty(t => t.WithdrawnAtUtc, now).SetProperty(t => t.WithdrawnBy, author).SetProperty(t => t.WithdrawnReason, reason), ct);
         if (withdrawn == 0)
             throw await db.Trophies.AnyAsync(t => t.Id == trophyId && t.ChallengeId == id, ct) ? WrongState() : new ChallengeException(404, ChallengeErrorCodes.NotFound);
-        // Not the reason or the rider: facility admins read the history, and the rider may be private.
+        // Not the reason or the rider: facility admins read the history (see TrophiesAsync).
         db.Audits.Add(new ChallengeAudit { ChallengeId = id, AtUtc = now, Action = ChallengeActions.TrophyWithdrawn, Actor = author, Detail = $"trophy={trophyId}" });
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

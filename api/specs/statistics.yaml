@@ -254,6 +254,33 @@ paths:
           $ref: '#/components/responses/ConflictProblem'
         '503':
           $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/challenge-scores/items/{itemId}:
+    get:
+      operationId: GetChallengeItem
+      tags: [ChallengeScores]
+      summary: Get the name of a statistics item a challenge can be ranked by (Challenges service account only)
+      security:
+        - Bearer: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeItemDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/statistics/challenge-scores/rider-names:
     post:
       operationId: GetChallengeRiderNames
@@ -4477,6 +4504,15 @@ components:
         speed:
           type: number
           format: double
+    ChallengeItemDTO:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ChallengeRiderNameDTO:
       type: object
       required: [riderId, name, isPublic]

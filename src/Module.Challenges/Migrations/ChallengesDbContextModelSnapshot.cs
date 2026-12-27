@@ -113,6 +113,10 @@ namespace VeloTime.Module.Challenges.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("refresh_due_at_utc");
 
+                    b.Property<DateTime?>("RulesSetAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rules_set_at_utc");
+
                     b.Property<int>("SettlingHours")
                         .HasColumnType("integer")
                         .HasColumnName("settling_hours");

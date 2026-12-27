@@ -269,6 +269,63 @@ public sealed class ChallengesApiTests(PostgresFixture database) : IClassFixture
     }
 
     [PostgresFact]
+    public async Task AllFacilities_KeepCountingOnceTheyHave_AndNoneIsNeverFinal()
+    {
+        app.Facilities.All = [FakeFacilities.Oslo, FakeFacilities.Bergen with { IsPublished = false }];
+        var id = await PublishedAsync(Draft() with { AllFacilities = true, FacilityIds = [] });
+        app.Statistics.Rider("Anne", 200);
+        app.Time.Now = Start.AddHours(1);
+        Assert.True(await app.RefreshAsync());
+        // Oslo's subscription ends and it is removed; Bergen's starts after the end, too late to count.
+        app.Facilities.All = [FakeFacilities.Bergen];
+        app.Time.Now = End.AddDays(3);
+        Assert.True(await app.RefreshAsync());
+        Assert.Equal([FakeFacilities.Oslo.Id], app.Statistics.Queries[^1].FacilityIds);
+        var admin = app.Platform();
+        Assert.Equal((ChallengeState.Final, "Oslo"), ((await admin.GetChallengeAsync(id)).State, (await admin.GetChallengeAsync(id)).Facilities.Single().Name));
+        Assert.Equal(1, (await admin.GetChallengeStandingsAsync(id)).RiderCount);
+
+        app.Facilities.All = [FakeFacilities.Unsubscribed];
+        var empty = (await admin.CopyChallengeAsync(id)).Id;
+        await admin.PublishChallengeAsync(empty, new(1));
+        app.Time.Advance(TimeSpan.FromDays(3));
+        Assert.True(await app.RefreshAsync());
+        var waiting = await admin.GetChallengeAsync(empty);
+        Assert.Equal((ChallengeState.Settling, ChallengeProblems.NoFacilities), (waiting.State, waiting.StandingsProblem));
+        app.Facilities.All = [FakeFacilities.Oslo];
+        app.Time.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(await app.RefreshAsync());
+        Assert.Equal(ChallengeState.Final, (await admin.GetChallengeAsync(empty)).State);
+    }
+
+    [PostgresFact]
+    public async Task MovingAnUpcomingChallengeIntoThePast_LeavesTheWholeSettlingTime()
+    {
+        var id = await PublishedAsync(Draft());
+        var admin = app.Platform();
+        var published = app.Time.Now;
+        app.Time.Now = Start.AddHours(-1);
+        var challenge = await admin.GetChallengeAsync(id);
+        challenge = await admin.UpdateChallengeAsync(id, new(challenge.Version, Draft() with { From = published.AddDays(-30), To = published.AddDays(-20) }));
+        Assert.Equal((ChallengeState.Settling, app.Time.Now.AddHours(48), published), (challenge.State, challenge.SettlesAt, challenge.PublishedAt));
+        Assert.True(await app.RefreshAsync());
+        Assert.Equal(ChallengeState.Settling, (await admin.GetChallengeAsync(id)).State);
+    }
+
+    [PostgresFact]
+    public async Task Distances_AreComparedInMillimetres()
+    {
+        var id = await PublishedAsync(Draft() with { Metric = ChallengeMetric.Distance, Goals = [1598.4] });
+        var summed = Enumerable.Repeat(199.8, 8).Aggregate(0d, (sum, lap) => sum + lap);
+        Assert.True(summed < 1598.4);
+        app.Statistics.Rider("Summed", summed);
+        app.Statistics.Rider("Exact", 1598.4);
+        app.Time.Now = End.AddDays(3);
+        Assert.True(await app.RefreshAsync());
+        Assert.All((await app.Platform().GetChallengeStandingsAsync(id)).Rows, row => Assert.Equal((1, 1598.4, 1), (row.Rank, row.Score, row.GoalLevel)));
+    }
+
+    [PostgresFact]
     public async Task FacilityAdmins_RunOnlyChallengesWhereTheyRunEveryFacility()
     {
         var oslo = app.FacilityAdmin(FakeFacilities.Oslo.Id);
@@ -308,6 +365,8 @@ public sealed class ChallengesApiTests(PostgresFixture database) : IClassFixture
 
         trophy = Assert.Single(await platform.ListChallengeTrophiesAsync(id));
         Assert.Equal((app.Time.Now, "Wrong transponder"), (trophy.WithdrawnAt, trophy.WithdrawnReason));
+        // The reason can say who a private rider is.
+        Assert.Equal((app.Time.Now, null), (await app.FacilityAdmin(FakeFacilities.Oslo.Id).ListChallengeTrophiesAsync(id)).Select(t => (t.WithdrawnAt, t.WithdrawnReason)).Single());
         Assert.Equal(ChallengeActions.TrophyWithdrawn, (await platform.GetChallengeHistoryAsync(id)).First().Action);
     }
 

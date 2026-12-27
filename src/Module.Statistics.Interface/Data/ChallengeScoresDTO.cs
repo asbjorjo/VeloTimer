@@ -36,6 +36,9 @@ public sealed record ChallengeScoresDTO(string? ItemName, bool RecomputePending,
 public sealed record ChallengeRiderScoreDTO(Guid RiderId, double Score, long? Laps, double? DistanceMetres, DateTimeOffset? ResultAt,
     bool IsPublic);
 
+/// <summary>A statistics item a challenge can be ranked by.</summary>
+public sealed record ChallengeItemDTO(Guid Id, string Name);
+
 public sealed record ChallengeRiderNamesRequest(IReadOnlyList<Guid> RiderIds);
 
 /// <summary>A rider's current display name, for lists of stored rider ids.</summary>
