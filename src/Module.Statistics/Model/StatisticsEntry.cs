@@ -45,6 +45,12 @@ public class StatisticsEntry
     /// info screens. Each recompute re-evaluates it.
     /// </summary>
     public bool DernyPaced { get; set; }
+    /// <summary>
+    /// The kind of excluded period the entry overlaps (<see cref="Model.LeaderboardExclusion"/>), or None. An excluded
+    /// entry stays valid and counts toward lap totals and the rider's own bests, but never on leaderboards, in the Hall of
+    /// Fame times or among the best results. Each recompute re-evaluates it.
+    /// </summary>
+    public LeaderboardExclusionKind LeaderboardExclusion { get; set; }
     public StatisticsEntryInvalidReason? InvalidReason { get; set; }
     public Guid? ManualInvalidationChangedByUserId { get; set; }
     public DateTimeOffset? ManualInvalidationChangedAtUtc { get; set; }

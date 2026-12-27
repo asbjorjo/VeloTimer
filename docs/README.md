@@ -54,6 +54,7 @@ Plans record why a feature was built the way it was. They can be older than the 
 - [Hall of Fame implementation plan](hall-of-fame-plan.md)
 - [Facility info screens](info-screens-plan.md)
 - [Plan: migrate legacy (v1) statistics by replaying v1 passings](legacy-statistics-migration-plan.md)
+- [Periods left off leaderboards](leaderboard-exclusions-plan.md)
 - [Live rider lap times](live-rider-feed-plan.md)
 - [Plan: loop status history and loop health graphs for admins](loop-health-plan.md)
 - [VeloTime MCP server](mcp-server-plan.md)

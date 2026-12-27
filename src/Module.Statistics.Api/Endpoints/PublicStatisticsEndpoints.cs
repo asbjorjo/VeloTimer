@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.Recompute;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Endpoints;
@@ -120,7 +121,8 @@ internal static class PublicStatisticsEndpoints
         var rows = await ordered.Take(PublicStatisticsQuery.FetchSize)
             .Select(entry => new PublicStatisticsResultDTO(entry.Id, entry.StatsProfile!.ProfileName,
                 entry.StatisticsItem.Id, entry.StatisticsItemConfig.Id, entry.Facility.Id,
-                entry.Duration, entry.Speed * 3.6d, new DateTimeOffset(entry.TimeEnd), entry.DernyPaced))
+                entry.Duration, entry.Speed * 3.6d, new DateTimeOffset(entry.TimeEnd), entry.DernyPaced,
+                entry.LeaderboardExclusion.Shown()))
             .ToListAsync(cancellationToken);
         var lookahead = rows.Count > PublicStatisticsQuery.PageSize;
         if (lookahead) rows.RemoveAt(PublicStatisticsQuery.PageSize);

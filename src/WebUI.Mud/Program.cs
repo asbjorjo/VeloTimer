@@ -277,6 +277,7 @@ builder.Services.AddScoped<ILoopHealthAdministrationService, LoopHealthAdministr
 builder.Services.AddScoped<IDeadLetterService, DeadLetterService>();
 builder.Services.AddScoped<ITranspondersSeenService, TranspondersSeenService>();
 builder.Services.AddScoped<IDernyTransponderService, DernyTransponderService>();
+builder.Services.AddScoped<ILeaderboardExclusionService, LeaderboardExclusionService>();
 builder.Services.AddScoped<IFacilityActivityService, FacilityActivityService>();
 builder.Services.AddScoped<IFacilityOverviewService, FacilityOverviewService>();
 builder.Services.AddScoped<IAdminLookupService, AdminLookupService>();

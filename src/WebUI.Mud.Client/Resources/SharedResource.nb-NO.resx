@@ -841,6 +841,7 @@
   <data name="StatisticsRecomputeTriggerDernyPeriods" xml:space="preserve"><value>Dernyperioder på banen endret</value></data>
   <data name="StatisticsRecomputeTriggerEntryDecision" xml:space="preserve"><value>Resultat underkjent eller gjenopprettet</value></data>
   <data name="StatisticsRecomputeTriggerMigration" xml:space="preserve"><value>Databaseoppdatering</value></data>
+  <data name="StatisticsRecomputeTriggerLeaderboardExclusion" xml:space="preserve"><value>Periode utenfor ledertavlene endret</value></data>
   <data name="AgentCapabilities" xml:space="preserve"><value>Agentfunksjoner</value></data>
   <data name="RequestCapabilityReport" xml:space="preserve"><value>Be agenten om en ny rapport</value></data>
   <data name="NoCapabilityReport" xml:space="preserve"><value>Ingen rapport ennå. Agenten har ikke meldt hva den kan.</value></data>
@@ -2135,6 +2136,49 @@
   <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny-transponder fjernet. Tidene merkes på nytt.</value></data>
   <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke endres.</value></data>
   <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke lastes.</value></data>
+  <data name="LeaderboardExclusionsTitle" xml:space="preserve"><value>Tider utenfor ledertavlene</value></data>
+  <data name="LeaderboardExclusionsSubtitle" xml:space="preserve"><value>Merk ritt, dernyøkter og andre perioder der tidene ikke skal telle på ledertavler eller i Hall of Fame.</value></data>
+  <data name="LeaderboardExclusionsZone" xml:space="preserve"><value>Klokkeslett er i anleggets tidssone, {0}.</value></data>
+  <data name="LeaderboardExclusionsNoFacilities" xml:space="preserve"><value>Du administrerer ingen anlegg.</value></data>
+  <data name="LeaderboardExclusionsNone" xml:space="preserve"><value>Ingen perioder ennå</value></data>
+  <data name="LeaderboardExclusionsNoneHelp" xml:space="preserve"><value>Alle gyldige tider på dette anlegget teller på ledertavlene.</value></data>
+  <data name="LeaderboardExclusionsLoadFailed" xml:space="preserve"><value>Periodene kunne ikke lastes.</value></data>
+  <data name="LeaderboardExclusionNew" xml:space="preserve"><value>Legg til periode</value></data>
+  <data name="LeaderboardExclusionEdit" xml:space="preserve"><value>Rediger periode</value></data>
+  <data name="LeaderboardExclusionPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="LeaderboardExclusionReason" xml:space="preserve"><value>Årsak</value></data>
+  <data name="LeaderboardExclusionReasonHelp" xml:space="preserve"><value>Rytterne ser dette på siden til økten sin. For eksempel navnet på rittet.</value></data>
+  <data name="LeaderboardExclusionStart" xml:space="preserve"><value>Starter</value></data>
+  <data name="LeaderboardExclusionEnd" xml:space="preserve"><value>Slutter</value></data>
+  <data name="LeaderboardExclusionEffect" xml:space="preserve"><value>Tider som overlapper perioden, blir værende i rytternes egne økter og personlige rekorder, og rundene teller fortsatt. Ledertavlene oppdateres i bakgrunnen når du har lagret.</value></data>
+  <data name="LeaderboardExclusionEndBeforeStart" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
+  <data name="LeaderboardExclusionTooLongPeriod" xml:space="preserve"><value>En periode kan vare i høyst 31 dager.</value></data>
+  <data name="LeaderboardExclusionInvalid" xml:space="preserve"><value>Kontroller dette feltet.</value></data>
+  <data name="LeaderboardExclusionSaved" xml:space="preserve"><value>Perioden er lagret. Ledertavlene oppdateres.</value></data>
+  <data name="LeaderboardExclusionSaveFailed" xml:space="preserve"><value>Perioden kunne ikke lagres.</value></data>
+  <data name="LeaderboardExclusionGone" xml:space="preserve"><value>Noen andre har fjernet denne perioden.</value></data>
+  <data name="LeaderboardExclusionTooMany" xml:space="preserve"><value>Anlegget har nådd grensen for antall perioder. Fjern gamle først.</value></data>
+  <data name="LeaderboardExclusionRemoveQuestion" xml:space="preserve"><value>Fjerne perioden?</value></data>
+  <data name="LeaderboardExclusionRemoveConfirm" xml:space="preserve"><value>Tidene i «{0}» vil telle på ledertavlene igjen.</value></data>
+  <data name="LeaderboardExclusionRemoved" xml:space="preserve"><value>Perioden er fjernet. Ledertavlene oppdateres.</value></data>
+  <data name="LeaderboardExclusionRemoveFailed" xml:space="preserve"><value>Perioden kunne ikke fjernes.</value></data>
+  <data name="LeaderboardExclusionStateUpcoming" xml:space="preserve"><value>Kommende</value></data>
+  <data name="LeaderboardExclusionStateActive" xml:space="preserve"><value>Nå</value></data>
+  <data name="LeaderboardExclusionStateEnded" xml:space="preserve"><value>Avsluttet</value></data>
+  <data name="LeaderboardExclusionKindRace" xml:space="preserve"><value>Ritt</value></data>
+  <data name="LeaderboardExclusionKindDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionKindOther" xml:space="preserve"><value>Annet</value></data>
+  <data name="LeaderboardExclusionKindHelpRace" xml:space="preserve"><value>Fellesstarter og annen konkurranse der ryttere ligger på hjul i felt.</value></data>
+  <data name="LeaderboardExclusionKindHelpDerny" xml:space="preserve"><value>En dernyøkt der transponderen på dernyen ikke ble lest. Tidene merkes også som derny-assistert.</value></data>
+  <data name="LeaderboardExclusionKindHelpOther" xml:space="preserve"><value>Alt annet, for eksempel testing eller feil på tidtakingen.</value></data>
+  <data name="LeaderboardExclusionBadgeRace" xml:space="preserve"><value>Ritt</value></data>
+  <data name="LeaderboardExclusionBadgeDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionBadgeOther" xml:space="preserve"><value>Teller ikke</value></data>
+  <data name="LeaderboardExclusionHintRace" xml:space="preserve"><value>Kjørt under et ritt. Teller ikke på ledertavlene.</value></data>
+  <data name="LeaderboardExclusionHintDerny" xml:space="preserve"><value>Kjørt under en dernyøkt. Teller ikke på ledertavlene.</value></data>
+  <data name="LeaderboardExclusionHintOther" xml:space="preserve"><value>Kjørt i en periode anlegget har holdt utenfor ledertavlene.</value></data>
+  <data name="SessionExclusionsNotice" xml:space="preserve"><value>Noen av tidene i denne økten teller ikke på ledertavlene. De teller fortsatt for deg.</value></data>
+  <data name="SessionExclusionsNoticeAll" xml:space="preserve"><value>Tidene i denne økten teller ikke på ledertavlene. De teller fortsatt for deg.</value></data>
   <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Skjul derny-assisterte tider</value></data>
   <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Utelater tider kjørt mens en derny var på banen.</value></data>
   <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Rangerer hver rytters beste tid kjørt uten derny på banen.</value></data>

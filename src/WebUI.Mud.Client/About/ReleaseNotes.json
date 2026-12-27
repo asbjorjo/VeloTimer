@@ -2,6 +2,25 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-27",
+      "title": {
+        "en": "Races stay off the leaderboards",
+        "nb": "Ritt holdes utenfor ledertavlene"
+      },
+      "items": [
+        {
+          "audience": "admins",
+          "en": "Mark races, derny sessions and other periods whose times should not count on leaderboards or in the Hall of Fame. Choose the date, the times and a reason, under Admin, Overview, Times left off leaderboards.",
+          "nb": "Merk ritt, dernyøkter og andre perioder der tidene ikke skal telle på ledertavler eller i Hall of Fame. Velg dato, klokkeslett og årsak under Admin, Oversikt, Tider utenfor ledertavlene."
+        },
+        {
+          "audience": "riders",
+          "en": "Times from a race or a derny session your track has marked get a badge and stay off the leaderboards. They still count in your own sessions and personal bests, and the session page shows the reason.",
+          "nb": "Tider fra et ritt eller en dernyøkt som banen har merket, får et merke og holdes utenfor ledertavlene. De teller fortsatt i dine egne økter og personlige rekorder, og siden til økten viser årsaken."
+        }
+      ]
+    },
+    {
       "date": "2026-12-25",
       "title": {
         "en": "All results needs a sign-in",

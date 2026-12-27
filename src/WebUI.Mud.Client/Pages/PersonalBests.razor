@@ -66,9 +66,8 @@
                                 <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Class="vt-pb-icon" aria-hidden="true" />
                                 <span class="vt-set-summary">
                                     <span class="vt-pb-head">
-                                        <span class="vt-set-title">@best.Name</span>
+                                        <span class="vt-set-title">@best.Name<ResultMarks DernyPaced="best.Best.DernyPaced" Exclusion="best.Best.LeaderboardExclusion" /></span>
                                         <span class="vt-pb-time">@RiderSessionFormat.Result(best.Best.Duration)</span>
-                                        @if (best.Best.DernyPaced) { <DernyBadge /> }
                                     </span>
                                     <span class="vt-set-stats">
                                         @if (best.Best.Intermediates is { Count: > 0 })
@@ -209,7 +208,7 @@
         // The "rider" column holds when (linking to the session); where moves under it on phones.
         return new ResultsTableRow($"{date} {time}", RiderSessionFormat.Result(result.Duration),
             Display.StatisticsSpeedValue(result.Speed * 3.6), Facility: FacilityName(result.FacilityId), Rank: index + 1,
-            Href: RiderSessionRoutes.DetailPage(result.SessionId, _rider), DernyPaced: result.DernyPaced)
+            Href: RiderSessionRoutes.DetailPage(result.SessionId, _rider), DernyPaced: result.DernyPaced, Exclusion: result.LeaderboardExclusion)
         {
             PrimaryNote = result.Intermediates is { Count: > 0 } ? RiderSessionFormat.Intermediates(Display, result.Intermediates) : null
         };

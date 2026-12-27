@@ -54,6 +54,35 @@ public sealed class RiderSessionEndpointTests(StatisticsApiFactory factory) : IC
     }
 
     [Fact]
+    public async Task Detail_TellsWhichPeriodsOfTheSessionDoNotCountOnLeaderboards()
+    {
+        await SeedAsync();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            LeaderboardExclusion Period(string reason, Guid facility, DateTime from, DateTime to) => new()
+            {
+                Id = Guid.NewGuid(), FacilityId = facility, Kind = LeaderboardExclusionKind.Race, Reason = reason, StartsAtUtc = from, EndsAtUtc = to
+            };
+            storage.AddRange(Period("Club race", today.FacilityId, today.TimeStart.AddMinutes(-30), today.TimeStart.AddMinutes(10)),
+                Period("Just before", today.FacilityId, today.TimeStart.AddMinutes(-30), today.TimeStart),
+                Period("Elsewhere", Guid.NewGuid(), today.TimeStart, today.TimeEnd));
+            foreach (var entry in storage.Set<StatisticsEntry>().Where(e => e.SessionId == today.Id).ToList())
+                entry.LeaderboardExclusion = LeaderboardExclusionKind.Race;
+            await storage.SaveChangesAsync();
+        }
+        using var client = RiderClient();
+
+        var detail = (await client.GetFromJsonAsync<RiderSessionDetailDTO>($"{Root}/{today.Id}"))!;
+        Assert.Equal("Club race", Assert.Single(detail.LeaderboardExclusions).Reason);
+        // The rider's own best stays their best, with the reason it does not rank.
+        Assert.All(detail.Bests, best => Assert.Equal(LeaderboardExclusionKind.Race, best.BestLeaderboardExclusion));
+        Assert.Contains(detail.Bests, best => best.IsPersonalBest);
+        Assert.All((await client.GetFromJsonAsync<List<RiderSessionEntryDTO>>($"{Root}/{today.Id}/entries"))!,
+            entry => Assert.Equal(LeaderboardExclusionKind.Race, entry.LeaderboardExclusion));
+    }
+
+    [Fact]
     public async Task Detail_ReturnsBestValidResultPerItemAndHidesOtherRiders()
     {
         await SeedAsync();

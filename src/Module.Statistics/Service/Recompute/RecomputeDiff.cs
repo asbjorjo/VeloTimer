@@ -213,6 +213,7 @@ public static class RecomputeDiff
         Set(to.RequiredCoursePointsSatisfied, from.RequiredCoursePointsSatisfied, v => to.RequiredCoursePointsSatisfied = v);
         Set(to.IsValid, from.IsValid, v => to.IsValid = v);
         Set(to.DernyPaced, from.DernyPaced, v => to.DernyPaced = v);
+        Set(to.LeaderboardExclusion, from.LeaderboardExclusion, v => to.LeaderboardExclusion = v);
         Set(to.InvalidReason, from.InvalidReason, v => to.InvalidReason = v);
         Set(to.ManualInvalidationChangedByUserId, from.ManualInvalidationChangedByUserId, v => to.ManualInvalidationChangedByUserId = v);
         Set(to.ManualInvalidationChangedAtUtc, from.ManualInvalidationChangedAtUtc, v => to.ManualInvalidationChangedAtUtc = v);

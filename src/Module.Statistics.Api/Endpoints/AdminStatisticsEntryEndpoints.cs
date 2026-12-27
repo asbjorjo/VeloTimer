@@ -167,7 +167,7 @@ internal static class AdminStatisticsEntryEndpoints
                 entry.Duration, entry.Speed, entry.IsValid, entry.InvalidReason,
                 entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
                 entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc,
-                entry.ManualInvalidationNote, entry.StatsProfile != null && !entry.StatsProfile.IsPublic, entry.DernyPaced))
+                entry.ManualInvalidationNote, entry.StatsProfile != null && !entry.StatsProfile.IsPublic, entry.DernyPaced, entry.LeaderboardExclusion))
             .ToListAsync(cancellationToken);
         var lookahead = rows.Count > request.PageSize;
         if (lookahead) rows.RemoveAt(request.PageSize);
@@ -255,7 +255,7 @@ internal static class AdminStatisticsEntryEndpoints
             row.FacilityId, row.TransponderId, hidden ? null : row.StatsProfileUserId, hidden ? null : row.ProfileName, row.Duration,
             double.IsFinite(row.Speed) ? row.Speed : null, row.IsValid, row.InvalidReason,
             row.IsManuallyInvalidated, row.ManualInvalidationChangedByUserId,
-            row.ManualInvalidationChangedAtUtc, row.ManualInvalidationNote, hidden, row.DernyPaced);
+            row.ManualInvalidationChangedAtUtc, row.ManualInvalidationNote, hidden, row.DernyPaced, row.LeaderboardExclusion.Shown());
     }
 
     internal static DateTimeOffset Utc(DateTime value) =>
@@ -372,7 +372,7 @@ internal static class AdminStatisticsEntryEndpoints
             entry.Duration, double.IsFinite(entry.Speed) ? entry.Speed : null, entry.IsValid, entry.InvalidReason,
             entry.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated,
             entry.ManualInvalidationChangedByUserId, entry.ManualInvalidationChangedAtUtc, entry.ManualInvalidationNote, hidden,
-            entry.DernyPaced);
+            entry.DernyPaced, entry.LeaderboardExclusion.Shown());
     }
 
     private sealed record EntryPageRow(
@@ -381,5 +381,6 @@ internal static class AdminStatisticsEntryEndpoints
         Guid? StatsProfileUserId, string? ProfileName, TimeSpan Duration, double Speed, bool IsValid,
         StatisticsEntryInvalidReason? InvalidReason, bool IsManuallyInvalidated,
         Guid? ManualInvalidationChangedByUserId, DateTimeOffset? ManualInvalidationChangedAtUtc,
-        string? ManualInvalidationNote, bool RiderPrivate, bool DernyPaced);
+        string? ManualInvalidationNote, bool RiderPrivate, bool DernyPaced,
+        LeaderboardExclusionKind LeaderboardExclusion);
 }

@@ -36,7 +36,12 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
                     new Contracts.RiderSessionItemBestDTO(best.StatisticsItemId, best.Name, best.ItemDistanceMetres, best.BestEntryId,
                         OptionalDuration(best.BestDuration), best.BestSpeed, best.BestTimeEnd, best.ValidCount, best.TotalCount,
                         best.IsPersonalBest, best.PreviousSessionId, best.PreviousSessionStart, OptionalDuration(best.PreviousBestDuration),
-                        best.BestDernyPaced, best.IsLap)).ToList());
+                        best.BestDernyPaced, best.IsLap, (Contracts.LeaderboardExclusionKind?)best.BestLeaderboardExclusion)).ToList())
+                {
+                    // Older Statistics servers omit the periods.
+                    LeaderboardExclusions = (detail.LeaderboardExclusions ?? []).Select(period => new Contracts.SessionLeaderboardExclusionDTO(
+                        (Contracts.LeaderboardExclusionKind)period.Kind, period.Reason, period.StartsAtUtc, period.EndsAtUtc)).ToList()
+                };
             });
         }
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -62,7 +67,7 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
     private static Contracts.RiderSessionEntryDTO Map(RiderSessionEntryDTO entry) =>
         new(entry.Id, entry.StatisticsItemId, entry.TimeStart, entry.TimeEnd, Duration(entry.Duration),
             entry.Speed, entry.DistanceMetres, entry.IsValid, (Contracts.StatisticsEntryInvalidReason?)entry.InvalidReason,
-            entry.DernyPaced) { Intermediates = Map(entry.Intermediates), Breakdown = Map(entry.Breakdown), PartCount = entry.PartCount };
+            entry.DernyPaced, (Contracts.LeaderboardExclusionKind?)entry.LeaderboardExclusion) { Intermediates = Map(entry.Intermediates), Breakdown = Map(entry.Breakdown), PartCount = entry.PartCount };
 
     public Task<Contracts.RiderSessionSamplesDTO> GetSamplesAsync(Guid? riderId, Guid id, CancellationToken cancellationToken = default) =>
         SamplesAsync(riderId, id, null, null, cancellationToken);
@@ -179,7 +184,7 @@ public sealed class RiderSessionService(IStatisticsClient statistics) : IRiderSe
 
     private static Contracts.RiderPersonalResultDTO Map(RiderPersonalResultDTO result) => new(
         result.EntryId, result.SessionId, result.FacilityId, result.TimeEnd, Duration(result.Duration), result.Speed, result.DistanceMetres,
-        result.DernyPaced) { Intermediates = Map(result.Intermediates) };
+        result.DernyPaced, (Contracts.LeaderboardExclusionKind?)result.LeaderboardExclusion) { Intermediates = Map(result.Intermediates) };
 
     // Older Statistics servers omit intermediates.
     private static IReadOnlyList<Contracts.StatisticsIntermediateTimeDTO> Map(ICollection<StatisticsIntermediateTimeDTO>? intermediates) =>

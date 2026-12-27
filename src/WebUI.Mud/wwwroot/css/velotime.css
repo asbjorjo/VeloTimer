@@ -307,6 +307,8 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-badge-pb { background: color-mix(in srgb, var(--vt-azure) 18%, transparent); color: var(--vt-azure); }
 .vt-badge-record { background: var(--vt-sprint-red); color: #fff; }
 .vt-badge-derny { background: color-mix(in srgb, var(--vt-timber) 22%, transparent); color: color-mix(in srgb, var(--vt-timber) 70%, var(--vt-text)); }
+.vt-badge-excluded { background: color-mix(in srgb, var(--vt-text-muted) 18%, transparent); color: var(--vt-text); }
+.vt-session-exclusions { margin: 4px 0 0; padding-left: 18px; }
 
 /* Filter bar. */
 .vt-filter-bar { margin-bottom: 16px; }
