@@ -238,16 +238,10 @@ public sealed class TeamChallengesTests(PostgresFixture database) : IClassFixtur
         var (anne, bo) = (app.Statistics.Rider("Anne", 1), app.Statistics.Rider("Bo", 1));
         await TeamAsync(first, "Red", anne, bo);
         var admin = app.Platform();
-        async Task<Guid> CopyAsync(Guid from)
-        {
-            var copy = await admin.CopyChallengeAsync(from, true);
-            return (await admin.PublishChallengeAsync(copy.Id, new(copy.Version))).Id;
-        }
-
         // Published and cancelled before anyone came: its copy still leads to where the riders were.
-        var cancelled = await CopyAsync(first);
+        var cancelled = await PublishedCopyAsync(first);
         await admin.CancelChallengeAsync(cancelled, new((await admin.GetChallengeAsync(cancelled)).Version));
-        var id = await CopyAsync(cancelled);
+        var id = await PublishedCopyAsync(cancelled);
         await app.Rider(anne).JoinChallengeAsync(id);
         await app.Rider(anne).LeaveTeamAsync(id);
         Assert.Equal("Blue", (await app.Rider(anne).CreateTeamAsync(id, new("Blue"))).Name);
@@ -256,6 +250,32 @@ public sealed class TeamChallengesTests(PostgresFixture database) : IClassFixtur
         // A team made here was not copied, and goes with its last member.
         await app.Rider(anne).LeaveChallengeAsync(id);
         Assert.Equal(["Red"], (await admin.ListChallengeTeamsAsync(id)).Teams.Select(t => t.Name));
+    }
+
+    [PostgresFact]
+    public async Task ARiderIsBackOnTheirLatestTeam_WhenTheTeamsComeFromDifferentChallenges()
+    {
+        foreach (var (before, latest) in new[] { ("Blue", "Red"), ("Red", "Blue") })
+        {
+            var first = await PublishedAsync(Teams);
+            var (anne, bo) = (app.Statistics.Rider("Anne", 1), app.Statistics.Rider("Bo", 1));
+            await TeamAsync(first, before, anne);
+            await TeamAsync(first, latest, bo);
+            // Nobody comes back to Anne's old team, so its next copy still points to the first challenge.
+            var second = await PublishedCopyAsync(first);
+            await app.Rider(bo).JoinChallengeAsync(second);
+            await app.Rider(anne).JoinTeamAsync(second, new((await app.Rider(bo).GetOwnTeamAsync(second)).InviteToken!));
+            var third = await PublishedCopyAsync(second);
+
+            Assert.Equal(latest, (await app.Rider(anne).GetRiderChallengeAsync(third)).PreviousTeam);
+            Assert.Equal(latest, (await app.Rider(anne).JoinChallengeAsync(third)).Progress!.Team!.Name);
+        }
+    }
+
+    private async Task<Guid> PublishedCopyAsync(Guid from)
+    {
+        var copy = await app.Platform().CopyChallengeAsync(from, true);
+        return (await app.Platform().PublishChallengeAsync(copy.Id, new(copy.Version))).Id;
     }
 
     [PostgresFact]

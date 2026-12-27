@@ -75,14 +75,17 @@ internal static class ChallengeTeams
     }
 
     /// <summary>
-    /// The copied teams with room where the rider was a member before, at most one in a challenge. None in a challenge the
-    /// rider has been in already: whoever left it or was taken off a team needs the invite link to come back.
+    /// The copied teams with room where the rider was a member before. A challenge can have several, as its teams may come from
+    /// different earlier challenges: the first is the one the rider's latest team became, and the one that counts. None in a
+    /// challenge the rider has been in already: whoever left it or was taken off a team needs the invite link to come back.
     /// </summary>
-    public static IQueryable<ChallengeTeam> Previous(ChallengesDbContext db, Guid rider) => db.Teams.Where(t => t.CopiedFromTeamId != null &&
+    public static IOrderedQueryable<ChallengeTeam> Previous(ChallengesDbContext db, Guid rider) => db.Teams.Where(t => t.CopiedFromTeamId != null &&
         db.Participants.Any(p => p.UserId == rider && p.LeftAtUtc == null && p.TeamId == t.CopiedFromTeamId) &&
         !db.Participants.Any(p => p.UserId == rider && p.ChallengeId == t.ChallengeId) &&
         db.Challenges.Any(c => c.Id == t.ChallengeId && c.TeamRule != null &&
-            db.Participants.Count(p => p.ChallengeId == c.Id && p.TeamId == t.Id && p.LeftAtUtc == null) < c.TeamMaximumMembers));
+            db.Participants.Count(p => p.ChallengeId == c.Id && p.TeamId == t.Id && p.LeftAtUtc == null) < c.TeamMaximumMembers))
+        // Version 7 ids: the newest team has the highest.
+        .OrderByDescending(t => t.CopiedFromTeamId);
 
     public static async Task RenameAsync(ChallengesDbContext db, ChallengeTeam team, string? name, CancellationToken ct) =>
         (team.Name, team.NameKey) = await NameAsync(db, team.ChallengeId, team.Id, name, ct);

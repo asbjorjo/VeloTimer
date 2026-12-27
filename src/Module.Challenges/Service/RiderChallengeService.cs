@@ -56,7 +56,7 @@ public sealed class RiderChallengeService(ChallengesDbContext db, IChallengeFaci
         await ChangeAsync(id, async (challenge, now) =>
         {
             if (now >= challenge.ToUtc) throw WrongState();
-            var team = challenge.TeamsLockedAt(now) ? null : await ChallengeTeams.Previous(db, rider).SingleOrDefaultAsync(t => t.ChallengeId == id, ct);
+            var team = challenge.TeamsLockedAt(now) ? null : await ChallengeTeams.Previous(db, rider).FirstOrDefaultAsync(t => t.ChallengeId == id, ct);
             var participant = await EnrolAsync(db, id, rider, now, ct);
             if (team is not null) await ChallengeTeams.AddMemberAsync(db, challenge, team, participant, ct);
         }, ct);
@@ -136,8 +136,8 @@ public sealed class RiderChallengeService(ChallengesDbContext db, IChallengeFaci
             .ToDictionaryAsync(t => t.Id, ct);
         var now = Now;
         var open = challenges.Where(c => c is { TeamRule: not null, Status: ChallengeStatus.Published } && !c.TeamsLockedAt(now)).Select(c => c.Id).ToList();
-        var previous = open.Count == 0 ? [] : await ChallengeTeams.Previous(db, rider).AsNoTracking().Where(t => open.Contains(t.ChallengeId))
-            .ToDictionaryAsync(t => t.ChallengeId, t => t.Name, ct);
+        var previous = open.Count == 0 ? [] : (await ChallengeTeams.Previous(db, rider).AsNoTracking().Where(t => open.Contains(t.ChallengeId))
+            .Select(t => new { t.ChallengeId, t.Name }).ToListAsync(ct)).DistinctBy(t => t.ChallengeId).ToDictionary(t => t.ChallengeId, t => t.Name);
         // A challenge has either current scores or a frozen result.
         var current = await StandingAsync(db.Scores, ids, rider, ct);
         var frozen = await StandingAsync(db.Results, ids, rider, ct);
