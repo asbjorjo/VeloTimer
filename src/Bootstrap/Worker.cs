@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Challenges.Storage;
 using VeloTime.Module.Displays.Storage;
 using VeloTime.Module.Facilities.Interface.Sports;
 using VeloTime.Module.Facilities.Model;
@@ -21,6 +22,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
         var facilityContext = scope.ServiceProvider.GetRequiredService<FacilityDbContext>();
         var statisticsContext = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
         var displaysContext = scope.ServiceProvider.GetRequiredService<DisplaysDbContext>();
+        var challengesContext = scope.ServiceProvider.GetRequiredService<ChallengesDbContext>();
         
         var installations = await timingContext.Set<Installation>().Where(i => i.AgentId == TimingData.Installation.AgentId).ToListAsync();
         Installation installation;
@@ -209,6 +211,7 @@ internal class Worker(IServiceProvider serviceProvider, IHostApplicationLifetime
             StatisticsConfigVersioning.Create(statisticsContext, config.StatisticsItem, config, null, DateTime.UtcNow);
         await statisticsContext.SaveChangesAsync();
 
+        await ChallengesData.SeedAsync(challengesContext, facility.Id, facility.Name, DateTimeOffset.UtcNow, cancellationToken);
         await DisplaysData.SeedAsync(displaysContext, facility.Id, new(lap.Id, s200m.Id, s4000m.Id), DateTimeOffset.UtcNow, cancellationToken);
 
         hostApplicationLifetime.StopApplication();

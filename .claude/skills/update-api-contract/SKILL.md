@@ -21,7 +21,7 @@ The specification `api/specs/{domain}.yaml` is the contract and is written by ha
 | `Module.Profiles.Client` | `WebUI.Mud`, `Module.Profiles.Api.Test` |
 | `Module.Notifications.Client` | `WebUI.Mud` |
 | `Module.Displays.Client` | none yet (WebUI.Mud from info screens phase 3) |
-| `Module.Challenges.Client` | `WebUI.Mud`, `Module.Challenges.Api.Test` |
+| `Module.Challenges.Client` | `WebUI.Mud`, `Module.Displays`, `Module.Challenges.Api.Test` |
 | `Module.Access.Client` | `WebUI.Mud` (Module.Common calls the snapshot route with a plain `HttpClient` over `Module.Access.Interface` DTOs) |
 
 Recheck with `grep -l "Module.<Domain>.Client" src/*/*.csproj` if in doubt.

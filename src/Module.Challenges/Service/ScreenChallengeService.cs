@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Challenges.Interface;
+using VeloTime.Module.Challenges.Model;
+using VeloTime.Module.Challenges.Storage;
+
+namespace VeloTime.Module.Challenges.Service;
+
+/// <summary>
+/// Challenges on info screens. Whether the facility may show screens at all is checked by Displays; here a challenge only
+/// has to count the facility. Drafts and cancelled challenges do not exist for screens; archived ones do, so the winners
+/// stay until the screen is changed.
+/// </summary>
+public sealed class ScreenChallengeService(ChallengesDbContext db, IChallengeScoreSource scores, TimeProvider clock)
+{
+    private const int Spare = 10;
+
+    public async Task<ScreenChallengeDTO> GetAsync(Guid facilityId, Guid id, int rows, CancellationToken ct)
+    {
+        var challenge = await db.Challenges.AsNoTracking().Include(c => c.Goals).SingleOrDefaultAsync(c => c.Id == id
+                && (c.Status == ChallengeStatus.Published || c.Status == ChallengeStatus.Final)
+                && (c.AllFacilities || c.Facilities.Any(f => f.FacilityId == facilityId)), ct)
+            ?? throw new ChallengeException(404, ChallengeErrorCodes.NotFound);
+        var state = challenge.StateAt(clock.GetUtcNow().UtcDateTime);
+
+        IQueryable<ChallengeStanding> standing = state == ChallengeState.Final ? db.Results.AsNoTracking() : db.Scores.AsNoTracking();
+        var levels = state == ChallengeState.Upcoming ? [] : await standing.Where(s => s.ChallengeId == id)
+            .GroupBy(s => s.GoalLevel).Select(g => new { Level = g.Key, Count = g.Count() }).ToListAsync(ct);
+        var riders = challenge.Enrolment == ChallengeEnrolment.Join
+            ? await db.Participants.CountAsync(p => p.ChallengeId == id && p.LeftAtUtc == null, ct)
+            : levels.Sum(l => l.Count);
+        // A few more than asked for, so that riders who have just gone private do not leave the screen short.
+        var ranking = state == ChallengeState.Upcoming ? [] : (await ChallengeRanking.ReadAsync(db, scores, challenge, ct, rows + Spare)).Rows.Take(rows);
+        return new(id, state, challenge.EnglishName, challenge.NorwegianName, challenge.Metric, challenge.ItemName, Utc(challenge.FromUtc), Utc(challenge.ToUtc),
+            challenge.Goals.OrderBy(g => g.Level).Select(g => new ScreenChallengeGoalDTO(g.Target, levels.Where(l => l.Level >= g.Level).Sum(l => l.Count))).ToList(),
+            riders, ranking.Select(r => new ScreenChallengeRowDTO(r.Rank, r.RiderName, r.Score, r.GoalLevel)).ToList());
+    }
+
+    private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+}

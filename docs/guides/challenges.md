@@ -3,7 +3,7 @@
 Riders compete in laps, distance, active days or a best time over a period, at one facility, several, or all of them. When
 the result is final, riders who reached a goal or a top three place get a trophy that is never recalculated. Challenges are
 run at Admin → Challenges; the [contract](../../api/challenges-contract.md) has the rules and the
-[plan](../challenges-plan.md) the reasons. Info screens and teams are later phases of the plan.
+[plan](../challenges-plan.md) the reasons. Teams are a later phase of the plan.
 
 ## Who runs them
 
@@ -37,6 +37,13 @@ joins follows their own progress and can win goal trophies, but has no place and
 
 Trophy winners get one notice per challenge, usually within a minute of the final result. If the
 Notifications API does not answer, the notice is tried again every five minutes for a week; the trophy is there regardless.
+
+## On info screens
+
+Add a panel of the type Challenge to a screen under Admin → Info screens and pick the challenge. The list has the published
+challenges that count the screen's facility. The panel shows the ranking or the progress to the goals, and the winners when
+it is over. Screens are open without signing in, by the screen's own access rule, so the names of riders with public
+statistics are visible there. See [info screens](info-screens.md).
 
 ## What happens by itself
 

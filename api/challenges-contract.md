@@ -1,7 +1,7 @@
 # Challenges API contract
 
-Phases 1 and 2 of [docs/challenges-plan.md](../docs/challenges-plan.md): individual challenges, their standings, final
-results and trophies, run by administrators and joined by riders. The OpenAPI specification is [specs/challenges.yaml](specs/challenges.yaml); the NSwag
+Phases 1 to 3 of [docs/challenges-plan.md](../docs/challenges-plan.md): individual challenges, their standings, final
+results and trophies, run by administrators, joined by riders and shown on info screens. The OpenAPI specification is [specs/challenges.yaml](specs/challenges.yaml); the NSwag
 client is `Module.Challenges.Client` (`AddChallengesClient()`, service `module-challenges-api`). DTOs, limits and codes live
 in `Module.Challenges.Interface`, and the generated client uses them directly.
 
@@ -61,6 +61,21 @@ and `rank` stays null for a private rider. `nextRank` and `nextRankScore` are th
 
 Joining, leaving and storing a reading take the same row lock. A reading that began before someone left does not bring them
 back, and one that began before someone joined does not make the result final.
+
+## Info screen route
+
+`GET /api/challenges/screens/{facilityId}/{id}?rows=` answers `ScreenChallengeDTO` without a token, for Displays, which
+decides who may open the screen. It names riders, so it must stay inside the cluster: the Challenges API has no gateway
+route, a chart test keeps it so, and WebUI does not relay it.
+
+- 404 `challenges.not_found` for a draft, a cancelled challenge, and one at chosen facilities that
+  does not count this one. A challenge at all facilities is answered for any facility id: whether the facility exists and has
+  the challenge's sport is not checked here, and the screen editor offers only those in its sport. Archived ones are
+  still answered, so the winners stay on the screen. `rows` is 1–48, else 400.
+- `state`, both names, `metric`, `itemName`, `from`, `to`, and `goals` with how many riders have reached each one.
+- `riderCount` is the riders who have joined or, when everyone takes part, those with a score. Private riders who joined are
+  counted, never named.
+- `rows`: the standing or, when final, the result, best first, without rider ids. Empty before the start.
 
 ## Settings
 

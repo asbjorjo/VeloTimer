@@ -9,6 +9,7 @@ using FacilitiesClient = VeloTime.Module.Facilities.Client;
 using StatisticsClient = VeloTime.Module.Statistics.Client;
 using NotificationsClient = VeloTime.Module.Notifications.Client;
 using ConditionsClient = VeloTime.Module.Conditions.Client;
+using ChallengesClient = VeloTime.Module.Challenges.Client;
 
 namespace VeloTime.Module.Displays.Api.Test;
 
@@ -23,7 +24,7 @@ public sealed class FakeDependencies : HttpMessageHandler
     public static readonly Guid ItemLap = Guid.Parse("0f000000-0000-4000-8000-0000000001a9");
 
     public ConcurrentQueue<Uri> Requests { get; } = new();
-    /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility, layouts, current (conditions).</summary>
+    /// <summary>Route names: latest, leaderboard, lap-totals, activity, discovery, facility, layouts, current (conditions), challenge.</summary>
     public ConcurrentDictionary<string, bool> Failing { get; } = new();
     public string? FacilityName { get; set; } = "Sola Arena";
     public string FacilitySport { get; set; } = "TrackCycling";
@@ -41,6 +42,14 @@ public sealed class FakeDependencies : HttpMessageHandler
         outsideTemperature = 275.25, outsideRelativeHumidity = 0.77, windSpeed = 4.2, windFromDirection = 225.0,
         airDensity = 1.172, airDensityEstimated = true, airDensityMean = 1.181,
         attribution = new { text = "MET Norway", url = "https://www.met.no/en", licenseUrl = "https://creativecommons.org/licenses/by/4.0/" },
+    };
+    /// <summary>The Challenges API's challenge for screens (route "challenge"), as it serializes ScreenChallengeDTO; null answers 404.</summary>
+    public object? Challenge { get; set; } = new
+    {
+        id = Guid.Parse("0c4a0000-0000-4000-8000-000000000001"), state = VeloTime.Module.Challenges.Interface.ChallengeState.Running, englishName = "Christmas laps", norwegianName = "Julerunder", metric = VeloTime.Module.Challenges.Interface.ChallengeMetric.Laps,
+        itemName = (string?)null, from = "2026-11-23T23:00:00+00:00", to = "2026-11-30T23:00:00+00:00",
+        goals = new[] { new { target = 100.0, reachedCount = 2 }, new { target = 300.0, reachedCount = 1 } }, riderCount = 4,
+        rows = new[] { new { rank = 1, riderName = "Ada", score = 312.0, goalLevel = 2 }, new { rank = 2, riderName = "Bea", score = 104.0, goalLevel = 1 } }
     };
     /// <summary>The Facilities API's layouts (route "layouts"), as it serializes CourseLayoutDTO.</summary>
     public List<object> Layouts { get; } = [];
@@ -84,6 +93,7 @@ public sealed class FakeDependencies : HttpMessageHandler
         var path = uri.AbsolutePath;
         if (path.StartsWith("/api/facilities/facility/", StringComparison.Ordinal) && path.EndsWith("/layouts", StringComparison.Ordinal)) return "layouts";
         if (path.StartsWith("/api/facilities/facility/", StringComparison.Ordinal)) return "facility";
+        if (path.StartsWith("/api/challenges/screens/", StringComparison.Ordinal)) return "challenge";
         if (path == "/api/statistics/public/discovery") return "discovery";
         if (path == "/api/statistics/activity") return "activity";
         return path[(path.LastIndexOf('/') + 1)..];
@@ -97,6 +107,9 @@ public sealed class FakeDependencies : HttpMessageHandler
 
     public ConditionsClient.IConditionsClient ConditionsClient() =>
         new ConditionsClient.ConditionsClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://conditions.test/") });
+
+    public ChallengesClient.IChallengesClient ChallengesClient() =>
+        new ChallengesClient.ChallengesClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://challenges.test/") });
 
     public FacilitiesClient.IFacilitiesClient FacilitiesClient() =>
         new FacilitiesClient.FacilitiesClient(new HttpClient(this, disposeHandler: false) { BaseAddress = new("http://facilities.test/") });
@@ -150,6 +163,7 @@ public sealed class FakeDependencies : HttpMessageHandler
                 : new { isAvailable = false, statisticsItemId = (Guid?)null, rows = Array.Empty<object>() },
             "active" => new { serverNowUtc = DateTimeOffset.UtcNow, nextChangeAtUtc = (DateTimeOffset?)null, items = Notices },
             "current" => Conditions,
+            "challenge" => Challenge,
             "layouts" => Layouts,
             "activity" => new { sessions = 7, riders = 5, activeNow = 2, distanceMetres = 123_456.5, activeWindow = "00:02:00", asOfUtc = DateTimeOffset.UtcNow },
             _ => null

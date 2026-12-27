@@ -633,6 +633,68 @@ components:
           type: array
           items:
             type: string
+    DisplayChallengeDTO:
+      type: object
+      required: [state, englishName, norwegianName, metric, itemName, fromUtc, toUtc, goals, riderCount, rows]
+      properties:
+        state:
+          $ref: '#/components/schemas/DisplayChallengeState'
+        englishName:
+          type: string
+        norwegianName:
+          type: string
+        metric:
+          $ref: '#/components/schemas/DisplayChallengeMetric'
+        itemName:
+          type: ['null', string]
+        fromUtc:
+          type: string
+          format: date-time
+        toUtc:
+          type: string
+          format: date-time
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayChallengeGoalDTO'
+        riderCount:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisplayChallengeRowDTO'
+    DisplayChallengeGoalDTO:
+      type: object
+      required: [target, reachedCount]
+      properties:
+        target:
+          type: number
+          format: double
+        reachedCount:
+          type: integer
+          format: int32
+    DisplayChallengeMetric:
+      type: string
+      enum: [laps, distance, activeDays, bestTime]
+    DisplayChallengeRowDTO:
+      type: object
+      required: [rank, profileName, score, goalLevel]
+      properties:
+        rank:
+          type: integer
+          format: int32
+        profileName:
+          type: string
+        score:
+          type: number
+          format: double
+        goalLevel:
+          type: integer
+          format: int32
+    DisplayChallengeState:
+      type: string
+      enum: [upcoming, running, settling, final]
     DisplayConditionsDTO:
       type: object
       required:
@@ -807,6 +869,7 @@ components:
             - periodTooLong
             - noConditions
             - noTrackOutline
+            - challengeNotAvailable
             - null
         period:
           oneOf:
@@ -846,6 +909,10 @@ components:
           oneOf:
             - type: 'null'
             - $ref: '#/components/schemas/DisplayTrackMapDTO'
+        challenge:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DisplayChallengeDTO'
     DisplayDraftDTO:
       type: object
       required:
@@ -1161,6 +1228,7 @@ components:
         - image
         - conditions
         - trackMap
+        - challenge
     DisplayPanelSettingsDTO:
       type: object
       properties:
@@ -1211,6 +1279,12 @@ components:
           items:
             type: string
             enum: [speed, time, laps]
+        challengeId:
+          type: ['null', string]
+          format: uuid
+        challengeView:
+          type: ['null', string]
+          enum: [ranking, goals, null]
     DisplayPanelStatus:
       type: string
       enum: [ok, unavailable, notConfigured]

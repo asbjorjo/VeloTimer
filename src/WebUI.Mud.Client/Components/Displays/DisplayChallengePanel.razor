@@ -1,0 +1,163 @@
+@namespace VeloTime.WebUI.Mud.Client.Components.Displays
+@using VeloTime.Module.Displays.Interface
+@using VeloTime.Module.Displays.Interface.Data
+@* A challenge: what counts, how many take part and how far it has come, then the ranking, or the goals with each rider's way to the last
+   one. Once it is over both views show the winners first. Bars are SVG with width attributes, because the screen's content policy refuses
+   inline styles, and the basic screens run no script. *@
+<div class="vt-display-challenge">
+    <p class="vt-display-challenge-meta">
+        <span class="vt-display-challenge-about">@Metric@(Data.RiderCount > 0 ? $" · {Format.Text("ScreenChallengeRiders", Format.Count(Data.RiderCount))}" : "")</span>
+        @if (State is { } state)
+        {
+            <span class="vt-display-challenge-state" data-challenge-state="@DisplayFormat.Code(Data.State)">@state</span>
+        }
+    </p>
+    @if (Goals && !Over)
+    {
+        <div class="vt-display-challenge-goals">
+            @foreach (var goal in Data.Goals)
+            {
+                <div class="vt-display-challenge-goal">
+                    <span class="vt-display-challenge-goal-target">@ScoreWithUnit(goal.Target)</span>
+                    @if (Data.State != DisplayChallengeState.Upcoming)
+                    {
+                        <span class="vt-display-challenge-goal-reached">@Format.Text("ScreenChallengeReached", Format.Count(goal.ReachedCount))</span>
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (Winners.Length > 0)
+    {
+        <div class="vt-display-winners">
+            @foreach (var winner in Winners)
+            {
+                <div class="vt-display-winner vt-display-winner-@winner.Rank">
+                    <span class="vt-display-winner-place">@winner.Rank</span>
+                    <span class="vt-display-winner-name">@winner.ProfileName</span>
+                    <span class="vt-display-winner-score">@ScoreWithUnit(winner.Score)</span>
+                </div>
+            }
+        </div>
+    }
+    @if (Data.State == DisplayChallengeState.Upcoming)
+    {
+        <p class="vt-display-panel-status" role="status">@Format["ScreenChallengeNotStarted"]</p>
+    }
+    else if (Data.Rows.Count == 0)
+    {
+        <p class="vt-display-panel-status" role="status">@Format["ScreenNoResults"]</p>
+    }
+    else if (Others.Length > 0)
+    {
+        @* One list that the browser splits over the columns, so a panel without room for all of it cuts the last places
+           and not the end of each column. *@
+        <div class="vt-display-table vt-display-challenge-list vt-display-challenge-list-@ColumnCount" role="table">
+            <div class="vt-display-challenge-heads" role="rowgroup">
+                @for (var column = 0; column < ColumnCount; column++)
+                {
+                    <div class="vt-display-row vt-display-row-head" role="row" aria-hidden="@(column > 0 ? "true" : null)">
+                        <span class="vt-display-cell vt-display-cell-rank" role="columnheader">#</span>
+                        <span class="vt-display-cell vt-display-cell-name" role="columnheader">@Format.Participant</span>
+                        @if (Bars)
+                        {
+                            <span class="vt-display-cell vt-display-cell-progress" role="columnheader">@Format.Text("ScreenChallengeTowards", ScoreWithUnit(Last))</span>
+                        }
+                        <span class="vt-display-cell vt-display-cell-@ScoreCell vt-display-cell-measure" role="columnheader">@ScoreHeading</span>
+                    </div>
+                }
+            </div>
+            <div class="vt-display-rows" role="rowgroup">
+                @foreach (var row in Others)
+                {
+                    <div class="vt-display-row@(row.Rank is >= 1 and <= 3 ? $" vt-display-podium-{row.Rank}" : "")" role="row">
+                        <span class="vt-display-cell vt-display-cell-rank" role="cell">@row.Rank</span>
+                        <DisplayRiderName Name="@row.ProfileName" Format="Format" />
+                        @if (Bars)
+                        {
+                            <span class="vt-display-cell vt-display-cell-progress" role="cell">
+                                <svg class="vt-display-progress@(row.GoalLevel >= Data.Goals.Count ? " vt-display-progress-done" : "")" viewBox="0 0 100 10" preserveAspectRatio="none"
+                                     role="img" aria-label="@Percent(row.Score)">
+                                    <rect class="vt-display-progress-way" width="100" height="10" />
+                                    <rect class="vt-display-progress-far" width="@Way(row.Score)" height="10" />
+                                    @foreach (var goal in Data.Goals.SkipLast(1))
+                                    {
+                                        <rect class="vt-display-progress-goal" x="@Way(goal.Target)" width="0.6" height="10" />
+                                    }
+                                </svg>
+                            </span>
+                        }
+                        <span class="vt-display-cell vt-display-cell-@ScoreCell vt-display-cell-measure" role="cell">@Score(row.Score)</span>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DisplayChallengeDTO Data { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayPanelSettingsDTO Settings { get; set; } = default!;
+    [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
+
+    private int ColumnCount => Math.Clamp(Settings.ColumnCount ?? 1, DisplayLimits.MinimumColumnCount, DisplayLimits.MaximumColumnCount);
+    private bool Over => Data.State is DisplayChallengeState.Settling or DisplayChallengeState.Final;
+    private bool Goals => Settings.ChallengeView == DisplayChallengeView.Goals && Data.Goals.Count > 0;
+    /// <summary>A best time has no way to go; its goals show how many are under them.</summary>
+    private bool Bars => Goals && Data.Metric != DisplayChallengeMetric.BestTime;
+    private double Last => Data.Goals[^1].Target;
+
+    /// <summary>The first three once it is over; a tie for third keeps the rest of it in the list below, with the same place.</summary>
+    private DisplayChallengeRowDTO[] Winners => Over ? Data.Rows.Take(3).Where(r => r.Rank <= 3).ToArray() : [];
+    private DisplayChallengeRowDTO[] Others => Data.Rows.Skip(Winners.Length).ToArray();
+
+    private string? State => Data.State switch
+    {
+        DisplayChallengeState.Upcoming => Format.Text("ScreenChallengeStarts", Format.Start(Data.FromUtc)),
+        DisplayChallengeState.Settling => Format["ScreenChallengeSettling"],
+        DisplayChallengeState.Final => Format["ScreenChallengeFinal"],
+        _ => null
+    };
+
+    private string Metric => Data.Metric switch
+    {
+        DisplayChallengeMetric.Laps => Format["ScreenMostLaps"],
+        DisplayChallengeMetric.Distance => Format["ScreenMostDistance"],
+        DisplayChallengeMetric.ActiveDays => Format["ScreenMostDays"],
+        _ => Data.ItemName is { } item ? $"{Format["ScreenBestTime"]}, {item}" : Format["ScreenBestTime"]
+    };
+
+    private string ScoreHeading => Format[Data.Metric switch
+    {
+        DisplayChallengeMetric.Laps => "ScreenColumnLaps",
+        DisplayChallengeMetric.Distance => "ScreenColumnDistance",
+        DisplayChallengeMetric.ActiveDays => "ScreenColumnDays",
+        _ => "ScreenColumnTime"
+    }];
+
+    private string ScoreCell => Data.Metric switch
+    {
+        DisplayChallengeMetric.Distance => "distance",
+        DisplayChallengeMetric.BestTime => "time",
+        _ => "laps"
+    };
+
+    private string Score(double score) => Data.Metric switch
+    {
+        DisplayChallengeMetric.Distance => Format.Distance(score),
+        DisplayChallengeMetric.BestTime => Format.Duration(TimeSpan.FromSeconds(score)),
+        _ => Format.Count((long)score)
+    };
+
+    private string ScoreWithUnit(double score) => Data.Metric switch
+    {
+        DisplayChallengeMetric.Laps => Format.Text(score == 1 ? "ChallengesLapValue" : "ChallengesLapsValue", Score(score)),
+        DisplayChallengeMetric.ActiveDays => Format.Text(score == 1 ? "ChallengesDayValue" : "ChallengesDaysValue", Score(score)),
+        _ => Score(score)
+    };
+
+    /// <summary>How far a score is towards the last goal, as an SVG width of 100.</summary>
+    private string Way(double score) => Share(score).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private string Percent(double score) => (Share(score) / 100).ToString("P0", Format.Culture);
+    private double Share(double score) => Last > 0 ? Math.Clamp(score / Last * 100, 0, 100) : 0;
+}

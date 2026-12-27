@@ -72,6 +72,9 @@ public sealed class DisplayFormat
 
     public string Distance(double metres) => DistanceParts(metres) is var (value, unit) ? $"{value} {unit}" : "";
 
+    /// <summary>The name in the display language.</summary>
+    public string Name(string english, string norwegian) => LanguageTag == "nb-NO" ? norwegian : english;
+
     public string Count(long value) => value.ToString("N0", Culture);
 
     /// <summary>Localized period name, e.g. "Today", "Season 2026–2027", "Last 7 days", "1 Dec 2025 – 31 Dec 2025".</summary>
@@ -105,7 +108,7 @@ public sealed class DisplayFormat
 
     // A custom period shows whole days as dates ("24 Dec 2026 – 31 Dec 2026", end day included) and adds the 24-hour
     // wall clock to a bound that is not a local midnight ("24 Dec 2026 18:00 – 26 Dec 2026 12:00", end exclusive).
-    private string Start(DateTimeOffset? from) => from is { } value && !IsMidnight(value)
+    public string Start(DateTimeOffset? from) => from is { } value && !IsMidnight(value)
         ? $"{Date(value)} {Clock(value)}"
         : Date(from);
 
@@ -123,6 +126,7 @@ public sealed class DisplayFormat
         (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.PeriodTooLong) => this["ScreenPanelPeriodTooLong"],
         (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions) => this["ScreenPanelNoConditions"],
         (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoTrackOutline) => this["ScreenPanelNoTrackOutline"],
+        (DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.ChallengeNotAvailable) => this["ScreenPanelChallengeNotAvailable"],
         (DisplayPanelStatus.NotConfigured, _) => this["ScreenPanelNotConfigured"],
         _ => this["ScreenPanelUnavailable"]
     };
