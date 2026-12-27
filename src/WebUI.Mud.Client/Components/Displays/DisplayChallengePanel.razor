@@ -6,7 +6,7 @@
    inline styles, and the basic screens run no script. *@
 <div class="vt-display-challenge">
     <p class="vt-display-challenge-meta">
-        <span class="vt-display-challenge-about">@Metric@(Data.RiderCount > 0 ? $" · {Format.Text("ScreenChallengeRiders", Format.Count(Data.RiderCount))}" : "")</span>
+        <span class="vt-display-challenge-about">@Metric@(Teams && Data.TeamCount > 0 ? $" · {Format.Text(Data.TeamCount == 1 ? "ScreenChallengeTeam" : "ScreenChallengeTeams", Format.Count(Data.TeamCount.Value))}" : "")@(Data.RiderCount > 0 ? $" · {Format.Text("ScreenChallengeRiders", Format.Count(Data.RiderCount))}" : "")</span>
         @if (State is { } state)
         {
             <span class="vt-display-challenge-state" data-challenge-state="@DisplayFormat.Code(Data.State)">@state</span>
@@ -58,7 +58,7 @@
                 {
                     <div class="vt-display-row vt-display-row-head" role="row" aria-hidden="@(column > 0 ? "true" : null)">
                         <span class="vt-display-cell vt-display-cell-rank" role="columnheader">#</span>
-                        <span class="vt-display-cell vt-display-cell-name" role="columnheader">@Format.Participant</span>
+                        <span class="vt-display-cell vt-display-cell-name" role="columnheader">@(Teams ? Format["ScreenColumnTeam"] : Format.Participant)</span>
                         @if (Bars)
                         {
                             <span class="vt-display-cell vt-display-cell-progress" role="columnheader">@Format.Text("ScreenChallengeTowards", ScoreWithUnit(Last))</span>
@@ -103,8 +103,9 @@
     private int ColumnCount => Math.Clamp(Settings.ColumnCount ?? 1, DisplayLimits.MinimumColumnCount, DisplayLimits.MaximumColumnCount);
     private bool Over => Data.State is DisplayChallengeState.Settling or DisplayChallengeState.Final;
     private bool Goals => Settings.ChallengeView == DisplayChallengeView.Goals && Data.Goals.Count > 0;
-    /// <summary>A best time has no way to go; its goals show how many are under them.</summary>
-    private bool Bars => Goals && Data.Metric != DisplayChallengeMetric.BestTime;
+    private bool Teams => Data.TeamCount is not null;
+    /// <summary>A best time has no way to go; its goals show how many are under them. The goals are a rider's, not a team's.</summary>
+    private bool Bars => Goals && !Teams && Data.Metric != DisplayChallengeMetric.BestTime;
     private double Last => Data.Goals[^1].Target;
 
     /// <summary>The first three once it is over; a tie for third keeps the rest of it in the list below, with the same place.</summary>

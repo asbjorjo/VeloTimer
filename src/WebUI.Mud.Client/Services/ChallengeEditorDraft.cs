@@ -33,6 +33,12 @@ public sealed class ChallengeEditorDraft
     public string?[] Goals { get; } = new string?[ChallengeLimits.MaximumGoals];
     public bool PlacementTrophies { get; set; } = true;
     public int SettlingHours { get; set; } = ChallengeLimits.DefaultSettlingHours;
+    /// <summary>Teams compete; only in a challenge riders join.</summary>
+    public bool Teams { get; set; }
+    public ChallengeTeamRule TeamRule { get; set; } = ChallengeTeamRule.Total;
+    public int TeamBestMembers { get; set; } = 3;
+    public int TeamMaximumMembers { get; set; } = ChallengeLimits.DefaultTeamSize;
+    public bool RankRiders { get; set; } = true;
 
     /// <summary>A comparable text of every field, for the unsaved-changes question.</summary>
     [JsonIgnore]
@@ -62,6 +68,11 @@ public sealed class ChallengeEditorDraft
             From = ZonedInstantDraft.FromInstant(challenge.From, settings), To = ZonedInstantDraft.FromInstant(challenge.To, settings),
             Enrolment = challenge.Enrolment, PlacementTrophies = challenge.PlacementTrophies, SettlingHours = challenge.SettlingHours
         };
+        if (challenge.Teams is { } teams)
+        {
+            (draft.Teams, draft.TeamRule, draft.TeamMaximumMembers, draft.RankRiders) = (true, teams.Rule, teams.MaximumMembers, teams.RankRiders);
+            if (teams.BestMembers is { } best) draft.TeamBestMembers = best;
+        }
         for (var index = 0; index < Math.Min(challenge.Goals.Count, draft.Goals.Length); index++)
         {
             var text = GoalText(challenge.Metric, challenge.Goals[index], display);
@@ -83,6 +94,8 @@ public sealed class ChallengeEditorDraft
         Array.Clear(Goals);
         _stored.Clear();
         if (metric != ChallengeMetric.BestTime) StatisticsItemId = null;
+        // Best times do not add up.
+        else TeamRule = ChallengeTeamRule.BestMembers;
     }
 
     /// <summary>The period keeps its local dates and times and moves to the new zone.</summary>
@@ -115,7 +128,9 @@ public sealed class ChallengeEditorDraft
         }
         if (errors.Count > 0) return null;
         return new(new(EnglishName, EnglishDescription), new(NorwegianName, NorwegianDescription), Sport, AllFacilities,
-            AllFacilities ? [] : FacilityIds.ToArray(), Metric, StatisticsItemId, from, to, TimeZone, Enrolment, goals, PlacementTrophies, SettlingHours);
+            AllFacilities ? [] : FacilityIds.ToArray(), Metric, StatisticsItemId, from, to, TimeZone, Enrolment, goals, PlacementTrophies, SettlingHours,
+            Teams && Enrolment == ChallengeEnrolment.Join
+                ? new(TeamRule, TeamRule == ChallengeTeamRule.BestMembers ? TeamBestMembers : null, TeamMaximumMembers, RankRiders) : null);
     }
 
     private static DateTimeOffset Resolve(ZonedInstantDraft draft, EffectiveDisplaySettings settings, string field, Dictionary<string, string[]> errors)

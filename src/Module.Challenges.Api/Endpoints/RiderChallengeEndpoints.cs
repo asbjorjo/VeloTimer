@@ -33,6 +33,18 @@ internal static class RiderChallengeEndpoints
         item.MapPut("/participation", Join).WithName("JoinChallenge")
             .WithSummary("Join a challenge that has not ended; everything ridden in its period counts").ProducesProblem(409);
         item.MapDelete("/participation", Leave).WithName("LeaveChallenge").WithSummary("Leave a challenge whose result is not final").ProducesProblem(409);
+        var team = item.MapGroup("/team");
+        team.MapGet("", Team).WithName("GetOwnTeam").WithSummary("Get the caller's team with its members");
+        team.MapPost("", CreateTeam).WithName("CreateTeam").WithSummary("Make a team before the start, as its captain; joins the challenge too")
+            .ProducesValidationProblem().ProducesProblem(409);
+        team.MapPut("", RenameTeam).WithName("RenameTeam").WithSummary("Rename the caller's team before the start (captain only)")
+            .ProducesValidationProblem().ProducesProblem(409);
+        team.MapDelete("", LeaveTeam).WithName("LeaveTeam").WithSummary("Leave the team before the start and stay in the challenge").ProducesProblem(409);
+        team.MapPost("/preview", PreviewTeam).WithName("PreviewTeam").WithSummary("Get the team an invite link leads to").ProducesProblem(409);
+        team.MapPost("/join", JoinTeam).WithName("JoinTeam").WithSummary("Join a team by its invite link before the start; joins the challenge too").ProducesProblem(409);
+        team.MapPost("/invite", ReplaceInvite).WithName("ReplaceTeamInvite").WithSummary("Replace the invite link before the start (captain only)").ProducesProblem(409);
+        team.MapDelete("/members/{memberId:guid}", RemoveMember).WithName("RemoveTeamMember")
+            .WithSummary("Take a member out of the team before the start and replace the invite link (captain only)").ProducesProblem(409);
     }
 
     private static async Task<Ok<IReadOnlyList<RiderChallengeDTO>>> List(Guid? facilityId, RiderChallengeService service, ClaimsPrincipal user, CancellationToken ct) =>
@@ -69,6 +81,37 @@ internal static class RiderChallengeEndpoints
 
     private static async Task<Ok<RiderChallengeDTO>> Leave(Guid id, RiderChallengeService service, ClaimsPrincipal user, CancellationToken ct) =>
         TypedResults.Ok(await service.LeaveAsync(id, Rider(user), ct));
+
+    private static async Task<Ok<ChallengeTeamDTO>> Team(Guid id, RiderTeamService service, ClaimsPrincipal user, CancellationToken ct) =>
+        TypedResults.Ok(await service.GetAsync(id, Rider(user), ct));
+
+    private static async Task<Ok<ChallengeTeamDTO>> CreateTeam(Guid id, ChallengeTeamNameRequest request, RiderTeamService service, ClaimsPrincipal user,
+        CancellationToken ct) => TypedResults.Ok(await service.CreateAsync(id, Rider(user), request.Name, ct));
+
+    private static async Task<Ok<ChallengeTeamDTO>> RenameTeam(Guid id, ChallengeTeamNameRequest request, RiderTeamService service, ClaimsPrincipal user,
+        CancellationToken ct) => TypedResults.Ok(await service.RenameAsync(id, Rider(user), request.Name, ct));
+
+    private static async Task<NoContent> LeaveTeam(Guid id, RiderTeamService service, ClaimsPrincipal user, CancellationToken ct)
+    {
+        await service.LeaveAsync(id, Rider(user), ct);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Ok<ChallengeTeamInviteDTO>> PreviewTeam(Guid id, ChallengeTeamTokenRequest request, RiderTeamService service, ClaimsPrincipal user,
+        CancellationToken ct)
+    {
+        Rider(user);
+        return TypedResults.Ok(await service.InviteAsync(id, request.Token, ct));
+    }
+
+    private static async Task<Ok<ChallengeTeamDTO>> JoinTeam(Guid id, ChallengeTeamTokenRequest request, RiderTeamService service, ClaimsPrincipal user,
+        CancellationToken ct) => TypedResults.Ok(await service.JoinAsync(id, Rider(user), request.Token, ct));
+
+    private static async Task<Ok<ChallengeTeamDTO>> ReplaceInvite(Guid id, RiderTeamService service, ClaimsPrincipal user, CancellationToken ct) =>
+        TypedResults.Ok(await service.ReplaceInviteAsync(id, Rider(user), ct));
+
+    private static async Task<Ok<ChallengeTeamDTO>> RemoveMember(Guid id, Guid memberId, RiderTeamService service, ClaimsPrincipal user, CancellationToken ct) =>
+        TypedResults.Ok(await service.RemoveMemberAsync(id, Rider(user), memberId, ct));
 
     /// <summary>The signed-in rider. Service accounts ride nothing.</summary>
     private static Guid Rider(ClaimsPrincipal user) =>

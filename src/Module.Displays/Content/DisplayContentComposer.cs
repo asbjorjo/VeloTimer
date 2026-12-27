@@ -360,7 +360,8 @@ public sealed class DisplayContentComposer(
         if (settings.ChallengeId is not { } id) return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.ChallengeNotAvailable);
         try
         {
-            var challenge = await challenges.GetScreenChallengeAsync(facilityId, id, settings.Rows ?? DisplayLimits.Rows(DisplayPanelKind.Challenge)!.Value.Default, ct);
+            var challenge = await challenges.GetScreenChallengeAsync(facilityId, id, settings.Rows ?? DisplayLimits.Rows(DisplayPanelKind.Challenge)!.Value.Default,
+                settings.ChallengeTeams == true ? true : null, ct);
             return new(DisplayPanelStatus.Ok, Challenge: new DisplayChallengeDTO(challenge.State switch
                 {
                     ChallengeState.Upcoming => DisplayChallengeState.Upcoming,
@@ -376,7 +377,7 @@ public sealed class DisplayContentComposer(
                     _ => DisplayChallengeMetric.BestTime
                 },
                 challenge.ItemName, challenge.From, challenge.To, challenge.Goals.Select(g => new DisplayChallengeGoalDTO(g.Target, g.ReachedCount)).ToArray(),
-                challenge.RiderCount, challenge.Rows.Select(r => new DisplayChallengeRowDTO(r.Rank, r.RiderName, r.Score, r.GoalLevel)).ToArray()));
+                challenge.RiderCount, challenge.Rows.Select(r => new DisplayChallengeRowDTO(r.Rank, r.RiderName, r.Score, r.GoalLevel)).ToArray(), challenge.TeamCount));
         }
         catch (ChallengesClient.ApiException e) when (e.StatusCode == 404)
         {

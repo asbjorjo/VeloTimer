@@ -212,6 +212,47 @@ public sealed class ChallengeAdministrationTests
         });
     }
 
+    [Fact]
+    public async Task TeamsHaveTheirOwnTabAndSettings()
+    {
+        var api = new FakeChallengesAdministration();
+        await using var test = Editor(api, FakeChallengesAdministration.TeamsId);
+        await test.Run(async () =>
+        {
+            Assert.Contains("challenge-team-best", test.Html);
+            await test.Invoke("TabChanged", 2);
+            Assert.Contains("Spin doctors", test.Html);
+            Assert.Contains("3 of 6", test.Html);
+            Assert.Contains("admin-rider-move", test.Html);
+            await api.CreateTeamAsync(FakeChallengesAdministration.TeamsId, new("Third"), default);
+            await test.Invoke("TabChanged", 4);
+            Assert.Contains("Team made", test.Html);
+            Assert.Contains("Third", test.Html);
+            // Teams that exist also stop a challenge for everyone, where the team settings are hidden.
+            await test.Invoke("TabChanged", 0);
+            test.Get<ChallengeEditorDraft>("_draft").Enrolment = ChallengeEnrolment.Everyone;
+            test.Set("_fieldErrors", new Dictionary<string, string[]> { ["teams"] = [ChallengeFieldCodes.InUse] });
+            await test.Render();
+            Assert.DoesNotContain("challenge-team-best", test.Html);
+            Assert.Contains("There are already teams", test.Html);
+        });
+    }
+
+    [Fact]
+    public void TeamSettingsSurviveAndFollowTheMetricAndTheEnrolment()
+    {
+        var saved = FakeChallengesAdministration.Draft("A", "B", ChallengeMetric.Laps, new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), new(2027, 2, 1, 0, 0, 0, TimeSpan.Zero), []) with
+        {
+            Enrolment = ChallengeEnrolment.Join, Teams = new(ChallengeTeamRule.Total, null, 8, false)
+        };
+        var draft = ChallengeEditorDraft.FromSaved(saved, English);
+        Assert.Equal(saved.Teams, draft.Build(English, out _)!.Teams);
+        draft.SetMetric(ChallengeMetric.BestTime);
+        Assert.Equal(new ChallengeTeamRulesDTO(ChallengeTeamRule.BestMembers, 3, 8, false), draft.Build(English, out _)!.Teams);
+        draft.Enrolment = ChallengeEnrolment.Everyone;
+        Assert.Null(draft.Build(English, out _)!.Teams);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -270,7 +311,7 @@ public sealed class ChallengeAdministrationTests
 
         // The WebAssembly service through the same browser: every route it calls exists here.
         var service = new ChallengesAdministrationHttpService(new HttpClient(new ThroughBrowser(browser)) { BaseAddress = new("https://ui.invalid/") });
-        Assert.Equal(4, (await service.ListAsync(default)).Count);
+        Assert.Equal(5, (await service.ListAsync(default)).Count);
         var draft = await service.GetAsync(FakeChallengesAdministration.DraftId, default);
         var updated = await service.UpdateAsync(draft.Id, new(draft.Version, draft.Challenge with { SettlingHours = 24 }), default);
         Assert.Equal(24, updated.Challenge.SettlingHours);
@@ -290,6 +331,12 @@ public sealed class ChallengeAdministrationTests
         await service.WithdrawTrophyAsync(FakeChallengesAdministration.FinalId, trophy.Id, new("Not on the track"), default);
         Assert.Equal("Not on the track", (await service.ListTrophiesAsync(FakeChallengesAdministration.FinalId, default))[0].WithdrawnReason);
         Assert.Equal(ChallengeActions.TrophyWithdrawn, (await service.GetHistoryAsync(FakeChallengesAdministration.FinalId, default))[0].Action);
+        var id = FakeChallengesAdministration.TeamsId;
+        var team = (await service.CreateTeamAsync(id, new("Third"), default)).Teams[2];
+        Assert.Equal("Fourth", (await service.RenameTeamAsync(id, team.Id, new("Fourth"), default)).Teams[2].Name);
+        var rider = (await service.GetTeamsAsync(id, default)).Riders[0];
+        Assert.Equal(1, (await service.MoveRiderAsync(id, rider.Id, new(team.Id), default)).Teams[2].MemberCount);
+        Assert.Null((await service.RemoveTeamAsync(id, team.Id, default)).Riders[0].TeamId);
     }
 
     private static DisplayAdministrationTests.PageHarness<T> Page<T>(FakeChallengesAdministration api, Dictionary<string, object?>? parameters = null,

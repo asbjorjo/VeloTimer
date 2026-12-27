@@ -91,8 +91,17 @@ public static class ChallengeWords
         };
     }
 
-    public static string Trophy(IStringLocalizer L, ChallengeTrophyKind kind, int level) =>
-        kind == ChallengeTrophyKind.Goal ? L["ChallengesGoalLevel", level] : L[$"ChallengesPlace{level}"];
+    /// <summary>What a trophy is for; with <paramref name="team"/> the team it was won with.</summary>
+    public static string Trophy(IStringLocalizer L, ChallengeTrophyKind kind, int level, string? team = null)
+    {
+        var name = kind == ChallengeTrophyKind.Goal ? L["ChallengesGoalLevel", level] : L[$"ChallengesPlace{level}"];
+        return team is null ? name : L["ChallengeTrophyWithTeam", name.Value, team];
+    }
+
+    /// <summary>How a team's score comes about.</summary>
+    public static string TeamRule(IStringLocalizer L, ChallengeMetric metric, ChallengeTeamRulesDTO teams) =>
+        teams.Rule == ChallengeTeamRule.Total ? L["ChallengeTeamRuleTotal"]
+        : L[metric == ChallengeMetric.BestTime ? "ChallengeTeamRuleAverage" : "ChallengeTeamRuleBest", teams.BestMembers ?? 1];
 
     /// <summary>The message under a field, by its path and <see cref="ChallengeFieldCodes"/> value.</summary>
     public static string FieldError(IStringLocalizer L, string field, string code) => (field, code) switch
@@ -107,6 +116,15 @@ public static class ChallengeWords
         ("goals", _) => L["ChallengesGoalsInvalid"],
         ("timeZone", _) => L["DisplaysTimeZoneInvalid"],
         ("settlingHours", _) => L["ChallengesSettlingInvalid", ChallengeLimits.MaximumSettlingHours],
+        ("from", ChallengeFieldCodes.AlreadyStarted) => L["ChallengesTeamsAlreadyStarted"],
+        ("teams", _) => L["ChallengesTeamsInUse"],
+        ("teams.maximumMembers", ChallengeFieldCodes.TooFew) => L["ChallengesTeamsTooSmall"],
+        ("teams.maximumMembers", _) => L["ChallengesTeamSizeInvalid", ChallengeLimits.MinimumTeamSize, ChallengeLimits.MaximumTeamSize],
+        ("teams.bestMembers", _) => L["ChallengesTeamBestInvalid"],
+        ("teams.rule", _) => L["ChallengesTeamRuleInvalid"],
+        ("name", ChallengeFieldCodes.Taken) => L["ChallengeTeamNameTaken"],
+        ("name", ChallengeFieldCodes.TooLong) => L["ChallengesTooLong", ChallengeLimits.MaximumTeamNameLength],
+        ("enrolment", ChallengeFieldCodes.NeedsJoining) => L["ChallengesTeamsNeedJoining"],
         ("enrolment", ChallengeFieldCodes.AlreadyEnded) => L["ChallengesAlreadyEnded"],
         (_, ChallengeFieldCodes.Required) => L["RequiredError"],
         (_, ChallengeFieldCodes.TooLong) => L["ChallengesTooLong", field.EndsWith("description", StringComparison.Ordinal)

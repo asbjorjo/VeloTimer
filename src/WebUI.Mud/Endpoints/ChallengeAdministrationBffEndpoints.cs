@@ -50,6 +50,17 @@ internal static class ChallengeAdministrationBffEndpoints
                 return Results.NoContent();
             });
         item.MapGet("/history", (Guid id, IChallengesAdministrationService challenges, CancellationToken ct) => challenges.GetHistoryAsync(id, ct));
+        var teams = item.MapGroup("/teams");
+        teams.MapGet("", (Guid id, IChallengesAdministrationService challenges, CancellationToken ct) => challenges.GetTeamsAsync(id, ct));
+        teams.MapPost("", (Guid id, ChallengeTeamNameRequest body, IChallengesAdministrationService challenges, CancellationToken ct) =>
+            challenges.CreateTeamAsync(id, body, ct));
+        teams.MapPut("/{teamId:guid}", (Guid id, Guid teamId, ChallengeTeamNameRequest body, IChallengesAdministrationService challenges, CancellationToken ct) =>
+            challenges.RenameTeamAsync(id, teamId, body, ct));
+        teams.MapDelete("/{teamId:guid}", (Guid id, Guid teamId, IChallengesAdministrationService challenges, CancellationToken ct) =>
+            challenges.RemoveTeamAsync(id, teamId, ct));
+        teams.MapPut("/riders/{participantId:guid}",
+            (Guid id, Guid participantId, MoveChallengeRiderRequest body, IChallengesAdministrationService challenges, CancellationToken ct) =>
+                challenges.MoveRiderAsync(id, participantId, body, ct));
     }
 
     private static IResult Created(ChallengeAdministrationDTO challenge) => Results.Created($"{Root}/{challenge.Id}", challenge);

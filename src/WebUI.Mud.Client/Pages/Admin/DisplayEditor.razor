@@ -356,7 +356,7 @@
                         }
                         @if (panel.Kind == DisplayPanelKind.Challenge)
                         {
-                            <MudSelect T="Guid?" @bind-Value="panel.ChallengeId" Label="@L["DisplaysChallenge"]" Variant="Variant.Outlined" ToStringFunc="ChallengeName"
+                            <MudSelect T="Guid?" Value="panel.ChallengeId" ValueChanged="id => ChallengeChanged(panel, id)" Label="@L["DisplaysChallenge"]" Variant="Variant.Outlined" ToStringFunc="ChallengeName"
                                        HelperText="@L[ChallengeChoices.Count == 0 ? "DisplaysNoChallenges" : "DisplaysChallengeHelp"]" data-testid="display-challenge"
                                        Error="@PanelHas("settings.challengeId")" ErrorText="@PanelErr("settings.challengeId")">
                                 @foreach (var challenge in ChallengeChoices)
@@ -371,6 +371,10 @@
                                        HelperText="@L[$"DisplaysChallengeView{panel.ChallengeView}Help"]">
                                 @foreach (var view in Enum.GetValues<DisplayChallengeView>()) { <MudSelectItem Value="view">@L[$"DisplaysChallengeView{view}"]</MudSelectItem> }
                             </MudSelect>
+                            @if (panel.ChallengeTeams || HasTeams(panel.ChallengeId))
+                            {
+                                <MudSwitch T="bool" @bind-Value="panel.ChallengeTeams" Color="Color.Primary" Label="@L["DisplaysChallengeTeams"]" data-testid="display-challenge-teams" />
+                            }
                             <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysChallengeAfter"]</MudText>
                         }
                         @if (panel.HasItem)
@@ -613,6 +617,16 @@
             var sport = _facilities.FirstOrDefault(f => f.Id == _draft.FacilityId)?.Sport;
             return _challenges.Where(c => c.State != VeloTime.Module.Challenges.Interface.ChallengeState.Cancelled && (c.AllFacilities ? sport is null || c.Sport == sport : c.Facilities.Any(f => f.Id == _draft.FacilityId))).ToList();
         }
+    }
+
+    private VeloTime.Module.Challenges.Interface.ChallengeTeamRulesDTO? TeamsOf(Guid? id) => ChallengeChoices.FirstOrDefault(challenge => challenge.Id == id)?.Teams;
+    private bool HasTeams(Guid? id) => TeamsOf(id) is not null;
+
+    /// <summary>A challenge without teams has none to rank; one that only ranks teams starts with them.</summary>
+    private void ChallengeChanged(DisplayPanelDraft panel, Guid? id)
+    {
+        panel.ChallengeId = id;
+        panel.ChallengeTeams = TeamsOf(id) is { } teams && (panel.ChallengeTeams || !teams.RankRiders);
     }
 
     private string ChallengeName(Guid? id) => id is not { } value ? ""

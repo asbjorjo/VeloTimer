@@ -29,16 +29,19 @@ else if (CanLeave)
     private bool CanLeave => AllowLeave && SignUp && Challenge.Progress is not null
         && Challenge.State is (ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling);
 
+    private string JoinHelp => Challenge.Teams is null ? L["ChallengeJoinHelp"]
+        : $"{L["ChallengeJoinHelp"]} {L[Challenge.State == ChallengeState.Upcoming ? "ChallengeJoinThenTeam" : "ChallengeJoinWithoutTeam"]}";
+
     private async Task Join()
     {
-        if (await Dialogs.ShowMessageBoxAsync(L["ChallengeJoinQuestion", ChallengeWords.Name(Challenge)], L["ChallengeJoinHelp"],
+        if (await Dialogs.ShowMessageBoxAsync(L["ChallengeJoinQuestion", ChallengeWords.Name(Challenge)], JoinHelp,
                 yesText: L["ChallengeJoin"], cancelText: L["Cancel"]) != true) return;
         await Change(Challenges.JoinAsync, "ChallengeJoinedMessage");
     }
 
     private async Task Leave()
     {
-        if (await Dialogs.ShowMessageBoxAsync(L["ChallengeLeaveQuestion", ChallengeWords.Name(Challenge)], L["ChallengeLeaveHelp"],
+        if (await Dialogs.ShowMessageBoxAsync(L["ChallengeLeaveQuestion", ChallengeWords.Name(Challenge)], L[Challenge.Progress?.Team is null ? "ChallengeLeaveHelp" : "ChallengeLeaveTeamHelp"],
                 yesText: L["ChallengeLeave"], cancelText: L["Cancel"]) != true) return;
         await Change(Challenges.LeaveAsync, "ChallengeLeftMessage");
     }

@@ -18,6 +18,18 @@ public interface IChallengesService
     Task<ChallengeRankingDTO> GetRankingAsync(Guid id, CancellationToken ct);
     Task<RiderChallengeDTO> JoinAsync(Guid id, CancellationToken ct);
     Task<RiderChallengeDTO> LeaveAsync(Guid id, CancellationToken ct);
+
+    /// <summary>The rider's own team; refused with 404 without one.</summary>
+    Task<ChallengeTeamDTO> GetTeamAsync(Guid id, CancellationToken ct);
+    /// <summary>Makes a team with the rider as captain, and joins the challenge.</summary>
+    Task<ChallengeTeamDTO> CreateTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct);
+    Task<ChallengeTeamDTO> RenameTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct);
+    Task LeaveTeamAsync(Guid id, CancellationToken ct);
+    /// <summary>The team an invite link leads to.</summary>
+    Task<ChallengeTeamInviteDTO> PreviewTeamAsync(Guid id, ChallengeTeamTokenRequest request, CancellationToken ct);
+    Task<ChallengeTeamDTO> JoinTeamAsync(Guid id, ChallengeTeamTokenRequest request, CancellationToken ct);
+    Task<ChallengeTeamDTO> ReplaceTeamInviteAsync(Guid id, CancellationToken ct);
+    Task<ChallengeTeamDTO> RemoveTeamMemberAsync(Guid id, Guid memberId, CancellationToken ct);
 }
 
 /// <summary>WebAssembly access to the BFF challenge routes on the shared HttpClient.</summary>
@@ -47,5 +59,31 @@ public sealed class ChallengesHttpService(HttpClient client) : IChallengesServic
     public Task<RiderChallengeDTO> LeaveAsync(Guid id, CancellationToken ct) =>
         http.Request<RiderChallengeDTO>(HttpMethod.Delete, $"{Root}/{id}/participation", null, ct);
 
+    public Task<ChallengeTeamDTO> GetTeamAsync(Guid id, CancellationToken ct) => http.Request<ChallengeTeamDTO>(HttpMethod.Get, Team(id), null, ct);
+
+    public Task<ChallengeTeamDTO> CreateTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        http.Request<ChallengeTeamDTO>(HttpMethod.Post, Team(id), request, ct);
+
+    public Task<ChallengeTeamDTO> RenameTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        http.Request<ChallengeTeamDTO>(HttpMethod.Put, Team(id), request, ct);
+
+    public async Task LeaveTeamAsync(Guid id, CancellationToken ct)
+    {
+        using var response = await http.Send(HttpMethod.Delete, Team(id), null, ct);
+    }
+
+    public Task<ChallengeTeamInviteDTO> PreviewTeamAsync(Guid id, ChallengeTeamTokenRequest request, CancellationToken ct) =>
+        http.Request<ChallengeTeamInviteDTO>(HttpMethod.Post, $"{Team(id)}/preview", request, ct);
+
+    public Task<ChallengeTeamDTO> JoinTeamAsync(Guid id, ChallengeTeamTokenRequest request, CancellationToken ct) =>
+        http.Request<ChallengeTeamDTO>(HttpMethod.Post, $"{Team(id)}/join", request, ct);
+
+    public Task<ChallengeTeamDTO> ReplaceTeamInviteAsync(Guid id, CancellationToken ct) =>
+        http.Request<ChallengeTeamDTO>(HttpMethod.Post, $"{Team(id)}/invite", null, ct);
+
+    public Task<ChallengeTeamDTO> RemoveTeamMemberAsync(Guid id, Guid memberId, CancellationToken ct) =>
+        http.Request<ChallengeTeamDTO>(HttpMethod.Delete, $"{Team(id)}/members/{memberId}", null, ct);
+
+    private static string Team(Guid id) => $"{Root}/{id}/team";
     private static string Of(Guid? riderId) => riderId is { } rider ? $"{Root}/riders/{rider}" : $"{Root}/me";
 }

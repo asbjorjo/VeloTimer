@@ -20,6 +20,8 @@ public static class HostingExtensions
         builder.Services.AddScoped<ChallengeRefresher>();
         builder.Services.AddScoped<RiderChallengeService>();
         builder.Services.AddScoped<ScreenChallengeService>();
+        builder.Services.AddScoped<RiderTeamService>();
+        builder.Services.AddScoped<TeamAdministrationService>();
         builder.Services.AddScoped<TrophyNotices>();
         // Build-time OpenAPI generation starts the host without a database.
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")

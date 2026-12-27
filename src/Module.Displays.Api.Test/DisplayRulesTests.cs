@@ -222,6 +222,11 @@ public sealed class DisplayRulesTests
         Assert.Equal(new DisplayPanelSettingsDTO(Rows: 10, ColumnCount: 1, ChallengeId: id, ChallengeView: DisplayChallengeView.Ranking), draft!.Pages[0].Panels[0].Settings);
         Assert.Equal((null, null), (draft.Pages[0].Panels[1].Settings.ChallengeId, draft.Pages[0].Panels[1].Settings.ChallengeView));
 
+        draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.Challenge, new(ChallengeId: id, ChallengeTeams: true)),
+            Panel(1, DisplayPanelKind.LapTotals, new(Period: new(DisplayPeriodKind.Today), ChallengeTeams: true)))), out _);
+        Assert.Equal((true, null), (draft!.Pages[0].Panels[0].Settings.ChallengeTeams, draft.Pages[0].Panels[1].Settings.ChallengeTeams));
+
         DisplayRules.Normalize(Draft(Page(DisplayPageLayout.TwoColumns,
             Panel(0, DisplayPanelKind.Challenge, new()),
             Panel(1, DisplayPanelKind.Challenge, new(ChallengeId: id, Rows: 2, ColumnCount: 4, ChallengeView: (DisplayChallengeView)9)))), out errors);

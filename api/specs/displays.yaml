@@ -664,6 +664,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DisplayChallengeRowDTO'
+        teamCount:
+          type: ['null', integer]
+          format: int32
+          description: Set when the rows are teams instead of riders.
     DisplayChallengeGoalDTO:
       type: object
       required: [target, reachedCount]
@@ -1285,6 +1289,9 @@ components:
         challengeView:
           type: ['null', string]
           enum: [ranking, goals, null]
+        challengeTeams:
+          type: ['null', boolean]
+          description: Rank the challenge's teams instead of the riders, where it has teams.
     DisplayPanelStatus:
       type: string
       enum: [ok, unavailable, notConfigured]

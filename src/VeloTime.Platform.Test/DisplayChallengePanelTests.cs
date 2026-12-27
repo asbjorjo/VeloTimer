@@ -95,6 +95,18 @@ public sealed class DisplayChallengePanelTests
     }
 
     [Fact]
+    public async Task Teams_AreCountedAndNamedAsTeamsWithoutTheRidersBars()
+    {
+        var teams = Laps with { TeamCount = 2, Goals = [new(100, 4)], Rows = [new(1, "Spin doctors", 312, 0), new(2, "Watt and see", 150, 0)] };
+        var html = await Render(Panel(teams, DisplayChallengeView.Goals), DisplayLanguage.NorwegianBokmal);
+        Assert.Contains("2 lag · 6 deltar", html);
+        Assert.Contains(">Lag<", html);
+        Assert.Contains("Spin doctors", html);
+        Assert.DoesNotContain("vt-display-progress-far", html);
+        Assert.Contains("1 team · 6 taking part", await Render(Panel(teams with { TeamCount = 1 }), DisplayLanguage.English));
+    }
+
+    [Fact]
     public async Task ChallengeThatIsGone_SaysWhy()
     {
         var html = await Render(new(Guid.NewGuid(), 0, DisplayPanelKind.Challenge, null, new(), DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.ChallengeNotAvailable), DisplayLanguage.English);

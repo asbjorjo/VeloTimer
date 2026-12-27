@@ -1,0 +1,81 @@
+@page "/challenges/{ChallengeId:guid}/join/{Token}"
+@attribute [Authorize]
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesService Challenges
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@implements IDisposable
+@* Where a team's invite link leads: the team, what joining means, and the button. *@
+
+<PageTitle>@L["ChallengeTeamInviteTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Small" Class="py-6">
+    <PageHeader Title="@L["ChallengeTeamInviteTitle"]" />
+    <LoadState Loading="_loading || !Display.IsReady">
+        @if (_challenge is { } challenge && _team is { } team)
+        {
+            <PageSection TestId="team-invite-offer" Class="vt-challenge-about">
+                <MudText Typo="Typo.h6" HtmlTag="h2" Class="vt-wrap mb-2">@team.Name</MudText>
+                <p>@L["ChallengeTeamInviteOffer", ChallengeWords.Name(challenge)] @L["ChallengeTeamPlaces", team.MemberCount, team.MaximumMembers].</p>
+                <p class="vt-muted">@ChallengeWords.Where(L, challenge) · @ChallengeWords.Period(Display, challenge.From, challenge.To, challenge.TimeZone)</p>
+                <p class="vt-muted">@L["ChallengeJoinHelp"]</p>
+                <p class="vt-muted">@L["ChallengeTeamPrivacy"]</p>
+                @if (_joinError is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@L[_joinError]</MudAlert> }
+                @if (challenge.Progress?.Team is { } own)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" data-testid="team-invite-has-team">@L["ChallengeTeamInviteHasTeam", own.Name]</MudAlert>
+                }
+                else if (team.MemberCount >= team.MaximumMembers) { <MudAlert Severity="Severity.Warning" Dense="true">@L["ChallengeTeamFull"]</MudAlert> }
+                else
+                {
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Join" Disabled="_busy" data-testid="team-join">@L["ChallengeTeamJoin"]</MudButton>
+                }
+            </PageSection>
+        }
+        else if (_error is not null) { <ErrorState Message="@L[_error]" /> }
+        <MudButton Href="@RiderRoutes.Challenge(ChallengeId)" Variant="Variant.Text" Class="mt-3">@L["ChallengeTeamToChallenge"]</MudButton>
+    </LoadState>
+</MudContainer>
+
+@code {
+    [Parameter] public Guid ChallengeId { get; set; }
+    [Parameter] public string Token { get; set; } = "";
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private RiderChallengeDTO? _challenge;
+    private ChallengeTeamInviteDTO? _team;
+    private string? _error, _joinError;
+    private bool _loading = true, _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_loading, _error, _joinError, _team) = (true, null, null, null);
+        try
+        {
+            _challenge = await Challenges.GetAsync(ChallengeId, _lifetime.Token);
+            _team = await Challenges.PreviewTeamAsync(ChallengeId, new(Token), _lifetime.Token);
+        }
+        catch (ChallengeUiException e) { _error = e.Status == 404 ? "ChallengeTeamInviteGone" : e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "ChallengesRequestFailed"; }
+        finally { _loading = false; }
+    }
+
+    private async Task Join()
+    {
+        if (_busy) return;
+        (_busy, _joinError) = (true, null);
+        try
+        {
+            var team = await Challenges.JoinTeamAsync(ChallengeId, new(Token), _lifetime.Token);
+            Snackbar.Add(L["ChallengeTeamJoined", team.Name], Severity.Success);
+            Navigation.NavigateTo(RiderRoutes.Challenge(ChallengeId));
+        }
+        catch (ChallengeUiException e) { _joinError = e.Status == 404 ? "ChallengeTeamInviteGone" : e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _joinError = "ChallengesRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

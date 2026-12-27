@@ -1,0 +1,143 @@
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesAdministrationService Challenges
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@implements IDisposable
+@* A challenge's teams and riders for its admins: make, rename and remove teams, and move riders until the result is final. *@
+<PageSection Title="@L["ChallengeTeams"]" Subtitle="@L[Open ? "ChallengesTeamsAdminHelp" : Final ? "ChallengesTeamsFinalHelp" : "ChallengesTeamsClosedHelp"]">
+    <Actions>
+        @if (Open) { <MudButton StartIcon="@Icons.Material.Filled.GroupAdd" Variant="Variant.Outlined" OnClick="Create" Disabled="_busy" data-testid="admin-team-create">@L["ChallengeTeamCreate"]</MudButton> }
+        <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="_loading" aria-label="@L["Refresh"]" /></MudTooltip>
+    </Actions>
+    <ChildContent>
+        @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" Retrying="_loading" /> }
+        <AdminTable T="ChallengeTeamAdministrationDTO" Items="@(_teams?.Teams ?? [])" Loading="_loading" EmptyIcon="@Icons.Material.Outlined.Groups" EmptyTitle="@L["ChallengeNoTeams"]">
+            <HeaderContent>
+                <MudTh>@L["ChallengesPlace"]</MudTh><MudTh>@L["ChallengeTeamName"]</MudTh><MudTh>@L["ChallengeTeamMembers"]</MudTh><MudTh>@L[$"ChallengesMetric{Metric}"]</MudTh><MudTh />
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["ChallengesPlace"]">@(context.Rank?.ToString() ?? "–")</MudTd>
+                <MudTd DataLabel="@L["ChallengeTeamName"]" Class="vt-wrap">
+                    <div>@context.Name</div>
+                    @if (context.InviteToken is { } token) { <a class="vt-muted" href="@Link(token)" data-testid="admin-team-invite">@L["ChallengeTeamInvite"]</a> }
+                </MudTd>
+                <MudTd DataLabel="@L["ChallengeTeamMembers"]">@MemberCount(context)</MudTd>
+                <MudTd DataLabel="@L[$"ChallengesMetric{Metric}"]">@(context.Score is { } score ? ChallengeWords.Score(L, Display, Metric, score) : "–")</MudTd>
+                <MudTd Style="text-align: right;">
+                    @if (Open || Final) { <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => Rename(context)" Disabled="_busy">@L["ChallengeTeamRename"]</MudButton> }
+                    @if (Open) { <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => Remove(context)" Disabled="_busy">@L["ChallengesTeamRemove"]</MudButton> }
+                </MudTd>
+            </RowTemplate>
+        </AdminTable>
+    </ChildContent>
+</PageSection>
+<PageSection Title="@SportWords.Participants(L, Challenge.Challenge.Sport)" Subtitle="@L["ChallengesTeamRidersHelp"]" Class="mt-4">
+    <AdminTable T="ChallengeTeamRiderDTO" Items="@(_teams?.Riders ?? [])" Loading="_loading" EmptyIcon="@Icons.Material.Outlined.Person" EmptyTitle="@L["ChallengesNoRidersJoined"]">
+        <HeaderContent>
+            <MudTh>@SportWords.Participant(L, Challenge.Challenge.Sport)</MudTh><MudTh>@L["ChallengeTeam"]</MudTh><MudTh>@L[$"ChallengesMetric{Metric}"]</MudTh>
+            @if (Open) { <MudTh /> }
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@SportWords.Participant(L, Challenge.Challenge.Sport)" Class="vt-wrap">
+                @RiderName(context)
+                @if (context.IsCaptain) { <StatusChip Tone="StatusTone.Info" Text="@L["ChallengeCaptain"]" State="captain" Class="ml-2" /> }
+            </MudTd>
+            <MudTd DataLabel="@L["ChallengeTeam"]" Class="vt-wrap">@(TeamName(context.TeamId) ?? "–")</MudTd>
+            <MudTd DataLabel="@L[$"ChallengesMetric{Metric}"]">@(context.Score is { } score ? ChallengeWords.Score(L, Display, Metric, score) : "–")</MudTd>
+            @if (Open)
+            {
+                <MudTd Style="text-align: right;"><MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => Move(context)" Disabled="_busy" data-testid="admin-rider-move">@L["ChallengesTeamMove"]</MudButton></MudTd>
+            }
+        </RowTemplate>
+    </AdminTable>
+</PageSection>
+
+@code {
+    [Parameter, EditorRequired] public ChallengeAdministrationDTO Challenge { get; set; } = default!;
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private ChallengeTeamsAdministrationDTO? _teams;
+    private ChallengeAdministrationDTO? _loadedFor;
+    private string? _error;
+    private bool _loading, _busy;
+
+    private ChallengeMetric Metric => Challenge.Challenge.Metric;
+    private bool Open => Challenge.State is ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling;
+    private bool Final => Challenge.State == ChallengeState.Final;
+
+    private string? TeamName(Guid? id) => id is null ? null : _teams?.Teams.FirstOrDefault(team => team.Id == id)?.Name;
+    private string RiderName(ChallengeTeamRiderDTO rider) => rider.Name ?? L["PrivateRider"];
+    private string MemberCount(ChallengeTeamAdministrationDTO team) =>
+        Challenge.Challenge.Teams is { } rules ? L["ChallengesTeamSizeOf", team.MemberCount, rules.MaximumMembers] : team.MemberCount.ToString("N0", Display.NumberCulture);
+    private string Link(string token) => Navigation.ToAbsoluteUri(RiderRoutes.TeamInvite(Challenge.Id, token)).ToString();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_loadedFor, Challenge)) return;
+        if (_loadedFor?.Id != Challenge.Id) _teams = null;
+        _loadedFor = Challenge;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        (_loading, _error) = (true, null);
+        try { _teams = await Challenges.GetTeamsAsync(Challenge.Id, _lifetime.Token); }
+        catch (ChallengeUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "ChallengesRequestFailed"; }
+        finally { _loading = false; }
+    }
+
+    private async Task Create()
+    {
+        if (await ChallengeTeamNameDialog.ShowAsync(Dialogs, L["ChallengeTeamCreate"], L["ChallengeTeamCreate"], null,
+                async name => _teams = await Challenges.CreateTeamAsync(Challenge.Id, new(name), _lifetime.Token)))
+            Snackbar.Add(L["ChallengesTeamCreated"], Severity.Success);
+    }
+
+    private async Task Rename(ChallengeTeamAdministrationDTO team)
+    {
+        if (await ChallengeTeamNameDialog.ShowAsync(Dialogs, L["ChallengeTeamRename"], L["Save"], team.Name,
+                async name => _teams = await Challenges.RenameTeamAsync(Challenge.Id, team.Id, new(name), _lifetime.Token)))
+            Snackbar.Add(L["ChallengeTeamRenamed"], Severity.Success);
+    }
+
+    private async Task Remove(ChallengeTeamAdministrationDTO team)
+    {
+        if (await Dialogs.ShowMessageBoxAsync(L["ChallengesTeamRemove"], L["ChallengesTeamRemoveHelp", team.Name], yesText: L["ChallengesTeamRemove"], cancelText: L["Cancel"]) != true) return;
+        await Change(() => Challenges.RemoveTeamAsync(Challenge.Id, team.Id, _lifetime.Token), "ChallengesTeamRemoved");
+    }
+
+    private async Task Move(ChallengeTeamRiderDTO rider)
+    {
+        var parameters = new DialogParameters<ChallengeMoveRiderDialog>
+        {
+            { dialog => dialog.Rider, RiderName(rider) }, { dialog => dialog.Current, rider.TeamId },
+            { dialog => dialog.ReplacesLink, rider.TeamId is not null && Challenge.State == ChallengeState.Upcoming },
+            { dialog => dialog.Teams, (_teams?.Teams ?? []).Where(team => team.Id == rider.TeamId || team.MemberCount < (Challenge.Challenge.Teams?.MaximumMembers ?? 0)).ToList() }
+        };
+        var dialog = await Dialogs.ShowAsync<ChallengeMoveRiderDialog>(L["ChallengesTeamMove"], parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraSmall });
+        if (await dialog.Result is not { Canceled: false } result) return;
+        await Change(() => Challenges.MoveRiderAsync(Challenge.Id, rider.Id, new((Guid?)result.Data), _lifetime.Token), "ChallengesTeamMoved");
+    }
+
+    private async Task Change(Func<Task<ChallengeTeamsAdministrationDTO>> change, string done)
+    {
+        if (_busy) return;
+        (_busy, _error) = (true, null);
+        try
+        {
+            _teams = await change();
+            Snackbar.Add(L[done], Severity.Success);
+        }
+        catch (ChallengeUiException e) { Snackbar.Add(L[e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["ChallengesRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

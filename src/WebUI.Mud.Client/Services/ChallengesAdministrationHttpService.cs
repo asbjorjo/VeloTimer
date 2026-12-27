@@ -44,4 +44,20 @@ public sealed class ChallengesAdministrationHttpService(HttpClient client) : ICh
 
     public async Task<IReadOnlyList<ChallengeHistoryEntryDTO>> GetHistoryAsync(Guid id, CancellationToken ct) =>
         await http.Request<List<ChallengeHistoryEntryDTO>>(HttpMethod.Get, $"{Root}/{id}/history", null, ct);
+
+    public Task<ChallengeTeamsAdministrationDTO> GetTeamsAsync(Guid id, CancellationToken ct) => Teams(HttpMethod.Get, id, "", null, ct);
+
+    public Task<ChallengeTeamsAdministrationDTO> CreateTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        Teams(HttpMethod.Post, id, "", request, ct);
+
+    public Task<ChallengeTeamsAdministrationDTO> RenameTeamAsync(Guid id, Guid teamId, ChallengeTeamNameRequest request, CancellationToken ct) =>
+        Teams(HttpMethod.Put, id, $"/{teamId}", request, ct);
+
+    public Task<ChallengeTeamsAdministrationDTO> RemoveTeamAsync(Guid id, Guid teamId, CancellationToken ct) => Teams(HttpMethod.Delete, id, $"/{teamId}", null, ct);
+
+    public Task<ChallengeTeamsAdministrationDTO> MoveRiderAsync(Guid id, Guid participantId, MoveChallengeRiderRequest request, CancellationToken ct) =>
+        Teams(HttpMethod.Put, id, $"/riders/{participantId}", request, ct);
+
+    private Task<ChallengeTeamsAdministrationDTO> Teams(HttpMethod method, Guid id, string path, object? body, CancellationToken ct) =>
+        http.Request<ChallengeTeamsAdministrationDTO>(method, $"{Root}/{id}/teams{path}", body, ct);
 }

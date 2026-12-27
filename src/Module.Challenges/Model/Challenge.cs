@@ -31,6 +31,12 @@ public sealed class Challenge
     public ChallengeEnrolment Enrolment { get; set; }
     public bool PlacementTrophies { get; set; }
     public int SettlingHours { get; set; }
+    /// <summary>Null when riders compete on their own.</summary>
+    public ChallengeTeamRule? TeamRule { get; set; }
+    public int? TeamBestMembers { get; set; }
+    public int? TeamMaximumMembers { get; set; }
+    /// <summary>Riders score for their team and their goals, and are not ranked themselves.</summary>
+    public bool TeamsOnly { get; set; }
 
     public ChallengeStatus Status { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
@@ -56,6 +62,9 @@ public sealed class Challenge
 
     public List<ChallengeFacility> Facilities { get; set; } = [];
     public List<ChallengeGoal> Goals { get; set; } = [];
+
+    /// <summary>Teams are made until the start; from then on only an admin changes them.</summary>
+    public bool TeamsLockedAt(DateTime nowUtc) => nowUtc >= FromUtc;
 
     /// <summary>When the result may become final; publishing late, or moving the period into the past, still
     /// leaves the whole settling time.</summary>
@@ -92,8 +101,36 @@ public sealed class ChallengeParticipant
 {
     public Guid ChallengeId { get; init; }
     public Guid UserId { get; init; }
+    /// <summary>Names the rider within the challenge to team members and admins, who must not learn a private rider's user id.</summary>
+    public Guid Id { get; init; }
     public DateTime JoinedAtUtc { get; set; }
     public DateTime? LeftAtUtc { get; set; }
+    /// <summary>Null without a team, and always once the rider has left.</summary>
+    public Guid? TeamId { get; set; }
+}
+
+/// <summary>
+/// A team in one challenge. Its standing follows from the members' scores whenever those or the members change, and stays as
+/// it is once the challenge is final.
+/// </summary>
+public sealed class ChallengeTeam
+{
+    public Guid Id { get; init; }
+    public Guid ChallengeId { get; init; }
+    public required string Name { get; set; }
+    /// <summary>The name as it is compared, so "Red" and "RED" are the same.</summary>
+    public required string NameKey { get; set; }
+    /// <summary>Null while a team an admin made has no members.</summary>
+    public Guid? CaptainUserId { get; set; }
+    /// <summary>
+    /// What the invite link carries. Kept readable, unlike an access invite: it only lets someone into this team before the
+    /// start, and the captain needs the same link again for the next member.
+    /// </summary>
+    public required string InviteToken { get; set; }
+    public DateTime CreatedAtUtc { get; init; }
+    /// <summary>Null until enough members have a score.</summary>
+    public double? Score { get; set; }
+    public int? Rank { get; set; }
 }
 
 /// <summary>One rider's place in a challenge.</summary>
@@ -136,8 +173,11 @@ public sealed class Trophy
     public required string TimeZone { get; init; }
     public ChallengeMetric Metric { get; init; }
     public string? ItemName { get; init; }
+    /// <summary>The team it was won with, by its name then; null for a rider's own trophy.</summary>
+    public string? TeamName { get; init; }
+    /// <summary>The rider's or, for a team's place, the team's.</summary>
     public double Score { get; init; }
-    /// <summary>The rider's rank; null for a private rider.</summary>
+    /// <summary>The rider's or the team's rank; null for a private rider's own trophy.</summary>
     public int? Rank { get; init; }
     /// <summary>The goal of the level reached; null for a placement.</summary>
     public double? GoalTarget { get; init; }

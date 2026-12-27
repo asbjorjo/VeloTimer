@@ -255,7 +255,7 @@ public static partial class DisplayRules
             if (settings.ChallengeId is not { } challenge || challenge == Guid.Empty) e[path + ".challengeId"] = [Required];
             var view = settings.ChallengeView ?? DisplayChallengeView.Ranking;
             if (!Enum.IsDefined(view)) e[path + ".challengeView"] = [Invalid];
-            normalised = normalised with { ChallengeId = settings.ChallengeId, ChallengeView = view };
+            normalised = normalised with { ChallengeId = settings.ChallengeId, ChallengeView = view, ChallengeTeams = settings.ChallengeTeams == true ? true : null };
         }
         if (kind == DisplayPanelKind.LapTotals)
         {

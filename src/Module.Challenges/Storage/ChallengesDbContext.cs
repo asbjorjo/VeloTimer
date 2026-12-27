@@ -17,6 +17,7 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
     public DbSet<ChallengeFacility> Facilities => Set<ChallengeFacility>();
     public DbSet<ChallengeGoal> Goals => Set<ChallengeGoal>();
     public DbSet<ChallengeParticipant> Participants => Set<ChallengeParticipant>();
+    public DbSet<ChallengeTeam> Teams => Set<ChallengeTeam>();
     public DbSet<ChallengeScore> Scores => Set<ChallengeScore>();
     public DbSet<ChallengeResult> Results => Set<ChallengeResult>();
     public DbSet<Trophy> Trophies => Set<Trophy>();
@@ -31,6 +32,7 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
             entity.ToTable("challenge", table =>
             {
                 table.HasCheckConstraint("ck_challenge_period", "to_utc > from_utc");
+                table.HasCheckConstraint("ck_challenge_teams", "(team_rule IS NULL) = (team_maximum_members IS NULL)");
                 table.HasCheckConstraint("ck_challenge_final", "(status = 'Final') = (final_at_utc IS NOT NULL)");
             });
             entity.HasKey(c => c.Id);
@@ -71,6 +73,23 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
             entity.HasKey(p => new { p.ChallengeId, p.UserId });
             entity.HasOne<Challenge>().WithMany().HasForeignKey(p => p.ChallengeId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(p => p.UserId);
+            entity.Property(p => p.Id).HasDefaultValueSql("gen_random_uuid()");
+            entity.HasIndex(p => p.Id).IsUnique();
+            // Only a team of the same challenge. Without an action of its own: a deleted draft takes both with it.
+            entity.HasOne<ChallengeTeam>().WithMany().HasForeignKey(p => new { p.ChallengeId, p.TeamId })
+                .HasPrincipalKey(t => new { t.ChallengeId, t.Id }).OnDelete(DeleteBehavior.NoAction);
+        });
+        modelBuilder.Entity<ChallengeTeam>(entity =>
+        {
+            entity.ToTable("challenge_team");
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Id).ValueGeneratedNever();
+            entity.Property(t => t.Name).HasMaxLength(ChallengeLimits.MaximumTeamNameLength);
+            entity.Property(t => t.NameKey).HasMaxLength(Service.ChallengeRules.MaximumTeamNameKeyLength);
+            entity.Property(t => t.InviteToken).HasMaxLength(64);
+            entity.HasOne<Challenge>().WithMany().HasForeignKey(t => t.ChallengeId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(t => new { t.ChallengeId, t.NameKey }).IsUnique();
+            entity.HasIndex(t => t.InviteToken).IsUnique();
         });
         modelBuilder.Entity<ChallengeScore>(entity => Standing(entity, "challenge_score"));
         modelBuilder.Entity<ChallengeResult>(entity => Standing(entity, "challenge_result"));
@@ -83,6 +102,7 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
             entity.Property(t => t.NorwegianName).HasMaxLength(ChallengeLimits.MaximumNameLength);
             entity.Property(t => t.TimeZone).HasMaxLength(64);
             entity.Property(t => t.ItemName).HasMaxLength(200);
+            entity.Property(t => t.TeamName).HasMaxLength(ChallengeLimits.MaximumTeamNameLength);
             entity.Property(t => t.Artwork).HasMaxLength(64);
             entity.Property(t => t.WithdrawnBy).HasMaxLength(200);
             entity.Property(t => t.WithdrawnReason).HasMaxLength(ChallengeLimits.MaximumReasonLength);

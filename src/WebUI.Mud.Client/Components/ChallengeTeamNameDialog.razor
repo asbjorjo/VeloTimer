@@ -1,0 +1,49 @@
+@using VeloTime.Module.Challenges.Interface
+
+@* Asks for a team's name and saves it. Stays open with the reason when the name is refused. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">@L["ChallengeTeamNameHelp"]</MudText>
+        <MudTextField T="string" @bind-Value="_name" Immediate="true" AutoFocus="true" Label="@L["ChallengeTeamName"]" Variant="Variant.Outlined" MaxLength="ChallengeLimits.MaximumTeamNameLength"
+                      Counter="ChallengeLimits.MaximumTeamNameLength" Error="@(_error is not null)" ErrorText="@_error" OnKeyUp="@(e => e.Key == "Enter" ? Confirm() : Task.CompletedTask)"
+                      data-testid="team-name" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@L["Cancel"]</MudButton>
+        <MudButton OnClick="Confirm" Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" Color="Color.Primary" Variant="Variant.Filled" data-testid="team-name-save">@ConfirmText</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string ConfirmText { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+    /// <summary>Saves the name; a refusal is a <see cref="ChallengeUiException"/>.</summary>
+    [Parameter, EditorRequired] public Func<string, Task> Save { get; set; } = default!;
+    private string? _name, _error;
+    private bool _busy;
+
+    protected override void OnInitialized() => _name = Name;
+
+    private async Task Confirm()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_name)) return;
+        (_busy, _error) = (true, null);
+        try
+        {
+            await Save(_name);
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (ChallengeUiException e) { _error = e.Errors.TryGetValue("name", out var codes) && codes.Length > 0 ? ChallengeWords.FieldError(L, "name", codes[0]) : L[e.ResourceKey]; }
+        catch (Exception) { _error = L["ChallengesRequestFailed"]; }
+        finally { _busy = false; }
+    }
+
+    /// <summary>True when the name was saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialogs, string title, string confirm, string? name, Func<string, Task> save)
+    {
+        var parameters = new DialogParameters<ChallengeTeamNameDialog> { { d => d.ConfirmText, confirm }, { d => d.Name, name }, { d => d.Save, save } };
+        var dialog = await dialogs.ShowAsync<ChallengeTeamNameDialog>(title, parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraSmall });
+        return await dialog.Result is { Canceled: false };
+    }
+}

@@ -12,6 +12,15 @@
             }
             else { <span class="vt-muted">@L[NoScore]</span> }
         </div>
+        @if (progress.Team is { } team)
+        {
+            <div class="vt-challenge-team" data-testid="challenge-team-progress">
+                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" aria-hidden="true" />
+                <span class="vt-wrap">@team.Name</span>
+                @if (team.Score is { } together) { <strong>@ChallengeWords.Score(L, Display, Challenge.Metric, together)</strong> }
+                @if (team.Rank is { } place) { <span>@L["ChallengeRank", place]</span> }
+            </div>
+        }
         @if (Challenge.Goals.Count > 0 && Fraction is { } fraction)
         {
             <div class="vt-challenge-bar" aria-hidden="true"><i style="width: @(fraction.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>

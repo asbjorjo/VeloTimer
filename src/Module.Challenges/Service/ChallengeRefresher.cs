@@ -114,12 +114,13 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         var places = await PlacesAsync(challenge, counted, names, ct);
         var (riders, someoneJoined) = await StillInAsync(read.Id, asked, reading.Riders, ct);
         var rows = Rows(read, riders);
+        var teams = await ChallengeTeams.StandAsync(db, read, rows.ToDictionary(row => row.UserId, row => row.Score), ct);
         // The reading was made after the settling time, so everything that came in until then is in it.
         var settled = readAt >= challenge.SettlesAtUtc || challenge.FinishRequestedAtUtc is not null && readAt >= challenge.ToUtc;
         if (settled && challenge.HeldAtUtc is null && !reading.RecomputePending && !someoneJoined)
         {
             await db.Scores.Where(s => s.ChallengeId == read.Id).ExecuteDeleteAsync(ct);
-            Finalise(challenge, read, readAt, rows, places);
+            Finalise(challenge, read, readAt, rows, teams, places);
         }
         else
         {
@@ -160,7 +161,7 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
     private static List<ChallengeScore> Rows(Challenge challenge, IReadOnlyList<RiderScore> read)
     {
         var riders = read.Select(rider => ChallengeRules.Exact(challenge.Metric, rider)).ToList();
-        var ranks = ChallengeRules.Ranks(challenge.Metric, riders);
+        var ranks = challenge is { TeamRule: not null, TeamsOnly: true } ? new Dictionary<Guid, int>() : ChallengeRules.Ranks(challenge.Metric, riders);
         var goals = challenge.Goals.Select(goal => (goal.Level, goal.Target)).ToList();
         return riders.Select(rider => Fill(new ChallengeScore { ChallengeId = challenge.Id, UserId = rider.UserId }, rider)).ToList();
 
@@ -188,7 +189,8 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         db.Scores.RemoveRange(stored.Values);
     }
 
-    private void Finalise(Challenge challenge, Challenge read, DateTime now, List<ChallengeScore> rows, string[] places)
+    private void Finalise(Challenge challenge, Challenge read, DateTime now, List<ChallengeScore> rows,
+        IReadOnlyDictionary<ChallengeTeam, IReadOnlySet<Guid>> teams, string[] places)
     {
         var goals = read.Goals.ToDictionary(goal => goal.Level, goal => goal.Target);
         var trophies = new List<Trophy>();
@@ -199,9 +201,14 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
                 ChallengeId = row.ChallengeId, UserId = row.UserId, Rank = row.Rank, Score = row.Score, Laps = row.Laps,
                 DistanceMetres = row.DistanceMetres, ResultAtUtc = row.ResultAtUtc, GoalLevel = row.GoalLevel
             });
-            if (row.GoalLevel > 0) Give(row, ChallengeTrophyKind.Goal, row.GoalLevel, goals[row.GoalLevel]);
-            if (challenge.PlacementTrophies && row.Rank is { } rank and <= ChallengeLimits.PodiumPlaces) Give(row, ChallengeTrophyKind.Placement, rank, null);
+            if (row.GoalLevel > 0) Give(row.UserId, ChallengeTrophyKind.Goal, row.GoalLevel, row.Score, row.Rank, goals[row.GoalLevel]);
+            if (challenge.PlacementTrophies && row.Rank is { } rank and <= ChallengeLimits.PodiumPlaces)
+                Give(row.UserId, ChallengeTrophyKind.Placement, rank, row.Score, rank);
         }
+        // Everyone whose score counted gets the team's trophy, private riders included: it names the team only.
+        if (challenge.PlacementTrophies)
+            foreach (var (team, counted) in teams.Where(t => t.Key.Rank <= ChallengeLimits.PodiumPlaces))
+                foreach (var member in counted) Give(member, ChallengeTrophyKind.TeamPlacement, team.Rank!.Value, team.Score!.Value, team.Rank, team: team.Name);
         db.Trophies.AddRange(trophies);
         challenge.Status = ChallengeStatus.Final;
         challenge.FinalAtUtc = now;
@@ -210,16 +217,16 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         db.Audits.Add(new ChallengeAudit
         {
             ChallengeId = challenge.Id, AtUtc = now, Action = ChallengeActions.Finalised,
-            Detail = $"riders={rows.Count}; trophies={trophies.Count}"
+            Detail = $"riders={rows.Count}; teams={teams.Count}; trophies={trophies.Count}"
         });
         logger.LogInformation("Challenge {ChallengeId} is final with {Riders} riders and {Trophies} trophies.", challenge.Id, rows.Count, trophies.Count);
 
-        void Give(ChallengeScore row, ChallengeTrophyKind kind, int level, double? target) => trophies.Add(new Trophy
+        void Give(Guid rider, ChallengeTrophyKind kind, int level, double score, int? rank, double? target = null, string? team = null) => trophies.Add(new Trophy
         {
-            Id = Guid.CreateVersion7(), ChallengeId = challenge.Id, UserId = row.UserId, Kind = kind, Level = level,
+            Id = Guid.CreateVersion7(), ChallengeId = challenge.Id, UserId = rider, Kind = kind, Level = level,
             EnglishName = challenge.EnglishName, NorwegianName = challenge.NorwegianName, Places = places,
             FromUtc = challenge.FromUtc, ToUtc = challenge.ToUtc, TimeZone = challenge.TimeZone, Metric = challenge.Metric,
-            ItemName = challenge.ItemName, Score = row.Score, Rank = row.Rank, GoalTarget = target,
+            ItemName = challenge.ItemName, TeamName = team, Score = score, Rank = rank, GoalTarget = target,
             Artwork = ChallengeRules.Artwork(challenge.Metric, kind, level), AwardedAtUtc = now, NoticeDueAtUtc = now
         });
     }

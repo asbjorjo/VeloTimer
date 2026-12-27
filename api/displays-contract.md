@@ -107,7 +107,7 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | `activity` | `period` required |
 | `conditions` | none (only `hideTitle`) |
 | `trackMap` | `riderValues` optional: distinct values of `speed`, `time` and `laps`, written under each rider's name in that order; empty is stored as null. `itemId` required with `time`, otherwise cleared |
-| `challenge` | `challengeId` required; `challengeView` (default `ranking`); `rows` 3–48 (default 10); `columnCount` 1–3 (default 1). The id is not checked when saving: a challenge can be cancelled later anyway, and the panel then says so |
+| `challenge` | `challengeId` required; `challengeView` (default `ranking`); `challengeTeams` (true ranks the teams instead of the riders; false is stored as absent); `rows` 3–48 (default 10); `columnCount` 1–3 (default 1). The id is not checked when saving: a challenge can be cancelled later anyway, and the panel then says so |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
 
@@ -208,7 +208,7 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres, isBirthday)` ranked by `measure` |
 | `DisplayConditionsDTO` | `indoor`, `updatedAt`, `airDensity?`, `airDensityEstimated`, `airDensityMean?`, `pressure?`, `pressureSeaLevel?`, `temperature?`, `relativeHumidity?`, `outsideTemperature?`, `windSpeed?`, `windFromDirection?`, `credit?`, `creditUrl?`: the facility's `FacilityConditionsDTO` ([conditions-contract.md](conditions-contract.md)) in SI units; the MET values and the credit are `null` when only facility sensors are recent, and the screen shows the credit (CC BY 4.0) whenever it is set |
 | `DisplayTrackMapDTO` | `tracks`: `DisplayTrackDTO(layoutId, closed, lapLengthMetres, outline, points)` with `outline` as `[longitude, latitude]` pairs in riding order and `points` as `DisplayTrackPointDTO(id, name, offsetMetres, timed)` measured along the lap. The riders are not in the content: the screen follows the facility live stream |
-| `DisplayChallengeDTO` | `state` (`upcoming`, `running`, `settling`, `final`), `englishName`, `norwegianName`, `metric` (`laps`, `distance`, `activeDays`, `bestTime`), `itemName?`, `fromUtc`, `toUtc`, `goals`: `DisplayChallengeGoalDTO(target, reachedCount)` easiest first, `riderCount`, `rows`: `DisplayChallengeRowDTO(rank, profileName, score, goalLevel)`, competition ranks. Scores and targets are laps, metres, days or seconds, by the metric |
+| `DisplayChallengeDTO` | `state` (`upcoming`, `running`, `settling`, `final`), `englishName`, `norwegianName`, `metric` (`laps`, `distance`, `activeDays`, `bestTime`), `itemName?`, `fromUtc`, `toUtc`, `goals`: `DisplayChallengeGoalDTO(target, reachedCount)` easiest first, `riderCount`, `rows`: `DisplayChallengeRowDTO(rank, profileName, score, goalLevel)`, competition ranks. Scores and targets are laps, metres, days or seconds, by the metric. `teamCount?` is set when the rows are teams, with the team's name in `profileName` |
 | `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
 | `DisplayTextDTO` | `text` (bold `**`, italic `*`, line breaks; rendered by the UI) |
 | `DisplayImageDTO` | `assetId` (served by `GET /api/displays/assets/{id}`), `fit` |
@@ -250,10 +250,10 @@ from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount
   `GET /bff/facilities/{id}/live` ([track map plan](../docs/track-map-plan.md#live-track-map-on-an-info-screen)), and so
   are the `riderValues`. `itemName` names the item of the `time` value. An item that is not timed at the facility leaves
   it null, and the map still shows.
-- `challenge`: `GET /api/challenges/screens/{facilityId}/{challengeId}?rows=` (anonymous, inside the cluster only;
+- `challenge`: `GET /api/challenges/screens/{facilityId}/{challengeId}?rows=&teams=` (anonymous, inside the cluster only;
   [challenges-contract.md](challenges-contract.md#info-screen-route)). `404` (gone, a draft, cancelled, or not counting the
   facility) is `notConfigured`/`challengeNotAvailable`; other failures are `unavailable`. The panel's title defaults to
-  the challenge's name and its period is the challenge's. While it runs, `ranking` lists the riders and `goals` shows how
+  the challenge's name and its period is the challenge's. While it runs, `ranking` lists the riders (or the teams, with `challengeTeams`) and `goals` shows how
   many have reached each goal and each rider's way to the last one; without goals it is the ranking. From the end on, both
   show the winners above the rest, first marked as waiting for late rides and then as the final result.
 - `text`, `image`: from the settings, always `ok`.

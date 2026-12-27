@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using VeloTime.Module.Challenges.Interface;
 using VeloTime.Module.Facilities.Interface;
 
@@ -34,13 +36,29 @@ public static class ChallengeRules
         if (goals.Count > ChallengeLimits.MaximumGoals) found["goals"] = [ChallengeFieldCodes.TooMany];
         else if (goals.Any(goal => !double.IsFinite(goal) || goal <= 0 || goal > 1e9 || !WholeUnits(draft.Metric, goal)))
             found["goals"] = [ChallengeFieldCodes.Invalid];
+        var teams = Teams();
         if (draft.SettlingHours is < 0 or > ChallengeLimits.MaximumSettlingHours) found["settlingHours"] = [ChallengeFieldCodes.Invalid];
 
         errors = found;
         return found.Count > 0 ? null : draft with
         {
-            English = english, Norwegian = norwegian, FacilityIds = facilities, StatisticsItemId = item, From = from, To = to, Goals = goals
+            English = english, Norwegian = norwegian, FacilityIds = facilities, StatisticsItemId = item, From = from, To = to, Goals = goals,
+            Teams = teams
         };
+
+        ChallengeTeamRulesDTO? Teams()
+        {
+            if (draft.Teams is not { } rules) return null;
+            if (draft.Enrolment == ChallengeEnrolment.Everyone) found["enrolment"] = [ChallengeFieldCodes.NeedsJoining];
+            if (!Enum.IsDefined(rules.Rule) || rules.Rule == ChallengeTeamRule.Total && draft.Metric == ChallengeMetric.BestTime)
+                found["teams.rule"] = [ChallengeFieldCodes.Invalid];
+            if (rules.MaximumMembers is < ChallengeLimits.MinimumTeamSize or > ChallengeLimits.MaximumTeamSize)
+                found["teams.maximumMembers"] = [ChallengeFieldCodes.Invalid];
+            if (rules.Rule != ChallengeTeamRule.BestMembers) return rules with { BestMembers = null };
+            if (rules.BestMembers is not { } best) found["teams.bestMembers"] = [ChallengeFieldCodes.Required];
+            else if (best < 1 || best > rules.MaximumMembers) found["teams.bestMembers"] = [ChallengeFieldCodes.Invalid];
+            return rules;
+        }
 
         ChallengeTextDTO Text(ChallengeTextDTO? text, string field)
         {
@@ -71,16 +89,57 @@ public static class ChallengeRules
     };
 
     /// <summary>Competition ranks (1, 1, 3) of the public riders; private riders get none.</summary>
-    public static IReadOnlyDictionary<Guid, int> Ranks(ChallengeMetric metric, IEnumerable<RiderScore> riders)
+    public static IReadOnlyDictionary<Guid, int> Ranks(ChallengeMetric metric, IEnumerable<RiderScore> riders) =>
+        Ranks(metric, riders.Where(rider => rider.IsPublic).Select(rider => (rider.UserId, rider.Score)));
+
+    /// <summary>Competition ranks (1, 1, 3) of riders or teams.</summary>
+    public static IReadOnlyDictionary<Guid, int> Ranks(ChallengeMetric metric, IEnumerable<(Guid Id, double Score)> scores)
     {
-        var listed = riders.Where(rider => rider.IsPublic);
-        var ordered = (LowerIsBetter(metric) ? listed.OrderBy(rider => rider.Score) : listed.OrderByDescending(rider => rider.Score)).ToList();
+        var ordered = BestFirst(metric, scores);
         var ranks = new Dictionary<Guid, int>();
         for (var index = 0; index < ordered.Count; index++)
-            ranks[ordered[index].UserId] = index > 0 && ordered[index].Score.Equals(ordered[index - 1].Score)
-                ? ranks[ordered[index - 1].UserId] : index + 1;
+            ranks[ordered[index].Id] = index > 0 && ordered[index].Score.Equals(ordered[index - 1].Score)
+                ? ranks[ordered[index - 1].Id] : index + 1;
         return ranks;
     }
+
+    /// <summary>
+    /// A team's score and the members it comes from, or null while it has none. With the best members counting, one who ties
+    /// with the last of them counts too, so that chance does not decide who gets the trophy; the score is the same.
+    /// </summary>
+    public static (double Score, IReadOnlySet<Guid> Counted)? TeamScore(ChallengeMetric metric, ChallengeTeamRule rule, int? bestMembers,
+        IEnumerable<(Guid Id, double Score)> members)
+    {
+        var ordered = BestFirst(metric, members.Where(member => member.Score > 0));
+        if (ordered.Count == 0) return null;
+        var count = rule == ChallengeTeamRule.BestMembers ? bestMembers ?? 1 : ordered.Count;
+        if (LowerIsBetter(metric) && ordered.Count < count) return null;
+        var best = ordered.Take(count).ToList();
+        var sum = best.Sum(member => member.Score);
+        // Rounded, so that the order the members are added in cannot break a tie.
+        var score = LowerIsBetter(metric) ? Math.Round(sum / best.Count, 6) : Math.Round(sum, 3);
+        return (score, ordered.Where(member => best.Contains(member) || member.Score.Equals(best[^1].Score)).Select(member => member.Id).ToHashSet());
+    }
+
+    private static List<(Guid Id, double Score)> BestFirst(ChallengeMetric metric, IEnumerable<(Guid Id, double Score)> scores) =>
+        (LowerIsBetter(metric) ? scores.OrderBy(s => s.Score) : scores.OrderByDescending(s => s.Score)).ToList();
+
+    /// <summary>A team name in one line, or null with the reason: names show on public screens.</summary>
+    public static string? TeamName(string? text, out string? error)
+    {
+        var name = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        error = name.Length == 0 ? ChallengeFieldCodes.Required
+            : name.Length > ChallengeLimits.MaximumTeamNameLength ? ChallengeFieldCodes.TooLong
+            : !name.Any(char.IsLetterOrDigit) || name.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format)
+                // A few characters stand for whole phrases, so a short name can have a long key.
+                || TeamNameKey(name).Length > MaximumTeamNameKeyLength ? ChallengeFieldCodes.Invalid : null;
+        return error is null ? name : null;
+    }
+
+    public const int MaximumTeamNameKeyLength = 200;
+
+    /// <summary>The name as names are compared: without regard to case or how its letters are encoded.</summary>
+    public static string TeamNameKey(string name) => name.Normalize(NormalizationForm.FormKC).ToUpperInvariant();
 
     /// <summary>The built-in artwork of a trophy: the metric with gold, silver, bronze or the goal level.</summary>
     public static string Artwork(ChallengeMetric metric, ChallengeTrophyKind kind, int level)
@@ -97,8 +156,8 @@ public static class ChallengeRules
 
     /// <summary>What must not change once the challenge has started: everything but the texts and the settling time.</summary>
     public static bool SameRules(ChallengeDraftDTO a, ChallengeDraftDTO b) =>
-        (a.Sport, a.AllFacilities, a.Metric, a.StatisticsItemId, a.From.UtcDateTime, a.To.UtcDateTime, a.TimeZone, a.Enrolment, a.PlacementTrophies) ==
-        (b.Sport, b.AllFacilities, b.Metric, b.StatisticsItemId, b.From.UtcDateTime, b.To.UtcDateTime, b.TimeZone, b.Enrolment, b.PlacementTrophies) &&
+        (a.Sport, a.AllFacilities, a.Metric, a.StatisticsItemId, a.From.UtcDateTime, a.To.UtcDateTime, a.TimeZone, a.Enrolment, a.PlacementTrophies, a.Teams) ==
+        (b.Sport, b.AllFacilities, b.Metric, b.StatisticsItemId, b.From.UtcDateTime, b.To.UtcDateTime, b.TimeZone, b.Enrolment, b.PlacementTrophies, b.Teams) &&
         a.FacilityIds.Order().SequenceEqual(b.FacilityIds.Order()) && a.Goals.SequenceEqual(b.Goals);
 
     private static bool SportIsKnown(ChallengeDraftDTO draft) => Facilities.Interface.Sports.SportProfiles.IsKnown(draft.Sport);

@@ -17,10 +17,10 @@ internal static class ScreenChallengeEndpoints
             .WithSummary("Get a challenge as an info screen at the facility shows it; inside the cluster only")
             .ProducesValidationProblem().ProducesProblem(404).ProducesProblem(503);
 
-    private static async Task<Results<Ok<ScreenChallengeDTO>, ValidationProblem>> Get(Guid facilityId, Guid id, int rows, ScreenChallengeService service,
+    private static async Task<Results<Ok<ScreenChallengeDTO>, ValidationProblem>> Get(Guid facilityId, Guid id, int rows, bool? teams, ScreenChallengeService service,
         CancellationToken ct) =>
         rows is < 1 or > ChallengeLimits.MaximumScreenRows
             ? TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["rows"] = [ChallengeFieldCodes.Invalid] },
                 extensions: new Dictionary<string, object?> { ["code"] = ChallengeErrorCodes.Invalid })
-            : TypedResults.Ok(await service.GetAsync(facilityId, id, rows, ct));
+            : TypedResults.Ok(await service.GetAsync(facilityId, id, rows, teams == true, ct));
 }
