@@ -83,7 +83,38 @@ public enum DisplayPanelKind
     /// <summary>The facility's atmospheric conditions now (docs/atmospheric-conditions-plan.md, phase 2).</summary>
     [JsonStringEnumMemberName("conditions")] Conditions = 7,
     /// <summary>The riders on track, live on the outline of the facility's layouts (docs/track-map-plan.md, "Live track map").</summary>
-    [JsonStringEnumMemberName("trackMap")] TrackMap = 8
+    [JsonStringEnumMemberName("trackMap")] TrackMap = 8,
+    /// <summary>A challenge's ranking or goals, and its winners once it is over (docs/challenges-plan.md, phase 3).</summary>
+    [JsonStringEnumMemberName("challenge")] Challenge = 9
+}
+
+/// <summary>What a challenge panel shows while the challenge runs. Afterwards both show the winners.</summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayChallengeView>))]
+public enum DisplayChallengeView
+{
+    [JsonStringEnumMemberName("ranking")] Ranking = 1,
+    /// <summary>How many have reached each goal, and how far each rider is towards the last one.</summary>
+    [JsonStringEnumMemberName("goals")] Goals = 2
+}
+
+[JsonConverter(typeof(DisplayEnumConverter<DisplayChallengeState>))]
+public enum DisplayChallengeState
+{
+    [JsonStringEnumMemberName("upcoming")] Upcoming = 1,
+    [JsonStringEnumMemberName("running")] Running = 2,
+    /// <summary>Over, but late rides and corrections still count.</summary>
+    [JsonStringEnumMemberName("settling")] Settling = 3,
+    [JsonStringEnumMemberName("final")] Final = 4
+}
+
+/// <summary>What a challenge counts, and the unit of its scores and goals: laps, metres, days or seconds.</summary>
+[JsonConverter(typeof(DisplayEnumConverter<DisplayChallengeMetric>))]
+public enum DisplayChallengeMetric
+{
+    [JsonStringEnumMemberName("laps")] Laps = 1,
+    [JsonStringEnumMemberName("distance")] Distance = 2,
+    [JsonStringEnumMemberName("activeDays")] ActiveDays = 3,
+    [JsonStringEnumMemberName("bestTime")] BestTime = 4
 }
 
 /// <summary>Resolved to UTC bounds on the server at request time, in the display's time zone.</summary>
@@ -176,7 +207,9 @@ public enum DisplayPanelStatusReason
     /// <summary>notConfigured: conditions, but the facility shows none (switched off, no map pin, or nothing fetched yet).</summary>
     [JsonStringEnumMemberName("noConditions")] NoConditions = 5,
     /// <summary>notConfigured: a track map, but no layout the facility runs now has an outline on the map.</summary>
-    [JsonStringEnumMemberName("noTrackOutline")] NoTrackOutline = 6
+    [JsonStringEnumMemberName("noTrackOutline")] NoTrackOutline = 6,
+    /// <summary>notConfigured: a challenge that is gone, cancelled, or does not count the facility.</summary>
+    [JsonStringEnumMemberName("challengeNotAvailable")] ChallengeNotAvailable = 7
 }
 
 /// <summary>Which result columns a panel kind may show.</summary>
@@ -268,6 +301,7 @@ public static class DisplayLimits
         DisplayPanelKind.LatestResults => (5, 40, 20),
         DisplayPanelKind.Leaderboard => (3, 25, 10),
         DisplayPanelKind.LapTotals => (3, 48, 24),
+        DisplayPanelKind.Challenge => (3, 48, 10),
         _ => null
     };
 }

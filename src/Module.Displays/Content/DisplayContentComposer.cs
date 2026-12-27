@@ -8,6 +8,8 @@ using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Interface.Data;
 using VeloTime.Module.Facilities.Interface.Course;
 using VeloTime.Module.Facilities.Interface.Data;
+using VeloTime.Module.Challenges.Interface;
+using ChallengesClient = VeloTime.Module.Challenges.Client;
 using FacilitiesClient = VeloTime.Module.Facilities.Client;
 using NotificationsClient = VeloTime.Module.Notifications.Client;
 using VeloTime.Module.Notifications.Interface;
@@ -70,7 +72,7 @@ public static class DisplayContentCache
 
 /// <summary>
 /// Composes a display's live content from Statistics (latest, leaderboard, lap totals, activity, item discovery),
-/// Facilities (name) and Notifications (the facility's notices). Each panel is cached on its own and fails on its own:
+/// Facilities (name), Conditions, Challenges and Notifications (the facility's notices). Each panel is cached on its own and fails on its own:
 /// a dependency failure makes that panel <c>unavailable</c> and never fails the snapshot.
 /// </summary>
 public sealed class DisplayContentComposer(
@@ -78,6 +80,7 @@ public sealed class DisplayContentComposer(
     FacilitiesClient.IFacilitiesClient facilities,
     NotificationsClient.INotificationsClient notifications,
     VeloTime.Module.Conditions.Client.IConditionsClient conditions,
+    ChallengesClient.IChallengesClient challenges,
     HybridCache cache,
     TimeProvider clock,
     ILogger<DisplayContentComposer> logger)
@@ -209,6 +212,7 @@ public sealed class DisplayContentComposer(
             DisplayPanelKind.Activity => result with { Activity = data.Activity },
             DisplayPanelKind.Conditions => result with { Conditions = data.Conditions },
             DisplayPanelKind.TrackMap => result with { TrackMap = data.TrackMap },
+            DisplayPanelKind.Challenge => result with { Challenge = data.Challenge },
             _ => result
         };
     }
@@ -223,7 +227,8 @@ public sealed class DisplayContentComposer(
         DisplayLapTotalsDTO? LapTotals = null,
         DisplayActivityDTO? Activity = null,
         DisplayConditionsDTO? Conditions = null,
-        DisplayTrackMapDTO? TrackMap = null)
+        DisplayTrackMapDTO? TrackMap = null,
+        DisplayChallengeDTO? Challenge = null)
     {
         public bool Failed => Status == DisplayPanelStatus.Unavailable;
     }
@@ -297,6 +302,8 @@ public sealed class DisplayContentComposer(
                     // An item that is no longer timed here only costs the riders' times: the map still shows.
                     if (settings.ItemId is { } timed && await items.Value is { } timedHere) itemName = timedHere.GetValueOrDefault(timed);
                     return await TrackMapAsync(facilityId, token) with { ItemName = itemName };
+                case DisplayPanelKind.Challenge:
+                    return await ChallengeAsync(facilityId, settings, token);
                 default:
                     return new PanelData(DisplayPanelStatus.NotConfigured);
             }
@@ -341,6 +348,39 @@ public sealed class DisplayContentComposer(
         catch (VeloTime.Module.Conditions.Client.ApiException e) when (e.StatusCode is 402 or 404)
         {
             return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.NoConditions);
+        }
+    }
+
+    /// <summary>
+    /// The challenge as it stands. Challenges answers 404 when it is gone, a draft, cancelled or does not count the
+    /// facility: notConfigured/challengeNotAvailable rather than a failure.
+    /// </summary>
+    private async Task<PanelData> ChallengeAsync(Guid facilityId, DisplayPanelSettingsDTO settings, CancellationToken ct)
+    {
+        if (settings.ChallengeId is not { } id) return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.ChallengeNotAvailable);
+        try
+        {
+            var challenge = await challenges.GetScreenChallengeAsync(facilityId, id, settings.Rows ?? DisplayLimits.Rows(DisplayPanelKind.Challenge)!.Value.Default, ct);
+            return new(DisplayPanelStatus.Ok, Challenge: new DisplayChallengeDTO(challenge.State switch
+                {
+                    ChallengeState.Upcoming => DisplayChallengeState.Upcoming,
+                    ChallengeState.Running => DisplayChallengeState.Running,
+                    ChallengeState.Settling => DisplayChallengeState.Settling,
+                    _ => DisplayChallengeState.Final
+                },
+                challenge.EnglishName, challenge.NorwegianName, challenge.Metric switch
+                {
+                    ChallengeMetric.Laps => DisplayChallengeMetric.Laps,
+                    ChallengeMetric.Distance => DisplayChallengeMetric.Distance,
+                    ChallengeMetric.ActiveDays => DisplayChallengeMetric.ActiveDays,
+                    _ => DisplayChallengeMetric.BestTime
+                },
+                challenge.ItemName, challenge.From, challenge.To, challenge.Goals.Select(g => new DisplayChallengeGoalDTO(g.Target, g.ReachedCount)).ToArray(),
+                challenge.RiderCount, challenge.Rows.Select(r => new DisplayChallengeRowDTO(r.Rank, r.RiderName, r.Score, r.GoalLevel)).ToArray()));
+        }
+        catch (ChallengesClient.ApiException e) when (e.StatusCode == 404)
+        {
+            return new(DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.ChallengeNotAvailable);
         }
     }
 

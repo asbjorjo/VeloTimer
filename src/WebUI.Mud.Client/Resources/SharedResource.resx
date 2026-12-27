@@ -1502,7 +1502,7 @@
   <data name="DisplaysKindText" xml:space="preserve"><value>Text</value></data>
   <data name="DisplaysKindImage" xml:space="preserve"><value>Image</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Panel title</value></data>
-  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Optional; defaults to the distance or panel type.</value></data>
+  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Optional; defaults to the distance, challenge or panel type.</value></data>
   <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Hide title on the screen</value></data>
   <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Leaves out the title bar (title and period) so the panel content gets the whole slot.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distance</value></data>
@@ -3269,4 +3269,27 @@
   <data name="MeNoChallenges" xml:space="preserve"><value>You are not in a challenge now.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Not in a challenge now.</value></data>
   <data name="PrivacyStoredChallenges" xml:space="preserve"><value>The challenges you join, your results in them and your trophies. In challenges for everyone who rides, this is stored only while your profile is public, or if you had a result when the challenge ended. Your name and result show in the ranking to everyone signed in, unless your profile is private. Coaches you have invited see your progress and your trophies.</value></data>
+  <data name="ScreenChallenge" xml:space="preserve"><value>Challenge</value></data>
+  <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} taking part</value></data>
+  <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starts {0}</value></data>
+  <data name="ScreenChallengeNotStarted" xml:space="preserve"><value>The ranking shows here when the challenge has started</value></data>
+  <data name="ScreenChallengeSettling" xml:space="preserve"><value>Ended, waiting for late rides</value></data>
+  <data name="ScreenChallengeFinal" xml:space="preserve"><value>Final result</value></data>
+  <data name="ScreenChallengeReached" xml:space="preserve"><value>{0} reached it</value></data>
+  <data name="ScreenChallengeTowards" xml:space="preserve"><value>Towards {0}</value></data>
+  <data name="ScreenMostDays" xml:space="preserve"><value>Most days on the track</value></data>
+  <data name="ScreenBestTime" xml:space="preserve"><value>Best time</value></data>
+  <data name="ScreenColumnDays" xml:space="preserve"><value>Days</value></data>
+  <data name="ScreenPanelChallengeNotAvailable" xml:space="preserve"><value>This challenge is cancelled or no longer includes this facility</value></data>
+  <data name="DisplaysKindChallenge" xml:space="preserve"><value>Challenge</value></data>
+  <data name="DisplaysChallenge" xml:space="preserve"><value>Challenge</value></data>
+  <data name="DisplaysChallengeHelp" xml:space="preserve"><value>Published challenges that include this facility.</value></data>
+  <data name="DisplaysNoChallenges" xml:space="preserve"><value>No published challenge includes this facility yet. Make one under Challenges.</value></data>
+  <data name="DisplaysUnknownChallenge" xml:space="preserve"><value>Unknown challenge</value></data>
+  <data name="DisplaysChallengeView" xml:space="preserve"><value>Show</value></data>
+  <data name="DisplaysChallengeViewRanking" xml:space="preserve"><value>Ranking</value></data>
+  <data name="DisplaysChallengeViewGoals" xml:space="preserve"><value>Progress to the goals</value></data>
+  <data name="DisplaysChallengeViewRankingHelp" xml:space="preserve"><value>Riders in order of their score.</value></data>
+  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>How many have reached each goal, and how far each rider is towards the last one. A challenge without goals shows the ranking.</value></data>
+  <data name="DisplaysChallengeAfter" xml:space="preserve"><value>When the challenge is over, the panel shows the winners until you change the screen.</value></data>
 </root>

@@ -61,6 +61,9 @@ class ChallengesPlatformTests(unittest.TestCase):
         self.assertEqual("ClusterIP", self.named(documents, "Service", "module-challenges-api")["spec"]["type"])
         config = self.named(documents, "ConfigMap", "webui")["data"]
         self.assertEqual("http://module-challenges-api/", config["services__module-challenges-api__http__0"])
+        # Info screens read a challenge without a token, which only works while the API has no route from outside.
+        displays = self.named(documents, "ConfigMap", "module-displays-api")["data"]
+        self.assertEqual("http://module-challenges-api/", displays["services__module-challenges-api__http__0"])
 
     def test_migration_job_follows_the_api_migration_setting(self):
         def jobs(*values):

@@ -1502,7 +1502,7 @@
   <data name="DisplaysKindText" xml:space="preserve"><value>Tekst</value></data>
   <data name="DisplaysKindImage" xml:space="preserve"><value>Bilde</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Paneltittel</value></data>
-  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Valgfritt; standard er distansen eller paneltypen.</value></data>
+  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Valgfritt; standard er distansen, utfordringen eller paneltypen.</value></data>
   <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Skjul tittel på skjermen</value></data>
   <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Utelater tittellinjen (tittel og periode) slik at panelinnholdet får hele plassen.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distanse</value></data>
@@ -3269,4 +3269,27 @@
   <data name="MeNoChallenges" xml:space="preserve"><value>Du er ikke med i noen utfordring nå.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Ikke med i noen utfordring nå.</value></data>
   <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
+  <data name="ScreenChallenge" xml:space="preserve"><value>Utfordring</value></data>
+  <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} deltar</value></data>
+  <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starter {0}</value></data>
+  <data name="ScreenChallengeNotStarted" xml:space="preserve"><value>Rangeringen vises her når utfordringen har startet</value></data>
+  <data name="ScreenChallengeSettling" xml:space="preserve"><value>Avsluttet, venter på sene turer</value></data>
+  <data name="ScreenChallengeFinal" xml:space="preserve"><value>Endelig resultat</value></data>
+  <data name="ScreenChallengeReached" xml:space="preserve"><value>{0} har nådd det</value></data>
+  <data name="ScreenChallengeTowards" xml:space="preserve"><value>Mot {0}</value></data>
+  <data name="ScreenMostDays" xml:space="preserve"><value>Flest dager på banen</value></data>
+  <data name="ScreenBestTime" xml:space="preserve"><value>Beste tid</value></data>
+  <data name="ScreenColumnDays" xml:space="preserve"><value>Dager</value></data>
+  <data name="ScreenPanelChallengeNotAvailable" xml:space="preserve"><value>Denne utfordringen er avlyst eller gjelder ikke lenger dette anlegget</value></data>
+  <data name="DisplaysKindChallenge" xml:space="preserve"><value>Utfordring</value></data>
+  <data name="DisplaysChallenge" xml:space="preserve"><value>Utfordring</value></data>
+  <data name="DisplaysChallengeHelp" xml:space="preserve"><value>Publiserte utfordringer som gjelder dette anlegget.</value></data>
+  <data name="DisplaysNoChallenges" xml:space="preserve"><value>Ingen publiserte utfordringer gjelder dette anlegget ennå. Lag en under Utfordringer.</value></data>
+  <data name="DisplaysUnknownChallenge" xml:space="preserve"><value>Ukjent utfordring</value></data>
+  <data name="DisplaysChallengeView" xml:space="preserve"><value>Vis</value></data>
+  <data name="DisplaysChallengeViewRanking" xml:space="preserve"><value>Rangering</value></data>
+  <data name="DisplaysChallengeViewGoals" xml:space="preserve"><value>Veien til målene</value></data>
+  <data name="DisplaysChallengeViewRankingHelp" xml:space="preserve"><value>Rytterne i rekkefølge etter resultat.</value></data>
+  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>Hvor mange som har nådd hvert mål, og hvor langt hver rytter er på vei mot det siste. En utfordring uten mål viser rangeringen.</value></data>
+  <data name="DisplaysChallengeAfter" xml:space="preserve"><value>Når utfordringen er over, viser panelet vinnerne til du endrer skjermen.</value></data>
 </root>

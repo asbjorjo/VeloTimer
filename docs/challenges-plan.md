@@ -1,6 +1,6 @@
 # Challenges, teams and trophies
 
-Status: phases 1 (core and administration) and 2 (riders) implemented; phases 3 to 5 planned. How it works now is in the
+Status: phases 1 (core and administration), 2 (riders) and 3 (info screens) implemented; phases 4 and 5 planned. How it works now is in the
 [guide](guides/challenges.md) and the [contract](../api/challenges-contract.md). Requested by the owner on 2026-12-27, who
 confirmed every recommendation the same day (see [Decisions](#decisions)). Surveyed `develop` at 2.17.0 on 2026-12-27.
 
@@ -29,7 +29,7 @@ phase 4.
 | --- | --- | --- |
 | Lap count and distance in a period | Statistics `/public/facilities/{id}/lap-totals`, and `/public/lap-totals` over all facilities. Reads the hourly rollup `statistics_entry_hour`, so a season is as cheap as a week | No chosen group of facilities, at most 50 rows, no rider ids |
 | Best time in a period | `/public/facilities/{id}/leaderboard` (`RiderBest`, one index probe per rider and facility) | One facility per request, although `RiderBest` itself takes several |
-| A period challenge | An info screen panel with a custom period (`fixedWindow`), such as `sola-lap-challenge` | Exists only as screen settings: no sign-up, goal, rider page or stored result |
+| A period challenge | An info screen panel with a custom period (`fixedWindow`), such as `sola-lap-challenge` before phase 3 | Exists only as screen settings: no sign-up, goal, rider page or stored result |
 | Result that stays the same | None. Every ranking is computed when it is read | A late passing, a configuration change or an ownership change can alter a finished challenge |
 | Teams | None. Access knows platform, facility and rider only | New |
 | Awards | None | New |

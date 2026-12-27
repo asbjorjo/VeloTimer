@@ -30,6 +30,11 @@
         },
         {
           "audience": "admins",
+          "en": "Show a challenge on your info screens: the ranking or the progress to the goals, and the winners when it is over. Add a panel of the type Challenge under Admin, Info screens.",
+          "nb": "Vis en utfordring på infoskjermene: rangeringen eller veien til målene, og vinnerne når den er over. Legg til et panel av typen Utfordring under Admin, Infoskjermer."
+        },
+        {
+          "audience": "admins",
           "en": "Mark races, derny sessions and other periods whose times should not count on leaderboards or in the Hall of Fame. Choose the date, the times and a reason, under Admin, Overview, Times left off leaderboards.",
           "nb": "Merk ritt, dernyøkter og andre perioder der tidene ikke skal telle på ledertavler eller i Hall of Fame. Velg dato, klokkeslett og årsak under Admin, Oversikt, Tider utenfor ledertavlene."
         },

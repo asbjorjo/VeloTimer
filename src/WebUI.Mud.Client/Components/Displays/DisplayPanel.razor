@@ -36,6 +36,9 @@
             case DisplayPanelKind.TrackMap when Ok && Panel.TrackMap is { Tracks.Count: > 0 } track:
                 <DisplayTrackMapPanel Data="track" Settings="Panel.Settings" ItemName="@Panel.ItemName" Format="Format" />
                 break;
+            case DisplayPanelKind.Challenge when Ok && Panel.Challenge is { } challenge:
+                <DisplayChallengePanel Data="challenge" Settings="Panel.Settings" Format="Format" />
+                break;
             case DisplayPanelKind.Text when Ok && Panel.Text is { } text:
                 <DisplayTextPanel Data="text" />
                 break;
@@ -65,9 +68,11 @@
         DisplayPanelKind.Activity => Format["ScreenActivity"],
         DisplayPanelKind.Conditions => Format["ConditionsTitle"],
         DisplayPanelKind.TrackMap => Format["ScreenTrackMap"],
+        DisplayPanelKind.Challenge => Panel.Challenge is { } challenge ? Format.Name(challenge.EnglishName, challenge.NorwegianName) : Format["ScreenChallenge"],
         _ => null
     };
 
     private string? Period => Panel.Kind is DisplayPanelKind.Leaderboard or DisplayPanelKind.LapTotals or DisplayPanelKind.Activity
-        ? Format.Period(Panel.Period) : null;
+        ? Format.Period(Panel.Period)
+        : Panel.Challenge is { } running ? Format.Period(new(DisplayPeriodKind.FixedWindow, running.FromUtc, running.ToUtc)) : null;
 }

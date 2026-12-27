@@ -398,6 +398,8 @@ public sealed class DisplaySettingsBrowserHostTests
             // Latest 200 m results with the 100 m intermediate time in the split column.
             "sample-intermediates" => IntermediatesSample(displayStart),
             // Riders live on the track map: alone, and beside the latest results (dark, Norwegian).
+            "sample-challenge" => DisplaySamples.Challenges(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Light),
+            "sample-challenge-dark" => DisplaySamples.Challenges(displayStart, VeloTime.Module.Displays.Interface.DisplayTheme.Dark),
             "sample-track" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, slug: slug), alone: true),
             // The same with speed, 200 m time and laps under the names.
             "sample-track-values" => FacilityLiveSamples.Screen(DisplaySamples.Content(displayStart, slug: slug), alone: true, values: true),

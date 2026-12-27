@@ -190,7 +190,7 @@ challengesapi.WithReference(statisticsapi).WithReference(facilityapi).WithRefere
 exportapi.WithReference(statisticsapi).WithReference(facilityapi).WithReference(notificationsapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
 // Info screens show their facility's notices and conditions; facility notices check that the facility exists.
-displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi).WithReference(conditionsapi);
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi).WithReference(conditionsapi).WithReference(challengesapi);
 notificationsapi.WithReference(facilityapi);
 // Conditions are fetched for facilities with a map pin and shown only for those with Website in effect.
 conditionsapi.WithReference(facilityapi);
@@ -357,6 +357,7 @@ if (migrate)
         bootstrap.WaitForCompletion(statisticsmigrator);
         bootstrap.WaitForCompletion(timingmigrator);
         bootstrap.WaitForCompletion(displaysmigrator);
+        bootstrap.WaitForCompletion(challengesmigrator);
     }
 }
 

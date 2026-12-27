@@ -49,6 +49,8 @@ internal sealed class FakeChallenges : IChallengesService
         ];
     }
 
+    public RiderChallengeDTO? Find(Guid id) => _challenges.GetValueOrDefault(id);
+
     private static RiderChallengeDTO Make(Guid id, ChallengeState state, string english, string norwegian, ChallengeMetric metric, DateTimeOffset from, DateTimeOffset to,
         double[] goals, int riders, ChallengeProgressDTO? progress) =>
         new(id, state, new(english, null), new(norwegian, null), SportType.TrackCycling, false, [Arena], metric, null, from, to, "Europe/Oslo", ChallengeEnrolment.Join, goals, true,
