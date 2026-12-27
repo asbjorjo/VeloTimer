@@ -29,7 +29,7 @@ platform. Otherwise 403 `challenges.forbidden`. The list leaves out what the cal
 | `POST /{id}/trophies/{trophyId}/withdraw` | 204; platform admins only, `reason` required. The row is kept, so the trophy cannot be given again |
 | `GET /{id}/teams` | `ChallengeTeamsAdministrationDTO`: the teams, and the riders who have joined with their team. Private riders have no name or score. Invite tokens only while the teams are open |
 | `POST /{id}/teams`, `PUT /{id}/teams/{teamId}`, `DELETE /{id}/teams/{teamId}` | Make, rename or remove a team. Members of a removed team stay in the challenge. These and the next route answer with the teams again |
-| `PUT /{id}/teams/riders/{participantId}` | Moves a rider with their whole score to `teamId`, or out of their team when it is null |
+| `PUT /{id}/teams/riders/{participantId}` | Moves a rider with their whole score to `teamId`, or out of their team when it is null. The team they leave gets a new invite token |
 | `GET /{id}/history` | What happened, newest first; `actor` is null for VeloTime itself |
 
 Actions take `ChallengeActionRequest(expectedVersion, reason?)`. A stale version is 409 `challenges.version_conflict`: the

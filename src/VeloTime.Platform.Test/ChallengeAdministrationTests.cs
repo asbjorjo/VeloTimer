@@ -228,6 +228,13 @@ public sealed class ChallengeAdministrationTests
             await test.Invoke("TabChanged", 4);
             Assert.Contains("Team made", test.Html);
             Assert.Contains("Third", test.Html);
+            // Teams that exist also stop a challenge for everyone, where the team settings are hidden.
+            await test.Invoke("TabChanged", 0);
+            test.Get<ChallengeEditorDraft>("_draft").Enrolment = ChallengeEnrolment.Everyone;
+            test.Set("_fieldErrors", new Dictionary<string, string[]> { ["teams"] = [ChallengeFieldCodes.InUse] });
+            await test.Render();
+            Assert.DoesNotContain("challenge-team-best", test.Html);
+            Assert.Contains("There are already teams", test.Html);
         });
     }
 

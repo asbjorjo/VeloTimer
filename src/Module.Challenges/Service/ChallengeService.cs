@@ -63,13 +63,20 @@ public sealed class ChallengeService(ChallengesDbContext db, IChallengeFacilityS
         else
         {
             if (state is ChallengeState.Running or ChallengeState.Settling) throw new ChallengeException(409, ChallengeErrorCodes.Locked);
+            var names = await CheckAsync(normalised, ct);
+            // Riders change teams under the row lock without a new version: hold it from the check until the new rules are saved.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM challenges.challenge WHERE id = {id} FOR UPDATE", ct);
             await RequireTeamsFitAsync(id, normalised.Teams, ct);
-            Apply(challenge, normalised, await CheckAsync(normalised, ct));
+            Apply(challenge, normalised, names);
             if (state != ChallengeState.Draft)
             {
                 RequireJoinable(challenge);
                 challenge.RulesSetAtUtc = Now;
             }
+            var saved = await SaveAsync(challenge, ChallengeActions.Updated, author, null, ct);
+            await transaction.CommitAsync(ct);
+            return saved;
         }
         return await SaveAsync(challenge, ChallengeActions.Updated, author, null, ct);
     }

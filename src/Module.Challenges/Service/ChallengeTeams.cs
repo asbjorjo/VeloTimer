@@ -89,7 +89,15 @@ internal static class ChallengeTeams
             .OrderBy(p => p.JoinedAtUtc).ThenBy(p => p.Id).Select(p => (Guid?)p.UserId).FirstOrDefaultAsync(ct);
         participant.TeamId = null;
         if (team.CaptainUserId == participant.UserId) team.CaptainUserId = next;
-        if (next is null && !keepEmpty) db.Teams.Remove(team);
+        if (next is not null || keepEmpty) return;
+        await ClearAsync(db, team, ct);
+        db.Teams.Remove(team);
+    }
+
+    /// <summary>Takes everyone out of the team, also riders who left the challenge through a release that knew no teams.</summary>
+    public static async Task ClearAsync(ChallengesDbContext db, ChallengeTeam team, CancellationToken ct)
+    {
+        foreach (var member in await db.Participants.Where(p => p.ChallengeId == team.ChallengeId && p.TeamId == team.Id).ToListAsync(ct)) member.TeamId = null;
     }
 
     /// <summary>128 random bits, safe in an address.</summary>

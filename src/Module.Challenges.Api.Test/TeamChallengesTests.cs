@@ -39,6 +39,8 @@ public sealed class TeamChallengesTests(PostgresFixture database) : IClassFixtur
         await FailsAsync(409, ChallengeErrorCodes.AlreadyInTeam, () => app.Rider(bo).CreateTeamAsync(id, new("Blue")));
         Assert.Equal(ChallengeFieldCodes.Taken, await NameErrorAsync(() => app.Rider(cato).CreateTeamAsync(id, new("RED riders"))));
         Assert.Equal(ChallengeFieldCodes.Invalid, await NameErrorAsync(() => app.Rider(cato).CreateTeamAsync(id, new("Red\u200b riders"))));
+        // One character that is compared as eighteen.
+        Assert.Equal(ChallengeFieldCodes.Invalid, await NameErrorAsync(() => app.Rider(cato).CreateTeamAsync(id, new(new string('\uFDFA', 40)))));
         // A refused team does not leave the rider in the challenge.
         Assert.Null((await app.Rider(cato).GetRiderChallengeAsync(id)).Progress);
         await FailsAsync(404, ChallengeErrorCodes.NotFound, () => app.Rider(cato).JoinTeamAsync(id, new("wrong")));
@@ -219,6 +221,52 @@ public sealed class TeamChallengesTests(PostgresFixture database) : IClassFixtur
         var alone = await PublishedAsync(Teams with { Teams = null });
         await FailsAsync(409, ChallengeErrorCodes.WrongState, () => app.Rider(Guid.NewGuid()).CreateTeamAsync(alone, new("Red")));
         await FailsAsync(404, ChallengeErrorCodes.NotFound, () => app.Rider(Guid.NewGuid()).GetOwnTeamAsync(id));
+    }
+
+    [PostgresFact]
+    public async Task NewRules_WaitForATeamBeingMade()
+    {
+        var admin = app.Platform();
+        var id = await PublishedAsync(Teams);
+        var version = (await admin.GetChallengeAsync(id)).Version;
+        await using var db = app.Db();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM challenges.challenge WHERE id = {id} FOR UPDATE");
+        db.Teams.Add(new() { Id = Guid.NewGuid(), ChallengeId = id, Name = "Red", NameKey = "RED", InviteToken = "red", CreatedAtUtc = app.Time.Now.UtcDateTime });
+        await db.SaveChangesAsync();
+        var update = admin.UpdateChallengeAsync(id, new(version, Teams with { Teams = null }));
+        await Task.WhenAny(update, Task.Delay(TimeSpan.FromSeconds(1)));
+        Assert.False(update.IsCompleted);
+        await transaction.CommitAsync();
+        await InvalidAsync("teams", ChallengeFieldCodes.InUse, () => update);
+    }
+
+    [PostgresFact]
+    public async Task ARiderAnAdminTakesOffATeam_CannotUseTheOldLink()
+    {
+        var admin = app.Platform();
+        var id = await PublishedAsync(Teams);
+        var bo = app.Statistics.Rider("Bo", 1);
+        var token = (await app.Rider(app.Statistics.Rider("Anne", 1)).CreateTeamAsync(id, new("Red"))).InviteToken!;
+        await app.Rider(bo).JoinTeamAsync(id, new(token));
+        var after = await admin.MoveChallengeRiderAsync(id, (await admin.ListChallengeTeamsAsync(id)).Riders.Single(r => r.Name == "Bo").Id, new((Guid?)null));
+        await FailsAsync(404, ChallengeErrorCodes.NotFound, () => app.Rider(bo).JoinTeamAsync(id, new(token)));
+        Assert.Equal(2, (await app.Rider(bo).JoinTeamAsync(id, new(after.Teams[0].InviteToken))).Members.Count);
+    }
+
+    [PostgresFact]
+    public async Task ARiderWhoLeftThroughTheReleaseBefore_DoesNotKeepTheTeamInPlace()
+    {
+        var id = await PublishedAsync(Teams);
+        var (anne, bo) = (app.Statistics.Rider("Anne", 1), app.Statistics.Rider("Bo", 1));
+        await TeamAsync(id, "Red", anne, bo);
+        await using var db = app.Db();
+        // It knows nothing of teams, so it only sets the time.
+        var left = app.Time.Now.UtcDateTime;
+        await db.Participants.Where(p => p.UserId == bo).ExecuteUpdateAsync(set => set.SetProperty(p => p.LeftAtUtc, left));
+        await app.Rider(anne).LeaveTeamAsync(id);
+        Assert.Equal(0, await db.Teams.CountAsync());
+        Assert.Null((await app.Rider(bo).JoinChallengeAsync(id)).Progress!.Team);
     }
 
     [PostgresFact]

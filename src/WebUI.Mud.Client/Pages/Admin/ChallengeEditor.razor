@@ -299,6 +299,7 @@
                            ToStringFunc="@(enrolment => L[$"ChallengesEnrolment{enrolment}"])" Error="@Has("enrolment")" ErrorText="@Err("enrolment")" data-testid="challenge-enrolment">
                     @foreach (var enrolment in new[] { ChallengeEnrolment.Join, ChallengeEnrolment.Everyone }) { <MudSelectItem T="ChallengeEnrolment" Value="enrolment">@L[$"ChallengesEnrolment{enrolment}"]</MudSelectItem> }
                 </MudSelect>
+                @if (draft.Enrolment != ChallengeEnrolment.Join && Has("teams")) { <MudText Color="Color.Error" Typo="Typo.caption" role="alert">@Err("teams")</MudText> }
                 @if (Sports(draft) is { Count: > 1 } sports)
                 {
                     <MudSelect T="SportType" Value="draft.Sport" ValueChanged="sport => SportChanged(draft, sport)" Label="@L["SportSwitcher"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
@@ -414,7 +415,7 @@
                 @if (_saved is { } saved)
                 {
                     <AdminTable T="ChallengeStandingRowDTO" Items="@(_standings?.Rows ?? [])" Loading="_panelLoading" EmptyIcon="@Icons.Material.Outlined.EmojiEvents"
-                                EmptyTitle="@L[saved.State is ChallengeState.Draft or ChallengeState.Upcoming ? "ChallengesNotStarted" : "ChallengesNoRides"]">
+                                EmptyTitle="@L[saved.State is ChallengeState.Draft or ChallengeState.Upcoming ? "ChallengesNotStarted" : saved.Challenge.Teams is { RankRiders: false } ? "ChallengeTeamsOnly" : "ChallengesNoRides"]">
                         <HeaderContent>
                             <MudTh>@L["ChallengesPlace"]</MudTh><MudTh>@SportWords.Participant(L, saved.Challenge.Sport)</MudTh><MudTh>@L[$"ChallengesMetric{saved.Challenge.Metric}"]</MudTh>
                             @if (saved.Challenge.Goals.Count > 0) { <MudTh>@L["ChallengesGoal"]</MudTh> }

@@ -3386,4 +3386,5 @@
   <data name="ChallengesAction_team_renamed" xml:space="preserve"><value>Team renamed</value></data>
   <data name="ChallengesAction_team_removed" xml:space="preserve"><value>Team removed</value></data>
   <data name="ChallengesAction_team_member_moved" xml:space="preserve"><value>Rider moved between teams</value></data>
+  <data name="ChallengesTeamMoveLink" xml:space="preserve"><value>The team they leave gets a new invite link, so the old one stops working.</value></data>
 </root>

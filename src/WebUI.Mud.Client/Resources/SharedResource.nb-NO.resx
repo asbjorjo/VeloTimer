@@ -3386,4 +3386,5 @@
   <data name="ChallengesAction_team_renamed" xml:space="preserve"><value>Lag fikk nytt navn</value></data>
   <data name="ChallengesAction_team_removed" xml:space="preserve"><value>Lag fjernet</value></data>
   <data name="ChallengesAction_team_member_moved" xml:space="preserve"><value>Rytter flyttet mellom lag</value></data>
+  <data name="ChallengesTeamMoveLink" xml:space="preserve"><value>Laget rytteren forlater, får en ny invitasjonslenke, så den gamle slutter å virke.</value></data>
 </root>

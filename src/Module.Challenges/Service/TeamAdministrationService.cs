@@ -53,19 +53,23 @@ public sealed class TeamAdministrationService(ChallengesDbContext db, ChallengeS
         ChangeAsync(id, ChallengeActions.TeamRemoved, author, access, async (_, _) =>
         {
             var team = await TeamAsync(id, teamId, ct);
-            // Of riders who have left as well, in case an earlier release left the team with them.
-            foreach (var member in await db.Participants.Where(p => p.ChallengeId == id && p.TeamId == teamId).ToListAsync(ct)) member.TeamId = null;
+            await ChallengeTeams.ClearAsync(db, team, ct);
             db.Teams.Remove(team);
             return team.Name;
         }, ct);
 
-    /// <summary>Moves a rider with their whole score, or takes them out of their team.</summary>
+    /// <summary>
+    /// Moves a rider with their whole score, or takes them out of their team. The link of the team they leave is replaced, or
+    /// they could walk straight back in.
+    /// </summary>
     public Task MoveAsync(Guid id, Guid participantId, Guid? teamId, string? author, ChallengeAccess access, CancellationToken ct) =>
         ChangeAsync(id, ChallengeActions.TeamMemberMoved, author, access, async (challenge, _) =>
         {
             var rider = await db.Participants.SingleOrDefaultAsync(p => p.ChallengeId == id && p.Id == participantId && p.LeftAtUtc == null, ct) ?? throw NotFound();
             if (rider.TeamId == teamId) return null;
-            var from = rider.TeamId is { } old ? (await TeamAsync(id, old, ct)).Name : null;
+            var left = rider.TeamId is { } old ? await TeamAsync(id, old, ct) : null;
+            var from = left?.Name;
+            left?.InviteToken = ChallengeTeams.NewToken();
             await ChallengeTeams.RemoveMemberAsync(db, rider, keepEmpty: true, ct);
             if (teamId is not { } target) return $"{from} → –";
             var to = await TeamAsync(id, target, ct);

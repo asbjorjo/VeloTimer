@@ -131,9 +131,12 @@ public static class ChallengeRules
         error = name.Length == 0 ? ChallengeFieldCodes.Required
             : name.Length > ChallengeLimits.MaximumTeamNameLength ? ChallengeFieldCodes.TooLong
             : !name.Any(char.IsLetterOrDigit) || name.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format)
-                ? ChallengeFieldCodes.Invalid : null;
+                // A few characters stand for whole phrases, so a short name can have a long key.
+                || TeamNameKey(name).Length > MaximumTeamNameKeyLength ? ChallengeFieldCodes.Invalid : null;
         return error is null ? name : null;
     }
+
+    public const int MaximumTeamNameKeyLength = 200;
 
     /// <summary>The name as names are compared: without regard to case or how its letters are encoded.</summary>
     public static string TeamNameKey(string name) => name.Normalize(NormalizationForm.FormKC).ToUpperInvariant();

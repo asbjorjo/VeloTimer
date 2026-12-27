@@ -4,6 +4,7 @@
 <MudDialog>
     <DialogContent>
         <MudText Class="mb-3">@L["ChallengesTeamMoveHelp", Rider]</MudText>
+        @if (ReplacesLink) { <MudText Class="mb-3">@L["ChallengesTeamMoveLink"]</MudText> }
         <MudSelect T="Guid?" @bind-Value="_team" Label="@L["ChallengeTeam"]" Variant="Variant.Outlined" ToStringFunc="Name" data-testid="move-team">
             <MudSelectItem T="Guid?" Value="@((Guid?)null)">@L["ChallengesNoTeam"]</MudSelectItem>
             @foreach (var team in Teams) { <MudSelectItem T="Guid?" Value="@((Guid?)team.Id)">@team.Name</MudSelectItem> }
@@ -18,6 +19,8 @@
 @code {
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
     [Parameter, EditorRequired] public string Rider { get; set; } = "";
+    /// <summary>The team the rider leaves gets a new invite link, and riders can still join.</summary>
+    [Parameter] public bool ReplacesLink { get; set; }
     [Parameter] public Guid? Current { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<ChallengeTeamAdministrationDTO> Teams { get; set; } = [];
     private Guid? _team;

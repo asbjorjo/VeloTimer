@@ -116,6 +116,7 @@
         var parameters = new DialogParameters<ChallengeMoveRiderDialog>
         {
             { dialog => dialog.Rider, RiderName(rider) }, { dialog => dialog.Current, rider.TeamId },
+            { dialog => dialog.ReplacesLink, rider.TeamId is not null && Challenge.State == ChallengeState.Upcoming },
             { dialog => dialog.Teams, (_teams?.Teams ?? []).Where(team => team.Id == rider.TeamId || team.MemberCount < (Challenge.Challenge.Teams?.MaximumMembers ?? 0)).ToList() }
         };
         var dialog = await Dialogs.ShowAsync<ChallengeMoveRiderDialog>(L["ChallengesTeamMove"], parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraSmall });

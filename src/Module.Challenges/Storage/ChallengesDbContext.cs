@@ -85,7 +85,7 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
             entity.HasKey(t => t.Id);
             entity.Property(t => t.Id).ValueGeneratedNever();
             entity.Property(t => t.Name).HasMaxLength(ChallengeLimits.MaximumTeamNameLength);
-            entity.Property(t => t.NameKey).HasMaxLength(200);
+            entity.Property(t => t.NameKey).HasMaxLength(Service.ChallengeRules.MaximumTeamNameKeyLength);
             entity.Property(t => t.InviteToken).HasMaxLength(64);
             entity.HasOne<Challenge>().WithMany().HasForeignKey(t => t.ChallengeId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(t => new { t.ChallengeId, t.NameKey }).IsUnique();
