@@ -54,6 +54,9 @@
             },
             "conditions": {
               "$ref": "#/definitions/domain"
+            },
+            "challenges": {
+              "$ref": "#/definitions/domain"
             }
           }
         }

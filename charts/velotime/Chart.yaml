@@ -47,6 +47,9 @@ dependencies:
   - name: module-conditions-api
     version: 0.1.0
     repository: "file://charts/module-conditions-api"
+  - name: module-challenges-api
+    version: 0.1.0
+    repository: "file://charts/module-challenges-api"
   # The MCP server for AI assistants (docs/mcp-server-plan.md), off unless mcp.enabled.
   - name: mcp
     version: 0.1.0
