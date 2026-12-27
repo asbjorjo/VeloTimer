@@ -1,6 +1,6 @@
 ---
 name: add-ef-migration
-description: Add, check, or remove an EF Core migration for a VeloTimer module (Timing, Facilities, Statistics, Profiles, Notifications, Displays, Access, or Agent). Use after changing an entity, DbContext configuration, index, or constraint, or to check whether a model change needs a migration.
+description: Add, check, or remove an EF Core migration for a VeloTimer module (Timing, Facilities, Statistics, Profiles, Notifications, Displays, Access, Challenges, or Agent). Use after changing an entity, DbContext configuration, index, or constraint, or to check whether a model change needs a migration.
 ---
 
 # Add an EF Core migration
@@ -16,6 +16,7 @@ Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `
 | Notifications | `src/Module.Notifications` | `NotificationsDbContext` |
 | Displays | `src/Module.Displays` | `DisplaysDbContext` |
 | Access | `src/Module.Access` | `AccessDbContext` |
+| Challenges | `src/Module.Challenges` | `ChallengesDbContext` |
 | Agent outbox | `agent/src/Agent` | `AgentDbContext` |
 
 ## Steps
@@ -34,7 +35,7 @@ Migrations live in the **core** project, `src/Module.{Domain}/Migrations/` (or `
    ```
 
 4. Review the generated `<timestamp>_AddSomething.cs`, its `.Designer.cs`, and the `*ModelSnapshot.cs` diff:
-   - The tables belong to the module's own default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `access`, `agent`). Nothing should touch another module's schema.
+   - The tables belong to the module's own default schema (`timing`, `facility`, `statistics`, `profiles`, `notifications`, `displays`, `access`, `challenges`, `agent`). Nothing should touch another module's schema.
    - Columns are snake_case, timestamps are UTC (`timestamp with time zone`), and quantities are in base SI units.
    - Check data safety: new non-null columns need a default or a backfill, renames should not show up as drop-and-add, and indexes on large tables need a deployment note.
    - Hand-written SQL (`migrationBuilder.Sql`) must be idempotent where re-runs are possible.

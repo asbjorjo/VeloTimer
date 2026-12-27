@@ -1,7 +1,8 @@
 # Challenges, teams and trophies
 
-Status: plan, not implemented. Requested by the owner on 2026-12-27, who confirmed every recommendation the same day (see
-[Decisions](#decisions)). Surveyed `develop` at 2.17.0 on 2026-12-27.
+Status: phase 1 (core and administration) implemented; phases 2 to 5 planned. How it works now is in the
+[guide](guides/challenges.md) and the [contract](../api/challenges-contract.md). Requested by the owner on 2026-12-27, who
+confirmed every recommendation the same day (see [Decisions](#decisions)). Surveyed `develop` at 2.17.0 on 2026-12-27.
 
 ## Summary
 
@@ -111,7 +112,7 @@ Teams belong to one challenge and are never reused. "Copy challenge" can copy th
 | Draft | Until published | Only admins see it |
 | Upcoming | Published, before the start | Joining and team building are open |
 | Running | From start to end | Standings update about once a minute. Metric, period, places and goals are locked; to change them, cancel and copy |
-| Settling | 48 hours after the end | Standings are marked provisional. Late passings and corrections still count |
+| Settling | 48 hours after the end, or after publishing when the period was already over | Standings are marked provisional. Late passings and corrections still count |
 | Final | After settling | Result frozen, trophies given, riders notified |
 | Cancelled | Any time before final | Kept for the record, no trophies |
 
@@ -173,8 +174,8 @@ flowchart LR
 
 - **In:** metric, item, facility ids, UTC start and end, time zone (for active days), whether to leave out derny-paced
   results, and either a list of rider ids or "all public riders".
-- **Out:** per rider: id, score, laps, distance, time of last result and whether their statistics are public. Also whether
-  recomputes are still queued for that scope.
+- **Out:** per rider: id, score, laps, distance, when a best time was set, and whether their statistics are public. Also
+  whether recomputes are still queued for that scope. A second read, `POST /challenge-scores/rider-names`, gives the names.
 
 It reuses `LapDistance`, `RiderBest`, `EntryHourWindow` and the official opening filter, so a challenge and a leaderboard
 cannot disagree. Like the other reads, its queries need PostgreSQL 18 tests with production-like data.

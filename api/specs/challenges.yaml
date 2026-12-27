@@ -1,0 +1,1022 @@
+# The contract of the Challenges API. Change it here first: the client is generated from this file, and the build tests check
+# that the running host matches it.
+openapi: 3.1.1
+info:
+  title: VeloTime Challenges API
+  description: 'Challenges riders take part in: their standings, final results and trophies.'
+  version: 1.0.0
+tags:
+  - name: ChallengesAdministration
+    description: Challenges and what became of them, for administrators.
+paths:
+  /api/challenges/administration:
+    get:
+      operationId: ListChallenges
+      tags: [ChallengesAdministration]
+      summary: List the challenges the caller runs, newest period first
+      security:
+        - Bearer: []
+      parameters:
+        - name: facilityId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChallengeSummaryDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: CreateChallenge
+      tags: [ChallengesAdministration]
+      summary: Create a draft challenge
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeDraftDTO'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/administration/{id}:
+    get:
+      operationId: GetChallenge
+      tags: [ChallengesAdministration]
+      summary: Get a challenge with its settings and progress
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+    put:
+      operationId: UpdateChallenge
+      tags: [ChallengesAdministration]
+      summary: Change a challenge; once it has started, only its texts and settling time
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChallengeRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    delete:
+      operationId: DeleteChallenge
+      tags: [ChallengesAdministration]
+      summary: Delete a draft
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/copy:
+    post:
+      operationId: CopyChallenge
+      tags: [ChallengesAdministration]
+      summary: Create a draft with the same settings
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/administration/{id}/publish:
+    post:
+      operationId: PublishChallenge
+      tags: [ChallengesAdministration]
+      summary: Publish a draft; it starts by itself, at once when its period has begun
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/administration/{id}/cancel:
+    post:
+      operationId: CancelChallenge
+      tags: [ChallengesAdministration]
+      summary: Cancel a published challenge that is not final; no trophies are given
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/hold:
+    post:
+      operationId: HoldChallenge
+      tags: [ChallengesAdministration]
+      summary: Keep the result from becoming final
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/release:
+    post:
+      operationId: ReleaseChallenge
+      tags: [ChallengesAdministration]
+      summary: Let a held result become final
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/finish:
+    post:
+      operationId: FinishChallenge
+      tags: [ChallengesAdministration]
+      summary: 'End the settling early: the result becomes final from a fresh reading, within a minute unless corrections are queued'
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/archive:
+    post:
+      operationId: ArchiveChallenge
+      tags: [ChallengesAdministration]
+      summary: Take a final or cancelled challenge out of the lists
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/restore:
+    post:
+      operationId: RestoreChallenge
+      tags: [ChallengesAdministration]
+      summary: Put an archived challenge back in the lists
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeAdministrationDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/standings:
+    get:
+      operationId: GetChallengeStandings
+      tags: [ChallengesAdministration]
+      summary: Get the current standing or the final result, at most 500 riders
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeStandingsDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/administration/{id}/trophies:
+    get:
+      operationId: ListChallengeTrophies
+      tags: [ChallengesAdministration]
+      summary: List the trophies the challenge gave, withdrawn ones included
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChallengeTrophyDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/challenges/administration/{id}/trophies/{trophyId}/withdraw:
+    post:
+      operationId: WithdrawChallengeTrophy
+      tags: [ChallengesAdministration]
+      summary: Withdraw a trophy, with a reason (platform admins only)
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: trophyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WithdrawTrophyRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/challenges/administration/{id}/history:
+    get:
+      operationId: GetChallengeHistory
+      tags: [ChallengesAdministration]
+      summary: Get what happened to the challenge, newest first
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChallengeHistoryEntryDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      description: A Keycloak access token.
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequestValidationProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/HttpValidationProblemDetails'
+      description: Bad Request
+    UnauthorizedProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Unauthorized
+    ForbiddenProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Forbidden
+    NotFoundProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Not Found
+    ConflictProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Conflict
+    ServiceUnavailableProblem:
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+      description: Service Unavailable
+  schemas:
+    ChallengeActionRequest:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+        reason:
+          type: ['null', string]
+          description: Kept in the history of the challenge.
+    ChallengeAdministrationDTO:
+      type: object
+      required:
+        - id
+        - version
+        - state
+        - challenge
+        - facilities
+        - itemName
+        - publishedAt
+        - settlesAt
+        - finalAt
+        - isHeld
+        - holdReason
+        - finishRequested
+        - isArchived
+        - standingsAt
+        - standingsProblem
+        - recomputePending
+        - updatedAt
+        - updatedBy
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        state:
+          $ref: '#/components/schemas/ChallengeState'
+        challenge:
+          $ref: '#/components/schemas/ChallengeDraftDTO'
+        facilities:
+          type: array
+          description: The chosen facilities; for a final challenge at all facilities, the ones that counted.
+          items:
+            $ref: '#/components/schemas/ChallengeFacilityDTO'
+        itemName:
+          type: ['null', string]
+        publishedAt:
+          type: ['null', string]
+          format: date-time
+        settlesAt:
+          type: ['null', string]
+          format: date-time
+          description: When the result becomes final unless held; null for a draft, final or cancelled challenge.
+        finalAt:
+          type: ['null', string]
+          format: date-time
+        isHeld:
+          type: boolean
+        holdReason:
+          type: ['null', string]
+        finishRequested:
+          type: boolean
+          description: An admin asked to end the settling early.
+        isArchived:
+          type: boolean
+        standingsAt:
+          type: ['null', string]
+          format: date-time
+          description: When the standings were last read.
+        standingsProblem:
+          type: ['null', string]
+          description: Why the last read failed (statistics_unavailable, facilities_unavailable, laps_need_correction); null when it did not.
+        recomputePending:
+          type: boolean
+          description: Statistics still had corrections queued, which holds back the final result.
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: ['null', string]
+    ChallengeDraftDTO:
+      type: object
+      required:
+        - english
+        - norwegian
+        - sport
+        - allFacilities
+        - facilityIds
+        - metric
+        - statisticsItemId
+        - from
+        - to
+        - timeZone
+        - enrolment
+        - goals
+        - placementTrophies
+        - settlingHours
+      properties:
+        english:
+          $ref: '#/components/schemas/ChallengeTextDTO'
+        norwegian:
+          $ref: '#/components/schemas/ChallengeTextDTO'
+        sport:
+          $ref: '#/components/schemas/SportType'
+        allFacilities:
+          type: boolean
+          description: Every facility of the sport with an active Website subscription, instead of facilityIds.
+        facilityIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        metric:
+          $ref: '#/components/schemas/ChallengeMetric'
+        statisticsItemId:
+          type: ['null', string]
+          format: uuid
+          description: The item of a best time; null for the other metrics.
+        from:
+          type: string
+          format: date-time
+          description: Rides that end from this instant count.
+        to:
+          type: string
+          format: date-time
+          description: Rides that end before this instant count.
+        timeZone:
+          type: string
+          description: IANA zone the period is shown and active days are counted in.
+        enrolment:
+          $ref: '#/components/schemas/ChallengeEnrolment'
+        goals:
+          type: array
+          description: Up to three goals in the unit of the metric (laps, metres, days, seconds), easiest first.
+          items:
+            type: number
+            format: double
+        placementTrophies:
+          type: boolean
+          description: Trophies for first, second and third.
+        settlingHours:
+          type: integer
+          format: int32
+          description: Hours from the end, or from publishing when that is later, until the result is final.
+    ChallengeEnrolment:
+      type: integer
+      description: 0 = Join, 1 = Everyone.
+      x-enum-values:
+        Join: 0
+        Everyone: 1
+    ChallengeFacilityDTO:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    ChallengeHistoryEntryDTO:
+      type: object
+      required: [at, action, actor, detail]
+      properties:
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          description: created, updated, published, cancelled, held, released, finish_requested, finalised, archived, restored or trophy_withdrawn.
+        actor:
+          type: ['null', string]
+          description: Who did it; null for VeloTime itself.
+        detail:
+          type: ['null', string]
+    ChallengeMetric:
+      type: integer
+      description: 0 = Laps, 1 = Distance, 2 = ActiveDays, 3 = BestTime.
+      x-enum-values:
+        Laps: 0
+        Distance: 1
+        ActiveDays: 2
+        BestTime: 3
+    ChallengeStandingRowDTO:
+      type: object
+      required: [rank, riderId, riderName, score, laps, distanceMetres, resultAt, goalLevel]
+      properties:
+        rank:
+          type: integer
+          format: int32
+        riderId:
+          type: string
+          format: uuid
+        riderName:
+          type: string
+        score:
+          type: number
+          format: double
+          description: Laps, metres, days or seconds, by the metric.
+        laps:
+          type: ['null', integer]
+          format: int64
+        distanceMetres:
+          type: ['null', number]
+          format: double
+        resultAt:
+          type: ['null', string]
+          format: date-time
+        goalLevel:
+          type: integer
+          format: int32
+          description: The highest goal reached, from 1; 0 for none.
+    ChallengeStandingsDTO:
+      type: object
+      required: [isFinal, at, riderCount, privateRiderCount, rows]
+      properties:
+        isFinal:
+          type: boolean
+          description: The frozen result rather than the current standing.
+        at:
+          type: ['null', string]
+          format: date-time
+        riderCount:
+          type: integer
+          format: int32
+          description: Every rider with a score, private riders included.
+        privateRiderCount:
+          type: integer
+          format: int32
+          description: Riders with a score who are not listed.
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChallengeStandingRowDTO'
+    ChallengeState:
+      type: integer
+      description: 0 = Draft, 1 = Upcoming, 2 = Running, 3 = Settling, 4 = Final, 5 = Cancelled.
+      x-enum-values:
+        Draft: 0
+        Upcoming: 1
+        Running: 2
+        Settling: 3
+        Final: 4
+        Cancelled: 5
+    ChallengeSummaryDTO:
+      type: object
+      required:
+        - id
+        - version
+        - state
+        - englishName
+        - norwegianName
+        - allFacilities
+        - facilities
+        - metric
+        - from
+        - to
+        - timeZone
+        - isHeld
+        - isArchived
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        state:
+          $ref: '#/components/schemas/ChallengeState'
+        englishName:
+          type: string
+        norwegianName:
+          type: string
+        allFacilities:
+          type: boolean
+        facilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChallengeFacilityDTO'
+        metric:
+          $ref: '#/components/schemas/ChallengeMetric'
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        timeZone:
+          type: string
+        isHeld:
+          type: boolean
+        isArchived:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+    ChallengeTextDTO:
+      type: object
+      required: [name, description]
+      properties:
+        name:
+          type: string
+        description:
+          type: ['null', string]
+    ChallengeTrophyDTO:
+      type: object
+      required: [id, riderId, riderName, kind, level, score, awardedAt, withdrawnAt, withdrawnReason]
+      properties:
+        id:
+          type: string
+          format: uuid
+        riderId:
+          type: ['null', string]
+          format: uuid
+          description: Null, as the name, when the statistics of the rider are private.
+        riderName:
+          type: ['null', string]
+        kind:
+          $ref: '#/components/schemas/ChallengeTrophyKind'
+        level:
+          type: integer
+          format: int32
+          description: The goal level or the place, from 1.
+        score:
+          type: number
+          format: double
+        awardedAt:
+          type: string
+          format: date-time
+        withdrawnAt:
+          type: ['null', string]
+          format: date-time
+        withdrawnReason:
+          type: ['null', string]
+    ChallengeTrophyKind:
+      type: integer
+      description: 0 = Goal, 1 = Placement.
+      x-enum-values:
+        Goal: 0
+        Placement: 1
+    HttpValidationProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        code:
+          type: string
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: ['null', string]
+        title:
+          type: ['null', string]
+        status:
+          type: ['null', integer]
+          format: int32
+        detail:
+          type: ['null', string]
+        instance:
+          type: ['null', string]
+        code:
+          type: string
+    SportType:
+      type: string
+      enum:
+        - TrackCycling
+        - RoadCircuitCycling
+        - Bmx
+        - MountainBike
+        - LongTrackSkating
+        - ShortTrackSkating
+        - InlineSkating
+        - Running
+        - Other
+    UpdateChallengeRequest:
+      type: object
+      required: [expectedVersion, challenge]
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+        challenge:
+          $ref: '#/components/schemas/ChallengeDraftDTO'
+    WithdrawTrophyRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string

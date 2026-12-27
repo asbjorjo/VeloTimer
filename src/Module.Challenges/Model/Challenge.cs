@@ -1,0 +1,159 @@
+using VeloTime.Module.Challenges.Interface;
+using VeloTime.Module.Facilities.Interface.Sports;
+
+namespace VeloTime.Module.Challenges.Model;
+
+/// <summary>What is stored; the rest of <see cref="ChallengeState"/> follows from the clock.</summary>
+public enum ChallengeStatus
+{
+    Draft,
+    Published,
+    Final,
+    Cancelled
+}
+
+public sealed class Challenge
+{
+    public Guid Id { get; init; }
+    public required string EnglishName { get; set; }
+    public string? EnglishDescription { get; set; }
+    public required string NorwegianName { get; set; }
+    public string? NorwegianDescription { get; set; }
+    public SportType Sport { get; set; }
+    public bool AllFacilities { get; set; }
+    public ChallengeMetric Metric { get; set; }
+    public Guid? StatisticsItemId { get; set; }
+    /// <summary>The item's name when the standings were last read, so trophies carry it.</summary>
+    public string? ItemName { get; set; }
+    public DateTime FromUtc { get; set; }
+    public DateTime ToUtc { get; set; }
+    public required string TimeZone { get; set; }
+    public ChallengeEnrolment Enrolment { get; set; }
+    public bool PlacementTrophies { get; set; }
+    public int SettlingHours { get; set; }
+
+    public ChallengeStatus Status { get; set; }
+    public DateTime? PublishedAtUtc { get; set; }
+    public DateTime? HeldAtUtc { get; set; }
+    public string? HoldReason { get; set; }
+    public DateTime? FinishRequestedAtUtc { get; set; }
+    public DateTime? FinalAtUtc { get; set; }
+    public DateTime? ArchivedAtUtc { get; set; }
+
+    /// <summary>When a worker may next read the standings. Pushed ahead by the worker that takes the challenge.</summary>
+    public DateTime? RefreshDueAtUtc { get; set; }
+    public DateTime? StandingsAtUtc { get; set; }
+    public string? StandingsProblem { get; set; }
+    public bool RecomputePending { get; set; }
+
+    /// <summary>Counts admin changes and the final result, not standings. Guards against overwriting someone's change.</summary>
+    public long Version { get; set; } = 1;
+    public DateTime CreatedAtUtc { get; init; }
+    public DateTime UpdatedAtUtc { get; set; }
+    public string? UpdatedBy { get; set; }
+
+    public List<ChallengeFacility> Facilities { get; set; } = [];
+    public List<ChallengeGoal> Goals { get; set; } = [];
+
+    /// <summary>When the result may become final; publishing late still leaves the whole settling time.</summary>
+    public DateTime? SettlesAtUtc => PublishedAtUtc is { } published ? (published > ToUtc ? published : ToUtc).AddHours(SettlingHours) : null;
+
+    public ChallengeState StateAt(DateTime nowUtc) => Status switch
+    {
+        ChallengeStatus.Draft => ChallengeState.Draft,
+        ChallengeStatus.Final => ChallengeState.Final,
+        ChallengeStatus.Cancelled => ChallengeState.Cancelled,
+        _ => nowUtc < FromUtc ? ChallengeState.Upcoming : nowUtc < ToUtc ? ChallengeState.Running : ChallengeState.Settling
+    };
+}
+
+/// <summary>A facility that counts: chosen by an admin or, for a final challenge at all facilities, the ones that counted.</summary>
+public sealed class ChallengeFacility
+{
+    public Guid ChallengeId { get; init; }
+    public Guid FacilityId { get; init; }
+    /// <summary>The name when last read, so a removed facility still has one.</summary>
+    public required string Name { get; set; }
+}
+
+public sealed class ChallengeGoal
+{
+    public Guid ChallengeId { get; init; }
+    /// <summary>1 is the easiest.</summary>
+    public int Level { get; init; }
+    /// <summary>In the metric's unit. Reached at or above it; for a best time, at or below.</summary>
+    public double Target { get; set; }
+}
+
+public sealed class ChallengeParticipant
+{
+    public Guid ChallengeId { get; init; }
+    public Guid UserId { get; init; }
+    public DateTime JoinedAtUtc { get; set; }
+    public DateTime? LeftAtUtc { get; set; }
+}
+
+/// <summary>One rider's place in a challenge.</summary>
+public abstract class ChallengeStanding
+{
+    public Guid ChallengeId { get; init; }
+    public Guid UserId { get; init; }
+    /// <summary>Null for a rider with private statistics, who is not ranked.</summary>
+    public int? Rank { get; set; }
+    public double Score { get; set; }
+    public long? Laps { get; set; }
+    public double? DistanceMetres { get; set; }
+    public DateTime? ResultAtUtc { get; set; }
+    public int GoalLevel { get; set; }
+}
+
+/// <summary>The current standing, replaced on every refresh.</summary>
+public sealed class ChallengeScore : ChallengeStanding;
+
+/// <summary>The frozen result. Written once and never changed.</summary>
+public sealed class ChallengeResult : ChallengeStanding;
+
+/// <summary>
+/// A stored copy of what the rider achieved, so nothing that happens later (a recompute, a renamed or removed facility, an
+/// ended subscription) changes it. Withdrawing keeps the row.
+/// </summary>
+public sealed class Trophy
+{
+    public Guid Id { get; init; }
+    public Guid ChallengeId { get; init; }
+    public Guid UserId { get; init; }
+    public ChallengeTrophyKind Kind { get; init; }
+    /// <summary>The goal level or the place, from 1.</summary>
+    public int Level { get; init; }
+    public required string EnglishName { get; init; }
+    public required string NorwegianName { get; init; }
+    public required string[] Places { get; init; }
+    public DateTime FromUtc { get; init; }
+    public DateTime ToUtc { get; init; }
+    public required string TimeZone { get; init; }
+    public ChallengeMetric Metric { get; init; }
+    public string? ItemName { get; init; }
+    public double Score { get; init; }
+    /// <summary>The rider's rank; null for a private rider.</summary>
+    public int? Rank { get; init; }
+    /// <summary>The goal of the level reached; null for a placement.</summary>
+    public double? GoalTarget { get; init; }
+    /// <summary>The built-in artwork drawn for it, such as <c>laps-gold</c> or <c>distance-goal-2</c>.</summary>
+    public required string Artwork { get; init; }
+    public DateTime AwardedAtUtc { get; init; }
+    public DateTime? WithdrawnAtUtc { get; set; }
+    public string? WithdrawnBy { get; set; }
+    public string? WithdrawnReason { get; set; }
+}
+
+/// <summary>One thing that happened to a challenge. Never changed or removed, except with a deleted draft.</summary>
+public sealed class ChallengeAudit
+{
+    public long Id { get; init; }
+    public Guid ChallengeId { get; init; }
+    public DateTime AtUtc { get; init; }
+    public required string Action { get; init; }
+    /// <summary>Null when VeloTime did it.</summary>
+    public string? Actor { get; init; }
+    public string? Detail { get; init; }
+}

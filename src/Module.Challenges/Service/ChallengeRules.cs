@@ -1,0 +1,104 @@
+using VeloTime.Module.Challenges.Interface;
+using VeloTime.Module.Facilities.Interface;
+
+namespace VeloTime.Module.Challenges.Service;
+
+/// <summary>Validation and the scoring rules of docs/challenges-plan.md. Pure functions.</summary>
+public static class ChallengeRules
+{
+    /// <summary>The draft trimmed and ordered, or null with <paramref name="errors"/>.</summary>
+    public static ChallengeDraftDTO? Normalize(ChallengeDraftDTO draft, out Dictionary<string, string[]> errors)
+    {
+        var found = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var english = Text(draft.English, "english");
+        var norwegian = Text(draft.Norwegian, "norwegian");
+        if (!SportIsKnown(draft)) found["sport"] = [ChallengeFieldCodes.Invalid];
+        if (!Enum.IsDefined(draft.Metric)) found["metric"] = [ChallengeFieldCodes.Invalid];
+        if (!Enum.IsDefined(draft.Enrolment)) found["enrolment"] = [ChallengeFieldCodes.Invalid];
+
+        var facilities = draft.AllFacilities ? [] : (draft.FacilityIds ?? []).Where(id => id != Guid.Empty).Distinct().ToList();
+        if (!draft.AllFacilities && facilities.Count == 0) found["facilityIds"] = [ChallengeFieldCodes.Required];
+        if (facilities.Count > ChallengeLimits.MaximumFacilities) found["facilityIds"] = [ChallengeFieldCodes.TooMany];
+
+        var item = draft.Metric == ChallengeMetric.BestTime ? draft.StatisticsItemId : null;
+        if (draft.Metric == ChallengeMetric.BestTime && item is null) found["statisticsItemId"] = [ChallengeFieldCodes.Required];
+
+        var (from, to) = (WholeSeconds(draft.From), WholeSeconds(draft.To));
+        if (from.Year is < 2000 or > 2200) found["from"] = [ChallengeFieldCodes.Invalid];
+        if (to <= from) found["to"] = [ChallengeFieldCodes.EndsBeforeStart];
+        else if (to - from > TimeSpan.FromDays(ChallengeLimits.MaximumDays)) found["to"] = [ChallengeFieldCodes.TooLong];
+        if (!FacilityTimeZone.IsValid(draft.TimeZone)) found["timeZone"] = [ChallengeFieldCodes.Invalid];
+
+        var goals = (draft.Goals ?? []).Distinct().ToList();
+        goals = (LowerIsBetter(draft.Metric) ? goals.OrderDescending() : goals.Order()).ToList();
+        if (goals.Count > ChallengeLimits.MaximumGoals) found["goals"] = [ChallengeFieldCodes.TooMany];
+        else if (goals.Any(goal => !double.IsFinite(goal) || goal <= 0 || goal > 1e9 || !WholeUnits(draft.Metric, goal)))
+            found["goals"] = [ChallengeFieldCodes.Invalid];
+        if (draft.SettlingHours is < 0 or > ChallengeLimits.MaximumSettlingHours) found["settlingHours"] = [ChallengeFieldCodes.Invalid];
+
+        errors = found;
+        return found.Count > 0 ? null : draft with
+        {
+            English = english, Norwegian = norwegian, FacilityIds = facilities, StatisticsItemId = item, From = from, To = to, Goals = goals
+        };
+
+        ChallengeTextDTO Text(ChallengeTextDTO? text, string field)
+        {
+            var name = text?.Name?.Trim() ?? "";
+            var description = string.IsNullOrWhiteSpace(text?.Description) ? null : text.Description.Trim();
+            if (name.Length == 0) found[$"{field}.name"] = [ChallengeFieldCodes.Required];
+            else if (name.Length > ChallengeLimits.MaximumNameLength) found[$"{field}.name"] = [ChallengeFieldCodes.TooLong];
+            if (description?.Length > ChallengeLimits.MaximumDescriptionLength) found[$"{field}.description"] = [ChallengeFieldCodes.TooLong];
+            return new(name, description);
+        }
+    }
+
+    public static bool LowerIsBetter(ChallengeMetric metric) => metric == ChallengeMetric.BestTime;
+
+    /// <summary>The highest goal reached, from 1; 0 for none.</summary>
+    public static int GoalLevel(ChallengeMetric metric, double score, IEnumerable<(int Level, double Target)> goals) =>
+        goals.Where(goal => LowerIsBetter(metric) ? score <= goal.Target : score >= goal.Target)
+            .Select(goal => goal.Level).DefaultIfEmpty(0).Max();
+
+    /// <summary>Competition ranks (1, 1, 3) of the public riders; private riders get none.</summary>
+    public static IReadOnlyDictionary<Guid, int> Ranks(ChallengeMetric metric, IEnumerable<RiderScore> riders)
+    {
+        var listed = riders.Where(rider => rider.IsPublic);
+        var ordered = (LowerIsBetter(metric) ? listed.OrderBy(rider => rider.Score) : listed.OrderByDescending(rider => rider.Score)).ToList();
+        var ranks = new Dictionary<Guid, int>();
+        for (var index = 0; index < ordered.Count; index++)
+            ranks[ordered[index].UserId] = index > 0 && ordered[index].Score.Equals(ordered[index - 1].Score)
+                ? ranks[ordered[index - 1].UserId] : index + 1;
+        return ranks;
+    }
+
+    /// <summary>The built-in artwork of a trophy: the metric with gold, silver, bronze or the goal level.</summary>
+    public static string Artwork(ChallengeMetric metric, ChallengeTrophyKind kind, int level)
+    {
+        var picture = metric switch
+        {
+            ChallengeMetric.Laps => "laps",
+            ChallengeMetric.Distance => "distance",
+            ChallengeMetric.ActiveDays => "days",
+            _ => "time"
+        };
+        return kind == ChallengeTrophyKind.Goal ? $"{picture}-goal-{level}" : $"{picture}-{level switch { 1 => "gold", 2 => "silver", _ => "bronze" }}";
+    }
+
+    /// <summary>What must not change once the challenge has started: everything but the texts and the settling time.</summary>
+    public static bool SameRules(ChallengeDraftDTO a, ChallengeDraftDTO b) =>
+        (a.Sport, a.AllFacilities, a.Metric, a.StatisticsItemId, a.From.UtcDateTime, a.To.UtcDateTime, a.TimeZone, a.Enrolment, a.PlacementTrophies) ==
+        (b.Sport, b.AllFacilities, b.Metric, b.StatisticsItemId, b.From.UtcDateTime, b.To.UtcDateTime, b.TimeZone, b.Enrolment, b.PlacementTrophies) &&
+        a.FacilityIds.Order().SequenceEqual(b.FacilityIds.Order()) && a.Goals.SequenceEqual(b.Goals);
+
+    private static bool SportIsKnown(ChallengeDraftDTO draft) => Facilities.Interface.Sports.SportProfiles.IsKnown(draft.Sport);
+
+    private static bool WholeUnits(ChallengeMetric metric, double goal) =>
+        metric is not (ChallengeMetric.Laps or ChallengeMetric.ActiveDays) || goal == Math.Floor(goal);
+
+    private static DateTimeOffset WholeSeconds(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerSecond));
+    }
+}

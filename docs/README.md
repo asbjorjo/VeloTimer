@@ -13,6 +13,7 @@ How each part works today.
 | [WebUI](guides/webui.md) | The web app, its backend for frontend, output caching and display preferences |
 | [Statistics](guides/statistics.md) | Public results and Hall of Fame |
 | [Info screens](guides/info-screens.md) | Facility info screens |
+| [Challenges](guides/challenges.md) | Challenges over a period, their results and trophies |
 | [Session export](guides/session-export.md) | FIT and TCX downloads, and export to Strava |
 | [Administration](guides/administration.md) | Administration pages, facility subscriptions and transponder status |
 | [Access control](guides/access-control.md) | Roles, grants, coaches and access tokens |

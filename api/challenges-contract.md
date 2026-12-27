@@ -1,0 +1,75 @@
+# Challenges API contract
+
+Phase 1 of [docs/challenges-plan.md](../docs/challenges-plan.md): individual challenges, their standings, final results and
+trophies, run by administrators. The OpenAPI specification is [specs/challenges.yaml](specs/challenges.yaml); the NSwag
+client is `Module.Challenges.Client` (`AddChallengesClient()`, service `module-challenges-api`). DTOs, limits and codes live
+in `Module.Challenges.Interface`, and the generated client uses them directly. Pages for riders come in phase 2.
+
+## Routes
+
+All under `/api/challenges/administration`, policy `Challenges.Admin` (`challenges.manage` on any facility), `no-store`.
+Every operation then needs the permission on **every** facility the challenge counts; one at all facilities needs the
+platform. Otherwise 403 `challenges.forbidden`. The list leaves out what the caller does not run.
+
+| Route | Result |
+| --- | --- |
+| `GET ?facilityId=` | `ChallengeSummaryDTO[]`, newest period first; with a facility, those that count it (all-facility ones included). Archived ones are included and marked |
+| `POST` | 201 draft from `ChallengeDraftDTO` |
+| `GET /{id}` | `ChallengeAdministrationDTO` |
+| `PUT /{id}` | `UpdateChallengeRequest(expectedVersion, challenge)`. Once started, only the texts and `settlingHours` may differ, else 409 `challenges.locked`. Final and cancelled ones: 409 `challenges.wrong_state` |
+| `DELETE /{id}` | 204, drafts only |
+| `POST /{id}/copy` | 201 new draft with the same settings |
+| `POST /{id}/publish` | Checks facilities and item again. A challenge riders join must not have ended (`enrolment`: `already_ended`) |
+| `POST /{id}/cancel` | Any published challenge that is not final |
+| `POST /{id}/hold`, `/release` | Keeps the result from becoming final. Holding also withdraws a request to finish |
+| `POST /{id}/finish` | Settling and not held: the result becomes final from the next reading |
+| `POST /{id}/archive`, `/restore` | Final or cancelled ones |
+| `GET /{id}/standings` | `ChallengeStandingsDTO`: the current standing or, when `isFinal`, the frozen result; at most 500 riders |
+| `GET /{id}/trophies` | Every trophy given, withdrawn ones included |
+| `POST /{id}/trophies/{trophyId}/withdraw` | 204; platform admins only, `reason` required. The row is kept, so the trophy cannot be given again |
+| `GET /{id}/history` | What happened, newest first; `actor` is null for VeloTime itself |
+
+Actions take `ChallengeActionRequest(expectedVersion, reason?)`. A stale version is 409 `challenges.version_conflict`: the
+version counts admin changes and the final result, not refreshed standings.
+
+Problems use `ProblemDetails` with a `code` (`ChallengeErrorCodes`); validation problems have
+`errors: { field: [code] }` with `ChallengeFieldCodes`. 503 `challenges.dependency_unavailable`: Facilities or Statistics
+could not be reached.
+
+## Settings
+
+- **Places:** `facilityIds` of one sport, or `allFacilities`: every facility of the sport whose Website subscription is
+  active at each reading. A chosen facility keeps counting when its subscription ends.
+- **Period:** `from` (inclusive) to `to` (exclusive) in whole seconds, at most 370 days. A ride counts when it ends inside
+  it. It may lie in the past. `timeZone` (IANA) decides where a day starts for active days.
+- **Metric:** 0 laps, 1 distance in metres, 2 active days, 3 best time in seconds for `statisticsItemId`. Derny-paced times
+  never count for a best time.
+- **Goals:** up to three in the metric's unit, returned easiest first.
+- **Enrolment:** 0 riders join, 1 everyone with public statistics.
+- **`settlingHours`:** 0 to 336 from the end, or from publishing when that is later. The standard is 48.
+
+## States
+
+`Draft` → `Upcoming` → `Running` → `Settling` → `Final`, or `Cancelled`. Only publishing, cancelling and the final result
+are stored; the rest follows from the clock.
+
+A worker in the API reads each started challenge once a minute from Statistics
+(`POST /api/statistics/challenge-scores`) with the Keycloak service client `velotime.challenges.api`. When a reading fails,
+the last standing stays and `standingsProblem` says why: `statistics_unavailable`, `facilities_unavailable` or
+`laps_need_correction` (laps without a valid distance, as on the leaderboards).
+
+The result becomes final with the first reading made after `settlesAt`, or after an admin asked to finish, unless the
+challenge is held or Statistics still has corrections queued. The frozen result, the trophies and the state are saved in one
+transaction. Nothing changes them afterwards.
+
+## Riders and privacy
+
+Riders are ids; names are read from Statistics when shown, and a problem there is a 503. A private rider who joined is counted
+in `privateRiderCount`, has no rank and can earn a goal trophy, whose `riderId` and `riderName` are null here. A rider who
+goes private after the end leaves the final list and keeps the trophies.
+
+## Trophies
+
+At most one per rider and kind: `Goal` (the highest level reached) when the challenge has goals, and `Placement` (ranks 1 to
+3) when `placementTrophies` is on. Equal scores share a rank, so there can be two in first place and none in second. Each
+row holds a copy of the names, places, period, metric, score, rank and goal.
