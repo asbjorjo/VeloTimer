@@ -540,20 +540,28 @@ public sealed class StatisticsRecomputeService(
                     continue;
                 var windows = Versioned(version, EntryDerivation.Multi(MultiConfig(version, configs), version.Bounds(), simple)).ToList();
                 reviews.AddRange(RecomputeDiff.CarryManualDecisions(storedById, windows, now));
+                // Before the set's best is chosen: a time that cannot rank must not hide the best one that can.
+                Mark(windows, session);
                 multi.AddRange(version.SetBestOnly ? EntryDerivation.SetBest(windows, sessionSamples) : windows);
             }
-            foreach (var entry in simple.Concat(multi))
+            Mark(simple, session);
+            foreach (var entry in simple.Concat(multi)) entry.SessionId = session.Id;
+            sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
+            entries.AddRange(simple);
+            entries.AddRange(multi);
+        }
+
+        void Mark(IEnumerable<StatisticsEntry> marked, SessionPassings session)
+        {
+            foreach (var entry in marked)
             {
-                entry.SessionId = session.Id;
                 entry.LeaderboardExclusion = LeaderboardExclusions.Of(session.FacilityId, entry.TimeStart, entry.TimeEnd, exclusions);
                 entry.DernyPaced = session.Sport.DernyPacing
                     && (DernyPacing.IsPaced(session.FacilityId, entry.TimeStart, entry.TimeEnd, presences)
                         || LeaderboardExclusions.IsDerny(session.FacilityId, entry.TimeStart, entry.TimeEnd, exclusions));
             }
-            sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
-            entries.AddRange(simple);
-            entries.AddRange(multi);
         }
+
         reviews.AddRange(RecomputeDiff.RemovedManualDecisions(storedEntries, entries.Select(e => e.Id).ToHashSet(), now));
 
         await ownership.ApplyOwnersAsync(transponderId, entries, sessions, cancellationToken);

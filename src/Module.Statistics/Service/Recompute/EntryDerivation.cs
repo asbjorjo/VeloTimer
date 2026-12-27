@@ -236,9 +236,11 @@ public static class EntryDerivation
 
     /// <summary>
     /// The windows a <see cref="MultiStatisticsItemConfig.SetBestOnly"/> configuration keeps from one session's
-    /// <see cref="Multi"/> windows (with manual decisions already carried): per transponder, facility and set, the
+    /// <see cref="Multi"/> windows (with manual decisions and leaderboard marks already carried): per transponder, facility and set, the
     /// fastest valid window, or the fastest window when none is valid. Manually invalidated windows are kept too,
     /// so their decisions survive and the next fastest valid window takes over as the set's best.
+    /// When the fastest does not count on leaderboards, the fastest one that does is kept as well, and so is the fastest
+    /// that was not derny-paced: the rider keeps the best time and the set still ranks with its best eligible one.
     /// Ties go to the earlier end, then the lower ID, so a recompute keeps the same window.
     /// </summary>
     /// <param name="windows">The session's windows.</param>
@@ -250,10 +252,18 @@ public static class EntryDerivation
         foreach (var group in windows.GroupBy(e => (e.TransponderId, e.FacilityKey, Set: SetOf(setStarts, e.TimeEnd))))
         {
             var manual = group.Where(e => e.InvalidReason == StatisticsEntryInvalidReason.ManuallyInvalidated).ToList();
-            var best = group.Where(e => e.IsValid).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault()
-                ?? group.Except(manual).OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).FirstOrDefault();
+            var fastestFirst = group.OrderBy(e => e.Duration).ThenBy(e => e.TimeEnd).ThenBy(e => e.Id).ToList();
+            var valid = fastestFirst.Where(e => e.IsValid).ToList();
             kept.AddRange(manual);
-            if (best is not null) kept.Add(best);
+            if (valid.Count == 0)
+            {
+                if (fastestFirst.Except(manual).FirstOrDefault() is { } fastest) kept.Add(fastest);
+                continue;
+            }
+            // Usually all three are the same window.
+            var counting = valid.Where(e => e.LeaderboardExclusion == LeaderboardExclusionKind.None).ToList();
+            kept.AddRange(new[] { valid[0], counting.FirstOrDefault(), counting.FirstOrDefault(e => !e.DernyPaced) }
+                .OfType<StatisticsEntry>().Distinct());
         }
         return [.. kept.OrderBy(e => e.TimeEnd).ThenBy(e => e.Id)];
     }

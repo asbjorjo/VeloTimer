@@ -904,6 +904,21 @@ public sealed class StatisticsRecomputePostgreSqlTests : IAsyncLifetime
         var kept = await verify.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfig.Id == best.Id)
             .OrderBy(e => e.TimeEnd).Select(e => e.Duration).ToListAsync();
         Assert.Equal([TimeSpan.FromSeconds(37), TimeSpan.FromSeconds(39)], kept);
+
+        // A race over set 1's last lap takes its best window off leaderboards; the 38 s window before it ranks instead.
+        await using (var db = Db())
+        {
+            db.Add(new LeaderboardExclusion { Id = Guid.NewGuid(), FacilityId = Facility, Kind = LeaderboardExclusionKind.Race, Reason = "Race",
+                StartsAtUtc = T0.AddSeconds(40), EndsAtUtc = T0.AddSeconds(100), CreatedAtUtc = T0, UpdatedAtUtc = T0 });
+            StatisticsRecomputeScheduler.All(db, RecomputeReason.Manual, null);
+            await db.SaveChangesAsync();
+        }
+        while ((await StepAsync()).Outcome != RecomputeStepOutcome.Idle) { }
+        await using var raced = Db();
+        var marked = await raced.Set<StatisticsEntry>().Where(e => e.StatisticsItemConfig.Id == best.Id)
+            .OrderBy(e => e.TimeEnd).Select(e => new { e.Duration, e.LeaderboardExclusion }).ToListAsync();
+        Assert.Equal([(38d, LeaderboardExclusionKind.None), (37d, LeaderboardExclusionKind.Race), (39d, LeaderboardExclusionKind.None)],
+            marked.Select(e => (e.Duration.TotalSeconds, e.LeaderboardExclusion)));
     }
 
     [PostgreSqlStatisticsFact]
