@@ -52,8 +52,8 @@ All under `/api/challenges`, for any signed-in user. The rider is the token's su
 | `GET /me/trophies` | `RiderTrophyDTO[]`, latest first, without withdrawn ones |
 | `GET /riders/{riderId}/challenges`, `/trophies` | The same for the rider or a coach with `rider.view` on them, else 403 |
 
-A challenge is 404 `challenges.not_found` for riders while it is a draft or when none of its facilities has an active
-Website subscription; trophies are listed regardless. Joining or leaving one that riders do not join, or in the wrong state,
+A challenge is 404 `challenges.not_found` for riders while it is a draft, or when it names its facilities and none of them
+has an active Website subscription. One at all facilities is always shown. Trophies are listed regardless. Joining or leaving one that riders do not join, or in the wrong state,
 is 409 `challenges.wrong_state`.
 
 `progress` is null when the caller does not take part. `score` and `rank` are null until the first reading with a ride in it,
@@ -106,5 +106,5 @@ At most one per rider and kind: `Goal` (the highest level reached) when the chal
 row holds a copy of the names, places, period, metric, score, rank and goal.
 
 The worker sends each winner one notice per challenge (`PUT /api/system/notifications/{id}`, permission
-`notifications.send`), whose id is the lowest of the rider's trophy ids there, so a repeat replaces it. It is tried again
+`notifications.send`), whose id is the lowest of the rider's trophy ids there, so a repeat changes nothing. It is tried again
 every five minutes and given up after seven days. A trophy withdrawn before the notice is sent is not mentioned.

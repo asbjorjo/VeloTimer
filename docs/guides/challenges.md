@@ -24,7 +24,8 @@ the period. A challenge over a period that has already ended can only be the sec
 Signed-in riders find challenges under Results → Challenges; signed-out visitors are asked to sign in.
 
 - `/challenges` lists those the rider takes part in, the open and coming ones, and the finished ones. Drafts, cancelled and
-  archived challenges are left out, and so is a challenge none of whose facilities has an active Website subscription.
+  archived challenges are left out, and so is one at chosen facilities when none of them has an active Website
+  subscription.
 - `/challenges/{id}` has the rules, the rider's own score, place and distance to the next place and goal, and the ranking,
   which becomes the final result. A cancelled or archived challenge still opens from its address.
 - `/me` shows the challenges under way and the latest trophies, and `/me/trophies` all of them. Trophies stay when a
@@ -64,9 +65,9 @@ platform admin withdraws it with a reason, which only platform admins can read.
 
 1. The Challenges migration creates the schema `challenges` (`ef.__ef_migrations_history` as usual). The database user needs
    the same rights there as in the other module schemas.
-2. The Keycloak service client `velotime.challenges.api` with realm role `challenges-api` (permission
-   `statistics.scores.read` and `notifications.send`) and Full scope allowed, like the other service clients. Its secret is `CLIENT_SECRET` on the
-   Challenges API (`module-challenges-api.secrets.clientSecret` or the existing Secret), or `keycloakIdentity` with a
-   federated client.
+2. The Keycloak service client `velotime.challenges.api` with realm role `challenges-api` (permissions
+   `statistics.scores.read` and `notifications.send`) and Full scope allowed, like the other service clients. Its secret
+   is `CLIENT_SECRET` on the Challenges API (`module-challenges-api.secrets.clientSecret` or the existing Secret), or
+   `keycloakIdentity` with a federated client.
 3. Release order: Access and Statistics APIs before the Challenges API, then the WebUI. A chart upgrade does this well
    enough: until Statistics knows the read, challenges show "Statistics unavailable" and catch up a minute later.
