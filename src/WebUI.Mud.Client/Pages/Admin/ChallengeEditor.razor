@@ -1,0 +1,665 @@
+@page "/admin/challenges/new"
+@page "/admin/challenges/{ChallengeId:guid}"
+@attribute [Authorize(Policy = AdministrationPolicies.Challenges)]
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Challenges.Interface
+@using VeloTime.Module.Facilities.Interface.Sports
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@inject IChallengesAdministrationService Challenges
+@inject IFacilityService Facilities
+@inject IStatisticsService Statistics
+@inject UnsavedChangesTracker Unsaved
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject AdminFacilityChoice Choice
+@inject TimeProvider Clock
+@implements IDisposable
+
+<PageTitle>@Title</PageTitle>
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <PageHeader Title="@Title">
+        <Actions>
+            <MudButton Href="/admin/challenges" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Disabled="_busy">@L["ChallengesBackToList"]</MudButton>
+            @if (_saved is { } saved)
+            {
+                <MudMenu Label="@L["Actions"]" Variant="Variant.Outlined" EndIcon="@Icons.Material.Filled.ArrowDropDown" Disabled="_busy" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                         data-testid="challenge-actions">
+                    @if (Published && saved.IsHeld) { <MudMenuItem Icon="@Icons.Material.Filled.PlayArrow" OnClick="Release">@L["ChallengesRelease"]</MudMenuItem> }
+                    @if (Published && !saved.IsHeld) { <MudMenuItem Icon="@Icons.Material.Filled.Pause" OnClick="Hold">@L["ChallengesHold"]</MudMenuItem> }
+                    @if (CanFinish) { <MudMenuItem Icon="@Icons.Material.Filled.EmojiEvents" OnClick="Finish">@L["ChallengesFinish"]</MudMenuItem> }
+                    <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="Copy">@L["ChallengesCopy"]</MudMenuItem>
+                    @if (Closed && !saved.IsArchived) { <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="() => Act(ChallengeAdminAction.Archive)">@L["ChallengesArchive"]</MudMenuItem> }
+                    @if (Closed && saved.IsArchived) { <MudMenuItem Icon="@Icons.Material.Filled.Unarchive" OnClick="() => Act(ChallengeAdminAction.Restore)">@L["ChallengesRestore"]</MudMenuItem> }
+                    @if (Published) { <MudMenuItem Icon="@Icons.Material.Filled.Cancel" IconColor="Color.Error" OnClick="Cancel">@L["ChallengesCancel"]</MudMenuItem> }
+                    @if (saved.State == ChallengeState.Draft) { <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" IconColor="Color.Error" OnClick="Delete">@L["Delete"]</MudMenuItem> }
+                </MudMenu>
+            }
+            @if (_draft is not null && !Closed)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.Save" Color="Color.Primary" Variant="@(CanPublish ? Variant.Outlined : Variant.Filled)" OnClick="() => Save()"
+                           Disabled="@(_busy || _conflict || !(IsNew || Dirty))" data-testid="challenge-save">@L[IsNew ? "ChallengesSaveDraft" : "Save"]</MudButton>
+            }
+            @if (CanPublish)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.Campaign" Color="Color.Primary" Variant="Variant.Filled" OnClick="Publish" Disabled="@(_busy || _conflict)"
+                           data-testid="challenge-publish">@L["ChallengesPublish"]</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (_loading)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Block" Rows="6" />
+    }
+    else if (_draft is null)
+    {
+        <ErrorState Message="@L[_loadError ?? "ChallengesRequestFailed"]" OnRetry="Reload" Retrying="_loading" />
+    }
+    else
+    {
+        @if (_conflict)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4" role="alert" data-testid="challenge-conflict">
+                <span>@L["ChallengesVersionConflict"]</span>
+                <div class="vt-editor-alert-actions">
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="LoadTheirs" Disabled="_busy">@L["DisplaysLoadTheirs"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="KeepMine" Disabled="_busy">@L["DisplaysKeepMine"]</MudButton>
+                </div>
+            </MudAlert>
+        }
+        @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
+        @if (_saved is { } challenge)
+        {
+            <PageSection TestId="challenge-status">
+                <div class="d-flex flex-wrap align-center gap-2">
+                    <StatusChip Tone="@ChallengeWords.Tone(challenge.State)" Text="@L[$"ChallengesState{challenge.State}"]" State="@challenge.State.ToString().ToLowerInvariant()" />
+                    @if (challenge.IsHeld) { <StatusChip Tone="StatusTone.Warning" Text="@L["ChallengesHeld"]" State="held" /> }
+                    @if (challenge.IsArchived) { <StatusChip Tone="StatusTone.Neutral" Text="@L["ChallengesArchived"]" State="archived" /> }
+                    <span>@NextStep(challenge)</span>
+                </div>
+                @if (challenge.IsHeld && !string.IsNullOrWhiteSpace(challenge.HoldReason)) { <MudText Class="mt-2 vt-wrap">@L["ChallengesHoldReason", challenge.HoldReason]</MudText> }
+                @if (Published && challenge.StandingsProblem is { } problem)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3">@L[ProblemKey(problem)]</MudAlert>
+                }
+                else if (challenge.State == ChallengeState.Settling && challenge.RecomputePending)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">@L["ChallengesRecomputePending"]</MudAlert>
+                }
+                <MudText Typo="Typo.caption" Class="vt-muted d-block mt-2">@L["DisplaysUpdatedBy", Local.ShortTimestamp(challenge.UpdatedAt), challenge.UpdatedBy ?? "VeloTime"]</MudText>
+            </PageSection>
+        }
+        @if (IsNew)
+        {
+            @Settings(_draft)
+        }
+        else
+        {
+            <MudTabs Elevation="0" Rounded="false" Border="false" ApplyEffectsToContainer="true" Class="vt-tabs vt-tabs-fluid" KeepPanelsAlive="false"
+                     ActivePanelIndex="_tab" ActivePanelIndexChanged="TabChanged" aria-label="@Title">
+                <MudTabPanel Text="@L["ChallengesTabSettings"]" ID="@("settings")">@Settings(_draft)</MudTabPanel>
+                <MudTabPanel Text="@L["ChallengesTabStandings"]" ID="@("standings")">@StandingsPanel</MudTabPanel>
+                <MudTabPanel Text="@L["ChallengesTabTrophies"]" ID="@("trophies")">@TrophiesPanel</MudTabPanel>
+                <MudTabPanel Text="@L["ChallengesTabHistory"]" ID="@("history")">@HistoryPanel</MudTabPanel>
+            </MudTabs>
+        }
+    }
+</MudContainer>
+
+@code {
+    private enum Tab { Settings, Standings, Trophies, History }
+
+    [Parameter] public Guid? ChallengeId { get; set; }
+    /// <summary>The facility a new challenge starts with, from the list's filter.</summary>
+    [SupplyParameterFromQuery(Name = "facility")] public Guid? FacilityQuery { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private FacilityAccess _access = FacilityAccess.For(null);
+    private readonly CancellationTokenSource _lifetime = new();
+    private Guid? _loadedId;
+    private bool _started, _loading = true, _busy, _conflict, _panelLoading, _zoneChosen;
+    private int _tab;
+    private ChallengeAdministrationDTO? _saved;
+    private ChallengeEditorDraft? _draft;
+    private string _original = "";
+    private string? _loadError, _formError, _panelError;
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private PublicStatisticsDiscoveryDTO? _discovery;
+    private IReadOnlyDictionary<string, string[]> _fieldErrors = new Dictionary<string, string[]>();
+    private ChallengeStandingsDTO? _standings;
+    private IReadOnlyList<ChallengeTrophyDTO>? _trophies;
+    private IReadOnlyList<ChallengeHistoryEntryDTO>? _history;
+    private IDisposable? _dirtyRegistration;
+
+    private bool IsNew => ChallengeId is null;
+    private bool OnPlatform => _access.OnPlatform(AccessPermissions.ChallengesManage);
+    private bool Dirty => _draft is not null && _draft.Signature != _original;
+    private bool Published => _saved?.State is ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling;
+    /// <summary>Final or cancelled: nothing can be changed.</summary>
+    private bool Closed => _saved?.State is ChallengeState.Final or ChallengeState.Cancelled;
+    /// <summary>Started: only the texts and the settling time can be changed.</summary>
+    private bool Locked => Closed || _saved?.State is ChallengeState.Running or ChallengeState.Settling;
+    private bool CanPublish => _saved?.State == ChallengeState.Draft;
+    private bool CanFinish => _saved is { State: ChallengeState.Settling, IsHeld: false, FinishRequested: false };
+    private string Title => _saved is { } saved ? ChallengeWords.Name(saved.Challenge.English.Name, saved.Challenge.Norwegian.Name)
+        : L[IsNew ? "ChallengesNew" : "ChallengesTitle"];
+    /// <summary>The viewer's formats in the challenge's zone, which its period and days follow.</summary>
+    private EffectiveDisplaySettings Local => ChallengeEditorDraft.InZone(Display, _saved?.Challenge.TimeZone ?? _draft?.TimeZone ?? "");
+
+    protected override void OnInitialized() => _dirtyRegistration = Unsaved.Register(() => Dirty);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_started && _loadedId == ChallengeId) return;
+        // After the first save the page moves from "new" to the challenge it already holds.
+        if (_started && _saved is { } saved && saved.Id == ChallengeId) { _loadedId = ChallengeId; return; }
+        _started = true;
+        _loadedId = ChallengeId;
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        _loading = true; _loadError = null; _formError = null; _saved = null; _draft = null;
+        _standings = null; _trophies = null; _history = null;
+        _access = await FacilityAccess.ForAsync(AuthenticationState);
+        var references = Task.WhenAll(LoadFacilities(), LoadDiscovery());
+        try
+        {
+            if (ChallengeId is { } id)
+            {
+                Begin(await Challenges.GetAsync(id, _lifetime.Token));
+                _tab = (int)(Locked ? Tab.Standings : Tab.Settings);
+                await LoadPanel();
+            }
+            else
+            {
+                await references;
+                await BeginNew();
+            }
+        }
+        catch (ChallengeUiException e) { _loadError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _loadError = "ChallengesRequestFailed"; }
+        finally { await references; _loading = false; }
+    }
+
+    private async Task LoadFacilities()
+    {
+        try { _facilities = (await Facilities.GetFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _facilities = []; }
+    }
+
+    private async Task LoadDiscovery()
+    {
+        try { _discovery = await Statistics.GetPublicDiscoveryAsync(_lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _discovery = null; }
+    }
+
+    private async Task BeginNew()
+    {
+        var mine = Permitted.ToList();
+        var chosen = await Choice.PickAsync(mine.Select(f => f.Id), FacilityQuery, _lifetime.Token) ?? (mine.Count == 1 ? mine[0].Id : null);
+        var facility = mine.FirstOrDefault(f => f.Id == chosen);
+        _draft = ChallengeEditorDraft.New(chosen, facility?.Sport ?? SportProfiles.DefaultSport,
+            facility?.TimeZone is { Length: > 0 } zone ? zone : VeloTime.Module.Facilities.Interface.FacilityTimeZone.Default, Clock.GetUtcNow());
+        _original = _draft.Signature;
+        _fieldErrors = new Dictionary<string, string[]>();
+        _zoneChosen = false;
+    }
+
+    private void Begin(ChallengeAdministrationDTO saved)
+    {
+        _saved = saved;
+        _draft = ChallengeEditorDraft.FromSaved(saved.Challenge, Display);
+        _original = _draft.Signature;
+        _conflict = false; _formError = null; _zoneChosen = true;
+        _fieldErrors = new Dictionary<string, string[]>();
+    }
+
+    // Settings
+
+    private IEnumerable<FacilityView> Permitted => _access.Filter(_facilities, facility => facility.Id, AccessPermissions.ChallengesManage);
+    private IEnumerable<FacilityView> FacilityChoices(ChallengeEditorDraft draft) => Permitted.Where(f => f.Sport == draft.Sport || draft.FacilityIds.Contains(f.Id));
+    /// <summary>The sports of the user's facilities; the choice shows only when there is one.</summary>
+    private IReadOnlyList<SportType> Sports(ChallengeEditorDraft draft) => Permitted.Select(f => f.Sport).Append(draft.Sport).Distinct().Order().ToList();
+    private string FacilityName(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name
+        ?? _saved?.Facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
+
+    /// <summary>Items with a public configuration at a chosen facility, for the challenge's sport.</summary>
+    private IEnumerable<StatisticsItemDTO> Items(ChallengeEditorDraft draft)
+    {
+        if (_discovery is not { } discovery) return [];
+        var here = discovery.Configurations.Where(c => draft.AllFacilities || draft.FacilityIds.Contains(c.FacilityId)).Select(c => c.StatisticsItemId).ToHashSet();
+        return discovery.Items.Where(item => here.Contains(item.Id) && (item.Sport is null || item.Sport == draft.Sport.ToString()))
+            .OrderBy(item => item.Distance).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase);
+    }
+    private string ItemName(Guid? id) => id is not { } value ? "" : _discovery?.Items.FirstOrDefault(item => item.Id == value)?.Name
+        ?? (_saved?.Challenge.StatisticsItemId == value ? _saved.ItemName : null) ?? L["DisplaysUnknownItem"];
+
+    private void SportChanged(ChallengeEditorDraft draft, SportType sport)
+    {
+        if (sport == draft.Sport) return;
+        draft.Sport = sport;
+        draft.StatisticsItemId = null;
+        FacilitiesChanged(draft, draft.FacilityIds.Where(id => _facilities.FirstOrDefault(f => f.Id == id)?.Sport == sport));
+    }
+
+    /// <summary>The zone follows the first facility until the user picks one.</summary>
+    private void FacilitiesChanged(ChallengeEditorDraft draft, IEnumerable<Guid>? facilities)
+    {
+        draft.FacilityIds = facilities?.ToArray() ?? [];
+        if (!_zoneChosen && draft.FacilityIds.Count > 0 && _facilities.FirstOrDefault(f => f.Id == draft.FacilityIds.First())?.TimeZone is { Length: > 0 } zone)
+            draft.SetTimeZone(zone);
+    }
+
+    private void ZoneChanged(ChallengeEditorDraft draft, string? zone) { draft.SetTimeZone(zone ?? ""); _zoneChosen = true; }
+    private Task<IEnumerable<string>> SearchZones(string? text, CancellationToken token) => IanaTimeZones.Search(text, token);
+
+    private bool Has(string field) => _fieldErrors.ContainsKey(field);
+    private string? Err(string field) => _fieldErrors.TryGetValue(field, out var codes) && codes.Length > 0 ? ChallengeWords.FieldError(L, field, codes[0]) : null;
+
+    private RenderFragment Settings(ChallengeEditorDraft draft) => __builder =>
+    {
+        @if (Locked && !Closed)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">@L["ChallengesLocked"]</MudAlert>
+        }
+        <PageSection Title="@L["ChallengesTexts"]" Subtitle="@L["ChallengesTextsHelp"]">
+            <div class="vt-display-form-grid">
+                <div class="vt-editor-group">
+                    <MudTextField T="string" @bind-Value="draft.NorwegianName" Immediate="true" Label="@L["ChallengesNameNorwegian"]" Variant="Variant.Outlined" Disabled="@(_busy || Closed)"
+                                  MaxLength="ChallengeLimits.MaximumNameLength" Counter="ChallengeLimits.MaximumNameLength" Error="@Has("norwegian.name")" ErrorText="@Err("norwegian.name")" data-testid="challenge-name-nb" />
+                    <MudTextField T="string" @bind-Value="draft.NorwegianDescription" Immediate="true" Label="@L["ChallengesDescriptionNorwegian"]" Variant="Variant.Outlined" Lines="3" Disabled="@(_busy || Closed)"
+                                  MaxLength="ChallengeLimits.MaximumDescriptionLength" Error="@Has("norwegian.description")" ErrorText="@Err("norwegian.description")" />
+                </div>
+                <div class="vt-editor-group">
+                    <MudTextField T="string" @bind-Value="draft.EnglishName" Immediate="true" Label="@L["ChallengesNameEnglish"]" Variant="Variant.Outlined" Disabled="@(_busy || Closed)"
+                                  MaxLength="ChallengeLimits.MaximumNameLength" Counter="ChallengeLimits.MaximumNameLength" Error="@Has("english.name")" ErrorText="@Err("english.name")" data-testid="challenge-name-en" />
+                    <MudTextField T="string" @bind-Value="draft.EnglishDescription" Immediate="true" Label="@L["ChallengesDescriptionEnglish"]" Variant="Variant.Outlined" Lines="3" Disabled="@(_busy || Closed)"
+                                  MaxLength="ChallengeLimits.MaximumDescriptionLength" Error="@Has("english.description")" ErrorText="@Err("english.description")" />
+                </div>
+            </div>
+        </PageSection>
+        <PageSection Title="@L["ChallengesWhere"]" Subtitle="@L[draft.Enrolment == ChallengeEnrolment.Everyone ? "ChallengesEveryoneHelp" : "ChallengesJoinHelp"]">
+            @if (Has("enrolment")) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@Err("enrolment")</MudAlert> }
+            <div class="vt-display-form-grid">
+                @if (Sports(draft) is { Count: > 1 } sports)
+                {
+                    <MudSelect T="SportType" Value="draft.Sport" ValueChanged="sport => SportChanged(draft, sport)" Label="@L["SportSwitcher"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
+                               ToStringFunc="@(sport => L[$"SportType_{sport}"])">
+                        @foreach (var sport in sports) { <MudSelectItem T="SportType" Value="sport">@L[$"SportType_{sport}"]</MudSelectItem> }
+                    </MudSelect>
+                }
+                @if (!draft.AllFacilities)
+                {
+                    <MudSelect T="Guid" MultiSelection="true" SelectedValues="draft.FacilityIds" SelectedValuesChanged="values => FacilitiesChanged(draft, values)" Label="@L["ChallengesFacilities"]"
+                               Variant="Variant.Outlined" Disabled="@(_busy || Locked)" ToStringFunc="FacilityName" Error="@Has("facilityIds")" ErrorText="@Err("facilityIds")" data-testid="challenge-facilities">
+                        @foreach (var facility in FacilityChoices(draft)) { <MudSelectItem T="Guid" Value="facility.Id">@facility.PickerName(L)</MudSelectItem> }
+                    </MudSelect>
+                }
+                @if (OnPlatform || draft.AllFacilities)
+                {
+                    <MudSwitch T="bool" @bind-Value="draft.AllFacilities" Color="Color.Primary" Label="@L["ChallengesAllFacilitiesSwitch"]" Disabled="@(_busy || Locked)" data-testid="challenge-all-facilities" />
+                }
+            </div>
+        </PageSection>
+        <PageSection Title="@L["ChallengesPeriod"]" Subtitle="@L["ChallengesPeriodHelp"]">
+            <div class="vt-display-form-grid">
+                <div>
+                    <ZonedInstantEditor Draft="draft.From" EditorSettings="ChallengeEditorDraft.InZone(Display, draft.TimeZone)" Label="@L["ChallengesStarts"]" Disabled="@(_busy || Locked)" />
+                    @if (Has("from")) { <MudText Color="Color.Error" Typo="Typo.caption" role="alert">@Err("from")</MudText> }
+                </div>
+                <div>
+                    <ZonedInstantEditor Draft="draft.To" EditorSettings="ChallengeEditorDraft.InZone(Display, draft.TimeZone)" Label="@L["ChallengesEnds"]" Disabled="@(_busy || Locked)" />
+                    @if (Has("to")) { <MudText Color="Color.Error" Typo="Typo.caption" role="alert">@Err("to")</MudText> }
+                </div>
+                <MudAutocomplete T="string" Value="draft.TimeZone" ValueChanged="zone => ZoneChanged(draft, zone)" SearchFunc="SearchZones" CoerceValue="true" MaxItems="30" Label="@L["DisplaysTimeZone"]"
+                                 HelperText="@L["ChallengesTimeZoneHelp"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)" Error="@Has("timeZone")" ErrorText="@Err("timeZone")" />
+            </div>
+        </PageSection>
+        <PageSection Title="@L["ChallengesCounting"]">
+            <div class="vt-display-form-grid">
+                <MudSelect T="ChallengeMetric" Value="draft.Metric" ValueChanged="draft.SetMetric" Label="@L["ChallengesMetric"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
+                           ToStringFunc="@(metric => L[$"ChallengesMetric{metric}"])" HelperText="@L[$"ChallengesMetricHelp{draft.Metric}"]" data-testid="challenge-metric">
+                    @foreach (var metric in Enum.GetValues<ChallengeMetric>()) { <MudSelectItem T="ChallengeMetric" Value="metric">@L[$"ChallengesMetric{metric}"]</MudSelectItem> }
+                </MudSelect>
+                @if (draft.Metric == ChallengeMetric.BestTime)
+                {
+                    <MudSelect T="Guid?" @bind-Value="draft.StatisticsItemId" Label="@L["StatisticsItem"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)" ToStringFunc="ItemName"
+                               HelperText="@L["ChallengesItemHelp"]" Error="@Has("statisticsItemId")" ErrorText="@Err("statisticsItemId")" data-testid="challenge-item">
+                        @foreach (var item in Items(draft)) { <MudSelectItem T="Guid?" Value="@((Guid?)item.Id)">@item.Name</MudSelectItem> }
+                    </MudSelect>
+                }
+            </div>
+        </PageSection>
+        <PageSection Title="@L["ChallengesTrophies"]" Subtitle="@L["ChallengesGoalsHelp"]">
+            <div class="vt-display-form-grid">
+                @for (var index = 0; index < draft.Goals.Length; index++)
+                {
+                    var goal = index;
+                    <MudTextField T="string" @bind-Value="draft.Goals[goal]" Immediate="true" Label="@L["ChallengesGoalNumber", goal + 1]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
+                                  Adornment="Adornment.End" AdornmentText="@GoalUnit(draft.Metric)" Placeholder="@(draft.Metric == ChallengeMetric.BestTime ? Display.Duration(TimeSpan.FromSeconds(75)) : null)"
+                                  Error="@Has("goals")" ErrorText="@(goal == 0 ? Err("goals") : null)" data-testid="@($"challenge-goal-{goal + 1}")" />
+                }
+                <MudSwitch T="bool" @bind-Value="draft.PlacementTrophies" Color="Color.Primary" Label="@L["ChallengesPlacementTrophies"]" Disabled="@(_busy || Locked)" />
+                <MudNumericField T="int" @bind-Value="draft.SettlingHours" Label="@L["ChallengesSettlingHours"]" Variant="Variant.Outlined" Min="0" Max="ChallengeLimits.MaximumSettlingHours"
+                                 HelperText="@L["ChallengesSettlingHelp"]" Disabled="@(_busy || Closed)" Error="@Has("settlingHours")" ErrorText="@Err("settlingHours")" />
+            </div>
+        </PageSection>
+    };
+
+    private string? GoalUnit(ChallengeMetric metric) => metric switch
+    {
+        ChallengeMetric.Laps => L["ChallengesUnitLaps"],
+        ChallengeMetric.ActiveDays => L["ChallengesUnitDays"],
+        ChallengeMetric.Distance => Display.DistanceUnit == "ft" ? "mi" : "km",
+        _ => null
+    };
+
+    // Standings, trophies and history
+
+    private RenderFragment StandingsPanel => __builder =>
+    {
+        <PageSection Title="@L[_standings?.IsFinal == true ? "ChallengesFinalResult" : "ChallengesCurrentStanding"]" Subtitle="@StandingsSubtitle">
+            <Actions>
+                <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="LoadPanel" Disabled="_panelLoading" aria-label="@L["Refresh"]" /></MudTooltip>
+            </Actions>
+            <ChildContent>
+                @if (_panelError is not null) { <ErrorState Message="@L[_panelError]" OnRetry="LoadPanel" Retrying="_panelLoading" /> }
+                @if (_saved is { } saved)
+                {
+                    <AdminTable T="ChallengeStandingRowDTO" Items="@(_standings?.Rows ?? [])" Loading="_panelLoading" EmptyIcon="@Icons.Material.Outlined.EmojiEvents"
+                                EmptyTitle="@L[saved.State is ChallengeState.Draft or ChallengeState.Upcoming ? "ChallengesNotStarted" : "ChallengesNoRides"]">
+                        <HeaderContent>
+                            <MudTh>@L["ChallengesPlace"]</MudTh><MudTh>@SportWords.Participant(L, saved.Challenge.Sport)</MudTh><MudTh>@L[$"ChallengesMetric{saved.Challenge.Metric}"]</MudTh>
+                            @if (saved.Challenge.Goals.Count > 0) { <MudTh>@L["ChallengesGoal"]</MudTh> }
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="@L["ChallengesPlace"]">@context.Rank</MudTd>
+                            <MudTd DataLabel="@SportWords.Participant(L, saved.Challenge.Sport)" Class="vt-wrap">@context.RiderName</MudTd>
+                            <MudTd DataLabel="@L[$"ChallengesMetric{saved.Challenge.Metric}"]">@ChallengeWords.Score(L, Display, saved.Challenge.Metric, context.Score)</MudTd>
+                            @if (saved.Challenge.Goals.Count > 0)
+                            {
+                                <MudTd DataLabel="@L["ChallengesGoal"]">
+                                    @if (context.GoalLevel > 0) { <StatusChip Tone="StatusTone.Success" Text="@L["ChallengesGoalLevel", context.GoalLevel]" State="goal" /> }
+                                    else { <span class="vt-muted">–</span> }
+                                </MudTd>
+                            }
+                        </RowTemplate>
+                    </AdminTable>
+                }
+            </ChildContent>
+        </PageSection>
+    };
+
+    private string? StandingsSubtitle
+    {
+        get
+        {
+            if (_standings is not { At: { } at } standings) return null;
+            var parts = new List<string> { L["ChallengesStandingsAt", Local.ShortTimestamp(at)], L["ChallengesTakingPart", standings.RiderCount] };
+            if (standings.PrivateRiderCount > 0) parts.Add(L["ChallengesPrivateCount", standings.PrivateRiderCount]);
+            return string.Join(" · ", parts);
+        }
+    }
+
+    private RenderFragment TrophiesPanel => __builder =>
+    {
+        <PageSection>
+            @if (_panelError is not null) { <ErrorState Message="@L[_panelError]" OnRetry="LoadPanel" Retrying="_panelLoading" /> }
+            @if (_saved is { } saved)
+            {
+                <AdminTable T="ChallengeTrophyDTO" Items="@(_trophies ?? [])" Loading="_panelLoading" EmptyIcon="@Icons.Material.Outlined.EmojiEvents"
+                            EmptyTitle="@L["ChallengesNoTrophies"]" EmptyMessage="@(saved.State == ChallengeState.Final ? null : L["ChallengesNoTrophiesYet"].Value)">
+                    <HeaderContent>
+                        <MudTh>@L["ChallengesTrophy"]</MudTh><MudTh>@SportWords.Participant(L, saved.Challenge.Sport)</MudTh><MudTh>@L[$"ChallengesMetric{saved.Challenge.Metric}"]</MudTh>
+                        @if (OnPlatform) { <MudTh /> }
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="@L["ChallengesTrophy"]">@ChallengeWords.Trophy(L, context.Kind, context.Level)</MudTd>
+                        <MudTd DataLabel="@SportWords.Participant(L, saved.Challenge.Sport)" Class="vt-wrap">
+                            @(context.RiderName ?? L["PrivateRider"])
+                            @if (context.WithdrawnAt is { } withdrawn)
+                            {
+                                <StatusChip Tone="StatusTone.Error" Text="@L["ChallengesWithdrawn"]" State="withdrawn" Class="ml-2" Title="@($"{Local.ShortTimestamp(withdrawn)} {context.WithdrawnReason}")" />
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="@L[$"ChallengesMetric{saved.Challenge.Metric}"]">@ChallengeWords.Score(L, Display, saved.Challenge.Metric, context.Score)</MudTd>
+                        @if (OnPlatform)
+                        {
+                            <MudTd Style="text-align: right;">
+                                @if (context.WithdrawnAt is null) { <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="() => Withdraw(context)" Disabled="_busy">@L["ChallengesWithdraw"]</MudButton> }
+                            </MudTd>
+                        }
+                    </RowTemplate>
+                </AdminTable>
+            }
+        </PageSection>
+    };
+
+    private RenderFragment HistoryPanel => __builder =>
+    {
+        <PageSection>
+            @if (_panelError is not null) { <ErrorState Message="@L[_panelError]" OnRetry="LoadPanel" Retrying="_panelLoading" /> }
+            <AdminTable T="ChallengeHistoryEntryDTO" Items="@(_history ?? [])" Loading="_panelLoading">
+                <HeaderContent><MudTh>@L["Time"]</MudTh><MudTh>@L["ChallengesAction"]</MudTh><MudTh>@L["ChallengesActor"]</MudTh><MudTh>@L["ChallengesReason"]</MudTh></HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="@L["Time"]">@Local.ShortTimestamp(context.At)</MudTd>
+                    <MudTd DataLabel="@L["ChallengesAction"]">@L[$"ChallengesAction_{context.Action}"]</MudTd>
+                    <MudTd DataLabel="@L["ChallengesActor"]" Class="vt-wrap">@(context.Actor ?? "VeloTime")</MudTd>
+                    <MudTd DataLabel="@L["ChallengesReason"]" Class="vt-wrap">@(HasReason(context) ? context.Detail : null)</MudTd>
+                </RowTemplate>
+            </AdminTable>
+        </PageSection>
+    };
+
+    /// <summary>The other actions keep counts and ids for support, not something to read here.</summary>
+    private static bool HasReason(ChallengeHistoryEntryDTO entry) =>
+        entry.Action is ChallengeActions.Cancelled or ChallengeActions.Held or ChallengeActions.Released or ChallengeActions.FinishRequested;
+
+    private async Task TabChanged(int tab) { _tab = tab; await LoadPanel(); }
+
+    private async Task LoadPanel()
+    {
+        if (_saved is not { } saved || _tab == (int)Tab.Settings) return;
+        var tab = (Tab)_tab;
+        _panelLoading = true; _panelError = null;
+        try
+        {
+            switch (tab)
+            {
+                case Tab.Standings: _standings = await Challenges.GetStandingsAsync(saved.Id, _lifetime.Token); break;
+                case Tab.Trophies: _trophies = await Challenges.ListTrophiesAsync(saved.Id, _lifetime.Token); break;
+                case Tab.History: _history = await Challenges.GetHistoryAsync(saved.Id, _lifetime.Token); break;
+            }
+        }
+        catch (ChallengeUiException e) { _panelError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _panelError = "ChallengesRequestFailed"; }
+        finally { _panelLoading = false; }
+    }
+
+    private string NextStep(ChallengeAdministrationDTO challenge) => challenge.State switch
+    {
+        ChallengeState.Draft => L["ChallengesNextDraft"],
+        ChallengeState.Upcoming => L["ChallengesNextUpcoming", Local.ShortTimestamp(challenge.Challenge.From)],
+        ChallengeState.Running => L["ChallengesNextRunning", Local.ShortTimestamp(challenge.Challenge.To)],
+        ChallengeState.Settling when challenge.IsHeld => L["ChallengesNextHeld"],
+        ChallengeState.Settling when challenge.FinishRequested => L["ChallengesNextFinishing"],
+        ChallengeState.Settling => L["ChallengesNextSettling", challenge.SettlesAt is { } at ? Local.ShortTimestamp(at) : "-"],
+        ChallengeState.Final => L["ChallengesNextFinal", challenge.FinalAt is { } final ? Local.ShortTimestamp(final) : "-"],
+        _ => L["ChallengesNextCancelled"]
+    };
+
+    private static string ProblemKey(string problem) => problem switch
+    {
+        ChallengeProblems.LapsNeedCorrection => "ChallengesProblemLaps",
+        ChallengeProblems.FacilitiesUnavailable => "ChallengesProblemFacilities",
+        _ => "ChallengesProblemStatistics"
+    };
+
+    // Saving and the steps
+
+    private async Task<bool> Save()
+    {
+        if (_busy || _draft is not { } draft) return false;
+        _formError = null;
+        if (draft.Build(Display, out var errors) is not { } request) { Invalid(errors); return false; }
+        _busy = true;
+        try
+        {
+            if (_saved is { } saved)
+            {
+                Begin(await Challenges.UpdateAsync(saved.Id, new(saved.Version, request), _lifetime.Token));
+            }
+            else
+            {
+                Begin(await Challenges.CreateAsync(request, _lifetime.Token));
+                Navigation.NavigateTo($"/admin/challenges/{_saved!.Id}", replace: true);
+            }
+            Snackbar.Add(L["ChallengesSaved"], Severity.Success);
+            return true;
+        }
+        catch (ChallengeUiException e) { Refused(e); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "ChallengesRequestFailed"; }
+        finally { _busy = false; }
+        return false;
+    }
+
+    private void Refused(ChallengeUiException e)
+    {
+        if (e.IsVersionConflict) _conflict = true;
+        else if (e.Status == 400 && e.Errors.Count > 0) Invalid(e.Errors);
+        else _formError = e.ResourceKey;
+    }
+
+    private void Invalid(IReadOnlyDictionary<string, string[]> errors) { _fieldErrors = errors; _formError = "ChallengesFixFields"; _tab = (int)Tab.Settings; }
+
+    /// <summary>Replaces the draft with the version someone else saved.</summary>
+    private Task LoadTheirs() => Latest(Begin);
+
+    /// <summary>Keeps the draft and saves it over the version someone else saved.</summary>
+    private async Task KeepMine()
+    {
+        if (await Latest(latest => { _saved = latest; _conflict = false; })) await Save();
+    }
+
+    private async Task<bool> Latest(Action<ChallengeAdministrationDTO> apply)
+    {
+        if (_saved is not { } saved || _busy) return false;
+        _busy = true; _formError = null;
+        try { apply(await Challenges.GetAsync(saved.Id, _lifetime.Token)); return true; }
+        catch (ChallengeUiException e) { _formError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "ChallengesRequestFailed"; }
+        finally { _busy = false; }
+        return false;
+    }
+
+    private async Task Publish()
+    {
+        if (Dirty && !await Save()) return;
+        if (_saved is not { } saved) return;
+        var begun = saved.Challenge.From <= Clock.GetUtcNow();
+        if (await Dialogs.ShowMessageBoxAsync(L["ChallengesPublishQuestion"],
+                begun ? L["ChallengesPublishBegun"] : L["ChallengesPublishConfirm", Local.ShortTimestamp(saved.Challenge.From)],
+                yesText: L["ChallengesPublish"], cancelText: L["Cancel"]) != true) return;
+        await Act(ChallengeAdminAction.Publish);
+    }
+
+    private Task Hold() => ActWithReason(ChallengeAdminAction.Hold, "ChallengesHold", "ChallengesHoldHelp");
+    private Task Release() => ActWithReason(ChallengeAdminAction.Release, "ChallengesRelease", "ChallengesReleaseHelp");
+    private Task Finish() => ActWithReason(ChallengeAdminAction.Finish, "ChallengesFinish", "ChallengesFinishHelp");
+    private Task Cancel() => ActWithReason(ChallengeAdminAction.Cancel, "ChallengesCancel", "ChallengesCancelHelp", danger: true);
+
+    private async Task ActWithReason(ChallengeAdminAction action, string title, string message, bool danger = false)
+    {
+        if (await AskReason(title, message, required: false, danger) is not { } reason) return;
+        await Act(action, reason.Length == 0 ? null : reason);
+    }
+
+    /// <summary>The reason, "" when none was given, or null when the user went back.</summary>
+    private async Task<string?> AskReason(string title, string message, bool required, bool danger)
+    {
+        var parameters = new DialogParameters<ChallengeReasonDialog>
+        {
+            { dialog => dialog.Message, L[message] }, { dialog => dialog.ConfirmText, L[title] }, { dialog => dialog.Required, required }, { dialog => dialog.Danger, danger }
+        };
+        var dialog = await Dialogs.ShowAsync<ChallengeReasonDialog>(L[title], parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Small });
+        return await dialog.Result is { Canceled: false, Data: string reason } ? reason : null;
+    }
+
+    private async Task Act(ChallengeAdminAction action, string? reason = null)
+    {
+        if (_saved is not { } saved || !await Discard()) return;
+        await Run(async () =>
+        {
+            Begin(await Challenges.ActAsync(saved.Id, action, new(saved.Version, reason), _lifetime.Token));
+            Snackbar.Add(L[$"ChallengesDone{action}"], Severity.Success);
+        });
+        await LoadPanel();
+    }
+
+    private async Task Copy()
+    {
+        if (_saved is not { } saved || !await Discard()) return;
+        await Run(async () =>
+        {
+            var copy = await Challenges.CopyAsync(saved.Id, _lifetime.Token);
+            Begin(saved);
+            Snackbar.Add(L["ChallengesCopied"], Severity.Success);
+            Navigation.NavigateTo($"/admin/challenges/{copy.Id}");
+        });
+    }
+
+    private async Task Delete()
+    {
+        if (_saved is not { } saved || await Dialogs.ShowMessageBoxAsync(L["ChallengesDeleteQuestion"], L["ChallengesDeleteConfirm", Title],
+                yesText: L["Delete"], cancelText: L["Cancel"]) != true) return;
+        await Run(async () =>
+        {
+            await Challenges.DeleteAsync(saved.Id, _lifetime.Token);
+            Begin(saved);
+            Snackbar.Add(L["ChallengesDeleted"], Severity.Success);
+            Navigation.NavigateTo("/admin/challenges");
+        });
+    }
+
+    private async Task Withdraw(ChallengeTrophyDTO trophy)
+    {
+        if (_saved is not { } saved || await AskReason("ChallengesWithdraw", "ChallengesWithdrawHelp", required: true, danger: true) is not { Length: > 0 } reason) return;
+        await Run(async () =>
+        {
+            await Challenges.WithdrawTrophyAsync(saved.Id, trophy.Id, new(reason), _lifetime.Token);
+            Snackbar.Add(L["ChallengesTrophyWithdrawn"], Severity.Success);
+        });
+        await LoadPanel();
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true; _formError = null;
+        try { await action(); }
+        catch (ChallengeUiException e) { Refused(e); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _formError = "ChallengesRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    private async Task<bool> Discard() => !Dirty ||
+        await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["DisplaysDiscard"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task ConfirmNavigation(LocationChangingContext context) { if (!await Discard()) context.PreventNavigation(); }
+
+    public void Dispose()
+    {
+        _dirtyRegistration?.Dispose(); _lifetime.Cancel(); _lifetime.Dispose();
+    }
+}

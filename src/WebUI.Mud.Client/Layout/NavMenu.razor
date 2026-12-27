@@ -56,6 +56,10 @@
     {
         <MudNavLink Href="admin/displays" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tv">@L["DisplaysTitle"]</MudNavLink>
     }
+    @if (access.Satisfies(AdministrationPolicies.Challenges))
+    {
+        <MudNavLink Href="admin/challenges" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["ChallengesTitle"]</MudNavLink>
+    }
     @if (access.Satisfies(AdministrationPolicies.Notifications))
     {
         <MudNavLink Href="admin/notifications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Campaign">@L["Notifications"]</MudNavLink>
@@ -117,7 +121,8 @@
     [CascadingParameter] public global::VeloTime.WebUI.Mud.Client.Services.SiteSport Site { get; set; } = global::VeloTime.WebUI.Mud.Client.Services.SiteSport.Default;
 
     private static readonly string[] FacilityPolicies =
-        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.Displays, AdministrationPolicies.Notifications];
+        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.Displays, AdministrationPolicies.Challenges,
+         AdministrationPolicies.Notifications];
     private static readonly string[] PlatformPermissions =
         [VeloTime.Module.Access.Interface.AccessPermissions.FacilityManage, VeloTime.Module.Access.Interface.AccessPermissions.TimingManage,
          VeloTime.Module.Access.Interface.AccessPermissions.AccessManage];

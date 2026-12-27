@@ -740,7 +740,10 @@ public sealed class DisplayAdministrationTests
             bytes.Length > maxAllowedSize ? throw new IOException("Too large.") : new MemoryStream(bytes);
     }
 
-    private static async Task<WebApplication> Bff(IDisplaysAdministrationService api)
+    private static Task<WebApplication> Bff(IDisplaysAdministrationService api) => Bff(api, app => app.MapDisplayAdministrationBffEndpoints());
+
+    /// <summary>A test server with <paramref name="api"/>, cookie sign-in at <c>/signin</c> and the routes under test.</summary>
+    internal static async Task<WebApplication> Bff<TService>(TService api, Action<WebApplication> map) where TService : class
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -767,13 +770,13 @@ public sealed class DisplayAdministrationTests
             return Results.NoContent();
         });
         app.MapGet("/csrf", (HttpContext http, IAntiforgery csrf) => Results.Ok(csrf.GetAndStoreTokens(http).RequestToken));
-        app.MapDisplayAdministrationBffEndpoints();
+        map(app);
         await app.StartAsync();
         return app;
     }
 
     /// <summary>A test client with a cookie jar and the antiforgery header.</summary>
-    private sealed class Browser(HttpClient client)
+    internal sealed class Browser(HttpClient client)
     {
         private readonly Dictionary<string, string> _cookies = [];
         private string? _token;
@@ -817,7 +820,7 @@ public sealed class DisplayAdministrationTests
         private T _component = default!;
 
         public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null,
-            System.Security.Claims.ClaimsPrincipal? user = null)
+            System.Security.Claims.ClaimsPrincipal? user = null, Action<IServiceCollection>? configure = null)
         {
             _parameters = parameters ?? [];
             var services = new ServiceCollection();
@@ -833,6 +836,7 @@ public sealed class DisplayAdministrationTests
             services.AddSingleton<IDisplaysAdministrationService>(api);
             services.AddSingleton<IFacilityService>(new DisplaySettingsBrowserHostTests.FakeFacilityService());
             services.AddSingleton<IStatisticsService>(new DisplaySettingsBrowserHostTests.FakeStatisticsService());
+            configure?.Invoke(services);
             _provider = services.BuildServiceProvider();
             _renderer = new(_provider, _provider.GetRequiredService<ILoggerFactory>());
         }
