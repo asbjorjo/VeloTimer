@@ -44,6 +44,7 @@ Plans record why a feature was built the way it was. They can be older than the 
 - [Plan: remote configuration for timing agents](agent-remote-configuration-plan.md)
 - [Atmospheric conditions and air density](atmospheric-conditions-plan.md)
 - [Azure access without stored secrets (Keycloak-brokered identity)](azure-workload-identity-plan.md)
+- [Challenges, teams and trophies](challenges-plan.md)
 - [CI and release pipeline plan](ci-plan.md)
 - [Cookie consent plan](cookie-consent-plan.md)
 - [Derny-paced times](derny-paced-plan.md)
