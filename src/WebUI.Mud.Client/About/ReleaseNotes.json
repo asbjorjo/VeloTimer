@@ -21,7 +21,7 @@
         {
           "audience": "coaches",
           "en": "The overview of a rider you coach shows their challenges and trophies.",
-          "nb": "Oversikten til en rytter du trener, viser utfordringene og trofeene deres."
+          "nb": "Oversikten til en rytter du trener, viser utfordringene og trofeene til rytteren."
         },
         {
           "audience": "admins",

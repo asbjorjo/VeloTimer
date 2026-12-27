@@ -25,7 +25,9 @@ internal static class ChallengeCalls
         {
             throw new ChallengeUiException(exception.StatusCode is >= 400 and <= 599 ? exception.StatusCode : 503, ChallengeUiCodes.ForStatus(exception.StatusCode));
         }
-        catch (HttpRequestException)
+        // ExecutionRejectedException: the client's resilience gave up, by its timeout or its circuit breaker.
+        catch (Exception exception) when (exception is HttpRequestException or Polly.ExecutionRejectedException
+            or TaskCanceledException { InnerException: TimeoutException })
         {
             throw new ChallengeUiException(503, ChallengeErrorCodes.DependencyUnavailable);
         }

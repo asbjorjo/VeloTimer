@@ -247,6 +247,8 @@ public sealed class ChallengeAdministrationTests
         Assert.Equal([ChallengeFieldCodes.EndsBeforeStart], invalid.Errors["to"]);
         var down = await Assert.ThrowsAsync<ChallengeUiException>(() => ChallengeCalls.Call<bool>(() => throw new HttpRequestException("down")));
         Assert.Equal((503, "ChallengesDependencyUnavailable"), (down.Status, down.ResourceKey));
+        foreach (var gaveUp in new Exception[] { new Polly.Timeout.TimeoutRejectedException(), new Polly.CircuitBreaker.BrokenCircuitException() })
+            Assert.Equal(503, (await Assert.ThrowsAsync<ChallengeUiException>(() => ChallengeCalls.Call<bool>(() => throw gaveUp))).Status);
     }
 
     [Fact]

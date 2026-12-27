@@ -407,7 +407,7 @@
         get
         {
             if (_standings is not { At: { } at } standings) return null;
-            var parts = new List<string> { L["ChallengesStandingsAt", Local.ShortTimestamp(at)], L["ChallengesTakingPart", standings.RiderCount] };
+            var parts = new List<string> { L["ChallengesStandingsAt", Local.ShortTimestamp(at)], L["ChallengesWithResult", standings.RiderCount] };
             if (standings.PrivateRiderCount > 0) parts.Add(L["ChallengesPrivateCount", standings.PrivateRiderCount]);
             return string.Join(" · ", parts);
         }

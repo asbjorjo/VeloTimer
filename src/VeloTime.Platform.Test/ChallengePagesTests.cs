@@ -74,6 +74,37 @@ public sealed class ChallengePagesTests
     }
 
     [Fact]
+    public async Task ARefreshAskedForBeforeJoiningDoesNotBringTheOldStateBack()
+    {
+        var api = new FakeChallenges();
+        await using var test = Detail(api, FakeChallenges.JoinedId);
+        await test.Run(async () =>
+        {
+            var answer = new TaskCompletionSource();
+            var shown = await api.GetAsync(FakeChallenges.JoinedId, default);
+            await test.Invoke("Changed", shown);
+            api.Before = () => answer.Task;
+            var refresh = test.Invoke("RefreshOnceAsync", shown);
+            await test.Invoke("Changed", await api.JoinAsync(FakeChallenges.JoinedId, default));
+            answer.SetResult();
+            await refresh;
+            Assert.Contains("challenge-leave", test.Html);
+        });
+    }
+
+    [Fact]
+    public async Task TrophiesThatCannotBeReadOnlyLeaveTheCardsOut()
+    {
+        await using var test = Detail(new() { TrophiesFail = () => new Polly.Timeout.TimeoutRejectedException() }, FakeChallenges.FinalId);
+        await test.Run(() =>
+        {
+            Assert.Contains("Final result", test.Html);
+            Assert.DoesNotContain("data-testid=\"trophy\"", test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task AnUnknownChallengeSaysItIsNotAvailable()
     {
         await using var test = Detail(new(), Guid.NewGuid());

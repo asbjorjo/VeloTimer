@@ -10,7 +10,7 @@
                 <strong>@ChallengeWords.Score(L, Display, Challenge.Metric, score)</strong>
                 @if (progress.Rank is { } rank) { <span>@L["ChallengeRank", rank]</span> }
             }
-            else { <span class="vt-muted">@L[Challenge.State == ChallengeState.Upcoming ? "ChallengeJoined" : "ChallengeNoScoreYet"]</span> }
+            else { <span class="vt-muted">@L[NoScore]</span> }
         </div>
         @if (Challenge.Goals.Count > 0 && Fraction is { } fraction)
         {
@@ -26,6 +26,13 @@
 
 @code {
     [Parameter, EditorRequired] public RiderChallengeDTO Challenge { get; set; } = default!;
+
+    private string NoScore => Challenge.State switch
+    {
+        ChallengeState.Upcoming => "ChallengeJoined",
+        ChallengeState.Final or ChallengeState.Cancelled => "ChallengeNoResult",
+        _ => "ChallengeNoScoreYet"
+    };
 
     private bool Open => Challenge.State is ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling;
 

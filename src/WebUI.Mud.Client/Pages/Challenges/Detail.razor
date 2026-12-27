@@ -148,7 +148,7 @@
     {
         if (_challenge is not { State: ChallengeState.Final, Progress: not null }) return;
         try { _trophies = await Challenges.ListTrophiesAsync(null, _lifetime.Token); }
-        catch (Exception e) when (e is ChallengeUiException or HttpRequestException or OperationCanceledException) { }
+        catch (Exception) { }
     }
 
     /// <summary>The standings change every minute while the challenge runs.</summary>
@@ -162,22 +162,31 @@
                 if (_challenge is not { State: ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling } shown) continue;
                 try
                 {
-                    var challenge = await Challenges.GetAsync(shown.Id, _lifetime.Token);
-                    if (shown.Id != ChallengeId) continue;
-                    _challenge = challenge;
-                    if (challenge.State is not (ChallengeState.Upcoming or ChallengeState.Cancelled))
-                    {
-                        var ranking = await Challenges.GetRankingAsync(challenge.Id, _lifetime.Token);
-                        if (challenge.Id != ChallengeId) continue;
-                        (_ranking, _rankingError) = (ranking, null);
-                    }
-                    await LoadTrophies();
+                    await RefreshOnceAsync(shown);
                     await InvokeAsync(StateHasChanged);
                 }
-                catch (Exception e) when (e is ChallengeUiException or HttpRequestException) { } // keep showing what we have
+                catch (Exception) when (!_lifetime.IsCancellationRequested) { } // keep showing what we have
             }
         }
-        catch (OperationCanceledException) { }
+        catch (Exception) when (_lifetime.IsCancellationRequested) { }
+    }
+
+    /// <summary>
+    /// Reads the challenge again. An answer is dropped when the page has moved on since it was asked for: to another challenge,
+    /// or because the rider joined or left.
+    /// </summary>
+    private async Task RefreshOnceAsync(RiderChallengeDTO shown)
+    {
+        var challenge = await Challenges.GetAsync(shown.Id, _lifetime.Token);
+        if (!ReferenceEquals(_challenge, shown)) return;
+        _challenge = challenge;
+        if (challenge.State is not (ChallengeState.Upcoming or ChallengeState.Cancelled))
+        {
+            var ranking = await Challenges.GetRankingAsync(challenge.Id, _lifetime.Token);
+            if (!ReferenceEquals(_challenge, challenge)) return;
+            (_ranking, _rankingError) = (ranking, null);
+        }
+        await LoadTrophies();
     }
 
     private async Task Changed(RiderChallengeDTO challenge)
@@ -208,7 +217,7 @@
         if (_ranking is not { } ranking) return null;
         var parts = new List<string>();
         if (!ranking.IsFinal && ranking.At is { } at) parts.Add(L["ChallengesStandingsAt", Display.ShortTimestamp(at)]);
-        parts.Add(L["ChallengesTakingPart", ranking.RiderCount.ToString("N0", Display.NumberCulture)]);
+        parts.Add(L["ChallengesWithResult", ranking.RiderCount.ToString("N0", Display.NumberCulture)]);
         if (ranking.PrivateRiderCount > 0) parts.Add(L["ChallengesPrivateCount", ranking.PrivateRiderCount]);
         return string.Join(" · ", parts);
     }

@@ -3145,6 +3145,7 @@
   <data name="ChallengesFinalResult" xml:space="preserve"><value>Final result</value></data>
   <data name="ChallengesStandingsAt" xml:space="preserve"><value>Updated {0}</value></data>
   <data name="ChallengesTakingPart" xml:space="preserve"><value>{0} taking part</value></data>
+  <data name="ChallengesWithResult" xml:space="preserve"><value>{0} with a result</value></data>
   <data name="ChallengesPrivateCount" xml:space="preserve"><value>{0} private, not listed</value></data>
   <data name="ChallengesNotStarted" xml:space="preserve"><value>The challenge has not started</value></data>
   <data name="ChallengesNoRides" xml:space="preserve"><value>No rides yet</value></data>
@@ -3246,8 +3247,9 @@
   <data name="ChallengeLeaveQuestion" xml:space="preserve"><value>Leave “{0}”?</value></data>
   <data name="ChallengeLeaveHelp" xml:space="preserve"><value>Your result is taken out of the ranking and you win no trophies. You can join again until the challenge ends.</value></data>
   <data name="ChallengeLeftMessage" xml:space="preserve"><value>You have left the challenge.</value></data>
-  <data name="ChallengeJoined" xml:space="preserve"><value>You have joined</value></data>
+  <data name="ChallengeJoined" xml:space="preserve"><value>Joined</value></data>
   <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Nothing counted yet</value></data>
+  <data name="ChallengeNoResult" xml:space="preserve"><value>No result</value></data>
   <data name="ChallengeRank" xml:space="preserve"><value>No. {0}</value></data>
   <data name="ChallengeBehindPlace" xml:space="preserve"><value>{0} behind no. {1}</value></data>
   <data name="ChallengeToGoal" xml:space="preserve"><value>{0} to goal {1}</value></data>

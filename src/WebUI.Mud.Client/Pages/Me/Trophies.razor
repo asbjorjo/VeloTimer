@@ -49,7 +49,7 @@
         if (RiderId is { } rider)
         {
             try { _riderName = (await Sessions.GetRiderProfileAsync(rider, _lifetime.Token))?.ProfileName; }
-            catch (HttpRequestException) { } // the name is a convenience
+            catch (Exception) { } // the name is a convenience
         }
         await Load();
     }

@@ -17,6 +17,8 @@ internal sealed class FakeChallenges : IChallengesService
 
     public List<Guid?> Riders { get; } = [];
     public List<RiderTrophyDTO> Trophies { get; }
+    /// <summary>Runs between reading a challenge and answering.</summary>
+    public Func<Task>? Before { get; set; }
 
     public FakeChallenges()
     {
@@ -66,13 +68,20 @@ internal sealed class FakeChallenges : IChallengesService
         return Task.FromResult<IReadOnlyList<RiderChallengeDTO>>(_challenges.Values.Where(c => c.Progress is not null && c.State != ChallengeState.Final).OrderBy(c => c.To).ToList());
     }
 
+    public Func<Exception>? TrophiesFail { get; set; }
+
     public Task<IReadOnlyList<RiderTrophyDTO>> ListTrophiesAsync(Guid? riderId, CancellationToken ct)
     {
         Riders.Add(riderId);
-        return Task.FromResult<IReadOnlyList<RiderTrophyDTO>>(Trophies);
+        return TrophiesFail is { } fail ? throw fail() : Task.FromResult<IReadOnlyList<RiderTrophyDTO>>(Trophies);
     }
 
-    public Task<RiderChallengeDTO> GetAsync(Guid id, CancellationToken ct) => Task.FromResult(Load(id));
+    public async Task<RiderChallengeDTO> GetAsync(Guid id, CancellationToken ct)
+    {
+        var challenge = Load(id);
+        if (Before is { } before) await before();
+        return challenge;
+    }
 
     public Task<ChallengeRankingDTO> GetRankingAsync(Guid id, CancellationToken ct)
     {

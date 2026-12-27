@@ -3144,7 +3144,8 @@
   <data name="ChallengesCurrentStanding" xml:space="preserve"><value>Stillingen nå</value></data>
   <data name="ChallengesFinalResult" xml:space="preserve"><value>Endelig resultat</value></data>
   <data name="ChallengesStandingsAt" xml:space="preserve"><value>Oppdatert {0}</value></data>
-  <data name="ChallengesTakingPart" xml:space="preserve"><value>{0} deltakere</value></data>
+  <data name="ChallengesTakingPart" xml:space="preserve"><value>{0} er med</value></data>
+  <data name="ChallengesWithResult" xml:space="preserve"><value>{0} med resultat</value></data>
   <data name="ChallengesPrivateCount" xml:space="preserve"><value>{0} private, ikke listet</value></data>
   <data name="ChallengesNotStarted" xml:space="preserve"><value>Utfordringen har ikke startet</value></data>
   <data name="ChallengesNoRides" xml:space="preserve"><value>Ingen turer ennå</value></data>
@@ -3246,8 +3247,9 @@
   <data name="ChallengeLeaveQuestion" xml:space="preserve"><value>Melde deg av «{0}»?</value></data>
   <data name="ChallengeLeaveHelp" xml:space="preserve"><value>Resultatet ditt tas ut av rangeringen, og du får ingen trofeer. Du kan bli med igjen frem til utfordringen slutter.</value></data>
   <data name="ChallengeLeftMessage" xml:space="preserve"><value>Du er meldt av utfordringen.</value></data>
-  <data name="ChallengeJoined" xml:space="preserve"><value>Du er påmeldt</value></data>
-  <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Ingenting er talt ennå</value></data>
+  <data name="ChallengeJoined" xml:space="preserve"><value>Påmeldt</value></data>
+  <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Ingenting er telt ennå</value></data>
+  <data name="ChallengeNoResult" xml:space="preserve"><value>Ingen resultat</value></data>
   <data name="ChallengeRank" xml:space="preserve"><value>Nr. {0}</value></data>
   <data name="ChallengeBehindPlace" xml:space="preserve"><value>{0} bak nr. {1}</value></data>
   <data name="ChallengeToGoal" xml:space="preserve"><value>{0} til mål {1}</value></data>
