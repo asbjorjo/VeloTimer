@@ -105,7 +105,9 @@ public sealed class LeaderboardExclusionEndpointTests
                      (Race(Start, reason: " "), "reason", LeaderboardExclusionRules.Required),
                      (Race(Start, reason: new string('a', 201)), "reason", LeaderboardExclusionRules.TooLong),
                      (Race(Start, hours: 0), "endsAtUtc", LeaderboardExclusionRules.EndBeforeStart),
-                     (Race(Start, hours: 24 * 31 + 1), "endsAtUtc", LeaderboardExclusionRules.TooLongPeriod)
+                     (Race(Start, hours: 24 * 31 + 1), "endsAtUtc", LeaderboardExclusionRules.TooLongPeriod),
+                     (Race(DateTimeOffset.MinValue.AddMinutes(5)), "startsAtUtc", LeaderboardExclusionRules.Invalid),
+                     (Race(new DateTimeOffset(2101, 1, 1, 0, 0, 0, TimeSpan.Zero)), "startsAtUtc", LeaderboardExclusionRules.Invalid)
                  })
         {
             using var response = await client.PostAsJsonAsync(Url(PublicStatisticsTestHost.Facility), request);

@@ -47,6 +47,9 @@ public static class LeaderboardExclusionRules
     /// <summary>A longer closure is several periods; one change then never recomputes more than this.</summary>
     public static readonly TimeSpan MaximumLength = TimeSpan.FromDays(31);
 
+    /// <summary>A start outside these years is a typing mistake.</summary>
+    public const int EarliestYear = 2000, LatestYear = 2100;
+
     public const string Required = "required";
     public const string TooLong = "tooLong";
     public const string Invalid = "invalid";
@@ -63,6 +66,7 @@ public static class LeaderboardExclusionRules
         if (string.IsNullOrWhiteSpace(reason)) errors["reason"] = [Required];
         else if (reason.Trim().Length > MaximumReasonLength) errors["reason"] = [TooLong];
         if (startsAt == default) errors["startsAtUtc"] = [Required];
+        else if (startsAt.UtcDateTime.Year is < EarliestYear or > LatestYear) errors["startsAtUtc"] = [Invalid];
         if (endsAt == default) errors["endsAtUtc"] = [Required];
         else if (endsAt <= startsAt) errors["endsAtUtc"] = [EndBeforeStart];
         else if (startsAt != default && endsAt - startsAt > MaximumLength) errors["endsAtUtc"] = [TooLongPeriod];
