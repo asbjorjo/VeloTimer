@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
 
@@ -28,7 +29,9 @@ internal static class RiderBest
         if (from is { } start) entries = entries.Where(entry => entry.TimeEnd >= start);
         if (to is { } end) entries = entries.Where(entry => entry.TimeEnd < end);
         if (below is { } fasterThan) entries = entries.Where(entry => entry.Duration < fasterThan);
-        // A residual filter on the same probe: it walks past a rider's derny-paced times to their first unpaced one.
+        // Residual filters on the same probe: it walks past a rider's times in periods the facility left out of
+        // leaderboards (docs/leaderboard-exclusions-plan.md) and past derny-paced times to their first one that counts.
+        entries = entries.Where(entry => entry.LeaderboardExclusion == LeaderboardExclusionKind.None);
         if (excludeDernyPaced) entries = entries.Where(entry => !entry.DernyPaced);
         // Public boards: a residual filter that walks past times ridden before a facility's opening.
         entries = official.Official(entries);

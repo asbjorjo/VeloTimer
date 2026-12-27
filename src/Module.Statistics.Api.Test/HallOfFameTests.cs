@@ -94,6 +94,36 @@ public sealed class HallOfFameTests
     [PublicStatisticsPostgreSqlFact]
     public async Task PostgreSql_TimesLeaveOutDernyPacedEntries() => await AssertDernyPaced("lap", postgres: true);
 
+    [Theory]
+    [InlineData("lap")]
+    [InlineData("200m")]
+    public async Task Times_LeaveOutExcludedPeriodsButLapsStillCountThem(string category) => await AssertExcluded(category, postgres: false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_TimesLeaveOutExcludedPeriods() => await AssertExcluded("lap", postgres: true);
+
+    private static async Task AssertExcluded(string category, bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config(ItemName(category));
+        var (racer, solo, onlyRaced) = (Profile("Racer"), Profile("Solo"), Profile("Only raced"));
+        var raced = Entry(config, racer, 8);
+        raced.LeaderboardExclusion = LeaderboardExclusionKind.Race;
+        var onlyRace = Entry(config, onlyRaced, 7);
+        onlyRace.LeaderboardExclusion = LeaderboardExclusionKind.Other;
+        await host.SeedAsync(raced, Entry(config, racer, 12), Entry(config, solo, 10), onlyRace);
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        foreach (var query in new[] { $"category={category}", $"category={category}&facilityId={PublicStatisticsTestHost.Facility}" })
+        {
+            var times = (await Get(client, query)).Times;
+            Assert.Equal([("Solo", TimeSpan.FromSeconds(10)), ("Racer", TimeSpan.FromSeconds(12))], times.Select(row => (row.ProfileName, row.Duration)));
+        }
+        if (category == "lap")
+            Assert.Equal([("Only raced", 1L), ("Racer", 2L), ("Solo", 1L)],
+                (await Get(client, "category=laps")).Laps.Select(row => (row.ProfileName, row.LapCount)).Order());
+    }
+
     private static async Task AssertDernyPaced(string category, bool postgres)
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);

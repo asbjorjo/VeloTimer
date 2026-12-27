@@ -490,6 +490,11 @@ public sealed class StatisticsRecomputeService(
                     && p.TimeEnd >= clusterStart && p.TimeStart <= clusterEnd)
                 .ToListAsync(cancellationToken))
             .Concat(ownPresences).ToList();
+        // Periods a facility admin left out of leaderboards (docs/leaderboard-exclusions-plan.md). A period saved after this
+        // read queues its own request over the facility.
+        var exclusions = await storage.Set<LeaderboardExclusion>().AsNoTracking()
+            .Where(p => sessionFacilities.Contains(p.FacilityId) && p.EndsAtUtc > clusterStart && p.StartsAtUtc < clusterEnd)
+            .ToListAsync(cancellationToken);
         var storedPresences = await storage.Set<DernyPresence>()
             .Where(p => p.TransponderId == transponderId && p.TimeStart >= rowStart && p.TimeEnd <= clusterEnd)
             .ToListAsync(cancellationToken);
@@ -540,7 +545,10 @@ public sealed class StatisticsRecomputeService(
             foreach (var entry in simple.Concat(multi))
             {
                 entry.SessionId = session.Id;
-                entry.DernyPaced = session.Sport.DernyPacing && DernyPacing.IsPaced(session.FacilityId, entry.TimeStart, entry.TimeEnd, presences);
+                entry.LeaderboardExclusion = LeaderboardExclusions.Of(session.FacilityId, entry.TimeStart, entry.TimeEnd, exclusions);
+                entry.DernyPaced = session.Sport.DernyPacing
+                    && (DernyPacing.IsPaced(session.FacilityId, entry.TimeStart, entry.TimeEnd, presences)
+                        || LeaderboardExclusions.IsDerny(session.FacilityId, entry.TimeStart, entry.TimeEnd, exclusions));
             }
             sessions[^1].ValidEntryCount = simple.Count(e => e.IsValid) + multi.Count(e => e.IsValid);
             entries.AddRange(simple);

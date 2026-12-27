@@ -42,7 +42,11 @@ public sealed record RiderSessionSummaryDTO(
 public sealed record RiderSessionItemDTO(Guid StatisticsItemId, string Name, bool IsLap = false);
 
 /// <summary>A session with the rider's best valid result for each statistics item ridden in it.</summary>
-public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IReadOnlyList<RiderSessionItemBestDTO> Bests);
+public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IReadOnlyList<RiderSessionItemBestDTO> Bests)
+{
+    /// <summary>Periods at the facility that overlap the session and do not count on leaderboards, earliest first.</summary>
+    public IReadOnlyList<SessionLeaderboardExclusionDTO> LeaderboardExclusions { get; init; } = [];
+}
 
 /// <summary>
 /// The best valid result of one statistics item in a session (shortest duration, then earliest end). Best fields
@@ -54,6 +58,7 @@ public sealed record RiderSessionDetailDTO(RiderSessionSummaryDTO Session, IRead
 /// <param name="PreviousBestDuration">The rider's best valid result for the item in that session.</param>
 /// <param name="BestDernyPaced">The session best was ridden while a derny was on track.</param>
 /// <param name="IsLap">The facility's lap item (distance from the course layout), whatever its name.</param>
+/// <param name="BestLeaderboardExclusion">Why the session best does not count on leaderboards, or null when it does.</param>
 public sealed record RiderSessionItemBestDTO(
     Guid StatisticsItemId,
     string Name,
@@ -69,11 +74,13 @@ public sealed record RiderSessionItemBestDTO(
     DateTimeOffset? PreviousSessionStart,
     TimeSpan? PreviousBestDuration,
     bool BestDernyPaced = false,
-    bool IsLap = false);
+    bool IsLap = false,
+    LeaderboardExclusionKind? BestLeaderboardExclusion = null);
 
 /// <summary>
 /// One result of the rider in a session. Speed is metres per second; distance is metres when known. DernyPaced: ridden
-/// while a derny was on track at the facility.
+/// while a derny was on track at the facility. LeaderboardExclusion: why the result does not count on leaderboards, or
+/// null when it does.
 /// </summary>
 public sealed record RiderSessionEntryDTO(
     Guid Id,
@@ -85,7 +92,8 @@ public sealed record RiderSessionEntryDTO(
     double? DistanceMetres,
     bool IsValid,
     StatisticsEntryInvalidReason? InvalidReason,
-    bool DernyPaced = false)
+    bool DernyPaced = false,
+    LeaderboardExclusionKind? LeaderboardExclusion = null)
 {
     /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
     /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
