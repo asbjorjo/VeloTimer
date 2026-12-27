@@ -95,14 +95,16 @@ public sealed class DisplayChallengePanelTests
     }
 
     [Fact]
-    public async Task Teams_AreCountedAndNamedAsTeamsWithoutTheRidersBars()
+    public async Task Teams_AreCountedNamedAsTeamsAndMeasuredAgainstTheirOwnGoals()
     {
-        var teams = Laps with { TeamCount = 2, Goals = [new(100, 4)], Rows = [new(1, "Spin doctors", 312, 0), new(2, "Watt and see", 150, 0)] };
+        var teams = Laps with { TeamCount = 2, Goals = [new(300, 1), new(600, 0)], Rows = [new(1, "Spin doctors", 312, 1), new(2, "Watt and see", 150, 0)] };
         var html = await Render(Panel(teams, DisplayChallengeView.Goals), DisplayLanguage.NorwegianBokmal);
         Assert.Contains("2 lag · 6 deltar", html);
         Assert.Contains(">Lag<", html);
         Assert.Contains("Spin doctors", html);
-        Assert.DoesNotContain("vt-display-progress-far", html);
+        Assert.Contains("mot 600", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("class=\"vt-display-progress-far\" width=\"25\"", html);
+        Assert.DoesNotContain("vt-display-progress-far", await Render(Panel(teams with { Goals = [] }, DisplayChallengeView.Goals), DisplayLanguage.English));
         Assert.Contains("1 team · 6 taking part", await Render(Panel(teams with { TeamCount = 1 }), DisplayLanguage.English));
     }
 

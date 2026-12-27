@@ -142,7 +142,7 @@
 
     private Task Copy(ChallengeSummaryDTO challenge) => Run(async () =>
     {
-        var copy = await Challenges.CopyAsync(challenge.Id, _lifetime.Token);
+        var copy = await Challenges.CopyAsync(challenge.Id, false, _lifetime.Token);
         Snackbar.Add(L["ChallengesCopied"], Severity.Success);
         Navigation.NavigateTo($"/admin/challenges/{copy.Id}");
     });

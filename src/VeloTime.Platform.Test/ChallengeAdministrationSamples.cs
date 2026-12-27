@@ -23,6 +23,7 @@ internal sealed class FakeChallengesAdministration : IChallengesAdministrationSe
     private readonly Dictionary<Guid, List<ChallengeTrophyDTO>> _trophies = [];
     private readonly Dictionary<Guid, List<ChallengeHistoryEntryDTO>> _history = [];
 
+    public bool? CopiedTeams { get; private set; }
     public List<(ChallengeAdminAction Action, ChallengeActionRequest Request)> Actions { get; } = [];
 
     public FakeChallengesAdministration()
@@ -41,7 +42,7 @@ internal sealed class FakeChallengesAdministration : IChallengesAdministrationSe
         Add(FinalId, ChallengeState.Final, Draft("Autumn days", "Høstdager", ChallengeMetric.ActiveDays, today.AddDays(-90), today.AddDays(-30), [10, 20]));
         Add(TeamsId, ChallengeState.Upcoming, Draft("Club relay January", "Klubbstafetten januar", ChallengeMetric.Laps, today.AddDays(6), today.AddDays(37), []) with
         {
-            Enrolment = ChallengeEnrolment.Join, Teams = new(ChallengeTeamRule.BestMembers, 3, 6, true)
+            Enrolment = ChallengeEnrolment.Join, Teams = new(ChallengeTeamRule.BestMembers, 3, 6, true, [500, 1000])
         });
         ChallengeTeamAdministrationDTO Team(string name, int members) => new(Guid.NewGuid(), name, members, name.ToLowerInvariant().Replace(' ', '-'), null, null);
         var (doctors, sprinters) = (Team("Spin doctors", 3), Team("The sprinters", 2));
@@ -79,8 +80,11 @@ internal sealed class FakeChallengesAdministration : IChallengesAdministrationSe
         return Task.CompletedTask;
     }
 
-    public Task<ChallengeAdministrationDTO> CopyAsync(Guid id, CancellationToken ct) =>
-        Task.FromResult(Add(Guid.NewGuid(), ChallengeState.Draft, Load(id).Challenge));
+    public Task<ChallengeAdministrationDTO> CopyAsync(Guid id, bool teams, CancellationToken ct)
+    {
+        CopiedTeams = teams;
+        return Task.FromResult(Add(Guid.NewGuid(), ChallengeState.Draft, Load(id).Challenge));
+    }
 
     public Task<ChallengeAdministrationDTO> ActAsync(Guid id, ChallengeAdminAction action, ChallengeActionRequest request, CancellationToken ct)
     {
@@ -129,7 +133,8 @@ internal sealed class FakeChallengesAdministration : IChallengesAdministrationSe
     public Task<IReadOnlyList<ChallengeHistoryEntryDTO>> GetHistoryAsync(Guid id, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ChallengeHistoryEntryDTO>>(_history[id].ToList());
 
-    public Task<ChallengeTeamsAdministrationDTO> GetTeamsAsync(Guid id, CancellationToken ct) => Task.FromResult(id == TeamsId ? _teams : new([], []));
+    public Task<ChallengeTeamsAdministrationDTO> GetTeamsAsync(Guid id, CancellationToken ct) => Task.FromResult(id == TeamsId ? _teams
+        : new(CopiedTeams == true && Load(id).State == ChallengeState.Draft ? _teams.Teams.Select(t => t with { Id = Guid.NewGuid(), MemberCount = 0, InviteToken = null }).ToList() : [], []));
 
     public Task<ChallengeTeamsAdministrationDTO> CreateTeamAsync(Guid id, ChallengeTeamNameRequest request, CancellationToken ct) =>
         Teams(id, ChallengeActions.TeamCreated, request.Name, _teams with { Teams = [.. _teams.Teams, new(Guid.NewGuid(), request.Name!, 0, "made-by-admin", null, null)] });

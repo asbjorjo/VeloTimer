@@ -82,6 +82,12 @@ public sealed class ChallengeRulesTests
         Assert.Equal(["enrolment", "teams.bestMembers"], errors.Keys.Order());
         Assert.Null(ChallengeRules.Normalize(draft with { Metric = ChallengeMetric.BestTime, StatisticsItemId = FakeStatistics.Item, Goals = [], Teams = new(ChallengeTeamRule.Total, null, 101, true) }, out errors));
         Assert.Equal(["teams.maximumMembers", "teams.rule"], errors.Keys.Order());
+        var teams = new ChallengeTeamRulesDTO(ChallengeTeamRule.Total, null, 6, true, [300, 100, 300]);
+        Assert.Equal([100, 300], ChallengeRules.Normalize(draft with { Teams = teams }, out _)!.Teams!.Goals!);
+        Assert.Null(ChallengeRules.Normalize(draft with { Teams = teams with { Goals = [1.5] } }, out errors));
+        Assert.Equal(["teams.goals"], errors.Keys);
+        Assert.True(ChallengeRules.SameRules(draft with { Teams = teams }, draft with { Teams = teams with { Goals = [300, 100, 300] } }));
+        Assert.False(ChallengeRules.SameRules(draft with { Teams = teams }, draft with { Teams = teams with { Goals = [] } }));
     }
 
     private static RiderScore Score(Guid id, double score, bool isPublic = true) => new(id, score, null, null, null, isPublic);

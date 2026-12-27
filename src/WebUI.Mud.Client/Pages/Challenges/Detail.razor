@@ -44,7 +44,7 @@
                     </p>
                 }
                 @if (challenge.Facilities.Count > 2) { <p class="vt-muted">@string.Join(", ", challenge.Facilities.Select(f => f.Name))</p> }
-                @if (challenge.Goals.Count > 0 || challenge.PlacementTrophies)
+                @if (challenge.Goals.Count > 0 || TeamGoals(challenge).Count > 0 || challenge.PlacementTrophies)
                 {
                     <h3 class="vt-challenge-subtitle">@L["TrophiesTitle"]</h3>
                     <ul class="vt-challenge-prizes">
@@ -61,8 +61,17 @@
                                 @if (challenge.Progress?.GoalLevel >= level) { <StatusChip Tone="StatusTone.Success" Text="@L["ChallengeGoalReached"]" State="goal" /> }
                             </li>
                         }
+                        @for (var index = 0; index < TeamGoals(challenge).Count; index++)
+                        {
+                            var level = index + 1;
+                            <li data-testid="challenge-team-goal-prize">
+                                <TrophyArt Artwork="@($"{Picture}-goal-{level}")" />
+                                <span>@L["ChallengeTeamGoal", level]: @ChallengeWords.Score(L, Display, challenge.Metric, TeamGoals(challenge)[index])</span>
+                                @if (challenge.Progress?.Team?.GoalLevel >= level) { <StatusChip Tone="StatusTone.Success" Text="@L["ChallengeGoalReached"]" State="goal" /> }
+                            </li>
+                        }
                     </ul>
-                    @if (challenge.Goals.Count > 1) { <p class="vt-muted">@L["ChallengeHighestGoal"]</p> }
+                    @if (Math.Max(challenge.Goals.Count, TeamGoals(challenge).Count) > 1) { <p class="vt-muted">@L["ChallengeHighestGoal"]</p> }
                 }
             </PageSection>
 
@@ -85,7 +94,7 @@
                 {
                     <ResultsTable Rows="@TeamRows(challenge)" Loading="_ranking is null" LoadingText="@L["Loading"]" EmptyText="@L["ChallengeNoTeams"]" RiderHeader="@L["ChallengeTeamName"]"
                                   ShowRank="@Started(challenge)" PrimaryHeader="@L[Started(challenge) ? $"ChallengesMetric{challenge.Metric}" : "ChallengeTeamMembers"]"
-                                  SecondaryHeader="@(Started(challenge) ? L["ChallengeTeamMembers"].Value : null)" />
+                                  SecondaryHeader="@(!Started(challenge) ? null : L[TeamGoals(challenge).Count > 0 ? "ChallengesGoal" : "ChallengeTeamMembers"].Value)" />
                 }
             </PageSection>
         }
@@ -232,7 +241,7 @@
     {
         { State: ChallengeState.Cancelled } => "ChallengesNextCancelled",
         { State: ChallengeState.Final or ChallengeState.Settling } => "ChallengeDidNotTakePart",
-        { State: ChallengeState.Upcoming, Teams: not null } => "ChallengeTeamPrompt",
+        { State: ChallengeState.Upcoming, Teams: not null, PreviousTeam: null } => "ChallengeTeamPrompt",
         { Enrolment: ChallengeEnrolment.Join } => "ChallengeJoinPrompt",
         _ => "ChallengeRidePrompt"
     };
@@ -251,14 +260,17 @@
         : challenge.State == ChallengeState.Final ? L["ChallengesFinalResult"].Value
         : _ranking?.At is { } at ? L["ChallengesStandingsAt", Display.ShortTimestamp(at)].Value : null;
 
+    private static IReadOnlyList<double> TeamGoals(RiderChallengeDTO challenge) => challenge.Teams?.Goals ?? [];
+
     private static bool Started(RiderChallengeDTO challenge) => challenge.State != ChallengeState.Upcoming;
 
-    /// <summary>Before the start only the members are known.</summary>
+    /// <summary>Before the start only the members are known. After it, the goals say more when there are any.</summary>
     private IReadOnlyList<ResultsTableRow> TeamRows(RiderChallengeDTO challenge) => (_ranking?.Teams ?? []).Select(team =>
     {
         var members = team.MemberCount.ToString("N0", Display.NumberCulture);
         return Started(challenge)
-            ? new ResultsTableRow(team.Name, team.Score is { } score ? ChallengeWords.Score(L, Display, challenge.Metric, score) : "–", members, Rank: team.Rank, Highlight: team.IsMine)
+            ? new ResultsTableRow(team.Name, team.Score is { } score ? ChallengeWords.Score(L, Display, challenge.Metric, score) : "–",
+                TeamGoals(challenge).Count == 0 ? members : team.GoalLevel > 0 ? L["ChallengesGoalLevel", team.GoalLevel] : "–", Rank: team.Rank, Highlight: team.IsMine)
             : new ResultsTableRow(team.Name, members, Highlight: team.IsMine);
     }).ToList();
 

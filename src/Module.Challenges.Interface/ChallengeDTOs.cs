@@ -42,7 +42,9 @@ public enum ChallengeTrophyKind
     /// <summary>First, second or third.</summary>
     Placement = 1,
     /// <summary>First, second or third with a team, for every member whose score counted.</summary>
-    TeamPlacement = 2
+    TeamPlacement = 2,
+    /// <summary>The highest goal level the team reached, for every member whose score counted.</summary>
+    TeamGoal = 3
 }
 
 /// <summary>How a team's score follows from its members'.</summary>
@@ -60,7 +62,8 @@ public sealed record ChallengeTextDTO(string Name, string? Description);
 /// <param name="BestMembers">How many scores count, for <see cref="ChallengeTeamRule.BestMembers"/>; otherwise null.</param>
 /// <param name="MaximumMembers">The most riders in a team.</param>
 /// <param name="RankRiders">Riders are ranked too, and can win a place, besides the teams.</param>
-public sealed record ChallengeTeamRulesDTO(ChallengeTeamRule Rule, int? BestMembers, int MaximumMembers, bool RankRiders);
+/// <param name="Goals">Up to three goals for a team's score, in the metric's unit, easiest first. Always set in answers.</param>
+public sealed record ChallengeTeamRulesDTO(ChallengeTeamRule Rule, int? BestMembers, int MaximumMembers, bool RankRiders, IReadOnlyList<double>? Goals = null);
 
 /// <summary>Everything an admin sets on a challenge.</summary>
 /// <param name="AllFacilities">Every facility of the sport with an active Website subscription, instead of <paramref name="FacilityIds"/>.</param>
@@ -164,7 +167,7 @@ public sealed record ChallengeStandingRowDTO(
 
 /// <param name="RiderId">Null, as the name, when the rider's statistics are private.</param>
 /// <param name="Level">The goal level or the place, from 1.</param>
-/// <param name="Score">The rider's, or for <see cref="ChallengeTrophyKind.TeamPlacement"/> the team's.</param>
+/// <param name="Score">The rider's, or for a trophy won with a team the team's.</param>
 /// <param name="TeamName">The team it was won with; null for a rider's own trophy.</param>
 /// <param name="WithdrawnReason">For platform admins only: it can say who a private rider is.</param>
 public sealed record ChallengeTrophyDTO(

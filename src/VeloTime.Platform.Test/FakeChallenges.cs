@@ -44,9 +44,9 @@ internal sealed class FakeChallenges : IChallengesService
             Make(FinalId, ChallengeState.Final, "Autumn distance", "Høstdistansen", ChallengeMetric.Distance, today.AddDays(-50), today.AddDays(-20), [100_000, 250_000], 22,
                 new(null, 262_500, 1, 2, null, null, null)) with { Enrolment = ChallengeEnrolment.Everyone },
             Make(TeamsUpcomingId, ChallengeState.Upcoming, "Club relay January", "Klubbstafetten januar", ChallengeMetric.Laps, today.AddDays(6), today.AddDays(37), [200], 7, null) with
-                { Teams = new(ChallengeTeamRule.BestMembers, 3, 6, true), TeamCount = 2 },
+                { Teams = new(ChallengeTeamRule.BestMembers, 3, 6, true, [600]), TeamCount = 2, PreviousTeam = "Watt and see" },
             Make(TeamsRunningId, ChallengeState.Running, "Teams of December", "Desemberlagene", ChallengeMetric.Laps, today.AddDays(-20), today.AddDays(5), [200], 23,
-                new(today.AddDays(-22), 188, 7, 0, null, 201, new("Watt and see", 5, 811, 2))) with { Teams = new(ChallengeTeamRule.BestMembers, 3, 6, true), TeamCount = 5 }
+                new(today.AddDays(-22), 188, 7, 0, null, 201, new("Watt and see", 5, 811, 2, 1))) with { Teams = new(ChallengeTeamRule.BestMembers, 3, 6, true, [500, 1000]), TeamCount = 5 }
         }.ToDictionary(c => c.Id);
         _teams[TeamsRunningId] = new("Watt and see", 6, true, true, null, 811, 2,
         [
@@ -70,7 +70,7 @@ internal sealed class FakeChallenges : IChallengesService
         double[] goals, int riders, ChallengeProgressDTO? progress) =>
         new(id, state, new(english, null), new(norwegian, null), SportType.TrackCycling, false, [Arena], metric, null, from, to, "Europe/Oslo", ChallengeEnrolment.Join, goals, true,
             state == ChallengeState.Final ? null : to.AddHours(48), state == ChallengeState.Final ? to.AddHours(48) : null, state == ChallengeState.Upcoming ? null : DateTimeOffset.UtcNow.AddSeconds(-40),
-            riders, progress, null, 0);
+            riders, progress, null, 0, null);
 
     private static RiderTrophyDTO Trophy(RiderChallengeDTO challenge, ChallengeTrophyKind kind, int level, string artwork, double? goal) =>
         new(Guid.NewGuid(), challenge.Id, kind, level, challenge.English.Name, challenge.Norwegian.Name, [Arena.Name], challenge.From, challenge.To, challenge.TimeZone, challenge.Metric,
@@ -122,8 +122,8 @@ internal sealed class FakeChallenges : IChallengesService
         if (challenge.Teams is null) return null;
         var own = _teams.GetValueOrDefault(challenge.Id);
         if (challenge.State == ChallengeState.Upcoming)
-            return [new(null, "Spin doctors", 4, false, null), new(null, "The sprinters", 3, false, null), .. own is null ? [] : new[] { new ChallengeTeamRankingRowDTO(null, own.Name, own.Members.Count, true, null) }];
-        return [new(1, "Spin doctors", 6, false, 1042), new(2, own!.Name, own.Members.Count, true, own.Score), new(3, "The sprinters", 4, false, 655), new(4, "Chain reaction", 5, false, 402), new(null, "Late starters", 2, false, null)];
+            return [new(null, "Spin doctors", 4, false, null, 0), new(null, "The sprinters", 3, false, null, 0), .. own is null ? [] : new[] { new ChallengeTeamRankingRowDTO(null, own.Name, own.Members.Count, true, null, 0) }];
+        return [new(1, "Spin doctors", 6, false, 1042, 2), new(2, own!.Name, own.Members.Count, true, own.Score, 1), new(3, "The sprinters", 4, false, 655, 1), new(4, "Chain reaction", 5, false, 402, 0), new(null, "Late starters", 2, false, null, 0)];
     }
 
     public Task<ChallengeTeamDTO> GetTeamAsync(Guid id, CancellationToken ct) => Task.FromResult(Own(id));
@@ -184,7 +184,7 @@ internal sealed class FakeChallenges : IChallengesService
 
     private ChallengeTeamDTO Put(Guid id, ChallengeTeamDTO team)
     {
-        _challenges[id] = Load(id) with { Progress = (Load(id).Progress ?? new(DateTimeOffset.UtcNow, null, null, 0, null, null, null)) with { Team = new(team.Name, team.Members.Count, team.Score, team.Rank) } };
+        _challenges[id] = Load(id) with { Progress = (Load(id).Progress ?? new(DateTimeOffset.UtcNow, null, null, 0, null, null, null)) with { Team = new(team.Name, team.Members.Count, team.Score, team.Rank, 0) }, PreviousTeam = null };
         return _teams[id] = team;
     }
 

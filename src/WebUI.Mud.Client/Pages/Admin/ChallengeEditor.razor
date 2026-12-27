@@ -31,7 +31,8 @@
                     @if (Published && !saved.IsHeld) { <MudMenuItem Icon="@Icons.Material.Filled.Pause" OnClick="Hold">@L["ChallengesHold"]</MudMenuItem> }
                     @if (CanFinish) { <MudMenuItem Icon="@Icons.Material.Filled.EmojiEvents" OnClick="Finish">@L["ChallengesFinish"]</MudMenuItem> }
                     @if (saved.State != ChallengeState.Draft) { <MudMenuItem Icon="@Icons.Material.Filled.OpenInNew" Href="@($"/{RiderRoutes.Challenge(saved.Id)}")">@L["ChallengesRiderPage"]</MudMenuItem> }
-                    <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="Copy">@L["ChallengesCopy"]</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="() => Copy(false)">@L["ChallengesCopy"]</MudMenuItem>
+                    @if (HasTeams) { <MudMenuItem Icon="@Icons.Material.Filled.Groups" OnClick="() => Copy(true)">@L["ChallengesCopyTeams"]</MudMenuItem> }
                     @if (Closed && !saved.IsArchived) { <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="() => Act(ChallengeAdminAction.Archive)">@L["ChallengesArchive"]</MudMenuItem> }
                     @if (Closed && saved.IsArchived) { <MudMenuItem Icon="@Icons.Material.Filled.Unarchive" OnClick="() => Act(ChallengeAdminAction.Restore)">@L["ChallengesRestore"]</MudMenuItem> }
                     @if (Published) { <MudMenuItem Icon="@Icons.Material.Filled.Cancel" IconColor="Color.Error" OnClick="Cancel">@L["ChallengesCancel"]</MudMenuItem> }
@@ -372,23 +373,30 @@
                                          Disabled="@(_busy || Locked)" Error="@Has("teams.maximumMembers")" ErrorText="@Err("teams.maximumMembers")" data-testid="challenge-team-size" />
                         <MudSwitch T="bool" @bind-Value="draft.RankRiders" Color="Color.Primary" Label="@L["ChallengesRankRiders"]" Disabled="@(_busy || Locked)" />
                     </div>
+                    <p class="vt-muted my-3">@L["ChallengesTeamGoalsHelp"]</p>
+                    <div class="vt-display-form-grid">@GoalFields(draft, draft.TeamGoals, "teams.goals", "ChallengeTeamGoal", "challenge-team-goal")</div>
                 }
             </PageSection>
         }
         <PageSection Title="@L["ChallengesTrophies"]" Subtitle="@L["ChallengesGoalsHelp"]">
             <div class="vt-display-form-grid">
-                @for (var index = 0; index < draft.Goals.Length; index++)
-                {
-                    var goal = index;
-                    <MudTextField T="string" @bind-Value="draft.Goals[goal]" Immediate="true" Label="@L["ChallengesGoalNumber", goal + 1]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
-                                  Adornment="Adornment.End" AdornmentText="@GoalUnit(draft.Metric)" Placeholder="@(draft.Metric == ChallengeMetric.BestTime ? Display.Duration(TimeSpan.FromSeconds(75)) : null)"
-                                  Error="@Has("goals")" ErrorText="@(goal == 0 ? Err("goals") : null)" data-testid="@($"challenge-goal-{goal + 1}")" />
-                }
+                @GoalFields(draft, draft.Goals, "goals", "ChallengesGoalNumber", "challenge-goal")
                 <MudSwitch T="bool" @bind-Value="draft.PlacementTrophies" Color="Color.Primary" Label="@L["ChallengesPlacementTrophies"]" Disabled="@(_busy || Locked)" />
                 <MudNumericField T="int" @bind-Value="draft.SettlingHours" Label="@L["ChallengesSettlingHours"]" Variant="Variant.Outlined" Min="0" Max="ChallengeLimits.MaximumSettlingHours"
                                  HelperText="@L["ChallengesSettlingHelp"]" Disabled="@(_busy || Closed)" Error="@Has("settlingHours")" ErrorText="@Err("settlingHours")" />
             </div>
         </PageSection>
+    };
+
+    private RenderFragment GoalFields(ChallengeEditorDraft draft, string?[] goals, string field, string label, string testId) => __builder =>
+    {
+        @for (var index = 0; index < goals.Length; index++)
+        {
+            var goal = index;
+            <MudTextField T="string" @bind-Value="goals[goal]" Immediate="true" Label="@L[label, goal + 1]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
+                          Adornment="Adornment.End" AdornmentText="@GoalUnit(draft.Metric)" Placeholder="@(draft.Metric == ChallengeMetric.BestTime ? Display.Duration(TimeSpan.FromSeconds(75)) : null)"
+                          Error="@Has(field)" ErrorText="@(goal == 0 ? Err(field) : null)" data-testid="@($"{testId}-{goal + 1}")" />
+        }
     };
 
     private string TeamRule(ChallengeEditorDraft draft, ChallengeTeamRule rule) =>
@@ -648,14 +656,14 @@
         await LoadPanel();
     }
 
-    private async Task Copy()
+    private async Task Copy(bool teams)
     {
         if (_saved is not { } saved || !await Discard()) return;
         await Run(async () =>
         {
-            var copy = await Challenges.CopyAsync(saved.Id, _lifetime.Token);
+            var copy = await Challenges.CopyAsync(saved.Id, teams, _lifetime.Token);
             Begin(saved);
-            Snackbar.Add(L["ChallengesCopied"], Severity.Success);
+            Snackbar.Add(L[teams ? "ChallengesCopiedTeams" : "ChallengesCopied"], Severity.Success);
             Navigation.NavigateTo($"/admin/challenges/{copy.Id}");
         });
     }

@@ -28,6 +28,9 @@ public sealed class TrophyNotices(ChallengesDbContext db, ITrophyNoticeSender se
 
     private static readonly string[] EnglishPlaces = ["first", "second", "third"];
     private static readonly string[] NorwegianPlaces = ["første", "andre", "tredje"];
+    // A rider can win one of each kind.
+    private static readonly string[] EnglishCounts = ["two", "three", "four"];
+    private static readonly string[] NorwegianCounts = ["to", "tre", "fire"];
 
     /// <summary>Sends one due notice. False when none is due.</summary>
     public async Task<bool> SendOneAsync(CancellationToken ct)
@@ -70,17 +73,19 @@ public sealed class TrophyNotices(ChallengesDbContext db, ITrophyNoticeSender se
     {
         var place = won.FirstOrDefault(t => t.Kind == ChallengeTrophyKind.Placement)?.Level;
         var team = won.FirstOrDefault(t => t.Kind == ChallengeTrophyKind.TeamPlacement);
+        var together = won.FirstOrDefault(t => t.Kind == ChallengeTrophyKind.TeamGoal);
+        var name = (team ?? together)?.TeamName;
         var goal = won.FirstOrDefault(t => t.Kind == ChallengeTrophyKind.Goal)?.Level;
-        // The team's place comes last: it has another subject.
+        // What the team did comes last: it has another subject.
         var english = Join("and", place is { } p ? $"you took {EnglishPlaces[p - 1]} place" : null, goal is { } g ? $"{(place is null ? "you " : "")}reached goal {g}" : null,
-            team is null ? null : $"your team {team.TeamName} took {EnglishPlaces[team.Level - 1]} place");
+            name is null ? null : $"your team {name} " + string.Join(" and ", new[] { team is null ? null : $"took {EnglishPlaces[team.Level - 1]} place", together is null ? null : $"reached goal {together.Level}" }.OfType<string>()));
         var norwegian = Join("og", place is { } q ? $"du tok {NorwegianPlaces[q - 1]}plassen" : null, goal is { } h ? $"{(place is null ? "du " : "")}nådde mål {h}" : null,
-            team is null ? null : $"laget ditt {team.TeamName} tok {NorwegianPlaces[team.Level - 1]}plassen");
+            name is null ? null : $"laget ditt {name} " + string.Join(" og ", new[] { team is null ? null : $"tok {NorwegianPlaces[team.Level - 1]}plassen", together is null ? null : $"nådde mål {together.Level}" }.OfType<string>()));
         var several = won.Count > 1;
         return (
-            (several ? $"You won {(won.Count == 2 ? "two" : "three")} trophies" : "You won a trophy",
+            (several ? $"You won {EnglishCounts[won.Count - 2]} trophies" : "You won a trophy",
                 $"{english} in the challenge “{won[0].EnglishName}”. {(several ? "The trophies are" : "The trophy is")} on your Trophies page."),
-            (several ? $"Du har vunnet {(won.Count == 2 ? "to" : "tre")} trofeer" : "Du har vunnet et trofé",
+            (several ? $"Du har vunnet {NorwegianCounts[won.Count - 2]} trofeer" : "Du har vunnet et trofé",
                 $"{norwegian} i utfordringen «{won[0].NorwegianName}». Du finner {(several ? "trofeene" : "trofeet")} på siden Trofeer."));
     }
 

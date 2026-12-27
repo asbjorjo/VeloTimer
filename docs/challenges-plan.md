@@ -1,6 +1,6 @@
 # Challenges, teams and trophies
 
-Status: phases 1 (core and administration), 2 (riders), 3 (info screens) and 4 (teams) implemented; phase 5 planned. How it works now is in the
+Status: phases 1 (core and administration), 2 (riders), 3 (info screens) and 4 (teams) implemented, and from phase 5 goals for teams and copying teams. The rest of phase 5 is planned. How it works now is in the
 [guide](guides/challenges.md) and the [contract](../api/challenges-contract.md). Requested by the owner on 2026-12-27, who
 confirmed every recommendation the same day (see [Decisions](#decisions)). Surveyed `develop` at 2.17.0 on 2026-12-27.
 
@@ -61,7 +61,7 @@ designed in from the start, but nobody can use them until a second facility is l
 | What | A metric, see below | Time metrics also need a statistics item |
 | Who | **Riders join**, or **everyone who rides** | "Everyone" counts all riders with public statistics, like the Christmas screen. Team challenges always need joining |
 | Rankings | Riders, teams, or both | |
-| Goal | None, or up to three levels | For example 100, 200 and 300 laps. Goals are for riders; goals for teams are a phase 5 option |
+| Goal | None, or up to three levels | For example 100, 200 and 300 laps. Teams can have goals of their own |
 | Trophies | Goal levels, top three, or both | |
 
 Name and description are entered in English and Norwegian, like notices.
@@ -93,8 +93,9 @@ in Statistics.
 
 ### Teams
 
-Teams belong to one challenge and are never reused. "Copy challenge" copies the team
-settings; copying the teams as well is a phase 5 option.
+Teams belong to one challenge. "Copy challenge" copies the team settings and, when asked, the teams by name. The copies have
+no members, because riders choose themselves what they take part in: each one points to the team it came from, and whoever
+was on that team is put back when they join before the start.
 
 - A rider creates a team and becomes captain, then shares an invite link. An admin can also create teams and move riders.
   Invite links avoid a searchable user list, the same choice as for coach invites.
@@ -129,7 +130,8 @@ Equal scores share a rank and both riders get the trophy (1, 1, 3), as on every 
 
 ## Trophies
 
-- **Goal** trophies, one for the highest level reached: everyone who gets there.
+- **Goal** trophies, one for the highest level reached: everyone who gets there, and every member who contributed to a team
+  that reached a team goal.
 - **Placement** trophies for first, second and third, for riders and for teams. Every member who contributed to the
   team's score gets the team's trophy.
 
@@ -192,10 +194,10 @@ add no load on Statistics, and a Statistics outage shows the last standings with
 
 | Table | Holds |
 | --- | --- |
-| `challenge` | Texts, sport, metric, item, period, time zone, enrolment, rankings, team rule, state, version |
+| `challenge` | Texts, sport, metric, item, period, time zone, enrolment, rankings, team rule and goals, state, version |
 | `challenge_facility` | The chosen facilities; for "all", the ones actually counted, saved when the result is final |
-| `challenge_goal` | Up to three levels |
-| `challenge_team` | Name, captain, invite token, score and rank. The token is kept readable so the captain can share the same link again. Name unique within the challenge |
+| `challenge_goal` | Up to three levels for riders |
+| `challenge_team` | Name, captain, invite token, score, rank, goal level and the team it was copied from. The token is kept readable so the captain can share the same link again. Name unique within the challenge |
 | `challenge_participant` | Rider, team, joined and left times. Unique on challenge and rider |
 | `challenge_score` | Current score per rider, replaced on refresh |
 | `challenge_result` | Frozen score and rank per rider; a team's stay on its own row |
@@ -242,7 +244,7 @@ Each phase works on its own and is one or two pull requests into `develop`.
 | 2. Riders | `/challenges`, joining, progress on `/me`, `/me/trophies`, notices, coach view, privacy page text | Medium |
 | 3. Info screens | `challenge` panel, editor, basic screens; the seeded Christmas screen uses a real challenge | Small |
 | 4. Teams | Teams, invite links, locking, both team rules, team trophies, team views on website and screens | Medium to large |
-| 5. Later, when wanted | More metrics, goals for teams, copying teams to a new challenge, shared goal for everyone, women's, men's and age group winners, own badge artwork, shareable picture, saved facility groups, MCP tools | Small each |
+| 5. Later, when wanted | Done: goals for teams, copying teams to a new challenge. Left: more metrics, shared goal for everyone, women's, men's and age group winners, own badge artwork, shareable picture, saved facility groups, MCP tools | Small each |
 
 Several facilities and "all" are in the model and API from phase 1. Phase 1 also needs velotime-infra: the Helm values, schema
 grant, secrets and Keycloak service client, as for Export.

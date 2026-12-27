@@ -28,6 +28,7 @@
         @if (Open)
         {
             @if (ChallengeWords.ToNextGoal(L, Display, Challenge) is { } goal) { <span class="vt-muted">@goal</span> }
+            @if (ChallengeWords.ToNextTeamGoal(L, Display, Challenge) is { } teamGoal) { <span class="vt-muted" data-testid="challenge-team-goal">@teamGoal</span> }
             @if (ChallengeWords.ToNextPlace(L, Display, Challenge) is { } place) { <span class="vt-muted">@place</span> }
         }
     </div>

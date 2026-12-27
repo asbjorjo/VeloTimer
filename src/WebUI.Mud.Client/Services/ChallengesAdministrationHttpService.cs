@@ -25,8 +25,8 @@ public sealed class ChallengesAdministrationHttpService(HttpClient client) : ICh
         using var response = await http.Send(HttpMethod.Delete, $"{Root}/{id}", null, ct);
     }
 
-    public Task<ChallengeAdministrationDTO> CopyAsync(Guid id, CancellationToken ct) =>
-        http.Request<ChallengeAdministrationDTO>(HttpMethod.Post, $"{Root}/{id}/copy", null, ct);
+    public Task<ChallengeAdministrationDTO> CopyAsync(Guid id, bool teams, CancellationToken ct) =>
+        http.Request<ChallengeAdministrationDTO>(HttpMethod.Post, $"{Root}/{id}/copy{(teams ? "?teams=true" : "")}", null, ct);
 
     public Task<ChallengeAdministrationDTO> ActAsync(Guid id, ChallengeAdminAction action, ChallengeActionRequest request, CancellationToken ct) =>
         http.Request<ChallengeAdministrationDTO>(HttpMethod.Post, $"{Root}/{id}/{action.ToString().ToLowerInvariant()}", request, ct);

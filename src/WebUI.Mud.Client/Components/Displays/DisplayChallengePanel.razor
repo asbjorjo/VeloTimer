@@ -1,7 +1,7 @@
 @namespace VeloTime.WebUI.Mud.Client.Components.Displays
 @using VeloTime.Module.Displays.Interface
 @using VeloTime.Module.Displays.Interface.Data
-@* A challenge: what counts, how many take part and how far it has come, then the ranking, or the goals with each rider's way to the last
+@* A challenge: what counts, how many take part and how far it has come, then the ranking, or the goals with each rider's or team's way to the last
    one. Once it is over both views show the winners first. Bars are SVG with width attributes, because the screen's content policy refuses
    inline styles, and the basic screens run no script. *@
 <div class="vt-display-challenge">
@@ -104,8 +104,8 @@
     private bool Over => Data.State is DisplayChallengeState.Settling or DisplayChallengeState.Final;
     private bool Goals => Settings.ChallengeView == DisplayChallengeView.Goals && Data.Goals.Count > 0;
     private bool Teams => Data.TeamCount is not null;
-    /// <summary>A best time has no way to go; its goals show how many are under them. The goals are a rider's, not a team's.</summary>
-    private bool Bars => Goals && !Teams && Data.Metric != DisplayChallengeMetric.BestTime;
+    /// <summary>A best time has no way to go; its goals show how many are under them.</summary>
+    private bool Bars => Goals && Data.Metric != DisplayChallengeMetric.BestTime;
     private double Last => Data.Goals[^1].Target;
 
     /// <summary>The first three once it is over; a tie for third keeps the rest of it in the list below, with the same place.</summary>

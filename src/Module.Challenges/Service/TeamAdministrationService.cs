@@ -90,7 +90,7 @@ public sealed class TeamAdministrationService(ChallengesDbContext db, ChallengeS
         var challenge = await db.Challenges.FromSql($"SELECT * FROM challenges.challenge WHERE id = {id} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct)
             ?? throw NotFound();
         var final = challenge.Status == ChallengeStatus.Final;
-        if (challenge.TeamRule is null || !(challenge.Status == ChallengeStatus.Published || final && whenFinal)) throw ChallengeTeams.Conflict(ChallengeErrorCodes.WrongState);
+        if (challenge.TeamRule is null || !(challenge.Status is ChallengeStatus.Draft or ChallengeStatus.Published || final && whenFinal)) throw ChallengeTeams.Conflict(ChallengeErrorCodes.WrongState);
         if (await change(challenge, Now) is not { } detail) return;
         db.Audits.Add(new ChallengeAudit { ChallengeId = id, AtUtc = Now, Action = action, Actor = author, Detail = detail });
         if (final) await db.SaveChangesAsync(ct);

@@ -11,6 +11,8 @@ namespace VeloTime.Module.Challenges.Interface;
 /// <param name="RiderCount">Riders who have joined or, when everyone takes part, riders with a score.</param>
 /// <param name="Progress">The rider's own part in it; null when they take no part.</param>
 /// <param name="Teams">Null when riders compete on their own.</param>
+/// <param name="TeamCount">Teams with at least one member.</param>
+/// <param name="PreviousTeam">The team the rider was on in the challenge this one was copied from, and is on again by joining now; otherwise null.</param>
 public sealed record RiderChallengeDTO(
     Guid Id,
     ChallengeState State,
@@ -33,7 +35,8 @@ public sealed record RiderChallengeDTO(
     int RiderCount,
     ChallengeProgressDTO? Progress,
     ChallengeTeamRulesDTO? Teams,
-    int TeamCount);
+    int TeamCount,
+    string? PreviousTeam);
 
 /// <param name="JoinedAt">Null when everyone takes part.</param>
 /// <param name="Score">Laps, metres, days or seconds, by the metric; null until the rider has one.</param>
@@ -53,12 +56,13 @@ public sealed record ChallengeProgressDTO(
 
 /// <param name="Score">By the metric, as a rider's; null until the team has one that counts.</param>
 /// <param name="Rank">Null without a score.</param>
-public sealed record ChallengeTeamProgressDTO(string Name, int MemberCount, double? Score, int? Rank);
+/// <param name="GoalLevel">The highest of the teams' goals reached, from 1; 0 for none.</param>
+public sealed record ChallengeTeamProgressDTO(string Name, int MemberCount, double? Score, int? Rank, int GoalLevel);
 
 /// <param name="IsFinal">The frozen result rather than the current standing.</param>
 /// <param name="PrivateRiderCount">Riders with a score who are not listed.</param>
 /// <param name="Rows">Empty when only teams are ranked.</param>
-/// <param name="Teams">Every team, best first; empty when riders compete on their own.</param>
+/// <param name="Teams">Best first; empty when riders compete on their own. From the start without teams nobody is on.</param>
 public sealed record ChallengeRankingDTO(
     bool IsFinal,
     DateTimeOffset? At,
@@ -68,14 +72,15 @@ public sealed record ChallengeRankingDTO(
     IReadOnlyList<ChallengeTeamRankingRowDTO> Teams);
 
 /// <summary>A team in the ranking. Those without a score come last and have no rank.</summary>
-public sealed record ChallengeTeamRankingRowDTO(int? Rank, string Name, int MemberCount, bool IsMine, double? Score);
+/// <param name="GoalLevel">The highest of the teams' goals reached, from 1; 0 for none.</param>
+public sealed record ChallengeTeamRankingRowDTO(int? Rank, string Name, int MemberCount, bool IsMine, double? Score, int GoalLevel);
 
 /// <summary>A place in a challenge. Without the rider's id, as in the other public results.</summary>
 public sealed record ChallengeRankingRowDTO(int Rank, string RiderName, bool IsMe, double Score, int GoalLevel);
 
 /// <summary>A trophy as it was given; nothing that happens later changes it.</summary>
 /// <param name="Level">The goal level or the place, from 1.</param>
-/// <param name="Score">The rider's, or for <see cref="ChallengeTrophyKind.TeamPlacement"/> the team's.</param>
+/// <param name="Score">The rider's, or for a trophy won with a team the team's.</param>
 /// <param name="Rank">Null when the rider's statistics were private.</param>
 /// <param name="GoalTarget">The goal reached, in the metric's unit; null for a place.</param>
 /// <param name="TeamName">The team it was won with, by its name then; null for a rider's own trophy.</param>

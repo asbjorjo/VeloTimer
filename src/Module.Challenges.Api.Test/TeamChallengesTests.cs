@@ -131,6 +131,122 @@ public sealed class TeamChallengesTests(PostgresFixture database) : IClassFixtur
     }
 
     [PostgresFact]
+    public async Task TeamGoals_AreMeasuredOnTheTeamsScore_AndGiveEveryoneWhoCountedATrophy()
+    {
+        var id = await PublishedAsync(Teams with { Goals = [50], Teams = Teams.Teams! with { Goals = [300, 150] } });
+        var rules = (await app.Platform().GetChallengeAsync(id)).Challenge.Teams!;
+        Assert.Equal([150, 300], rules.Goals!);
+        var (anne, hidden, bo, idle) = (app.Statistics.Rider("Anne", 100), app.Statistics.Rider("Hidden", 60, isPublic: false), app.Statistics.Rider("Bo", 120),
+            app.Statistics.Rider("Idle", 0));
+        await TeamAsync(id, "Red", anne, hidden, idle);
+        await TeamAsync(id, "Blue", bo);
+        app.Statistics.Riders.RemoveAll(r => r.UserId == idle);
+        app.Time.Now = Start.AddDays(1);
+        await app.RefreshAsync();
+        Assert.Equal([("Red", 1), ("Blue", 0)], (await app.Rider(anne).GetChallengeRankingAsync(id)).Teams.Select(t => (t.Name, t.GoalLevel)));
+        Assert.Equal(1, (await app.Rider(hidden).GetRiderChallengeAsync(id)).Progress!.Team!.GoalLevel);
+
+        // The screen shows the goals of those it ranks.
+        var client = new ChallengesClient(app.CreateClient());
+        var screen = await client.GetScreenChallengeAsync(FakeFacilities.Oslo.Id, id, 10, true);
+        Assert.Equal([(150d, 1), (300d, 0)], screen.Goals.Select(g => (g.Target, g.ReachedCount)));
+        Assert.Equal([1, 0], screen.Rows.Select(r => r.GoalLevel));
+        Assert.Equal([(50d, 3)], (await client.GetScreenChallengeAsync(FakeFacilities.Oslo.Id, id, 10, null)).Goals.Select(g => (g.Target, g.ReachedCount)));
+
+        // Goals are rules: they stand from the start, while a text can still change.
+        var admin = app.Platform();
+        var saved = await admin.GetChallengeAsync(id);
+        await FailsAsync(409, ChallengeErrorCodes.Locked, () => admin.UpdateChallengeAsync(id, new(saved.Version, saved.Challenge with { Teams = rules with { Goals = [150] } })));
+        await admin.UpdateChallengeAsync(id, new(saved.Version, saved.Challenge with { SettlingHours = 24 }));
+
+        // A rider who is moved takes the goal along at once.
+        var teams = await admin.ListChallengeTeamsAsync(id);
+        await admin.MoveChallengeRiderAsync(id, teams.Riders.Single(r => r.Name == "Anne").Id, new(teams.Teams.Single(t => t.Name == "Blue").Id));
+        Assert.Equal([("Blue", 1), ("Red", 0)], (await app.Rider(anne).GetChallengeRankingAsync(id)).Teams.Select(t => (t.Name, t.GoalLevel)));
+
+        app.Time.Now = End.AddHours(48);
+        app.Statistics.Rider("Anne", 180, id: anne);
+        await app.RefreshAsync();
+        Assert.Equal([(ChallengeTrophyKind.TeamGoal, 2, "Blue", 300d, 300d, "laps-goal-2"), (ChallengeTrophyKind.TeamPlacement, 1, "Blue", 300d, null, "laps-gold"),
+                (ChallengeTrophyKind.Placement, 2, null, 120d, null, "laps-silver"), (ChallengeTrophyKind.Goal, 1, null, 120d, 50d, "laps-goal-1")],
+            (await app.Rider(bo).ListOwnTrophiesAsync()).Select(t => (t.Kind, t.Level, t.TeamName, t.Score, t.GoalTarget, t.Artwork)));
+        Assert.Equal([ChallengeTrophyKind.TeamPlacement, ChallengeTrophyKind.Goal], (await app.Rider(hidden).ListOwnTrophiesAsync()).Select(t => t.Kind));
+        Assert.Empty(await app.Rider(idle).ListOwnTrophiesAsync());
+
+        await app.SendNoticesAsync();
+        var notice = app.Notices.Sent.Single(n => n.UserId == bo);
+        Assert.Equal(("You won four trophies", "Du har vunnet fire trofeer"), (notice.English.Title, notice.Norwegian.Title));
+        Assert.StartsWith("You took second place, reached goal 1 and your team Blue took first place and reached goal 2 in the challenge", notice.English.Body);
+        Assert.StartsWith("Du tok andreplassen, nådde mål 1 og laget ditt Blue tok førsteplassen og nådde mål 2 i utfordringen", notice.Norwegian.Body);
+    }
+
+    [PostgresFact]
+    public async Task ACopyWithTheTeams_TakesRidersBackWhenTheyJoinThemselves()
+    {
+        var first = await PublishedAsync(Teams);
+        var (anne, bo, cato, dina) = (app.Statistics.Rider("Anne", 1), app.Statistics.Rider("Bo", 1), app.Statistics.Rider("Cato", 1), app.Statistics.Rider("Dina", 1));
+        await TeamAsync(first, "Red", anne, bo, cato);
+        await TeamAsync(first, "Blue", dina);
+        var admin = app.Platform();
+        Assert.Empty((await admin.ListChallengeTeamsAsync((await admin.CopyChallengeAsync(first, null)).Id)).Teams);
+
+        // A copy of a copy still leads to where the riders were.
+        var between = await admin.CopyChallengeAsync(first, true);
+        Assert.Equal((ChallengeActions.Created, "teams=2"), (await admin.GetChallengeHistoryAsync(between.Id)).Select(h => (h.Action, h.Detail)).Single());
+        var draft = await admin.CopyChallengeAsync(between.Id, true);
+        var teams = await admin.ListChallengeTeamsAsync(draft.Id);
+        Assert.Equal([("Blue", 0), ("Red", 0)], teams.Teams.Select(t => (t.Name, t.MemberCount)));
+        Assert.Empty(teams.Riders);
+        // An admin can tidy the teams up before publishing.
+        await admin.RenameChallengeTeamAsync(draft.Id, teams.Teams[0].Id, new("Azure"));
+        var id = (await admin.PublishChallengeAsync(draft.Id, new(draft.Version))).Id;
+
+        var offered = await app.Rider(anne).GetRiderChallengeAsync(id);
+        Assert.Equal(("Red", 0, null), (offered.PreviousTeam, offered.TeamCount, offered.Progress));
+        Assert.Null((await app.Rider(app.Statistics.Rider("New", 1)).GetRiderChallengeAsync(id)).PreviousTeam);
+        var joined = await app.Rider(anne).JoinChallengeAsync(id);
+        Assert.Equal(("Red", null, 1), (joined.Progress!.Team!.Name, joined.PreviousTeam, joined.TeamCount));
+        // The first one back leads the team, and has a link of its own to share.
+        var red = await app.Rider(anne).GetOwnTeamAsync(id);
+        Assert.True(red.IsCaptain);
+        Assert.NotEqual((await app.Rider(anne).GetOwnTeamAsync(first)).InviteToken, red.InviteToken);
+
+        // Taken off the team, a rider does not walk back in by joining again.
+        await app.Rider(bo).JoinChallengeAsync(id);
+        await app.Rider(anne).RemoveTeamMemberAsync(id, (await app.Rider(anne).GetOwnTeamAsync(id)).Members.Single(m => m.Name == "Bo").Id);
+        await app.Rider(bo).LeaveChallengeAsync(id);
+        Assert.Null((await app.Rider(bo).GetRiderChallengeAsync(id)).PreviousTeam);
+        Assert.Null((await app.Rider(bo).JoinChallengeAsync(id)).Progress!.Team);
+
+        // Full with others: joining works, without the team.
+        foreach (var name in new[] { "Eva", "Finn" }) await app.Rider(app.Statistics.Rider(name, 1)).JoinTeamAsync(id, new((await app.Rider(anne).GetOwnTeamAsync(id)).InviteToken));
+        Assert.Null((await app.Rider(cato).GetRiderChallengeAsync(id)).PreviousTeam);
+        Assert.Null((await app.Rider(cato).JoinChallengeAsync(id)).Progress!.Team);
+
+        // Teams are locked from the start, and one nobody came to is no longer listed.
+        Assert.Equal(["Azure", "Red"], (await app.Rider(anne).GetChallengeRankingAsync(id)).Teams.Select(t => t.Name));
+        app.Time.Now = Start;
+        Assert.Null((await app.Rider(dina).GetRiderChallengeAsync(id)).PreviousTeam);
+        Assert.Null((await app.Rider(dina).JoinChallengeAsync(id)).Progress!.Team);
+        Assert.Equal(["Red"], (await app.Rider(anne).GetChallengeRankingAsync(id)).Teams.Select(t => t.Name));
+    }
+
+    [PostgresFact]
+    public async Task ADraftLosesItsCopiedTeamsWithTheTeamRules_AndOutlivesTheChallengeItCameFrom()
+    {
+        var admin = app.Platform();
+        var source = await admin.CreateChallengeAsync(Teams);
+        await admin.CreateChallengeTeamAsync(source.Id, new("Red"));
+        var copy = await admin.CopyChallengeAsync(source.Id, true);
+        await admin.DeleteChallengeAsync(source.Id);
+        Assert.Equal("Red", Assert.Single((await admin.ListChallengeTeamsAsync(copy.Id)).Teams).Name);
+        var alone = await admin.UpdateChallengeAsync(copy.Id, new(copy.Version, copy.Challenge with { Teams = null }));
+        await admin.UpdateChallengeAsync(copy.Id, new(alone.Version, copy.Challenge));
+        Assert.Empty((await admin.ListChallengeTeamsAsync(copy.Id)).Teams);
+        await admin.DeleteChallengeAsync(copy.Id);
+    }
+
+    [PostgresFact]
     public async Task BestTime_IsTheAverageOfTheFastest_AndNeedsEnoughOfThem()
     {
         var id = await PublishedAsync(Teams with

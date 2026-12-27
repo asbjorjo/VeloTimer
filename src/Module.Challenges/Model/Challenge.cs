@@ -37,6 +37,8 @@ public sealed class Challenge
     public int? TeamMaximumMembers { get; set; }
     /// <summary>Riders score for their team and their goals, and are not ranked themselves.</summary>
     public bool TeamsOnly { get; set; }
+    /// <summary>Goals for a team's score, easiest first, in the metric's unit.</summary>
+    public double[] TeamGoals { get; set; } = [];
 
     public ChallengeStatus Status { get; set; }
     public DateTime? PublishedAtUtc { get; set; }
@@ -131,6 +133,9 @@ public sealed class ChallengeTeam
     /// <summary>Null until enough members have a score.</summary>
     public double? Score { get; set; }
     public int? Rank { get; set; }
+    public int GoalLevel { get; set; }
+    /// <summary>The team this one was copied from: its members come back here when they join before the start.</summary>
+    public Guid? CopiedFromTeamId { get; init; }
 }
 
 /// <summary>One rider's place in a challenge.</summary>

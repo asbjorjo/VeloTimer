@@ -22,7 +22,8 @@ public sealed class ServerChallengesAdministrationService(IChallengesClient clie
 
     public Task DeleteAsync(Guid id, CancellationToken ct) => ChallengeCalls.Call(async () => { await client.DeleteChallengeAsync(id, ct); return true; });
 
-    public Task<ChallengeAdministrationDTO> CopyAsync(Guid id, CancellationToken ct) => ChallengeCalls.Call(() => client.CopyChallengeAsync(id, ct));
+    public Task<ChallengeAdministrationDTO> CopyAsync(Guid id, bool teams, CancellationToken ct) =>
+        ChallengeCalls.Call(() => client.CopyChallengeAsync(id, teams, ct));
 
     public Task<ChallengeAdministrationDTO> ActAsync(Guid id, ChallengeAdminAction action, ChallengeActionRequest request, CancellationToken ct) =>
         ChallengeCalls.Call(() => action switch

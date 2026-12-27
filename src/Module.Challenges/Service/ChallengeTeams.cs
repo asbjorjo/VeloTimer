@@ -28,11 +28,13 @@ internal static class ChallengeTeams
         var teams = await db.Teams.Where(t => t.ChallengeId == challenge.Id).ToListAsync(ct);
         var members = (await Members(db, challenge.Id).AsNoTracking().Select(p => new { p.TeamId, p.UserId }).ToListAsync(ct)).ToLookup(p => p.TeamId, p => p.UserId);
         var counted = new Dictionary<ChallengeTeam, IReadOnlySet<Guid>>();
+        var goals = challenge.TeamGoals.Select((target, index) => (index + 1, target)).ToList();
         foreach (var team in teams)
         {
             var own = members[team.Id].Where(scores.ContainsKey).Select(id => (id, scores[id]));
             var standing = ChallengeRules.TeamScore(challenge.Metric, rule, challenge.TeamBestMembers, own);
             team.Score = standing?.Score;
+            team.GoalLevel = standing is { Score: var score } ? ChallengeRules.GoalLevel(challenge.Metric, score, goals) : 0;
             if (standing is { } known) counted[team] = known.Counted;
         }
         var ranks = ChallengeRules.Ranks(challenge.Metric, counted.Keys.Select(team => (team.Id, team.Score!.Value)));
@@ -55,6 +57,31 @@ internal static class ChallengeTeams
         db.Teams.Add(team);
         return team;
     }
+
+    /// <summary>
+    /// The teams under their old names in a copy of the challenge, without members: riders choose themselves whether to join
+    /// again. A team of a draft that is a copy itself has had no members, so its copy points to where they were.
+    /// </summary>
+    public static async Task<int> CopyAsync(ChallengesDbContext db, Challenge from, Challenge to, DateTime now, CancellationToken ct)
+    {
+        var teams = await db.Teams.AsNoTracking().Where(t => t.ChallengeId == from.Id).OrderBy(t => t.Id).ToListAsync(ct);
+        db.Teams.AddRange(teams.Select(t => new ChallengeTeam
+        {
+            Id = Guid.CreateVersion7(), ChallengeId = to.Id, Name = t.Name, NameKey = t.NameKey, InviteToken = NewToken(), CreatedAtUtc = now,
+            CopiedFromTeamId = from.Status == ChallengeStatus.Draft ? t.CopiedFromTeamId : t.Id
+        }));
+        return teams.Count;
+    }
+
+    /// <summary>
+    /// The copied teams with room where the rider was a member before, at most one in a challenge. None in a challenge the
+    /// rider has been in already: whoever left it or was taken off a team needs the invite link to come back.
+    /// </summary>
+    public static IQueryable<ChallengeTeam> Previous(ChallengesDbContext db, Guid rider) => db.Teams.Where(t => t.CopiedFromTeamId != null &&
+        db.Participants.Any(p => p.UserId == rider && p.LeftAtUtc == null && p.TeamId == t.CopiedFromTeamId) &&
+        !db.Participants.Any(p => p.UserId == rider && p.ChallengeId == t.ChallengeId) &&
+        db.Challenges.Any(c => c.Id == t.ChallengeId && c.TeamRule != null &&
+            db.Participants.Count(p => p.ChallengeId == c.Id && p.TeamId == t.Id && p.LeftAtUtc == null) < c.TeamMaximumMembers));
 
     public static async Task RenameAsync(ChallengesDbContext db, ChallengeTeam team, string? name, CancellationToken ct) =>
         (team.Name, team.NameKey) = await NameAsync(db, team.ChallengeId, team.Id, name, ct);
@@ -106,5 +133,5 @@ internal static class ChallengeTeams
     public static ChallengeException Conflict(string code) => new(409, code);
 
     public static ChallengeTeamRulesDTO? Rules(Challenge c) =>
-        c.TeamRule is { } rule ? new(rule, c.TeamBestMembers, c.TeamMaximumMembers ?? 0, !c.TeamsOnly) : null;
+        c.TeamRule is { } rule ? new(rule, c.TeamBestMembers, c.TeamMaximumMembers ?? 0, !c.TeamsOnly, c.TeamGoals) : null;
 }

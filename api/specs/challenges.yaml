@@ -167,6 +167,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: teams
+          in: query
+          description: Copies the names of the teams too. Riders who were on a team are back on it when they join before the start.
+          schema:
+            type: boolean
+            default: false
       responses:
         '201':
           description: Created
@@ -1841,7 +1847,7 @@ components:
           description: At most 40 characters; no other team in the challenge may have it.
     ChallengeTeamProgressDTO:
       type: object
-      required: [name, memberCount, score, rank]
+      required: [name, memberCount, score, rank, goalLevel]
       properties:
         name:
           type: string
@@ -1855,9 +1861,13 @@ components:
         rank:
           type: ['null', integer]
           format: int32
+        goalLevel:
+          type: integer
+          format: int32
+          description: The highest of the teams' goals reached, from 1; 0 for none.
     ChallengeTeamRankingRowDTO:
       type: object
-      required: [rank, name, memberCount, isMine, score]
+      required: [rank, name, memberCount, isMine, score, goalLevel]
       properties:
         rank:
           type: ['null', integer]
@@ -1873,6 +1883,10 @@ components:
         score:
           type: ['null', number]
           format: double
+        goalLevel:
+          type: integer
+          format: int32
+          description: The highest of the teams' goals reached, from 1; 0 for none.
     ChallengeTeamRiderDTO:
       type: object
       required: [id, name, teamId, isCaptain, score]
@@ -1915,6 +1929,12 @@ components:
         rankRiders:
           type: boolean
           description: Riders are ranked and can win a place too, besides the teams.
+        goals:
+          type: ['null', array]
+          items:
+            type: number
+            format: double
+          description: Up to three goals for a team's score, in the unit of the metric, easiest first. Always set in answers.
     ChallengeTeamsAdministrationDTO:
       type: object
       required: [teams, riders]
@@ -1979,11 +1999,12 @@ components:
           description: The team it was won with, whose score it then has; null for a rider's own trophy.
     ChallengeTrophyKind:
       type: integer
-      description: 0 = Goal, 1 = Placement, 2 = TeamPlacement.
+      description: 0 = Goal, 1 = Placement, 2 = TeamPlacement, 3 = TeamGoal.
       x-enum-values:
         Goal: 0
         Placement: 1
         TeamPlacement: 2
+        TeamGoal: 3
     HttpValidationProblemDetails:
       type: object
       properties:
@@ -2032,7 +2053,7 @@ components:
           type: string
     RiderChallengeDTO:
       type: object
-      required: [id, state, english, norwegian, sport, allFacilities, facilities, metric, itemName, from, to, timeZone, enrolment, goals, placementTrophies, settlesAt, finalAt, standingsAt, riderCount, progress, teams, teamCount]
+      required: [id, state, english, norwegian, sport, allFacilities, facilities, metric, itemName, from, to, timeZone, enrolment, goals, placementTrophies, settlesAt, finalAt, standingsAt, riderCount, progress, teams, teamCount, previousTeam]
       properties:
         id:
           type: string
@@ -2101,6 +2122,10 @@ components:
         teamCount:
           type: integer
           format: int32
+          description: Teams with at least one member.
+        previousTeam:
+          type: ['null', string]
+          description: The team the rider was on in the challenge this one was copied from, and is on again by joining now; otherwise null.
     RiderTrophyDTO:
       type: object
       required: [id, challengeId, kind, level, englishName, norwegianName, places, from, to, timeZone, metric, itemName, score, rank, goalTarget, artwork, awardedAt, teamName]
@@ -2183,6 +2208,7 @@ components:
           format: date-time
         goals:
           type: array
+          description: The goals of those the rows rank, riders or teams.
           items:
             $ref: '#/components/schemas/ScreenChallengeGoalDTO'
         riderCount:
