@@ -98,7 +98,7 @@ public sealed class ChallengeAdministrationTests
     }
 
     [Fact]
-    public void ANewChallengeRunsNextMonthAtTheFacilityAndCountsEveryone()
+    public void ANewChallengeRunsNextMonthAtTheFacilityForThoseWhoJoin()
     {
         var facility = Guid.NewGuid();
         // 1 January in Oslo, still December in UTC.
@@ -110,7 +110,7 @@ public sealed class ChallengeAdministrationTests
         var request = draft.Build(English, out _)!;
         Assert.Equal(new DateTimeOffset(2027, 1, 31, 23, 0, 0, TimeSpan.Zero), request.From);
         Assert.Equal(new DateTimeOffset(2027, 2, 28, 23, 0, 0, TimeSpan.Zero), request.To);
-        Assert.Equal(ChallengeEnrolment.Everyone, request.Enrolment);
+        Assert.Equal(ChallengeEnrolment.Join, request.Enrolment);
         Assert.Equal([facility], request.FacilityIds);
         Assert.Empty(request.Goals);
     }
@@ -238,14 +238,14 @@ public sealed class ChallengeAdministrationTests
     public async Task ServerServiceMapsGeneratedClientProblems()
     {
         var none = new Dictionary<string, IEnumerable<string>>();
-        var conflict = await Assert.ThrowsAsync<ChallengeUiException>(() => ServerChallengesAdministrationService.Call<bool>(() =>
+        var conflict = await Assert.ThrowsAsync<ChallengeUiException>(() => ChallengeCalls.Call<bool>(() =>
             throw new ApiException<ProblemDetails>("Conflict", 409, "", none, new() { Code = ChallengeErrorCodes.VersionConflict }, null)));
         Assert.True(conflict.IsVersionConflict);
-        var invalid = await Assert.ThrowsAsync<ChallengeUiException>(() => ServerChallengesAdministrationService.Call<bool>(() =>
+        var invalid = await Assert.ThrowsAsync<ChallengeUiException>(() => ChallengeCalls.Call<bool>(() =>
             throw new ApiException<HttpValidationProblemDetails>("Bad", 400, "", none,
                 new() { Code = ChallengeErrorCodes.Invalid, Errors = new Dictionary<string, ICollection<string>> { ["to"] = [ChallengeFieldCodes.EndsBeforeStart] } }, null)));
         Assert.Equal([ChallengeFieldCodes.EndsBeforeStart], invalid.Errors["to"]);
-        var down = await Assert.ThrowsAsync<ChallengeUiException>(() => ServerChallengesAdministrationService.Call<bool>(() => throw new HttpRequestException("down")));
+        var down = await Assert.ThrowsAsync<ChallengeUiException>(() => ChallengeCalls.Call<bool>(() => throw new HttpRequestException("down")));
         Assert.Equal((503, "ChallengesDependencyUnavailable"), (down.Status, down.ResourceKey));
     }
 
@@ -300,7 +300,7 @@ public sealed class ChallengeAdministrationTests
     private static EffectiveDisplaySettings Settings(string locale, string distanceUnit) =>
         EffectiveDisplaySettings.Create(new(distanceUnit, "km/h", "utc", null), "Europe/Oslo", locale, CultureInfo.GetCultureInfo(locale));
 
-    private sealed class ThroughBrowser(DisplayAdministrationTests.Browser browser) : HttpMessageHandler
+    internal sealed class ThroughBrowser(DisplayAdministrationTests.Browser browser) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             await browser.Send(request.Method, request.RequestUri!.PathAndQuery,

@@ -66,6 +66,7 @@ builder.Services.AddScoped<INotificationsService, NotificationsHttpService>();
 builder.Services.AddScoped<NotificationsState>();
 builder.Services.AddScoped<IDisplaysAdministrationService, DisplaysAdministrationHttpService>();
 builder.Services.AddScoped<IChallengesAdministrationService, ChallengesAdministrationHttpService>();
+builder.Services.AddScoped<IChallengesService, ChallengesHttpService>();
 builder.Services.AddScoped<IAccessAdministrationService, AccessAdministrationHttpService>();
 
 await builder.Build().RunAsync();

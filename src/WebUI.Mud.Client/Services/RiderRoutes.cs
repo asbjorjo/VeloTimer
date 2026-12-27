@@ -15,6 +15,10 @@ public static class RiderRoutes
     public const string Transponders = "me/transponders";
     public const string Account = "me/account";
 
+    public const string Trophies = "me/trophies";
+    /// <summary>Open to every signed-in user, next to the results.</summary>
+    public const string Challenges = "challenges";
+
     public const string Coaching = "coach";
     public const string CoachLive = "coach/live";
 
@@ -22,6 +26,10 @@ public static class RiderRoutes
     public static string OverviewPage(Guid? riderId) => riderId is { } rider ? CoachRider(rider) : Overview;
 
     public static string CoachRider(Guid riderId) => $"{Coaching}/riders/{riderId:D}";
+
+    public static string TrophiesPage(Guid? riderId) => riderId is { } rider ? $"{CoachRider(rider)}/trophies" : Trophies;
+
+    public static string Challenge(Guid id) => $"{Challenges}/{id:D}";
 
     public static string Transponder(Guid id) => $"{Transponders}/{id:D}";
 

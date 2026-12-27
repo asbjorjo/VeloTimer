@@ -30,6 +30,7 @@
                     @if (Published && saved.IsHeld) { <MudMenuItem Icon="@Icons.Material.Filled.PlayArrow" OnClick="Release">@L["ChallengesRelease"]</MudMenuItem> }
                     @if (Published && !saved.IsHeld) { <MudMenuItem Icon="@Icons.Material.Filled.Pause" OnClick="Hold">@L["ChallengesHold"]</MudMenuItem> }
                     @if (CanFinish) { <MudMenuItem Icon="@Icons.Material.Filled.EmojiEvents" OnClick="Finish">@L["ChallengesFinish"]</MudMenuItem> }
+                    @if (saved.State != ChallengeState.Draft) { <MudMenuItem Icon="@Icons.Material.Filled.OpenInNew" Href="@($"/{RiderRoutes.Challenge(saved.Id)}")">@L["ChallengesRiderPage"]</MudMenuItem> }
                     <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="Copy">@L["ChallengesCopy"]</MudMenuItem>
                     @if (Closed && !saved.IsArchived) { <MudMenuItem Icon="@Icons.Material.Filled.Archive" OnClick="() => Act(ChallengeAdminAction.Archive)">@L["ChallengesArchive"]</MudMenuItem> }
                     @if (Closed && saved.IsArchived) { <MudMenuItem Icon="@Icons.Material.Filled.Unarchive" OnClick="() => Act(ChallengeAdminAction.Restore)">@L["ChallengesRestore"]</MudMenuItem> }
@@ -287,8 +288,11 @@
             </div>
         </PageSection>
         <PageSection Title="@L["ChallengesWhere"]" Subtitle="@L[draft.Enrolment == ChallengeEnrolment.Everyone ? "ChallengesEveryoneHelp" : "ChallengesJoinHelp"]">
-            @if (Has("enrolment")) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@Err("enrolment")</MudAlert> }
             <div class="vt-display-form-grid">
+                <MudSelect T="ChallengeEnrolment" @bind-Value="draft.Enrolment" Label="@L["ChallengesEnrolment"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"
+                           ToStringFunc="@(enrolment => L[$"ChallengesEnrolment{enrolment}"])" Error="@Has("enrolment")" ErrorText="@Err("enrolment")" data-testid="challenge-enrolment">
+                    @foreach (var enrolment in new[] { ChallengeEnrolment.Join, ChallengeEnrolment.Everyone }) { <MudSelectItem T="ChallengeEnrolment" Value="enrolment">@L[$"ChallengesEnrolment{enrolment}"]</MudSelectItem> }
+                </MudSelect>
                 @if (Sports(draft) is { Count: > 1 } sports)
                 {
                     <MudSelect T="SportType" Value="draft.Sport" ValueChanged="sport => SportChanged(draft, sport)" Label="@L["SportSwitcher"]" Variant="Variant.Outlined" Disabled="@(_busy || Locked)"

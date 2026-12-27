@@ -1,0 +1,63 @@
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesService Challenges
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@implements IDisposable
+@* Join, or leave with AllowLeave, a challenge riders sign up for. Shows nothing when neither is possible. *@
+@if (CanJoin)
+{
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="@Size" StartIcon="@Icons.Material.Filled.HowToReg" Disabled="_busy" OnClick="Join"
+               data-testid="challenge-join" aria-label="@($"{L["ChallengeJoin"]}: {ChallengeWords.Name(Challenge)}")">@L["ChallengeJoin"]</MudButton>
+}
+else if (CanLeave)
+{
+    <MudButton Variant="Variant.Text" Size="@Size" Disabled="_busy" OnClick="Leave" data-testid="challenge-leave">@L["ChallengeLeave"]</MudButton>
+}
+
+@code {
+    [Parameter, EditorRequired] public RiderChallengeDTO Challenge { get; set; } = default!;
+    [Parameter] public EventCallback<RiderChallengeDTO> Changed { get; set; }
+    [Parameter] public bool AllowLeave { get; set; }
+    [Parameter] public Size Size { get; set; } = Size.Medium;
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _busy;
+
+    private bool SignUp => Challenge.Enrolment == ChallengeEnrolment.Join;
+    private bool CanJoin => SignUp && Challenge.Progress is null && Challenge.State is (ChallengeState.Upcoming or ChallengeState.Running);
+    private bool CanLeave => AllowLeave && SignUp && Challenge.Progress is not null
+        && Challenge.State is (ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling);
+
+    private async Task Join()
+    {
+        if (await Dialogs.ShowMessageBoxAsync(L["ChallengeJoinQuestion", ChallengeWords.Name(Challenge)], L["ChallengeJoinHelp"],
+                yesText: L["ChallengeJoin"], cancelText: L["Cancel"]) != true) return;
+        await Change(Challenges.JoinAsync, "ChallengeJoinedMessage");
+    }
+
+    private async Task Leave()
+    {
+        if (await Dialogs.ShowMessageBoxAsync(L["ChallengeLeaveQuestion", ChallengeWords.Name(Challenge)], L["ChallengeLeaveHelp"],
+                yesText: L["ChallengeLeave"], cancelText: L["Cancel"]) != true) return;
+        await Change(Challenges.LeaveAsync, "ChallengeLeftMessage");
+    }
+
+    private async Task Change(Func<Guid, CancellationToken, Task<RiderChallengeDTO>> change, string done)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var changed = await change(Challenge.Id, _lifetime.Token);
+            Snackbar.Add(L[done], Severity.Success);
+            await Changed.InvokeAsync(changed);
+        }
+        catch (ChallengeUiException e) { Snackbar.Add(L[e.Status == 404 ? "ChallengeGone" : e.ResourceKey], Severity.Error); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["ChallengesRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

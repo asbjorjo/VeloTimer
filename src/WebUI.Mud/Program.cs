@@ -340,6 +340,7 @@ app.MapDisplayScreenEndpoints();
 app.MapFacilityLiveEndpoints();
 app.MapDisplayAdministrationBffEndpoints();
 app.MapChallengeAdministrationBffEndpoints();
+app.MapChallengeBffEndpoints();
 app.MapAccessBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();

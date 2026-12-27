@@ -3221,4 +3221,50 @@
   <data name="ChallengesAlreadyEnded" xml:space="preserve"><value>Perioden er over, så ingen kan melde seg på.</value></data>
   <data name="ChallengesTooLong" xml:space="preserve"><value>Bruk høyst {0} tegn.</value></data>
   <data name="ChallengesFieldInvalid" xml:space="preserve"><value>Denne verdien kan ikke brukes.</value></data>
+  <data name="TrophiesTitle" xml:space="preserve"><value>Trofeer</value></data>
+  <data name="TrophiesSubtitle" xml:space="preserve"><value>Det du har vunnet i utfordringer. De er dine for godt.</value></data>
+  <data name="TrophiesEmpty" xml:space="preserve"><value>Ingen trofeer ennå</value></data>
+  <data name="TrophiesEmptyHelp" xml:space="preserve"><value>Nå et mål eller bli blant de tre beste i en utfordring for å vinne et.</value></data>
+  <data name="ChallengesFind" xml:space="preserve"><value>Finn en utfordring</value></data>
+  <data name="ChallengesRiderSubtitle" xml:space="preserve"><value>Konkurrer med andre over en periode, nå mål og vinn trofeer.</value></data>
+  <data name="ChallengesNoneNow" xml:space="preserve"><value>Ingen utfordringer her nå</value></data>
+  <data name="ChallengesNoneNowHelp" xml:space="preserve"><value>Det er anleggene som lager dem. Nye vises her.</value></data>
+  <data name="ChallengesTakingPartIn" xml:space="preserve"><value>Du er med</value></data>
+  <data name="ChallengesOpenToRiders" xml:space="preserve"><value>Åpne og kommende</value></data>
+  <data name="ChallengesFinished" xml:space="preserve"><value>Avsluttet</value></data>
+  <data name="ChallengesLapValue" xml:space="preserve"><value>{0} runde</value></data>
+  <data name="ChallengesDayValue" xml:space="preserve"><value>{0} dag</value></data>
+  <data name="ChallengesEnrolment" xml:space="preserve"><value>Hvem som er med</value></data>
+  <data name="ChallengesEnrolmentJoin" xml:space="preserve"><value>De som melder seg på</value></data>
+  <data name="ChallengesEnrolmentEveryone" xml:space="preserve"><value>Alle som kjører</value></data>
+  <data name="ChallengesRiderPage" xml:space="preserve"><value>Se den slik deltakerne ser den</value></data>
+  <data name="ChallengeJoin" xml:space="preserve"><value>Bli med</value></data>
+  <data name="ChallengeLeave" xml:space="preserve"><value>Meld deg av</value></data>
+  <data name="ChallengeJoinQuestion" xml:space="preserve"><value>Bli med i «{0}»?</value></data>
+  <data name="ChallengeJoinHelp" xml:space="preserve"><value>Alt du kjører i perioden teller, også før du ble med. Navnet og resultatet ditt vises i rangeringen. Er statistikken din privat, blir du ikke listet eller rangert, men du kan fortsatt få trofeer for mål. Du kan melde deg av til resultatet er endelig.</value></data>
+  <data name="ChallengeJoinedMessage" xml:space="preserve"><value>Du er med. Lykke til!</value></data>
+  <data name="ChallengeLeaveQuestion" xml:space="preserve"><value>Melde deg av «{0}»?</value></data>
+  <data name="ChallengeLeaveHelp" xml:space="preserve"><value>Resultatet ditt tas ut av rangeringen, og du får ingen trofeer. Du kan bli med igjen frem til utfordringen slutter.</value></data>
+  <data name="ChallengeLeftMessage" xml:space="preserve"><value>Du er meldt av utfordringen.</value></data>
+  <data name="ChallengeJoined" xml:space="preserve"><value>Du er påmeldt</value></data>
+  <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Ingenting er talt ennå</value></data>
+  <data name="ChallengeRank" xml:space="preserve"><value>Nr. {0}</value></data>
+  <data name="ChallengeBehindPlace" xml:space="preserve"><value>{0} bak nr. {1}</value></data>
+  <data name="ChallengeToGoal" xml:space="preserve"><value>{0} til mål {1}</value></data>
+  <data name="ChallengeGoalIs" xml:space="preserve"><value>Mål {0}: {1}</value></data>
+  <data name="ChallengeGoalReached" xml:space="preserve"><value>Nådd</value></data>
+  <data name="ChallengeBeingChecked" xml:space="preserve"><value>Resultatet kontrolleres og blir snart endelig.</value></data>
+  <data name="ChallengeGone" xml:space="preserve"><value>Denne utfordringen er ikke tilgjengelig</value></data>
+  <data name="ChallengeAbout" xml:space="preserve"><value>Om utfordringen</value></data>
+  <data name="ChallengeRulesJoin" xml:space="preserve"><value>Du er med ved å melde deg på. Alt som kjøres i perioden teller, også før påmeldingen.</value></data>
+  <data name="ChallengeRulesEveryone" xml:space="preserve"><value>Alle med offentlig statistikk som kjører her i perioden er med, uten påmelding.</value></data>
+  <data name="ChallengePodium" xml:space="preserve"><value>Første, andre og tredje plass</value></data>
+  <data name="ChallengeHighestGoal" xml:space="preserve"><value>Du får trofeet for det høyeste målet du når.</value></data>
+  <data name="ChallengeYou" xml:space="preserve"><value>Din fremgang</value></data>
+  <data name="ChallengeJoinPrompt" xml:space="preserve"><value>Du er ikke påmeldt.</value></data>
+  <data name="ChallengeRidePrompt" xml:space="preserve"><value>Du vises her når du har kjørt, hvis statistikken din er offentlig.</value></data>
+  <data name="ChallengeDidNotTakePart" xml:space="preserve"><value>Du var ikke med.</value></data>
+  <data name="MeNoChallenges" xml:space="preserve"><value>Du er ikke med i noen utfordring nå.</value></data>
+  <data name="CoachNoChallenges" xml:space="preserve"><value>Ikke med i noen utfordring nå.</value></data>
+  <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
 </root>

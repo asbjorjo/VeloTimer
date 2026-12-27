@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using VeloTime.Module.Access.Interface;
@@ -23,7 +22,7 @@ internal static class ChallengeAdministrationBffEndpoints
             AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
             Policy = AccessPolicies.Challenges
         }).ExcludeFromDescription();
-        admin.AddEndpointFilter(Guard);
+        admin.AddEndpointFilter(ChallengeBffGuard.InvokeAsync);
         admin.MapGet("", (IChallengesAdministrationService challenges, CancellationToken ct) => challenges.ListAsync(ct));
         admin.MapPost("", async (ChallengeDraftDTO body, IChallengesAdministrationService challenges, CancellationToken ct) =>
             Created(await challenges.CreateAsync(body, ct)));
@@ -54,29 +53,4 @@ internal static class ChallengeAdministrationBffEndpoints
     }
 
     private static IResult Created(ChallengeAdministrationDTO challenge) => Results.Created($"{Root}/{challenge.Id}", challenge);
-
-    private static async ValueTask<object?> Guard(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        var http = context.HttpContext;
-        http.Response.Headers.CacheControl = "no-store";
-        try
-        {
-            if (!HttpMethods.IsGet(http.Request.Method))
-                await http.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(http);
-            return await next(context);
-        }
-        catch (AntiforgeryValidationException) { return Problem(400, ChallengeUiCodes.RequestFailed); }
-        catch (ChallengeUiException e) when (e.Status == 400 && e.Errors.Count > 0)
-        {
-            return Results.ValidationProblem(e.Errors.ToDictionary(), statusCode: 400, extensions: new Dictionary<string, object?> { ["code"] = e.Code });
-        }
-        catch (ChallengeUiException e) { return Problem(e.Status, e.Code); }
-        catch (Exception e) when (e is HttpRequestException or TimeoutException)
-        { return Problem(503, ChallengeErrorCodes.DependencyUnavailable); }
-        catch (OperationCanceledException) when (!http.RequestAborted.IsCancellationRequested)
-        { return Problem(503, ChallengeErrorCodes.DependencyUnavailable); }
-    }
-
-    private static IResult Problem(int status, string code) =>
-        Results.Problem(statusCode: status, extensions: new Dictionary<string, object?> { ["code"] = code });
 }
