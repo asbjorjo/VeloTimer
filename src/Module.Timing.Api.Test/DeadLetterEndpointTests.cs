@@ -200,16 +200,21 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
     [Fact]
     public async Task Act_AnswersInTime_WhenTheBrokerStalls()
     {
-        var clock = new FastClock();
+        var clock = new ManualClock();
         var broker = new FakeBroker { StallAfterReceive = true };
         broker.Add("velotime-agent/timing", 100);
         var service = new DeadLetterService(broker, NullLogger<DeadLetterService>.Instance, clock);
-        var started = clock.GetTimestamp();
 
-        var result = await service.ResubmitAsync(DeadLetterService.Subscriptions[0], [.. Enumerable.Range(1, 100).Select(n => (long)n)], null, default);
+        // 7 s to act and 1.5 s to give back, however many messages are left. The clock stands still in between, so a slow
+        // machine takes none of that time, and a call that waits for more never answers.
+        var acting = service.ResubmitAsync(DeadLetterService.Subscriptions[0], [.. Enumerable.Range(1, 100).Select(n => (long)n)], null, default);
+        await broker.SendStalled.Task.WaitAsync(Patience);
+        clock.Advance(TimeSpan.FromSeconds(7));
+        await broker.AbandonStalled.Task.WaitAsync(Patience);
+        Assert.False(acting.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(1.5));
+        var result = await acting.WaitAsync(Patience);
 
-        // 7 s to act and 1.5 s to give back, however many messages are left.
-        Assert.InRange(clock.GetElapsedTime(started), TimeSpan.Zero, TimeSpan.FromSeconds(11));
         Assert.Equal((0, 100), (result.Completed, result.Remaining.Count));
         Assert.Empty(broker.Sent);
     }
@@ -302,12 +307,60 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         return (await response.Content.ReadFromJsonAsync<DeadLetterActionResult>())!;
     }
 
-    /// <summary>Real time, four times as fast.</summary>
-    private sealed class FastClock : TimeProvider
+    /// <summary>Real time for something that happens at once, unless it never does.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    /// <summary>A clock that only moves when told to.</summary>
+    private sealed class ManualClock : TimeProvider
     {
-        public override long GetTimestamp() => base.GetTimestamp() * 4;
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            base.CreateTimer(callback, state, dueTime > TimeSpan.Zero ? dueTime / 4 : dueTime, period);
+        private readonly Lock gate = new();
+        private readonly List<ManualTimer> timers = [];
+        private TimeSpan elapsed;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() { lock (gate) return elapsed.Ticks; }
+
+        /// <summary>One-shot timers only, which is what a cancellation token's time limit needs.</summary>
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Assert.Equal(Timeout.InfiniteTimeSpan, period);
+            var timer = new ManualTimer(this, () => callback(state));
+            timer.Change(dueTime, period);
+            return timer;
+        }
+
+        public void Advance(TimeSpan by)
+        {
+            List<ManualTimer> due;
+            lock (gate)
+            {
+                elapsed += by;
+                due = [.. timers.Where(timer => timer.Due <= elapsed).OrderBy(timer => timer.Due)];
+                timers.RemoveAll(due.Contains);
+            }
+            foreach (var timer in due) timer.Fire();
+        }
+
+        private sealed class ManualTimer(ManualClock clock, Action fire) : ITimer
+        {
+            public TimeSpan Due { get; private set; }
+            public void Fire() => fire();
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (clock.gate)
+                {
+                    clock.timers.Remove(this);
+                    if (dueTime == Timeout.InfiniteTimeSpan) return true;
+                    Due = clock.elapsed + dueTime;
+                    clock.timers.Add(this);
+                }
+                return true;
+            }
+
+            public void Dispose() { lock (clock.gate) clock.timers.Remove(this); }
+            public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+        }
     }
 
     /// <summary>Dead-letter queues in memory. A received message stays hidden from the same receiver, as a locked one does.</summary>
@@ -328,7 +381,14 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         public Exception? SendFailure { get; init; }
         /// <summary>Sends and settlements hang until they are cancelled, as when the broker throttles.</summary>
         public bool StallAfterReceive { get; init; }
-        private Task Stall(CancellationToken cancellationToken) => StallAfterReceive ? Task.Delay(Timeout.Infinite, cancellationToken) : Task.CompletedTask;
+        public TaskCompletionSource SendStalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource AbandonStalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Task Stall(CancellationToken cancellationToken, TaskCompletionSource? stalled = null)
+        {
+            if (!StallAfterReceive) return Task.CompletedTask;
+            stalled?.TrySetResult();
+            return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
 
         public void Add(string queue, int count) => Queues[queue] = [.. Enumerable.Range(1, count).Select(n => Message(n, new BinaryData($"{{\"n\":{n}}}")))];
 
@@ -386,7 +446,7 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
             public override async Task AbandonMessageAsync(ServiceBusReceivedMessage message, IDictionary<string, object>? propertiesToModify = null,
                 CancellationToken cancellationToken = default)
             {
-                await broker.Stall(cancellationToken);
+                await broker.Stall(cancellationToken, broker.AbandonStalled);
                 lock (broker.gate) broker.Abandoned.Add(message.SequenceNumber);
             }
 
@@ -397,7 +457,7 @@ public sealed class DeadLetterEndpointTests(TimingApiFactory factory) : IClassFi
         {
             public override async Task SendMessageAsync(ServiceBusMessage message, CancellationToken cancellationToken = default)
             {
-                await broker.Stall(cancellationToken);
+                await broker.Stall(cancellationToken, broker.SendStalled);
                 if (broker.SendFailure is { } failure) throw failure;
                 if (message.MessageId == broker.RefusedMessageId) throw new ServiceBusException("busy", ServiceBusFailureReason.ServiceBusy);
                 lock (broker.gate) broker.Sent.Add((topic, message));
