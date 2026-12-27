@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.0-alpha.2"></a>
+## [2.18.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.2) (2026-12-27)
+
+### Features
+
+* **challenges:** let riders join challenges, follow them and collect trophies ([#598](https://www.github.com/asbjorjo/VeloTimer/issues/598)) ([b3cb884](https://www.github.com/asbjorjo/VeloTimer/commit/b3cb884a5596036013f615eac016668c5b30db4e))
+
 <a name="2.18.0-alpha.1"></a>
 ## [2.18.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.1) (2026-12-27)
 
