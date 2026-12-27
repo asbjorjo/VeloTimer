@@ -78,7 +78,8 @@ back, and one that began before someone joined does not make the result final.
 
 Riders can change teams until the start; after that 409 `challenges.teams_locked`. Other refusals are
 `challenges.already_in_team`, `challenges.team_full` and `challenges.too_many_teams` (500). When a captain leaves, the
-member who has been in the challenge longest takes over, and a team nobody is left in is removed. Leaving the challenge
+member who has been in the challenge longest takes over, and a team nobody is left in is removed, except a
+copied one, which stays for those who were on it before. Leaving the challenge
 leaves the team as well.
 
 In a challenge copied with its teams, `previousTeam` names the team the caller was on in the one it was copied from, while

@@ -97,7 +97,7 @@
     {
         if (await ChallengeTeamNameDialog.ShowAsync(Dialogs, L["ChallengeTeamCreate"], L["ChallengeTeamCreate"], null,
                 async name => _teams = await Challenges.CreateTeamAsync(Challenge.Id, new(name), _lifetime.Token)))
-            Snackbar.Add(L[Draft ? "ChallengeTeamCreated" : "ChallengesTeamCreated"], Severity.Success);
+            Snackbar.Add(L[Draft ? "ChallengesTeamCreatedDraft" : "ChallengesTeamCreated"], Severity.Success);
     }
 
     private async Task Rename(ChallengeTeamAdministrationDTO team)

@@ -60,15 +60,16 @@ internal static class ChallengeTeams
 
     /// <summary>
     /// The teams under their old names in a copy of the challenge, without members: riders choose themselves whether to join
-    /// again. A team of a draft that is a copy itself has had no members, so its copy points to where they were.
+    /// again. A copied team nobody came back to, as in a draft, is passed over: its copy points to where the riders were.
     /// </summary>
     public static async Task<int> CopyAsync(ChallengesDbContext db, Challenge from, Challenge to, DateTime now, CancellationToken ct)
     {
         var teams = await db.Teams.AsNoTracking().Where(t => t.ChallengeId == from.Id).OrderBy(t => t.Id).ToListAsync(ct);
+        var used = await Members(db, from.Id).Select(p => p.TeamId!.Value).Distinct().ToHashSetAsync(ct);
         db.Teams.AddRange(teams.Select(t => new ChallengeTeam
         {
             Id = Guid.CreateVersion7(), ChallengeId = to.Id, Name = t.Name, NameKey = t.NameKey, InviteToken = NewToken(), CreatedAtUtc = now,
-            CopiedFromTeamId = from.Status == ChallengeStatus.Draft ? t.CopiedFromTeamId : t.Id
+            CopiedFromTeamId = used.Contains(t.Id) ? t.Id : t.CopiedFromTeamId ?? t.Id
         }));
         return teams.Count;
     }
@@ -106,7 +107,8 @@ internal static class ChallengeTeams
 
     /// <summary>
     /// Takes a tracked participant out of their team. The member who has been in the challenge longest follows a captain, and
-    /// a team nobody is left in goes away, unless an admin <paramref name="keepEmpty"/> it for others.
+    /// a team nobody is left in goes away, unless an admin <paramref name="keepEmpty"/> it for others. A copied one stays for
+    /// those who were on it before and have not joined yet.
     /// </summary>
     public static async Task RemoveMemberAsync(ChallengesDbContext db, ChallengeParticipant participant, bool keepEmpty, CancellationToken ct)
     {
@@ -116,7 +118,7 @@ internal static class ChallengeTeams
             .OrderBy(p => p.JoinedAtUtc).ThenBy(p => p.Id).Select(p => (Guid?)p.UserId).FirstOrDefaultAsync(ct);
         participant.TeamId = null;
         if (team.CaptainUserId == participant.UserId) team.CaptainUserId = next;
-        if (next is not null || keepEmpty) return;
+        if (next is not null || keepEmpty || team.CopiedFromTeamId is not null) return;
         await ClearAsync(db, team, ct);
         db.Teams.Remove(team);
     }

@@ -232,6 +232,33 @@ public sealed class TeamChallengesTests(PostgresFixture database) : IClassFixtur
     }
 
     [PostgresFact]
+    public async Task ACopiedTeamStaysForTheOthers_WhenTheFirstOneBackLeavesIt()
+    {
+        var first = await PublishedAsync(Teams);
+        var (anne, bo) = (app.Statistics.Rider("Anne", 1), app.Statistics.Rider("Bo", 1));
+        await TeamAsync(first, "Red", anne, bo);
+        var admin = app.Platform();
+        async Task<Guid> CopyAsync(Guid from)
+        {
+            var copy = await admin.CopyChallengeAsync(from, true);
+            return (await admin.PublishChallengeAsync(copy.Id, new(copy.Version))).Id;
+        }
+
+        // Published and cancelled before anyone came: its copy still leads to where the riders were.
+        var cancelled = await CopyAsync(first);
+        await admin.CancelChallengeAsync(cancelled, new((await admin.GetChallengeAsync(cancelled)).Version));
+        var id = await CopyAsync(cancelled);
+        await app.Rider(anne).JoinChallengeAsync(id);
+        await app.Rider(anne).LeaveTeamAsync(id);
+        Assert.Equal("Blue", (await app.Rider(anne).CreateTeamAsync(id, new("Blue"))).Name);
+        Assert.Equal("Red", (await app.Rider(bo).JoinChallengeAsync(id)).Progress!.Team!.Name);
+        Assert.True((await app.Rider(bo).GetOwnTeamAsync(id)).IsCaptain);
+        // A team made here was not copied, and goes with its last member.
+        await app.Rider(anne).LeaveChallengeAsync(id);
+        Assert.Equal(["Red"], (await admin.ListChallengeTeamsAsync(id)).Teams.Select(t => t.Name));
+    }
+
+    [PostgresFact]
     public async Task ADraftLosesItsCopiedTeamsWithTheTeamRules_AndOutlivesTheChallengeItCameFrom()
     {
         var admin = app.Platform();

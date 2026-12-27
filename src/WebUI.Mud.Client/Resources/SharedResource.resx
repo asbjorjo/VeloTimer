@@ -3325,7 +3325,7 @@
   <data name="ChallengeTeamRemoveMemberHelp" xml:space="preserve"><value>{0} stays in the challenge without a team. The invite link is replaced, so share the new one with those who have not joined yet.</value></data>
   <data name="ChallengeTeamMemberRemoved" xml:space="preserve"><value>The rider is no longer on the team.</value></data>
   <data name="ChallengeTeamLeave" xml:space="preserve"><value>Leave the team</value></data>
-  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>You stay in the challenge without a team. If you are the captain, the member who joined the challenge first takes over. A team without members is removed.</value></data>
+  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>You stay in the challenge without a team. If you are the captain, the member who joined the challenge first takes over. A team without members is removed, unless it comes from an earlier challenge.</value></data>
   <data name="ChallengeTeamLeft" xml:space="preserve"><value>You have left the team.</value></data>
   <data name="ChallengeTeamInviteTitle" xml:space="preserve"><value>Join a team</value></data>
   <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>You are invited to this team in {0}.</value></data>
@@ -3396,4 +3396,5 @@
   <data name="ChallengeJoinPreviousTeam" xml:space="preserve"><value>You were on {0} last time, and are back on it when you join.</value></data>
   <data name="ChallengePreviousTeam" xml:space="preserve"><value>You were on {0} last time. Join the challenge to be back on it, or make a new team.</value></data>
   <data name="ChallengesTeamsDraftHelp" xml:space="preserve"><value>The teams have no riders yet. Riders who were on a copied team are back on it when they join before the start.</value></data>
+  <data name="ChallengesTeamCreatedDraft" xml:space="preserve"><value>The team is made. Its invite link is here once the challenge is published.</value></data>
 </root>
