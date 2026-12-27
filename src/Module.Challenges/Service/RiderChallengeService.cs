@@ -7,7 +7,7 @@ namespace VeloTime.Module.Challenges.Service;
 
 /// <summary>
 /// What riders do with challenges: see them, join, follow their own progress and collect trophies. Drafts do not exist for
-/// riders, and a challenge none of whose facilities has an active Website subscription is hidden; its trophies are not.
+/// riders, and a challenge at chosen facilities is hidden when none of them has an active Website subscription; its trophies are not.
 /// </summary>
 public sealed class RiderChallengeService(ChallengesDbContext db, IChallengeFacilitySource facilities, IChallengeScoreSource scores, TimeProvider clock)
 {

@@ -132,13 +132,15 @@ public sealed class FakeFacilities : IChallengeFacilitySource
 public sealed class FakeNotices : ITrophyNoticeSender
 {
     public bool Fails { get; set; }
+    /// <summary>What a send waits for, to act as an API that does not answer.</summary>
+    public Task Until { get; set; } = Task.CompletedTask;
     public List<TrophyNotice> Sent { get; } = [];
 
-    public Task SendAsync(TrophyNotice notice, CancellationToken cancellationToken)
+    public async Task SendAsync(TrophyNotice notice, CancellationToken cancellationToken)
     {
+        await Until.WaitAsync(cancellationToken);
         if (Fails) throw new HttpRequestException();
         lock (Sent) Sent.Add(notice);
-        return Task.CompletedTask;
     }
 }
 

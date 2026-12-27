@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using VeloTime.Module.Challenges.Client;
 using VeloTime.Module.Challenges.Interface;
+using VeloTime.Module.Challenges.Service;
 using VeloTime.TestSupport;
 
 namespace VeloTime.Module.Challenges.Api.Test;
@@ -181,6 +184,28 @@ public sealed class RiderChallengesTests(PostgresFixture database) : IClassFixtu
         Assert.Equal(("Du har vunnet to trofeer", "Du tok tredjeplassen og nådde mål 2 i utfordringen «Julerunder». Du finner trofeene på siden Trofeer."), notice.Norwegian);
         await using var db = app.Db();
         Assert.Contains(notice.Id, await db.Trophies.Where(t => t.UserId == anne).Select(t => t.Id).ToListAsync());
+    }
+
+    [PostgresFact]
+    public async Task Standings_KeepUpWhileNotificationsDoesNotAnswer()
+    {
+        await PublishedAsync(ChallengesApiTests.Draft());
+        app.Statistics.Rider("Anne", 260);
+        app.Time.Now = End.AddDays(3);
+        await app.RefreshAsync();
+        var running = await PublishedAsync(ChallengesApiTests.Draft() with { From = End, To = End.AddDays(10) });
+        app.Notices.Until = new TaskCompletionSource().Task;
+
+        using var worker = new ChallengeWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), app.Time, NullLogger<ChallengeWorker>.Instance);
+        await worker.StartAsync(CancellationToken.None);
+        try
+        {
+            await using var db = app.Db();
+            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            while (!await db.Scores.AnyAsync(s => s.ChallengeId == running, patience.Token)) await Task.Delay(50, patience.Token);
+            Assert.Empty(app.Notices.Sent);
+        }
+        finally { await worker.StopAsync(CancellationToken.None); }
     }
 
     [PostgresFact]

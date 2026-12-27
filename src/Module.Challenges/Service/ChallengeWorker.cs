@@ -9,15 +9,19 @@ public sealed class ChallengeWorker(IServiceScopeFactory scopes, TimeProvider cl
 {
     private static readonly TimeSpan Idle = TimeSpan.FromSeconds(10);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>Notices have a loop of their own, so a Notifications API that does not answer never holds up the standings.</summary>
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
+        RepeatAsync<ChallengeRefresher>((refresher, ct) => refresher.RunOnceAsync(ct), "Refreshing a challenge failed.", stoppingToken),
+        RepeatAsync<TrophyNotices>((notices, ct) => notices.SendOneAsync(ct), "Sending a trophy notice failed.", stoppingToken));
+
+    /// <summary>Works for as long as something is due, then looks again after <see cref="Idle"/>.</summary>
+    private async Task RepeatAsync<T>(Func<T, CancellationToken, Task<bool>> work, string failure, CancellationToken stoppingToken) where T : notnull
     {
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                var refreshed = await TryAsync<ChallengeRefresher>((refresher, ct) => refresher.RunOnceAsync(ct), "Refreshing a challenge failed.", stoppingToken);
-                var told = await TryAsync<TrophyNotices>((notices, ct) => notices.SendOneAsync(ct), "Sending a trophy notice failed.", stoppingToken);
-                if (!refreshed && !told) await Task.Delay(Idle, clock, stoppingToken);
+                if (!await TryAsync(work, failure, stoppingToken)) await Task.Delay(Idle, clock, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
         }
