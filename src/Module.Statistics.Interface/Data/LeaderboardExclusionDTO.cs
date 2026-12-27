@@ -65,7 +65,7 @@ public static class LeaderboardExclusionRules
         if (startsAt == default) errors["startsAtUtc"] = [Required];
         if (endsAt == default) errors["endsAtUtc"] = [Required];
         else if (endsAt <= startsAt) errors["endsAtUtc"] = [EndBeforeStart];
-        else if (endsAt - startsAt > MaximumLength) errors["endsAtUtc"] = [TooLongPeriod];
+        else if (startsAt != default && endsAt - startsAt > MaximumLength) errors["endsAtUtc"] = [TooLongPeriod];
         return errors;
     }
 }
