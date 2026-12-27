@@ -11,6 +11,18 @@ namespace VeloTime.Module.Challenges.Api;
 internal sealed class FacilitiesChallengeFacilitySource(IFacilitiesClient facilities, IFacilityVisibility visibility, TimeProvider clock)
     : IChallengeFacilitySource
 {
+    public async Task<IReadOnlyCollection<Guid>> PublishedAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await visibility.VisibleFacilitiesAsync(FacilityFeatures.Website, clock, cancellationToken)).ToHashSet();
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new ChallengeSourceException(ChallengeProblems.FacilitiesUnavailable, e);
+        }
+    }
+
     public async Task<IReadOnlyList<FacilityInfo>> ListAsync(CancellationToken cancellationToken)
     {
         try

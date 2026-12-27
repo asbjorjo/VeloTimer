@@ -91,6 +91,7 @@ public sealed class ChallengesDbContext(DbContextOptions<ChallengesDbContext> op
             // Finishing twice gives nothing twice.
             entity.HasIndex(t => new { t.ChallengeId, t.UserId, t.Kind }).IsUnique();
             entity.HasIndex(t => new { t.UserId, t.AwardedAtUtc });
+            entity.HasIndex(t => t.NoticeDueAtUtc).HasDatabaseName("ix_trophy_notice_due").HasFilter("notice_due_at_utc IS NOT NULL");
         });
         modelBuilder.Entity<ChallengeAudit>(entity =>
         {

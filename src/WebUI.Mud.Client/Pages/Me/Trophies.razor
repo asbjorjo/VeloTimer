@@ -1,0 +1,72 @@
+@page "/me/trophies"
+@page "/coach/riders/{RiderId:guid}/trophies"
+@attribute [Authorize]
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesService Challenges
+@inject IRiderSessionService Sessions
+@implements IDisposable
+@* The rider's trophies for good, latest first; under /coach/riders/{id} a coached rider's. *@
+
+<PageTitle>@L["TrophiesTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@L["TrophiesTitle"]" Subtitle="@(RiderId is null ? L["TrophiesSubtitle"].Value : _riderName ?? L["CoachRiderUnnamed"].Value)">
+        <Actions>
+            @if (RiderId is { } rider) { <MudButton Href="@RiderRoutes.CoachRider(rider)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@L["MeOverview"]</MudButton> }
+            else { <MudButton Href="@RiderRoutes.Challenges" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Flag">@L["ChallengesTitle"]</MudButton> }
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
+    else if (_trophies is null || !Display.IsReady) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" /> }
+    else if (_trophies.Count == 0)
+    {
+        <EmptyState Title="@L["TrophiesEmpty"]" Message="@(RiderId is null ? L["TrophiesEmptyHelp"].Value : null)" Icon="@Icons.Material.Outlined.EmojiEvents">
+            <Action>@if (RiderId is null) { <MudButton Href="@RiderRoutes.Challenges" Variant="Variant.Filled" Color="Color.Primary">@L["ChallengesFind"]</MudButton> }</Action>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="vt-trophy-grid" data-testid="trophies">
+            @foreach (var trophy in _trophies) { <div class="vt-section" @key="trophy.Id"><TrophyCard Trophy="trophy" /></div> }
+        </div>
+    }
+</MudContainer>
+
+@code {
+    /// <summary>The coached rider, or null for the signed-in rider.</summary>
+    [Parameter] public Guid? RiderId { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<RiderTrophyDTO>? _trophies;
+    private Guid? _loadedFor;
+    private bool _started;
+    private string? _error, _riderName;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_started && _loadedFor == RiderId) return;
+        (_started, _loadedFor, _trophies, _riderName) = (true, RiderId, null, null);
+        if (RiderId is { } rider)
+        {
+            try { _riderName = (await Sessions.GetRiderProfileAsync(rider, _lifetime.Token))?.ProfileName; }
+            catch (Exception) { } // the name is a convenience
+        }
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _error = null;
+        var rider = RiderId;
+        try
+        {
+            var trophies = await Challenges.ListTrophiesAsync(rider, _lifetime.Token);
+            if (rider == RiderId) _trophies = trophies;
+        }
+        catch (ChallengeUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "ChallengesRequestFailed"; }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

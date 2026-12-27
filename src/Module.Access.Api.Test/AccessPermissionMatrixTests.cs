@@ -104,7 +104,8 @@ public sealed class AccessPermissionMatrixTests
                 ["statistics.sessions.export", "notifications.send"])),
 
         ["challenges-api service account"] = (() => ServiceAccount("challenges-api"), [],
-            Everywhere(["Statistics.Scores.Read", "Administration.References"], ["statistics.scores.read"])),
+            Everywhere(["Notifications.Send", "Statistics.Scores.Read", "Administration.References"],
+                ["statistics.scores.read", "notifications.send"])),
 
         // A signed-in user with no grants, and a removed human realm role that must no longer mean anything.
         ["plain user"] = (User, [], Everywhere([], [])),

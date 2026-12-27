@@ -175,7 +175,7 @@ foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "Webh
         exportapi.WithEnvironment($"Export__Strava__{setting}", value);
 }
 
-// Challenges (docs/challenges-plan.md) read riders' scores from Statistics with their own service client.
+// Challenges (docs/challenges-plan.md) read riders' scores from Statistics, and tell riders about trophies, with their own service client.
 var challengesapi = builder.AddProject<Projects.VeloTime_Module_Challenges_Api>("module-challenges-api")
     .WithHttpEndpoint(name: "http")
     .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
@@ -186,7 +186,7 @@ var challengesapi = builder.AddProject<Projects.VeloTime_Module_Challenges_Api>(
     .WaitFor(velotimedb);
 
 statisticsapi.WithReference(facilityapi);
-challengesapi.WithReference(statisticsapi).WithReference(facilityapi);
+challengesapi.WithReference(statisticsapi).WithReference(facilityapi).WithReference(notificationsapi);
 exportapi.WithReference(statisticsapi).WithReference(facilityapi).WithReference(notificationsapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
 // Info screens show their facility's notices and conditions; facility notices check that the facility exists.

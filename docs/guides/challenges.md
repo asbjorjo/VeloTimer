@@ -3,7 +3,7 @@
 Riders compete in laps, distance, active days or a best time over a period, at one facility, several, or all of them. When
 the result is final, riders who reached a goal or a top three place get a trophy that is never recalculated. Challenges are
 run at Admin → Challenges; the [contract](../../api/challenges-contract.md) has the rules and the
-[plan](../challenges-plan.md) the reasons. Pages for riders, info screens and teams are later phases of the plan.
+[plan](../challenges-plan.md) the reasons. Info screens and teams are later phases of the plan.
 
 ## Who runs them
 
@@ -13,9 +13,30 @@ all facilities, and withdrawing a trophy, need a platform admin.
 `/admin/challenges` lists the challenges by period, filtered by facility and text. `/admin/challenges/{id}` has the settings,
 the standings, the trophies and the history, and the steps under Actions: hold or release the result, make it final early,
 cancel, copy, archive. A challenge starts as a draft and counts nobody until it is published. Once it has started, only its
-texts and the hours until the result is final can be changed. New challenges count everyone with public statistics; signing
-up comes with the riders' pages (the API already takes both). WebAssembly reaches the API through the BFF routes under
+texts and the hours until the result is final can be changed. WebAssembly reaches the API through the BFF routes under
 `/api/admin/challenges`.
+
+"Who takes part" is a choice per challenge: riders who join (the standard), or everyone with public statistics who rides in
+the period. A challenge over a period that has already ended can only be the second kind, since nobody could join it.
+
+## What riders see
+
+Signed-in riders find challenges under Results → Challenges; signed-out visitors are asked to sign in.
+
+- `/challenges` lists those the rider takes part in, the open and coming ones, and the finished ones. Drafts, cancelled and
+  archived challenges are left out, and so is one at chosen facilities when none of them has an active Website
+  subscription.
+- `/challenges/{id}` has the rules, the rider's own score, place and distance to the next place and goal, and the ranking,
+  which becomes the final result. A cancelled or archived challenge still opens from its address.
+- `/me` shows the challenges under way and the latest trophies, and `/me/trophies` all of them. Trophies stay when a
+  challenge is archived or a subscription ends. A coach sees both on the rider's overview under `/coach`.
+
+A rider can join until the challenge ends, and everything ridden in its period counts, also before joining. Leaving is
+possible until the result is final and takes the rider out of the standings at once. A rider with private statistics who
+joins follows their own progress and can win goal trophies, but has no place and is not named in the ranking.
+
+Trophy winners get one notice per challenge, usually within a minute of the final result. If the
+Notifications API does not answer, the notice is tried again every five minutes for a week; the trophy is there regardless.
 
 ## What happens by itself
 
@@ -44,9 +65,9 @@ platform admin withdraws it with a reason, which only platform admins can read.
 
 1. The Challenges migration creates the schema `challenges` (`ef.__ef_migrations_history` as usual). The database user needs
    the same rights there as in the other module schemas.
-2. The Keycloak service client `velotime.challenges.api` with realm role `challenges-api` (permission
-   `statistics.scores.read`) and Full scope allowed, like the other service clients. Its secret is `CLIENT_SECRET` on the
-   Challenges API (`module-challenges-api.secrets.clientSecret` or the existing Secret), or `keycloakIdentity` with a
-   federated client.
+2. The Keycloak service client `velotime.challenges.api` with realm role `challenges-api` (permissions
+   `statistics.scores.read` and `notifications.send`) and Full scope allowed, like the other service clients. Its secret
+   is `CLIENT_SECRET` on the Challenges API (`module-challenges-api.secrets.clientSecret` or the existing Secret), or
+   `keycloakIdentity` with a federated client.
 3. Release order: Access and Statistics APIs before the Challenges API, then the WebUI. A chart upgrade does this well
    enough: until Statistics knows the read, challenges show "Statistics unavailable" and catch up a minute later.

@@ -16,7 +16,7 @@ internal static class ChallengeAdministrationEndpoints
     internal static void MapChallengeAdministrationEndpoints(this IEndpointRouteBuilder app)
     {
         var admin = app.MapGroup(ChallengeRoutes.Administration).WithTags("ChallengesAdministration")
-            .RequireAuthorization(AccessPolicies.Challenges).AddEndpointFilter(Problems)
+            .RequireAuthorization(AccessPolicies.Challenges).AddEndpointFilter(ChallengeProblemFilter.InvokeAsync)
             .ProducesProblem(401).ProducesProblem(403);
         admin.MapGet("", List).WithName("ListChallenges").WithSummary("List the challenges the caller runs, newest period first");
         admin.MapPost("", Create).WithName("CreateChallenge").WithSummary("Create a draft challenge")
@@ -129,23 +129,4 @@ internal static class ChallengeAdministrationEndpoints
         var author = user.FindFirst("preferred_username")?.Value ?? user.FindFirst("name")?.Value ?? user.FindFirst("sub")?.Value;
         return author is { Length: > 200 } ? author[..200] : author;
     }
-
-    private static async ValueTask<object?> Problems(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        context.HttpContext.Response.Headers.CacheControl = "no-store";
-        try
-        {
-            return await next(context);
-        }
-        catch (ChallengeValidationException e)
-        {
-            return TypedResults.ValidationProblem(e.Errors.ToDictionary(), extensions: Code(ChallengeErrorCodes.Invalid));
-        }
-        catch (ChallengeException e)
-        {
-            return TypedResults.Problem(statusCode: e.StatusCode, title: e.Code, extensions: Code(e.Code));
-        }
-    }
-
-    private static Dictionary<string, object?> Code(string code) => new() { ["code"] = code };
 }

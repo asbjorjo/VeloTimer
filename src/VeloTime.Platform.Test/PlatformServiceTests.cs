@@ -248,7 +248,8 @@ public sealed class PlatformServiceTests
         AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
     [InlineData("export-api", false, AccessPermissions.SessionsExport + "," + AccessPermissions.NotificationsSend,
         AccessPolicies.NotificationsSend + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.References)]
-    [InlineData("challenges-api", false, AccessPermissions.ScoresRead, AccessPolicies.ScoresRead + "," + AccessPolicies.References)]
+    [InlineData("challenges-api", false, AccessPermissions.ScoresRead + "," + AccessPermissions.NotificationsSend,
+        AccessPolicies.ScoresRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
     [InlineData("facilities-admin", false, "", "")]
     [InlineData("timing-admin", false, "", "")]
     [InlineData("statistics-admin", false, "", "")]

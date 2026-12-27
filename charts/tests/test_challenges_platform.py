@@ -27,7 +27,7 @@ class ChallengesPlatformTests(unittest.TestCase):
         config = self.named(documents, "ConfigMap", "module-challenges-api")["data"]
         self.assertEqual("https://auth.example.net/realms/velotime", config["ConnectionStrings__keycloak"])
         self.assertIn("OIDC_AUDIENCE", config)
-        self.assertEqual({f"services__module-{module}-api__http__0" for module in ("statistics", "facilities", "access")},
+        self.assertEqual({f"services__module-{module}-api__http__0" for module in ("statistics", "facilities", "notifications", "access")},
                          {key for key in config if key.startswith("services__module-")})
         deployment = self.named(documents, "Deployment", "module-challenges-api")
         self.assertEqual(2, deployment["spec"]["replicas"])

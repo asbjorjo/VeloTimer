@@ -144,6 +144,8 @@ public sealed class Trophy
     /// <summary>The built-in artwork drawn for it, such as <c>laps-gold</c> or <c>distance-goal-2</c>.</summary>
     public required string Artwork { get; init; }
     public DateTime AwardedAtUtc { get; init; }
+    /// <summary>When a worker may next tell the rider about it; null once they were told.</summary>
+    public DateTime? NoticeDueAtUtc { get; set; }
     public DateTime? WithdrawnAtUtc { get; set; }
     public string? WithdrawnBy { get; set; }
     public string? WithdrawnReason { get; set; }

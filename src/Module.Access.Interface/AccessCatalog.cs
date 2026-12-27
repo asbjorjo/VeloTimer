@@ -142,6 +142,6 @@ public static class AccessRealmRoles
         {
             [StatisticsProcessor] = [AccessPermissions.TimingOwnershipRead, AccessPermissions.NotificationsSend],
             [ExportApi] = [AccessPermissions.SessionsExport, AccessPermissions.NotificationsSend],
-            [ChallengesApi] = [AccessPermissions.ScoresRead],
+            [ChallengesApi] = [AccessPermissions.ScoresRead, AccessPermissions.NotificationsSend],
         };
 }

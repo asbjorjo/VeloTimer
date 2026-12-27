@@ -1,0 +1,230 @@
+@page "/challenges/{ChallengeId:guid}"
+@attribute [Authorize]
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesService Challenges
+@implements IDisposable
+@* One challenge: its rules, the rider's own progress and the ranking, which is the result page once it is final. *@
+
+<PageTitle>@(_challenge is { } titled ? ChallengeWords.Name(titled) : L["ChallengesTitle"])</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    @if (_challenge is not { } challenge || !Display.IsReady)
+    {
+        <PageHeader Title="@L["ChallengesTitle"]"><Actions>@Back</Actions></PageHeader>
+        @if (_gone) { <EmptyState Title="@L["ChallengeGone"]" Icon="@Icons.Material.Outlined.EmojiEvents" /> }
+        else if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
+        else { <LoadState Loading="true" Kind="LoadState.LoadKind.Block" Rows="6" /> }
+    }
+    else
+    {
+        <PageHeader Title="@ChallengeWords.Name(challenge)" Subtitle="@($"{ChallengeWords.Where(L, challenge)} · {ChallengeWords.Period(Display, challenge.From, challenge.To, challenge.TimeZone)}")">
+            <Actions>
+                @Back
+                <ChallengeJoin Challenge="challenge" Changed="Changed" AllowLeave="true" />
+            </Actions>
+        </PageHeader>
+        <div class="d-flex flex-wrap align-center gap-2 mb-4" data-testid="challenge-state">
+            <StatusChip Tone="@ChallengeWords.Tone(challenge.State)" Text="@L[$"ChallengesState{challenge.State}"]" State="@challenge.State.ToString().ToLowerInvariant()" />
+            <span>@ChallengeWords.Next(L, Display, challenge)</span>
+        </div>
+
+        <div class="vt-me-grid">
+            <PageSection Title="@L["ChallengeAbout"]" Class="vt-me-wide vt-challenge-about" TestId="challenge-about">
+                @if (Description(challenge) is { Length: > 0 } description) { <p class="vt-challenge-text">@description</p> }
+                <p>
+                    <strong>@ChallengeWords.Metric(L, challenge.Metric, challenge.ItemName).</strong>
+                    @L[$"ChallengesMetricHelp{challenge.Metric}"]
+                </p>
+                <p class="vt-muted">@L[challenge.Enrolment == ChallengeEnrolment.Join ? "ChallengeRulesJoin" : "ChallengeRulesEveryone"]</p>
+                @if (challenge.Facilities.Count > 2) { <p class="vt-muted">@string.Join(", ", challenge.Facilities.Select(f => f.Name))</p> }
+                @if (challenge.Goals.Count > 0 || challenge.PlacementTrophies)
+                {
+                    <h3 class="vt-challenge-subtitle">@L["TrophiesTitle"]</h3>
+                    <ul class="vt-challenge-prizes">
+                        @if (challenge.PlacementTrophies)
+                        {
+                            <li><TrophyArt Artwork="@($"{Picture}-gold")" /><span>@L["ChallengePodium"]</span></li>
+                        }
+                        @for (var index = 0; index < challenge.Goals.Count; index++)
+                        {
+                            var level = index + 1;
+                            <li>
+                                <TrophyArt Artwork="@($"{Picture}-goal-{level}")" />
+                                <span>@L["ChallengesGoalLevel", level]: @ChallengeWords.Score(L, Display, challenge.Metric, challenge.Goals[index])</span>
+                                @if (challenge.Progress?.GoalLevel >= level) { <StatusChip Tone="StatusTone.Success" Text="@L["ChallengeGoalReached"]" State="goal" /> }
+                            </li>
+                        }
+                    </ul>
+                    @if (challenge.Goals.Count > 1) { <p class="vt-muted">@L["ChallengeHighestGoal"]</p> }
+                }
+            </PageSection>
+
+            <PageSection Title="@L["ChallengeYou"]" Class="vt-me-narrow" TestId="challenge-you">
+                @if (challenge.Progress is not null) { <ChallengeProgress Challenge="challenge" /> }
+                else { <p class="vt-muted">@L[NotTakingPart(challenge)]</p> }
+                @if (Mine is { Count: > 0 } mine)
+                {
+                    <div class="vt-trophy-list mt-4">@foreach (var trophy in mine) { <TrophyCard Trophy="trophy" OnChallenge="true" @key="trophy.Id" /> }</div>
+                }
+            </PageSection>
+        </div>
+
+        @if (challenge.State is not (ChallengeState.Upcoming or ChallengeState.Cancelled))
+        {
+            <PageSection Title="@L[challenge.State == ChallengeState.Final ? "ChallengesFinalResult" : "ChallengesCurrentStanding"]" Subtitle="@RankingSubtitle(challenge)" Class="mt-4" TestId="challenge-ranking">
+                @if (_rankingError is not null) { <ErrorState Message="@L[_rankingError]" OnRetry="LoadRanking" /> }
+                else
+                {
+                    <ResultsTable Rows="@Rows(challenge)" Loading="_ranking is null" LoadingText="@L["Loading"]" EmptyText="@L["ChallengesNoRides"]" RiderHeader="@SportWords.Participant(L, challenge.Sport)"
+                                  PrimaryHeader="@L[$"ChallengesMetric{challenge.Metric}"]" SecondaryHeader="@(challenge.Goals.Count > 0 ? L["ChallengesGoal"].Value : null)" />
+                }
+            </PageSection>
+        }
+    }
+</MudContainer>
+
+@code {
+    private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(1);
+
+    [Parameter] public Guid ChallengeId { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private Guid? _loadedFor;
+    private RiderChallengeDTO? _challenge;
+    private ChallengeRankingDTO? _ranking;
+    private IReadOnlyList<RiderTrophyDTO> _trophies = [];
+    private string? _error, _rankingError;
+    private bool _gone, _refreshing;
+
+    private RenderFragment Back => @<MudButton Href="@RiderRoutes.Challenges" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["ChallengesBackToList"]</MudButton>;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == ChallengeId) return;
+        _loadedFor = ChallengeId;
+        (_challenge, _ranking, _trophies) = (null, null, []);
+        await Load();
+        if (!_refreshing && RendererInfo.IsInteractive)
+        {
+            _refreshing = true;
+            _ = RefreshAsync();
+        }
+    }
+
+    private async Task Load()
+    {
+        (_error, _gone) = (null, false);
+        var id = ChallengeId;
+        try
+        {
+            var challenge = await Challenges.GetAsync(id, _lifetime.Token);
+            if (id != ChallengeId) return;
+            _challenge = challenge;
+        }
+        catch (ChallengeUiException e) when (e.Status == 404) { _gone = true; }
+        catch (ChallengeUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "ChallengesRequestFailed"; }
+        if (_challenge is null) return;
+        await Task.WhenAll(LoadRanking(), LoadTrophies());
+    }
+
+    private async Task LoadRanking()
+    {
+        if (_challenge is not { State: not (ChallengeState.Upcoming or ChallengeState.Cancelled) } challenge) return;
+        _rankingError = null;
+        try
+        {
+            var ranking = await Challenges.GetRankingAsync(challenge.Id, _lifetime.Token);
+            if (challenge.Id == ChallengeId) _ranking = ranking;
+        }
+        catch (ChallengeUiException e) { _rankingError = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _rankingError = "ChallengesRequestFailed"; }
+    }
+
+    /// <summary>What the rider won here; a failure only leaves the cards out.</summary>
+    private async Task LoadTrophies()
+    {
+        if (_challenge is not { State: ChallengeState.Final, Progress: not null }) return;
+        try { _trophies = await Challenges.ListTrophiesAsync(null, _lifetime.Token); }
+        catch (Exception) { }
+    }
+
+    /// <summary>The standings change every minute while the challenge runs.</summary>
+    private async Task RefreshAsync()
+    {
+        using var timer = new PeriodicTimer(Refresh);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_lifetime.Token))
+            {
+                if (_challenge is not { State: ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling } shown) continue;
+                try
+                {
+                    await RefreshOnceAsync(shown);
+                    await InvokeAsync(StateHasChanged);
+                }
+                catch (Exception) when (!_lifetime.IsCancellationRequested) { } // keep showing what we have
+            }
+        }
+        catch (Exception) when (_lifetime.IsCancellationRequested) { }
+    }
+
+    /// <summary>
+    /// Reads the challenge again. An answer is dropped when the page has moved on since it was asked for: to another challenge,
+    /// or because the rider joined or left.
+    /// </summary>
+    private async Task RefreshOnceAsync(RiderChallengeDTO shown)
+    {
+        var challenge = await Challenges.GetAsync(shown.Id, _lifetime.Token);
+        if (!ReferenceEquals(_challenge, shown)) return;
+        _challenge = challenge;
+        if (challenge.State is not (ChallengeState.Upcoming or ChallengeState.Cancelled))
+        {
+            var ranking = await Challenges.GetRankingAsync(challenge.Id, _lifetime.Token);
+            if (!ReferenceEquals(_challenge, challenge)) return;
+            (_ranking, _rankingError) = (ranking, null);
+        }
+        await LoadTrophies();
+    }
+
+    private async Task Changed(RiderChallengeDTO challenge)
+    {
+        _challenge = challenge;
+        await LoadRanking();
+    }
+
+    private static string? Description(RiderChallengeDTO challenge) => ChallengeWords.Name(challenge.English.Description ?? "", challenge.Norwegian.Description ?? "");
+
+    private string Picture => _challenge?.Metric switch
+    {
+        ChallengeMetric.Laps => "laps", ChallengeMetric.Distance => "distance", ChallengeMetric.ActiveDays => "days", _ => "time"
+    };
+
+    private IReadOnlyList<RiderTrophyDTO> Mine => _trophies.Where(t => t.ChallengeId == ChallengeId).ToList();
+
+    private static string NotTakingPart(RiderChallengeDTO challenge) => challenge switch
+    {
+        { State: ChallengeState.Cancelled } => "ChallengesNextCancelled",
+        { State: ChallengeState.Final or ChallengeState.Settling } => "ChallengeDidNotTakePart",
+        { Enrolment: ChallengeEnrolment.Join } => "ChallengeJoinPrompt",
+        _ => "ChallengeRidePrompt"
+    };
+
+    private string? RankingSubtitle(RiderChallengeDTO challenge)
+    {
+        if (_ranking is not { } ranking) return null;
+        var parts = new List<string>();
+        if (!ranking.IsFinal && ranking.At is { } at) parts.Add(L["ChallengesStandingsAt", Display.ShortTimestamp(at)]);
+        parts.Add(L["ChallengesWithResult", ranking.RiderCount.ToString("N0", Display.NumberCulture)]);
+        if (ranking.PrivateRiderCount > 0) parts.Add(L["ChallengesPrivateCount", ranking.PrivateRiderCount]);
+        return string.Join(" · ", parts);
+    }
+
+    private IReadOnlyList<ResultsTableRow> Rows(RiderChallengeDTO challenge) => (_ranking?.Rows ?? []).Select(row => new ResultsTableRow(row.RiderName,
+        ChallengeWords.Score(L, Display, challenge.Metric, row.Score), row.GoalLevel > 0 ? L["ChallengesGoalLevel", row.GoalLevel] : "–",
+        Rank: row.Rank, Highlight: row.IsMe)).ToList();
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

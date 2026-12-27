@@ -200,6 +200,41 @@
                 </ChildContent>
             </PageSection>
 
+            <PageSection Title="@L["ChallengesTitle"]" Class="vt-me-wide" TestId="me-challenges">
+                <Actions><MudLink Href="@RiderRoutes.Challenges">@L["MeSeeAll"]</MudLink></Actions>
+                <ChildContent>
+                    @if (view.Challenges is { Count: > 0 } challenges)
+                    {
+                        <ul class="vt-me-challenges">
+                            @foreach (var challenge in challenges.Take(ShownChallenges))
+                            {
+                                <li>
+                                    <div class="vt-challenge-head">
+                                        <a href="@RiderRoutes.Challenge(challenge.Id)">@ChallengeWords.Name(challenge)</a>
+                                        <span class="vt-muted">@ChallengeWords.Next(L, Display, challenge)</span>
+                                    </div>
+                                    <ChallengeProgress Challenge="challenge" />
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else if (Failed(RiderOverviewSections.Challenges)) { <CardFailed /> }
+                    else { <p class="vt-muted">@L[Own ? "MeNoChallenges" : "CoachNoChallenges"]</p> }
+                </ChildContent>
+            </PageSection>
+
+            <PageSection Title="@L["TrophiesTitle"]" Class="vt-me-narrow" TestId="me-trophies">
+                <Actions><MudLink Href="@RiderRoutes.TrophiesPage(RiderId)">@L["MeSeeAll"]</MudLink></Actions>
+                <ChildContent>
+                    @if (view.Trophies is { Count: > 0 } trophies)
+                    {
+                        <div class="vt-trophy-list">@foreach (var trophy in trophies.Take(ShownTrophies)) { <TrophyCard Trophy="trophy" @key="trophy.Id" /> }</div>
+                    }
+                    else if (Failed(RiderOverviewSections.Trophies)) { <CardFailed /> }
+                    else { <p class="vt-muted">@L["TrophiesEmpty"]</p> }
+                </ChildContent>
+            </PageSection>
+
             @if (Own)
             {
             <PageSection Title="@L["MyTransponders"]" Class="vt-me-quarter" TestId="me-transponders">
@@ -285,6 +320,8 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private const int ShownBests = 5;
+    private const int ShownChallenges = 3;
+    private const int ShownTrophies = 2;
     private static readonly TimeSpan NewBestWindow = TimeSpan.FromDays(30);
     private static readonly TimeSpan LiveRefresh = TimeSpan.FromSeconds(30);
 

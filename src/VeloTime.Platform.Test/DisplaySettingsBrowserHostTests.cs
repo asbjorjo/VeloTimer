@@ -427,6 +427,8 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton<IDisplaysAdministrationService>(displayAdmin);
         // Challenge admin (/admin/challenges): one challenge in each state.
         builder.Services.AddSingleton<IChallengesAdministrationService>(new FakeChallengesAdministration());
+        // Challenges for riders (/challenges, /me/trophies and the overview cards).
+        builder.Services.AddSingleton<IChallengesService>(new FakeChallenges());
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
         builder.Services.AddSingleton<IDeadLetterService, FakeDeadLetterService>();

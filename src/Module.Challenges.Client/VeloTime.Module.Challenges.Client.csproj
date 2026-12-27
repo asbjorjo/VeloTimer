@@ -16,7 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <OpenApiReference Include="..\..\api\specs\challenges.yaml" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Challenges.Client" ClassName="ChallengesClient">
-      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Challenges.Interface,VeloTime.Module.Facilities.Interface.Sports /ExcludedTypeNames:ChallengeActionRequest,ChallengeAdministrationDTO,ChallengeDraftDTO,ChallengeEnrolment,ChallengeFacilityDTO,ChallengeHistoryEntryDTO,ChallengeMetric,ChallengeStandingRowDTO,ChallengeStandingsDTO,ChallengeState,ChallengeSummaryDTO,ChallengeTextDTO,ChallengeTrophyDTO,ChallengeTrophyKind,SportType,UpdateChallengeRequest,WithdrawTrophyRequest</Options>
+      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Challenges.Interface,VeloTime.Module.Facilities.Interface.Sports /ExcludedTypeNames:ChallengeActionRequest,ChallengeAdministrationDTO,ChallengeDraftDTO,ChallengeEnrolment,ChallengeFacilityDTO,ChallengeHistoryEntryDTO,ChallengeMetric,ChallengeProgressDTO,ChallengeRankingDTO,ChallengeRankingRowDTO,ChallengeStandingRowDTO,ChallengeStandingsDTO,ChallengeState,ChallengeSummaryDTO,ChallengeTextDTO,ChallengeTrophyDTO,ChallengeTrophyKind,RiderChallengeDTO,RiderTrophyDTO,SportType,UpdateChallengeRequest,WithdrawTrophyRequest</Options>
     </OpenApiReference>
   </ItemGroup>
 </Project>

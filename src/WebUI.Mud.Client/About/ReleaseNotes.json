@@ -4,10 +4,30 @@
     {
       "date": "2026-12-27",
       "title": {
-        "en": "Races stay off the leaderboards",
-        "nb": "Ritt holdes utenfor ledertavlene"
+        "en": "Challenges with trophies, and races stay off the leaderboards",
+        "nb": "Utfordringer med trofeer, og ritt holdes utenfor ledertavlene"
       },
       "items": [
+        {
+          "audience": "riders",
+          "en": "Take part in challenges at your track: most laps, longest distance, most days or best time over a period. Find them under Results, Challenges, join, and follow your place and your next goal there and on your overview.",
+          "nb": "Bli med i utfordringer på banen din: flest runder, lengst distanse, flest dager eller beste tid over en periode. Du finner dem under Resultater, Utfordringer. Meld deg på, og følg plasseringen og neste mål der og på oversikten din."
+        },
+        {
+          "audience": "riders",
+          "en": "Reach a goal or finish in the top three to win a trophy. You get a notice when the result is final, and the trophies stay on your Trophies page.",
+          "nb": "Nå et mål eller bli blant de tre beste, så vinner du et trofé. Du får et varsel når resultatet er endelig, og trofeene blir liggende på siden Trofeer."
+        },
+        {
+          "audience": "coaches",
+          "en": "The overview of a rider you coach shows their challenges and trophies.",
+          "nb": "Oversikten til en rytter du trener, viser utfordringene og trofeene til rytteren."
+        },
+        {
+          "audience": "admins",
+          "en": "Set up challenges for your facility under Admin, Challenges, for riders who join or for everyone who rides.",
+          "nb": "Lag utfordringer for anlegget ditt under Admin, Utfordringer, for de som melder seg på eller for alle som kjører."
+        },
         {
           "audience": "admins",
           "en": "Mark races, derny sessions and other periods whose times should not count on leaderboards or in the Hall of Fame. Choose the date, the times and a reason, under Admin, Overview, Times left off leaderboards.",

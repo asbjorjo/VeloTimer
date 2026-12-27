@@ -9,8 +9,8 @@ namespace VeloTime.Module.Challenges;
 public static class HostingExtensions
 {
     /// <summary>
-    /// Challenges: storage, admin operations and the worker. The host supplies <see cref="IChallengeFacilitySource"/> and
-    /// <see cref="IChallengeScoreSource"/>.
+    /// Challenges: storage, what admins and riders do, and the worker. The host supplies <see cref="IChallengeFacilitySource"/>,
+    /// <see cref="IChallengeScoreSource"/> and <see cref="ITrophyNoticeSender"/>.
     /// </summary>
     public static IHostApplicationBuilder AddModuleChallenges(this IHostApplicationBuilder builder)
     {
@@ -18,6 +18,8 @@ public static class HostingExtensions
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddScoped<ChallengeService>();
         builder.Services.AddScoped<ChallengeRefresher>();
+        builder.Services.AddScoped<RiderChallengeService>();
+        builder.Services.AddScoped<TrophyNotices>();
         // Build-time OpenAPI generation starts the host without a database.
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
             builder.Services.AddHostedService<ChallengeWorker>();

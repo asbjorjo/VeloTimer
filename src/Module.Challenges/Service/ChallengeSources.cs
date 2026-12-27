@@ -9,6 +9,9 @@ public sealed record FacilityInfo(Guid Id, string Name, SportType Sport, bool Is
 /// <summary>Every facility VeloTime knows, read fresh. Throws <see cref="ChallengeSourceException"/> when it cannot be.</summary>
 public interface IChallengeFacilitySource
 {
+    /// <summary>The facilities whose Website subscription is in effect.</summary>
+    Task<IReadOnlyCollection<Guid>> PublishedAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<FacilityInfo>> ListAsync(CancellationToken cancellationToken);
 }
 

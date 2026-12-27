@@ -1,0 +1,37 @@
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@* One trophy: what it was for, where and when, and the result as it was when it was given. *@
+<article class="vt-trophy" data-testid="trophy" data-artwork="@Trophy.Artwork">
+    <TrophyArt Artwork="@Trophy.Artwork" />
+    <div class="vt-trophy-text">
+        <strong>@Title</strong>
+        @if (!OnChallenge)
+        {
+            <a class="vt-trophy-name" href="@RiderRoutes.Challenge(Trophy.ChallengeId)">@ChallengeWords.Name(Trophy.EnglishName, Trophy.NorwegianName)</a>
+            <span>@Result</span>
+            <span class="vt-muted">@string.Join(", ", Trophy.Places.Take(MaxPlaces))@(Trophy.Places.Count > MaxPlaces ? $" +{Trophy.Places.Count - MaxPlaces}" : "")</span>
+            <span class="vt-muted">@ChallengeWords.Period(Display, Trophy.From, Trophy.To, Trophy.TimeZone)</span>
+        }
+    </div>
+</article>
+
+@code {
+    private const int MaxPlaces = 2;
+
+    [Parameter, EditorRequired] public RiderTrophyDTO Trophy { get; set; } = default!;
+    /// <summary>On the challenge's own page, which already says the rest.</summary>
+    [Parameter] public bool OnChallenge { get; set; }
+
+    private string Title => Trophy.GoalTarget is { } goal
+        ? $"{ChallengeWords.Trophy(L, Trophy.Kind, Trophy.Level)}: {ChallengeWords.Score(L, Display, Trophy.Metric, goal)}"
+        : ChallengeWords.Trophy(L, Trophy.Kind, Trophy.Level);
+
+    private string Result
+    {
+        get
+        {
+            var score = ChallengeWords.Score(L, Display, Trophy.Metric, Trophy.Score);
+            return Trophy.Metric == ChallengeMetric.BestTime && Trophy.ItemName is { } item ? $"{item}: {score}" : score;
+        }
+    }
+}

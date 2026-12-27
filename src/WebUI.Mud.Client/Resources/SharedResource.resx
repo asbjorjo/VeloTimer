@@ -3145,6 +3145,7 @@
   <data name="ChallengesFinalResult" xml:space="preserve"><value>Final result</value></data>
   <data name="ChallengesStandingsAt" xml:space="preserve"><value>Updated {0}</value></data>
   <data name="ChallengesTakingPart" xml:space="preserve"><value>{0} taking part</value></data>
+  <data name="ChallengesWithResult" xml:space="preserve"><value>{0} with a result</value></data>
   <data name="ChallengesPrivateCount" xml:space="preserve"><value>{0} private, not listed</value></data>
   <data name="ChallengesNotStarted" xml:space="preserve"><value>The challenge has not started</value></data>
   <data name="ChallengesNoRides" xml:space="preserve"><value>No rides yet</value></data>
@@ -3221,4 +3222,51 @@
   <data name="ChallengesAlreadyEnded" xml:space="preserve"><value>The period has ended, so nobody can join.</value></data>
   <data name="ChallengesTooLong" xml:space="preserve"><value>Use at most {0} characters.</value></data>
   <data name="ChallengesFieldInvalid" xml:space="preserve"><value>This value cannot be used.</value></data>
+  <data name="TrophiesTitle" xml:space="preserve"><value>Trophies</value></data>
+  <data name="TrophiesSubtitle" xml:space="preserve"><value>What you have won in challenges. They are yours for good.</value></data>
+  <data name="TrophiesEmpty" xml:space="preserve"><value>No trophies yet</value></data>
+  <data name="TrophiesEmptyHelp" xml:space="preserve"><value>Reach a goal or finish in the top three of a challenge to win one.</value></data>
+  <data name="ChallengesFind" xml:space="preserve"><value>Find a challenge</value></data>
+  <data name="ChallengesRiderSubtitle" xml:space="preserve"><value>Compete with others over a period, reach goals and win trophies.</value></data>
+  <data name="ChallengesNoneNow" xml:space="preserve"><value>No challenges here now</value></data>
+  <data name="ChallengesNoneNowHelp" xml:space="preserve"><value>The facilities set them up. New ones show here.</value></data>
+  <data name="ChallengesTakingPartIn" xml:space="preserve"><value>You are taking part</value></data>
+  <data name="ChallengesOpenToRiders" xml:space="preserve"><value>Open and coming up</value></data>
+  <data name="ChallengesFinished" xml:space="preserve"><value>Finished</value></data>
+  <data name="ChallengesLapValue" xml:space="preserve"><value>{0} lap</value></data>
+  <data name="ChallengesDayValue" xml:space="preserve"><value>{0} day</value></data>
+  <data name="ChallengesEnrolment" xml:space="preserve"><value>Who takes part</value></data>
+  <data name="ChallengesEnrolmentJoin" xml:space="preserve"><value>Riders who join</value></data>
+  <data name="ChallengesEnrolmentEveryone" xml:space="preserve"><value>Everyone who rides</value></data>
+  <data name="ChallengesRiderPage" xml:space="preserve"><value>See it as riders do</value></data>
+  <data name="ChallengeJoin" xml:space="preserve"><value>Join</value></data>
+  <data name="ChallengeLeave" xml:space="preserve"><value>Leave the challenge</value></data>
+  <data name="ChallengeJoinQuestion" xml:space="preserve"><value>Join “{0}”?</value></data>
+  <data name="ChallengeJoinHelp" xml:space="preserve"><value>Everything you ride in the period counts, also before you joined. Your name and result show in the ranking. If your statistics are private you are not listed or ranked, but you can still win trophies for goals. You can leave until the result is final.</value></data>
+  <data name="ChallengeJoinedMessage" xml:space="preserve"><value>You are in. Good luck!</value></data>
+  <data name="ChallengeLeaveQuestion" xml:space="preserve"><value>Leave “{0}”?</value></data>
+  <data name="ChallengeLeaveHelp" xml:space="preserve"><value>Your result is taken out of the ranking and you win no trophies. You can join again until the challenge ends.</value></data>
+  <data name="ChallengeLeftMessage" xml:space="preserve"><value>You have left the challenge.</value></data>
+  <data name="ChallengeJoined" xml:space="preserve"><value>Joined</value></data>
+  <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Nothing counted yet</value></data>
+  <data name="ChallengeNoResult" xml:space="preserve"><value>No result</value></data>
+  <data name="ChallengeRank" xml:space="preserve"><value>No. {0}</value></data>
+  <data name="ChallengeBehindPlace" xml:space="preserve"><value>{0} behind no. {1}</value></data>
+  <data name="ChallengeToGoal" xml:space="preserve"><value>{0} to goal {1}</value></data>
+  <data name="ChallengeGoalIs" xml:space="preserve"><value>Goal {0}: {1}</value></data>
+  <data name="ChallengeGoalReached" xml:space="preserve"><value>Reached</value></data>
+  <data name="ChallengeBeingChecked" xml:space="preserve"><value>The result is being checked and is final soon.</value></data>
+  <data name="ChallengeGone" xml:space="preserve"><value>This challenge is not available</value></data>
+  <data name="ChallengeAbout" xml:space="preserve"><value>About the challenge</value></data>
+  <data name="ChallengeRulesJoin" xml:space="preserve"><value>You take part by joining. Everything ridden in the period counts, also before joining.</value></data>
+  <data name="ChallengeRulesEveryone" xml:space="preserve"><value>Everyone with public statistics who rides here in the period takes part, without joining.</value></data>
+  <data name="ChallengePodium" xml:space="preserve"><value>First, second and third place</value></data>
+  <data name="ChallengeHighestGoal" xml:space="preserve"><value>You get the trophy for the highest goal you reach.</value></data>
+  <data name="ChallengeYou" xml:space="preserve"><value>Your progress</value></data>
+  <data name="ChallengeJoinPrompt" xml:space="preserve"><value>You have not joined.</value></data>
+  <data name="ChallengeRidePrompt" xml:space="preserve"><value>You show here once you have ridden, if your statistics are public.</value></data>
+  <data name="ChallengeDidNotTakePart" xml:space="preserve"><value>You did not take part.</value></data>
+  <data name="MeNoChallenges" xml:space="preserve"><value>You are not in a challenge now.</value></data>
+  <data name="CoachNoChallenges" xml:space="preserve"><value>Not in a challenge now.</value></data>
+  <data name="PrivacyStoredChallenges" xml:space="preserve"><value>The challenges you join, your results in them and your trophies. In challenges for everyone who rides, this is stored only while your profile is public, or if you had a result when the challenge ended. Your name and result show in the ranking to everyone signed in, unless your profile is private. Coaches you have invited see your progress and your trophies.</value></data>
 </root>

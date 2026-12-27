@@ -46,7 +46,7 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
                 : await db.Participants.AsNoTracking().Where(p => p.ChallengeId == id && p.LeftAtUtc == null).Select(p => p.UserId).ToListAsync(ct);
             var reading = await scores.ReadAsync(new(challenge.Metric, challenge.StatisticsItemId, counted, challenge.FromUtc, challenge.ToUtc,
                 challenge.TimeZone, joined), ct);
-            await StoreAsync(challenge, readAt, reading, counted, known.ToDictionary(f => f.Id, f => f.Name), ct);
+            await StoreAsync(challenge, readAt, joined, reading, counted, known.ToDictionary(f => f.Id, f => f.Name), ct);
         }
         catch (ChallengeSourceException e)
         {
@@ -88,7 +88,7 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         return taken.Count == 0 ? null : taken[0];
     }
 
-    private async Task StoreAsync(Challenge read, DateTime readAt, ScoreReading reading, IReadOnlyList<Guid> counted,
+    private async Task StoreAsync(Challenge read, DateTime readAt, List<Guid>? asked, ScoreReading reading, IReadOnlyList<Guid> counted,
         IReadOnlyDictionary<Guid, string> names, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -112,10 +112,11 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         challenge.RefreshDueAtUtc = readAt + Interval;
 
         var places = await PlacesAsync(challenge, counted, names, ct);
-        var rows = Rows(read, reading.Riders);
+        var (riders, someoneJoined) = await StillInAsync(read.Id, asked, reading.Riders, ct);
+        var rows = Rows(read, riders);
         // The reading was made after the settling time, so everything that came in until then is in it.
         var settled = readAt >= challenge.SettlesAtUtc || challenge.FinishRequestedAtUtc is not null && readAt >= challenge.ToUtc;
-        if (settled && challenge.HeldAtUtc is null && !reading.RecomputePending)
+        if (settled && challenge.HeldAtUtc is null && !reading.RecomputePending && !someoneJoined)
         {
             await db.Scores.Where(s => s.ChallengeId == read.Id).ExecuteDeleteAsync(ct);
             Finalise(challenge, read, readAt, rows, places);
@@ -127,6 +128,18 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         db.ChangeTracker.Clear();
+    }
+
+    /// <summary>
+    /// The scores without riders who left while Statistics was asked, and whether someone joined meanwhile, who then has no
+    /// score yet. Joining and leaving take the challenge's row lock too, so this is the list the result is stored for.
+    /// </summary>
+    private async Task<(IReadOnlyList<RiderScore> Riders, bool SomeoneJoined)> StillInAsync(Guid id, List<Guid>? asked,
+        IReadOnlyList<RiderScore> read, CancellationToken ct)
+    {
+        if (asked is null) return (read, false);
+        var now = await db.Participants.AsNoTracking().Where(p => p.ChallengeId == id && p.LeftAtUtc == null).Select(p => p.UserId).ToHashSetAsync(ct);
+        return (read.Where(rider => now.Contains(rider.UserId)).ToList(), !now.IsSubsetOf(asked));
     }
 
     /// <summary>Stores the counted facilities with their current names, and returns the names.</summary>
@@ -207,7 +220,7 @@ public sealed class ChallengeRefresher(ChallengesDbContext db, IChallengeFacilit
             EnglishName = challenge.EnglishName, NorwegianName = challenge.NorwegianName, Places = places,
             FromUtc = challenge.FromUtc, ToUtc = challenge.ToUtc, TimeZone = challenge.TimeZone, Metric = challenge.Metric,
             ItemName = challenge.ItemName, Score = row.Score, Rank = row.Rank, GoalTarget = target,
-            Artwork = ChallengeRules.Artwork(challenge.Metric, kind, level), AwardedAtUtc = now
+            Artwork = ChallengeRules.Artwork(challenge.Metric, kind, level), AwardedAtUtc = now, NoticeDueAtUtc = now
         });
     }
 }

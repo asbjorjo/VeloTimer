@@ -31,18 +31,25 @@ public sealed class ChallengesApiFactory(PostgresFixture database) : WebApplicat
     public TestClock Time { get; } = new(new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero));
     public FakeFacilities Facilities { get; } = new();
     public FakeStatistics Statistics { get; } = new();
+    public FakeNotices Notices { get; } = new();
 
     public IChallengesClient Platform() => Admin(new Claim(LegacyTestAccess.PermissionClaimType, LegacyTestAccess.GlobalPermission));
 
     public IChallengesClient FacilityAdmin(params Guid[] facilities) =>
         Admin(facilities.Select(id => LegacyTestAccess.FacilityGrant(AccessPermissions.ChallengesManage, id)).ToArray());
 
-    public IChallengesClient Admin(params Claim[] claims)
+    /// <summary>A signed-in rider, and a coach of the riders in <paramref name="coached"/>.</summary>
+    public IChallengesClient Rider(Guid id, params Guid[] coached) =>
+        Client(id, coached.Select(rider => new Claim(AccessClaims.ClaimType, $"{AccessPermissions.RiderView}|{AccessObjectTypes.Rider}|{rider:D}")).ToArray());
+
+    public IChallengesClient Admin(params Claim[] claims) => Client(Guid.NewGuid(), claims);
+
+    public IChallengesClient Client(Guid subject, params Claim[] claims)
     {
         var http = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var credentials = new SigningCredentials(new RsaSecurityKey(signingKey) { KeyId = "challenges-test-key" }, SecurityAlgorithms.RsaSha256);
         var now = DateTime.UtcNow;
-        var token = new JwtSecurityToken(Issuer, Audience, [new("sub", Guid.NewGuid().ToString("D")), new("preferred_username", "tester"), .. claims],
+        var token = new JwtSecurityToken(Issuer, Audience, [new("sub", subject.ToString("D")), new("preferred_username", "tester"), .. claims],
             now.AddMinutes(-1), now.AddMinutes(5), credentials);
         http.DefaultRequestHeaders.Authorization = new("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
         return new ChallengesClient(http);
@@ -53,6 +60,16 @@ public sealed class ChallengesApiFactory(PostgresFixture database) : WebApplicat
     {
         await using var scope = Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<ChallengeRefresher>().RunOnceAsync(CancellationToken.None);
+    }
+
+    /// <summary>Sends the due trophy notices, one at a time, and returns how many turns it took.</summary>
+    public async Task<int> SendNoticesAsync()
+    {
+        for (var turns = 0; ; turns++)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            if (!await scope.ServiceProvider.GetRequiredService<TrophyNotices>().SendOneAsync(CancellationToken.None)) return turns;
+        }
     }
 
     public ChallengesDbContext Db() => database.CreateContext();
@@ -71,6 +88,7 @@ public sealed class ChallengesApiFactory(PostgresFixture database) : WebApplicat
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IChallengeFacilitySource>(Facilities);
             services.AddSingleton<IChallengeScoreSource>(Statistics);
+            services.AddSingleton<ITrophyNoticeSender>(Notices);
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 options.Authority = null;
@@ -103,9 +121,27 @@ public sealed class FakeFacilities : IChallengeFacilitySource
     public List<FacilityInfo> All { get; set; } = [Oslo, Bergen, Unsubscribed, Rink];
     public bool Fails { get; set; }
 
+    public async Task<IReadOnlyCollection<Guid>> PublishedAsync(CancellationToken cancellationToken) =>
+        (await ListAsync(cancellationToken)).Where(f => f.IsPublished).Select(f => f.Id).ToHashSet();
+
     public Task<IReadOnlyList<FacilityInfo>> ListAsync(CancellationToken cancellationToken) => Fails
         ? throw new ChallengeSourceException(ChallengeProblems.FacilitiesUnavailable, new HttpRequestException())
         : Task.FromResult<IReadOnlyList<FacilityInfo>>(All);
+}
+
+public sealed class FakeNotices : ITrophyNoticeSender
+{
+    public bool Fails { get; set; }
+    /// <summary>What a send waits for, to act as an API that does not answer.</summary>
+    public Task Until { get; set; } = Task.CompletedTask;
+    public List<TrophyNotice> Sent { get; } = [];
+
+    public async Task SendAsync(TrophyNotice notice, CancellationToken cancellationToken)
+    {
+        await Until.WaitAsync(cancellationToken);
+        if (Fails) throw new HttpRequestException();
+        lock (Sent) Sent.Add(notice);
+    }
 }
 
 public sealed class FakeStatistics : IChallengeScoreSource

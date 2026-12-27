@@ -29,8 +29,7 @@ public sealed class ChallengeEditorDraft
     public string TimeZone { get; private set; } = "";
     public ZonedInstantDraft From { get; private set; } = new();
     public ZonedInstantDraft To { get; private set; } = new();
-    /// <summary>Riders cannot join by themselves yet, so new challenges count everyone with public statistics.</summary>
-    public ChallengeEnrolment Enrolment { get; private init; } = ChallengeEnrolment.Everyone;
+    public ChallengeEnrolment Enrolment { get; set; } = ChallengeEnrolment.Join;
     public string?[] Goals { get; } = new string?[ChallengeLimits.MaximumGoals];
     public bool PlacementTrophies { get; set; } = true;
     public int SettlingHours { get; set; } = ChallengeLimits.DefaultSettlingHours;
