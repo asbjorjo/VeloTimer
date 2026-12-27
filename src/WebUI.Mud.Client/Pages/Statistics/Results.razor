@@ -762,7 +762,8 @@
     {
         var (date, time) = Display.ShortDateAndTime(result.TimeEnd);
         return new ResultsTableRow(result.ProfileName, FormatResultDuration(result.Duration), Display.StatisticsSpeedValue(result.SpeedKmh),
-            Date: date, Time: time, DateTitle: Display.Timestamp(result.TimeEnd), DernyPaced: result.DernyPaced);
+            Date: date, Time: time, DateTitle: Display.Timestamp(result.TimeEnd), DernyPaced: result.DernyPaced,
+            Exclusion: result.LeaderboardExclusion);
     }
 
     private bool HasRangeFilters => _activeRequest is { } request &&

@@ -376,6 +376,8 @@ public sealed class DisplaySettingsBrowserHostTests
         ]));
         // Derny transponders at the harness facility: the derny above is marked.
         builder.Services.AddSingleton<IDernyTransponderService>(new FakeDernyTransponderService([HarnessDerny]));
+        // Periods left off leaderboards (/admin/leaderboard-exclusions): one ahead, a derny night and a past race.
+        builder.Services.AddSingleton<ILeaderboardExclusionService>(new FakeLeaderboardExclusionService(FacilityId, DateTimeOffset.UtcNow));
 
         // Coach access (phase 3): My sessions for the user and one coached rider, and Account → Privacy coaches.
         builder.Services.AddSingleton(HarnessCoachAccess());
@@ -1056,6 +1058,52 @@ public sealed class DisplaySettingsBrowserHostTests
     private static bool LiveTimingOff => Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "off";
     private static readonly Guid HarnessDerny = Guid.Parse("0000de71-0000-0000-0000-000000000001");
 
+    /// <summary>In-memory periods left off leaderboards for the harness.</summary>
+    public sealed class FakeLeaderboardExclusionService : ILeaderboardExclusionService
+    {
+        private readonly List<Stats.LeaderboardExclusionDTO> _periods;
+
+        public FakeLeaderboardExclusionService(Guid facilityId, DateTimeOffset now)
+        {
+            // Whole hours of a day, so the list reads like periods an admin typed.
+            var day = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+            Stats.LeaderboardExclusionDTO Period(Stats.LeaderboardExclusionKind kind, string reason, double startHours, double hours) =>
+                new(Guid.NewGuid(), facilityId, kind, reason, day.AddHours(startHours), day.AddHours(startHours + hours), now, now);
+            _periods =
+            [
+                Period(Stats.LeaderboardExclusionKind.Race, "Winter Cup, round 3", 13 * 24 + 9, 7),
+                Period(Stats.LeaderboardExclusionKind.Derny, "Derny night, transponder not read", -5 * 24 + 17, 2),
+                Period(Stats.LeaderboardExclusionKind.Race, "Winter Cup, round 2", -15 * 24 + 9, 7),
+                Period(Stats.LeaderboardExclusionKind.Other, "Loop replaced, times off by a few metres", -40 * 24 + 6, 52),
+            ];
+        }
+
+        public Task<IReadOnlyList<Stats.LeaderboardExclusionDTO>> ListAsync(Guid facilityId, CancellationToken cancellationToken = default)
+        {
+            lock (_periods) return Task.FromResult<IReadOnlyList<Stats.LeaderboardExclusionDTO>>(_periods.OrderByDescending(p => p.StartsAtUtc).ToList());
+        }
+
+        public Task<Stats.LeaderboardExclusionDTO> AddAsync(Guid facilityId, Stats.SaveLeaderboardExclusionDTO exclusion, CancellationToken cancellationToken = default) =>
+            Put(facilityId, Guid.NewGuid(), exclusion);
+
+        public Task<Stats.LeaderboardExclusionDTO> ReplaceAsync(Guid facilityId, Guid exclusionId, Stats.SaveLeaderboardExclusionDTO exclusion, CancellationToken cancellationToken = default) =>
+            Put(facilityId, exclusionId, exclusion);
+
+        public Task RemoveAsync(Guid facilityId, Guid exclusionId, CancellationToken cancellationToken = default)
+        {
+            lock (_periods) _periods.RemoveAll(p => p.Id == exclusionId);
+            return Task.CompletedTask;
+        }
+
+        private Task<Stats.LeaderboardExclusionDTO> Put(Guid facilityId, Guid id, Stats.SaveLeaderboardExclusionDTO exclusion)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var saved = new Stats.LeaderboardExclusionDTO(id, facilityId, exclusion.Kind, exclusion.Reason, exclusion.StartsAtUtc, exclusion.EndsAtUtc, now, now);
+            lock (_periods) { _periods.RemoveAll(p => p.Id == id); _periods.Add(saved); }
+            return Task.FromResult(saved);
+        }
+    }
+
     /// <summary>In-memory derny transponders per facility for the harness.</summary>
     public sealed class FakeDernyTransponderService(IEnumerable<Guid> initial) : IDernyTransponderService
     {
@@ -1319,6 +1367,9 @@ public sealed class DisplaySettingsBrowserHostTests
             return samples;
         }
 
+        /// <summary>The lap the session's scratch race starts on.</summary>
+        private const int RaceFrom = 45;
+
         private IReadOnlyList<Stats.RiderSessionEntryDTO> Entries()
         {
             var samples = Samples();
@@ -1335,11 +1386,14 @@ public sealed class DisplaySettingsBrowserHostTests
                     var valid = i != 3 && !glitch;
                     // A derny paced the start of the second set.
                     var paced = i >= 25 && i < 33;
+                    // A scratch race ended the session.
+                    var race = i >= RaceFrom;
                     // Stable ids, so a result's parts can be found again.
                     var entryId = new Guid(item.Id.ToString("N")[..24] + i.ToString("x8"));
                     entries.Add(new(entryId, item.Id, end - duration, end, duration, samples[i].Speed, item.Metres, valid,
                         valid ? null : glitch ? Stats.StatisticsEntryInvalidReason.BelowMinimumDuration
-                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced)
+                            : Stats.StatisticsEntryInvalidReason.RequiredCoursePointsNotSatisfied, paced,
+                        race ? Stats.LeaderboardExclusionKind.Race : null)
                     {
                         Intermediates = item.Metres == 1000 ? [] : HarnessIntermediates(item.Metres, duration),
                         Breakdown = item.Metres == 200 ? HarnessBreakdown(duration, i) : null,
@@ -1404,9 +1458,13 @@ public sealed class DisplaySettingsBrowserHostTests
                 var best = mine.Where(e => e.IsValid).OrderBy(e => e.Duration).First();
                 return new Stats.RiderSessionItemBestDTO(item.Id, item.Name, item.Metres, best.Id, best.Duration, best.Speed, best.TimeEnd,
                     mine.Count(e => e.IsValid), mine.Count, index == 1, Guid.NewGuid(), _start.AddDays(-7),
-                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137), best.DernyPaced);
+                    best.Duration + TimeSpan.FromSeconds(index % 2 == 0 ? 0.412 : -0.137), best.DernyPaced,
+                    BestLeaderboardExclusion: best.LeaderboardExclusion);
             }).ToList();
-            return Task.FromResult<Stats.RiderSessionDetailDTO?>(new(Summary(), bests));
+            return Task.FromResult<Stats.RiderSessionDetailDTO?>(new(Summary(), bests)
+            {
+                LeaderboardExclusions = [new(Stats.LeaderboardExclusionKind.Race, "Winter Cup, scratch race", Samples()[RaceFrom].TimeStart, Samples()[^1].TimeEnd.AddMinutes(20))]
+            });
         }
 
         public Task<IReadOnlyList<Stats.RiderSessionEntryDTO>> GetEntriesAsync(Guid? riderId, Guid id, Guid? statisticsItemId, CancellationToken cancellationToken = default) =>
@@ -1488,7 +1546,8 @@ public sealed class DisplaySettingsBrowserHostTests
                 var seconds = best.Seconds * (1 + rank * 0.0041 + (rank % 3) * 0.0007);
                 var end = _start.AddDays(-(rank * 11 + (int)(best.Seconds % 7))).AddMinutes(rank * 37 % 120);
                 return new Stats.RiderPersonalResultDTO(Guid.NewGuid(), rank == 0 ? SampleSessionId : Guid.NewGuid(), FacilityId, end,
-                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, metres)
+                    TimeSpan.FromSeconds(Math.Round(seconds, 3)), metres / seconds, metres,
+                    LeaderboardExclusion: best.Metres == 1000 && rank == 0 ? Stats.LeaderboardExclusionKind.Race : null)
                 { Intermediates = HarnessIntermediates(metres, TimeSpan.FromSeconds(seconds)) };
             }).ToList();
         }

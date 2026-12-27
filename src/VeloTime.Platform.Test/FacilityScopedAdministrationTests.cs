@@ -20,6 +20,7 @@ using VeloTime.WebUI.Mud.Services;
 using FacilitiesPage = VeloTime.WebUI.Mud.Client.Pages.Admin.Facilities;
 using FacilityDTO = VeloTime.Module.Facilities.Interface.Data.FacilityDTO;
 using TranspondersSeenPage = VeloTime.WebUI.Mud.Client.Pages.Admin.TranspondersSeen;
+using LeaderboardExclusionsPage = VeloTime.WebUI.Mud.Client.Pages.Admin.LeaderboardExclusions;
 
 namespace VeloTime.Platform.Test;
 
@@ -246,6 +247,36 @@ public sealed class FacilityScopedAdministrationTests
         Assert.Contains("derny-transponder-chip", html);
         // The derny's row carries the Derny status.
         Assert.Contains(">Derny</span>", html);
+    }
+
+    [Fact]
+    public async Task LeaderboardExclusionsPage_ListsThePeriodsOfAManagedFacilityInItsOwnTime()
+    {
+        var listed = new List<Guid>();
+        var start = new DateTimeOffset(2026, 12, 5, 17, 0, 0, TimeSpan.Zero);
+        var exclusions = PlatformServiceTests.TestProxy.Create<ILeaderboardExclusionService>((method, args) =>
+        {
+            listed.Add((Guid)args[0]!);
+            return method.Name == nameof(ILeaderboardExclusionService.ListAsync)
+                ? (IReadOnlyList<VeloTime.Module.Statistics.Interface.Data.LeaderboardExclusionDTO>)
+                    [new(Guid.NewGuid(), FacilityB, VeloTime.Module.Statistics.Interface.Data.LeaderboardExclusionKind.Race, "Winter Cup", start, start.AddHours(3), start, start)]
+                : throw new NotSupportedException(method.Name);
+        });
+        var admin = TestAccessRendering.FacilityUser((AccessPermissions.TranspondersView, FacilityA), (AccessPermissions.FacilityManage, FacilityB));
+
+        var html = WebUtility.HtmlDecode(await Render<LeaderboardExclusionsPage>(admin, services => services
+            .AddSingleton(exclusions).AddSingleton(TimeProvider.System)
+            .AddSingleton(PlatformServiceTests.TestProxy.Create<IFacilityService>((_, _) => (IEnumerable<FacilityView>)
+                [new FacilityView { Id = FacilityA, Name = "Alpha arena", TimeZone = "UTC" }, new FacilityView { Id = FacilityB, Name = "Bravo track", TimeZone = "Europe/Oslo" }]))));
+
+        Assert.Equal([FacilityB], listed);
+        Assert.DoesNotContain("Alpha arena", html);
+        Assert.Contains("Winter Cup", html);
+        Assert.Matches(@"12/5/2026 6:00\sPM – 9:00\sPM", html); // Europe/Oslo, not the admin's UTC
+        Assert.Contains("Times are in the facility's time zone, Europe/Oslo.", html);
+        Assert.Equal(AdministrationPolicies.Facilities, Assert.Single(typeof(LeaderboardExclusionsPage)
+            .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()).Policy);
     }
 
     // Facility pickers and lists

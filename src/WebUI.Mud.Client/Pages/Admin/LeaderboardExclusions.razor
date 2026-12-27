@@ -1,0 +1,265 @@
+@inherits PresentationComponentBase
+@page "/admin/leaderboard-exclusions"
+@attribute [Authorize(Policy = AdministrationPolicies.Facilities)]
+@using VeloTime.Module.Access.Interface
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inject ILeaderboardExclusionService Exclusions
+@inject IFacilityService Facilities
+@inject AdminFacilityChoice Choice
+@inject UnsavedChangesTracker Unsaved
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
+@implements IDisposable
+@* Periods whose times stay off leaderboards: races, derny sessions the loops missed, and anything else
+   (docs/leaderboard-exclusions-plan.md). All times on this page are the facility's. *@
+
+<PageTitle>@L["LeaderboardExclusionsTitle"]</PageTitle>
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmNavigation" />
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-6">
+    <OverviewBackLink FacilityId="_facilityId" FacilityName="@FacilityOptionName(_facilityId)" />
+    <PageHeader Title="@L["LeaderboardExclusionsTitle"]" Subtitle="@L["LeaderboardExclusionsSubtitle"]">
+        <Actions>
+            <MudTooltip Text="@L["Refresh"]"><MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="Load" Disabled="@(_loading || _facilityId is null)" aria-label="@L["Refresh"]" /></MudTooltip>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled" OnClick="New"
+                       Disabled="@(_facilityId is null || !_loaded || !Display.IsReady)" data-testid="exclusion-new">@L["LeaderboardExclusionNew"]</MudButton>
+        </Actions>
+    </PageHeader>
+    <FilterBar>
+        <MudSelect T="Guid?" Value="_facilityId" ValueChanged="FacilityChanged" ToStringFunc="FacilityOptionName" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   Class="vt-filter-field" Disabled="_loading" data-testid="exclusion-facility">
+            @foreach (var facility in _facilities) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.Name</MudSelectItem> }
+        </MudSelect>
+    </FilterBar>
+    @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Retry" Retrying="_loading" /> }
+    @if (_facilitiesLoaded && _facilities.Count == 0 && _error is null)
+    {
+        <EmptyState Title="@L["LeaderboardExclusionsNoFacilities"]" Icon="@Icons.Material.Outlined.Stadium" />
+    }
+    else if (_facilityId is not null && (_loaded || _loading))
+    {
+        <AdminTable T="LeaderboardExclusionDTO" Items="_items" Loading="_loading" OnRowClick="@(row => { if (row.Item is { } item) Edit(item); })"
+                    EmptyTitle="@L["LeaderboardExclusionsNone"]" EmptyMessage="@L["LeaderboardExclusionsNoneHelp"]" EmptyIcon="@Icons.Material.Outlined.EventBusy">
+            <HeaderContent>
+                <MudTh>@L["LeaderboardExclusionPeriod"]</MudTh><MudTh>@L["Type"]</MudTh><MudTh>@L["LeaderboardExclusionReason"]</MudTh><MudTh>@L["Status"]</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@L["LeaderboardExclusionPeriod"]" Class="vt-wrap"><span class="font-weight-medium">@Period(context)</span></MudTd>
+                <MudTd DataLabel="@L["Type"]">
+                    <StatusChip Tone="@(context.Kind == LeaderboardExclusionKind.Derny ? StatusTone.Warning : StatusTone.Neutral)" Icon="@KindIcon(context.Kind)" Text="@KindName(context.Kind)" />
+                </MudTd>
+                <MudTd DataLabel="@L["LeaderboardExclusionReason"]" Class="vt-wrap">@context.Reason</MudTd>
+                <MudTd DataLabel="@L["Status"]">@{ var state = StateOf(context); }<StatusChip Tone="StateTone(state)" Text="@L["LeaderboardExclusionState" + state]" State="@state.ToString().ToLowerInvariant()" /></MudTd>
+            </RowTemplate>
+            <RowActions>
+                <MudMenuItem OnClick="() => Edit(context)" Icon="@Icons.Material.Filled.Edit">@L["Edit"]</MudMenuItem>
+                <MudMenuItem OnClick="() => Remove(context)" Disabled="_saving" Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error">@L["Remove"]</MudMenuItem>
+            </RowActions>
+        </AdminTable>
+        <MudText Typo="Typo.caption" Class="vt-muted d-block mt-2">@L["LeaderboardExclusionsZone", Zone.ZoneLabel]</MudText>
+    }
+
+    <EditorDrawer Open="_editorOpen" Title="@L[_editing is null ? "LeaderboardExclusionNew" : "LeaderboardExclusionEdit"]" Busy="_saving" OnClose="CloseEditor">
+        <ChildContent>
+            @if (_editorOpen)
+            {
+                @if (_formError is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@L[_formError]</MudAlert> }
+                <MudStack Spacing="4">
+                    <MudSelect T="LeaderboardExclusionKind" @bind-Value="_draft.Kind" Label="@L["Type"]" Variant="Variant.Outlined" Disabled="_saving"
+                               ToStringFunc="KindName" HelperText="@L["LeaderboardExclusionKindHelp" + _draft.Kind]" data-testid="exclusion-kind">
+                        @foreach (var kind in Kinds) { <MudSelectItem T="LeaderboardExclusionKind" Value="kind">@KindName(kind)</MudSelectItem> }
+                    </MudSelect>
+                    <MudTextField T="string" @bind-Value="_draft.Reason" @bind-Value:after="Revalidate" Immediate="true" Label="@L["LeaderboardExclusionReason"]" Variant="Variant.Outlined"
+                                  MaxLength="LeaderboardExclusionRules.MaximumReasonLength" Disabled="_saving"
+                                  HelperText="@L["LeaderboardExclusionReasonHelp"]" Error="@Has("reason")" ErrorText="@Err("reason")" data-testid="exclusion-reason" />
+                    <section data-testid="exclusion-start">
+                        <ZonedInstantEditor Draft="_draft.Start" EditorSettings="_editorZone" Label="@L["LeaderboardExclusionStart"]" Required="false" Disabled="_saving" Changed="StartChanged" />
+                        @if (Has("startsAtUtc")) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@Err("startsAtUtc")</MudText> }
+                    </section>
+                    <section data-testid="exclusion-end">
+                        <ZonedInstantEditor Draft="_draft.End" EditorSettings="_editorZone" Label="@L["LeaderboardExclusionEnd"]" Required="false" Disabled="_saving" Changed="Revalidate" />
+                        @if (Has("endsAtUtc")) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@Err("endsAtUtc")</MudText> }
+                    </section>
+                    <MudText Typo="Typo.caption" Class="vt-muted">@L["LeaderboardExclusionEffect"]</MudText>
+                </MudStack>
+            }
+        </ChildContent>
+        <Actions>
+            <MudButton OnClick="CloseEditor" Disabled="_saving">@L["Cancel"]</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="@(_saving || !Dirty)" data-testid="exclusion-save">@L["Save"]</MudButton>
+        </Actions>
+    </EditorDrawer>
+</MudContainer>
+
+@code {
+    private enum PeriodState { Ended, Active, Upcoming }
+    private static readonly LeaderboardExclusionKind[] Kinds = [LeaderboardExclusionKind.Race, LeaderboardExclusionKind.Derny, LeaderboardExclusionKind.Other];
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _activeLoad;
+    private IDisposable? _dirtyRegistration;
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<LeaderboardExclusionDTO> _items = [];
+    private Guid? _facilityId;
+    private bool _loading, _loaded, _facilitiesLoaded, _saving, _editorOpen, _attempted;
+    private string? _error, _formError;
+    private LeaderboardExclusionDTO? _editing;
+    private LeaderboardExclusionDraft _draft = new();
+    // The zone stays put while the editor is open, whatever happens to the page behind it.
+    private EffectiveDisplaySettings _editorZone = EffectiveDisplaySettings.Unresolved;
+    private string _opened = "";
+    private Dictionary<string, string> _errors = [];
+
+    private string FacilityOptionName(Guid? id) => _facilities.FirstOrDefault(facility => facility.Id == id)?.Name ?? "";
+
+    /// <summary>The admin's formats in the facility's time zone (their own zone when the facility's is unknown here).</summary>
+    private EffectiveDisplaySettings Zone =>
+        IanaTimeZones.Find(_facilities.FirstOrDefault(facility => facility.Id == _facilityId)?.TimeZone) is { } zone ? Display with { Zone = zone } : Display;
+
+    private string Snapshot() => FormSnapshot.Of(_draft.Kind, _draft.Reason, _draft.Start.Wall, _draft.Start.Date, _draft.Start.Offset, _draft.End.Wall, _draft.End.Date, _draft.End.Offset);
+    private bool Dirty => _editorOpen && Snapshot() != _opened;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dirtyRegistration = Unsaved.Register(() => Dirty);
+        await LoadFacilities();
+    }
+
+    private async Task LoadFacilities()
+    {
+        var access = await FacilityAccess.ForAsync(AuthenticationState);
+        _error = null;
+        try
+        {
+            _facilities = access.Filter(await Facilities.GetFacilitiesAsync(_lifetime.Token), facility => facility.Id, AccessPermissions.FacilityManage)
+                .OrderBy(facility => facility.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception) { _error = "LeaderboardExclusionsLoadFailed"; }
+        _facilitiesLoaded = true;
+        if (_facilities.Count == 0) return;
+        // The admin pages share one facility choice (docs/facility-admin-overview-plan.md "Shared facility choice").
+        _facilityId = await Choice.PickAsync(_facilities.Select(facility => facility.Id), cancellationToken: _lifetime.Token) ?? _facilities[0].Id;
+        await Load();
+    }
+
+    private Task Retry() => _facilities.Count == 0 ? LoadFacilities() : Load();
+
+    private async Task FacilityChanged(Guid? facilityId)
+    {
+        _facilityId = facilityId;
+        if (facilityId is { } id) await Choice.RememberAsync(id, _lifetime.Token);
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        if (_facilityId is not { } facility) return;
+        _activeLoad?.Cancel();
+        _activeLoad?.Dispose();
+        var load = _activeLoad = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _loading = true; _loaded = false; _error = null;
+        try { _items = await Exclusions.ListAsync(facility, load.Token); _loaded = true; }
+        catch (OperationCanceledException) when (load.IsCancellationRequested) { return; }
+        catch (Exception exception) { _items = []; _error = Failure(exception, "LeaderboardExclusionsLoadFailed"); }
+        if (ReferenceEquals(load, _activeLoad)) _loading = false;
+    }
+
+    private static string Failure(Exception exception, string otherwise) =>
+        exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized } ? "NoPermission" : otherwise;
+
+    private void New() => Open(null, LeaderboardExclusionDraft.New(Clock.GetUtcNow(), Zone));
+    private void Edit(LeaderboardExclusionDTO exclusion) => Open(exclusion, LeaderboardExclusionDraft.From(exclusion, Zone));
+
+    private void Open(LeaderboardExclusionDTO? editing, LeaderboardExclusionDraft draft)
+    {
+        if (_saving) return;
+        _editing = editing; _draft = draft; _editorZone = Zone;
+        _errors = []; _attempted = false; _formError = null;
+        _opened = Snapshot();
+        _editorOpen = true;
+    }
+
+    private bool Has(string field) => _attempted && _errors.ContainsKey(field);
+    private string? Err(string field) => Has(field) ? L[_errors[field]].Value : null;
+    private void Revalidate() { if (_attempted) _draft.Build(_editorZone, out _errors); }
+    private void StartChanged() { _draft.StartChanged(); Revalidate(); }
+
+    private async Task Save()
+    {
+        if (_facilityId is not { } facility || _saving) return;
+        _attempted = true; _formError = null;
+        if (_draft.Build(_editorZone, out _errors) is not { } period) return;
+        _saving = true;
+        try
+        {
+            if (_editing is { } editing) await Exclusions.ReplaceAsync(facility, editing.Id, period, _lifetime.Token);
+            else await Exclusions.AddAsync(facility, period, _lifetime.Token);
+            _editorOpen = false; _editing = null;
+            Snackbar.Add(L["LeaderboardExclusionSaved"], Severity.Success);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.NotFound) { _formError = "LeaderboardExclusionGone"; return; }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.BadRequest && _editing is null && _items.Count >= LeaderboardExclusionRules.MaximumPerFacility) { _formError = "LeaderboardExclusionTooMany"; return; }
+        catch (Exception exception) { _formError = Failure(exception, "LeaderboardExclusionSaveFailed"); return; }
+        finally { _saving = false; }
+        await Load();
+    }
+
+    private async Task Remove(LeaderboardExclusionDTO exclusion)
+    {
+        if (_facilityId is not { } facility || _saving) return;
+        if (await Dialogs.ShowMessageBoxAsync(L["LeaderboardExclusionRemoveQuestion"], L["LeaderboardExclusionRemoveConfirm", exclusion.Reason],
+                yesText: L["Remove"], cancelText: L["Cancel"]) != true) return;
+        _saving = true;
+        try
+        {
+            await Exclusions.RemoveAsync(facility, exclusion.Id, _lifetime.Token);
+            Snackbar.Add(L["LeaderboardExclusionRemoved"], Severity.Success);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        // Someone else removed it first: the list below shows that.
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.NotFound) { }
+        catch (Exception exception) { Snackbar.Add(L[Failure(exception, "LeaderboardExclusionRemoveFailed")], Severity.Error); return; }
+        finally { _saving = false; }
+        await Load();
+    }
+
+    private async Task<bool> Discard() => !Dirty ||
+        await Dialogs.ShowMessageBoxAsync(L["DiscardChanges"], L["UnsavedChangesLost"], yesText: L["NotificationsDiscard"], cancelText: L["KeepEditingAction"]) == true;
+    private async Task CloseEditor() { if (await Discard()) { _editorOpen = false; _editing = null; } }
+    private async Task ConfirmNavigation(LocationChangingContext context) { if (!await Discard()) context.PreventNavigation(); }
+
+    /// <summary>"12/27/2026 6:00 PM – 9:30 PM"; the end's date shows only when it is another day.</summary>
+    private string Period(LeaderboardExclusionDTO exclusion)
+    {
+        var (startDate, startTime) = Zone.ShortDateAndTime(exclusion.StartsAtUtc);
+        var (endDate, endTime) = Zone.ShortDateAndTime(exclusion.EndsAtUtc);
+        return $"{startDate} {startTime} – {(endDate == startDate ? endTime : $"{endDate} {endTime}")}";
+    }
+
+    private string KindName(LeaderboardExclusionKind kind) => L["LeaderboardExclusionKind" + kind];
+    private static string KindIcon(LeaderboardExclusionKind kind) => kind switch
+    {
+        LeaderboardExclusionKind.Race => Icons.Material.Filled.SportsScore,
+        LeaderboardExclusionKind.Derny => Icons.Material.Filled.TwoWheeler,
+        _ => Icons.Material.Filled.EventBusy
+    };
+    private PeriodState StateOf(LeaderboardExclusionDTO exclusion) => Clock.GetUtcNow() is var now && exclusion.StartsAtUtc > now ? PeriodState.Upcoming
+        : exclusion.EndsAtUtc > now ? PeriodState.Active : PeriodState.Ended;
+    private static StatusTone StateTone(PeriodState state) => state switch
+    {
+        PeriodState.Active => StatusTone.Live,
+        PeriodState.Upcoming => StatusTone.Info,
+        _ => StatusTone.Neutral
+    };
+
+    public void Dispose()
+    {
+        _dirtyRegistration?.Dispose();
+        _activeLoad?.Cancel(); _activeLoad?.Dispose();
+        _lifetime.Cancel(); _lifetime.Dispose();
+    }
+}

@@ -841,6 +841,7 @@
   <data name="StatisticsRecomputeTriggerDernyPeriods" xml:space="preserve"><value>Derny periods on track changed</value></data>
   <data name="StatisticsRecomputeTriggerEntryDecision" xml:space="preserve"><value>Result invalidated or restored</value></data>
   <data name="StatisticsRecomputeTriggerMigration" xml:space="preserve"><value>Database update</value></data>
+  <data name="StatisticsRecomputeTriggerLeaderboardExclusion" xml:space="preserve"><value>Period left off leaderboards changed</value></data>
   <data name="AgentCapabilities" xml:space="preserve"><value>Agent capabilities</value></data>
   <data name="RequestCapabilityReport" xml:space="preserve"><value>Ask agent for a new report</value></data>
   <data name="NoCapabilityReport" xml:space="preserve"><value>No report yet. The agent has not said what it can do.</value></data>
@@ -2135,6 +2136,49 @@
   <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny transponder removed. Times are being re-marked.</value></data>
   <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>The derny transponders could not be changed.</value></data>
   <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>The derny transponders could not be loaded.</value></data>
+  <data name="LeaderboardExclusionsTitle" xml:space="preserve"><value>Times left off leaderboards</value></data>
+  <data name="LeaderboardExclusionsSubtitle" xml:space="preserve"><value>Mark races, derny sessions and other periods whose times should not count on leaderboards or in the Hall of Fame.</value></data>
+  <data name="LeaderboardExclusionsZone" xml:space="preserve"><value>Times are in the facility's time zone, {0}.</value></data>
+  <data name="LeaderboardExclusionsNoFacilities" xml:space="preserve"><value>You do not manage any facilities.</value></data>
+  <data name="LeaderboardExclusionsNone" xml:space="preserve"><value>No periods yet</value></data>
+  <data name="LeaderboardExclusionsNoneHelp" xml:space="preserve"><value>All valid times at this facility count on leaderboards.</value></data>
+  <data name="LeaderboardExclusionsLoadFailed" xml:space="preserve"><value>The periods could not be loaded.</value></data>
+  <data name="LeaderboardExclusionNew" xml:space="preserve"><value>Add period</value></data>
+  <data name="LeaderboardExclusionEdit" xml:space="preserve"><value>Edit period</value></data>
+  <data name="LeaderboardExclusionPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="LeaderboardExclusionReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="LeaderboardExclusionReasonHelp" xml:space="preserve"><value>Riders see this on their session page. For example the name of the race.</value></data>
+  <data name="LeaderboardExclusionStart" xml:space="preserve"><value>Starts</value></data>
+  <data name="LeaderboardExclusionEnd" xml:space="preserve"><value>Ends</value></data>
+  <data name="LeaderboardExclusionEffect" xml:space="preserve"><value>Times that overlap the period stay in the riders' own sessions and personal bests, and their laps still count. Leaderboards are updated in the background after you save.</value></data>
+  <data name="LeaderboardExclusionEndBeforeStart" xml:space="preserve"><value>The end must be after the start.</value></data>
+  <data name="LeaderboardExclusionTooLongPeriod" xml:space="preserve"><value>A period can be at most 31 days.</value></data>
+  <data name="LeaderboardExclusionInvalid" xml:space="preserve"><value>Check this field.</value></data>
+  <data name="LeaderboardExclusionSaved" xml:space="preserve"><value>Period saved. Leaderboards are being updated.</value></data>
+  <data name="LeaderboardExclusionSaveFailed" xml:space="preserve"><value>The period could not be saved.</value></data>
+  <data name="LeaderboardExclusionGone" xml:space="preserve"><value>Someone else has removed this period.</value></data>
+  <data name="LeaderboardExclusionTooMany" xml:space="preserve"><value>This facility has reached its limit of periods. Remove old ones first.</value></data>
+  <data name="LeaderboardExclusionRemoveQuestion" xml:space="preserve"><value>Remove period?</value></data>
+  <data name="LeaderboardExclusionRemoveConfirm" xml:space="preserve"><value>The times in "{0}" will count on leaderboards again.</value></data>
+  <data name="LeaderboardExclusionRemoved" xml:space="preserve"><value>Period removed. Leaderboards are being updated.</value></data>
+  <data name="LeaderboardExclusionRemoveFailed" xml:space="preserve"><value>The period could not be removed.</value></data>
+  <data name="LeaderboardExclusionStateUpcoming" xml:space="preserve"><value>Upcoming</value></data>
+  <data name="LeaderboardExclusionStateActive" xml:space="preserve"><value>Now</value></data>
+  <data name="LeaderboardExclusionStateEnded" xml:space="preserve"><value>Ended</value></data>
+  <data name="LeaderboardExclusionKindRace" xml:space="preserve"><value>Race</value></data>
+  <data name="LeaderboardExclusionKindDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionKindOther" xml:space="preserve"><value>Other</value></data>
+  <data name="LeaderboardExclusionKindHelpRace" xml:space="preserve"><value>Mass starts and other racing where riders draft in a bunch.</value></data>
+  <data name="LeaderboardExclusionKindHelpDerny" xml:space="preserve"><value>A derny session where the derny's transponder was not read. Times are also marked as derny-paced.</value></data>
+  <data name="LeaderboardExclusionKindHelpOther" xml:space="preserve"><value>Anything else, such as testing or a timing fault.</value></data>
+  <data name="LeaderboardExclusionBadgeRace" xml:space="preserve"><value>Race</value></data>
+  <data name="LeaderboardExclusionBadgeDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionBadgeOther" xml:space="preserve"><value>Not ranked</value></data>
+  <data name="LeaderboardExclusionHintRace" xml:space="preserve"><value>Ridden during a race. Not counted on leaderboards.</value></data>
+  <data name="LeaderboardExclusionHintDerny" xml:space="preserve"><value>Ridden during a derny session. Not counted on leaderboards.</value></data>
+  <data name="LeaderboardExclusionHintOther" xml:space="preserve"><value>Ridden in a period the facility has left off leaderboards.</value></data>
+  <data name="SessionExclusionsNotice" xml:space="preserve"><value>Some times in this session do not count on leaderboards. They still count for you.</value></data>
+  <data name="SessionExclusionsNoticeAll" xml:space="preserve"><value>Times in this session do not count on leaderboards. They still count for you.</value></data>
   <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Hide derny-paced times</value></data>
   <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Leaves out times ridden while a derny was on track.</value></data>
   <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Ranks each rider's best time ridden without a derny on track.</value></data>

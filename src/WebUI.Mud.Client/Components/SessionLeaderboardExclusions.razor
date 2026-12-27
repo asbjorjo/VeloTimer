@@ -1,0 +1,31 @@
+@inherits PresentationComponentBase
+@using VeloTime.Module.Statistics.Interface.Data
+@* Tells a rider which parts of the session do not count on leaderboards, and why (docs/leaderboard-exclusions-plan.md). *@
+@if (Periods.Count > 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="session-exclusions">
+        <div>@L[Periods.Any(CoversSession) ? "SessionExclusionsNoticeAll" : "SessionExclusionsNotice"]</div>
+        <ul class="vt-session-exclusions">
+            @foreach (var period in Periods)
+            {
+                <li><strong>@L["LeaderboardExclusionKind" + period.Kind]</strong>: @period.Reason@(CoversSession(period) ? "" : $" ({Part(period)})")</li>
+            }
+        </ul>
+    </MudAlert>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SessionLeaderboardExclusionDTO> Periods { get; set; } = [];
+    [Parameter, EditorRequired] public DateTimeOffset SessionStart { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset SessionEnd { get; set; }
+
+    private bool CoversSession(SessionLeaderboardExclusionDTO period) => period.StartsAtUtc <= SessionStart && period.EndsAtUtc > SessionEnd;
+
+    /// <summary>The part of the period inside the session, as clock times; a period can start the day before.</summary>
+    private string Part(SessionLeaderboardExclusionDTO period)
+    {
+        var from = period.StartsAtUtc > SessionStart ? period.StartsAtUtc : SessionStart;
+        var to = period.EndsAtUtc < SessionEnd ? period.EndsAtUtc : SessionEnd;
+        return $"{Display.ShortDateAndTime(from).Time} – {Display.ShortDateAndTime(to).Time}";
+    }
+}

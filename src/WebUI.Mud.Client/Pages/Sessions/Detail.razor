@@ -104,6 +104,8 @@
             <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="coach-read-only">@L["CoachReadOnlyNotice", _riderName ?? L["CoachRiderUnnamed"]]</MudAlert>
         }
 
+        <SessionLeaderboardExclusions Periods="_detail.LeaderboardExclusions" SessionStart="session.TimeStart" SessionEnd="session.TimeEnd" />
+
         <div class="vt-tiles" data-testid="session-tiles">
             <StatTile Label="@L["Distance"]" Value="@RiderSessionFormat.Distance(Display, session.DistanceMetres)" />
             <StatTile Label="@L["SessionTimeOnTrack"]" Value="@RiderSessionFormat.Span(session.TimeOnTrack)" />
@@ -245,10 +247,7 @@
                                         {
                                             <span class="vt-badge vt-badge-pb" title="@L["SessionPersonalBestHint"]">@L["BadgePersonalBest"]</span>
                                         }
-                                        @if (best.BestDernyPaced)
-                                        {
-                                            <DernyBadge />
-                                        }
+                                        <ResultMarks DernyPaced="best.BestDernyPaced" Exclusion="best.BestLeaderboardExclusion" />
                                     </td>
                                     <td class="numeric primary">@(best.BestDuration is { } time ? RiderSessionFormat.Result(time) : "-")</td>
                                     <td class="numeric">@RiderSessionFormat.Speed(Display, best.BestSpeed)</td>
@@ -477,7 +476,7 @@
                             <tr class="result-row @(isBest ? "highlight" : null) @(clickable ? "vt-clickable-row" : null)"
                                 @onclick="@(clickable ? () => ToggleRowAsync(entry, set) : null)" data-testid="result-row">
                                 <td>@RiderSessionFormat.Clock(Display, entry.TimeEnd)</td>
-                                <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")@if (entry.DernyPaced) { <DernyBadge /> }</td>
+                                <td class="numeric primary">@RiderSessionFormat.Result(entry.Duration)@(isBest ? $" ({L["SessionBest"]})" : "")<ResultMarks DernyPaced="entry.DernyPaced" Exclusion="entry.LeaderboardExclusion" /></td>
                                 @if (withIntermediates)
                                 {
                                     <td class="numeric wrap vt-intermediates">
