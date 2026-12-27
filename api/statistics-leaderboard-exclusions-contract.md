@@ -27,8 +27,8 @@ Route group `/api/statistics/admin/facilities/{facilityId}/leaderboard-exclusion
 | `ReplaceLeaderboardExclusion` | `PUT /{exclusionId}` | Same body and answer. 404 when the facility has no such period. |
 | `RemoveLeaderboardExclusion` | `DELETE /{exclusionId}` | 204, or 404. |
 
-The reason is required, trimmed and at most 200 characters; the end is after the start and at most 31 days later
-(`LeaderboardExclusionRules`). Errors are a 400 validation problem with codes per field. A change that affects ridden time
+The reason is required, trimmed and at most 200 characters; the start is in the years 2000 to 2100; the
+end is after the start and at most 31 days later (`LeaderboardExclusionRules`). Errors are a 400 validation problem with codes per field. A change that affects ridden time
 queues a facility recompute with the trigger `LeaderboardExclusion` (10); marks follow when it has run.
 
 The WebUI BFF proxies the same operations under `/api/admin/facilities/{facilityId}/leaderboard-exclusions`; its list is
@@ -38,5 +38,5 @@ the bare array. The page is `/admin/leaderboard-exclusions`.
 
 `LeaderboardExclusion` (the kind, or null when the entry counts) is on `RiderSessionEntryDTO`, `RiderPersonalResultDTO`,
 `PublicStatisticsResultDTO` and `AdminStatisticsEntryDTO`, and `BestLeaderboardExclusion` on `RiderSessionItemBestDTO`. The
-WebUI shows a badge. `RiderSessionDetailDTO.LeaderboardExclusions` lists the periods that overlap the session, earliest
-first, with kind, reason, start and end, so the rider reads why. The public results carry only the kind, not the reason.
+WebUI shows a badge; the latest results of info screens (`PublicLatestEntryDTO`) do not carry the mark.
+`RiderSessionDetailDTO.LeaderboardExclusions` lists the periods that overlap the session, earliest first, with kind, reason, start and end, so the rider reads why. The public results carry only the kind, not the reason.

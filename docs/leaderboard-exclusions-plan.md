@@ -13,7 +13,10 @@ records either. Contract:
 - **Off every ranking:** Hall of Fame times, leaderboards (website and info screens), best results on Today and the
   best-of-day mark. There is no option to show them there.
 - **Still the rider's own.** The result stays valid, laps count in lap totals, and it can be a personal best, marked
-  with a badge (owner, 2026-12-27: "Just mark them"). Latest results also show it with a badge.
+  with a badge (owner, 2026-12-27: "Just mark them"). The website's results list also shows the badge; latest results
+  on an info screen list the time without one.
+- **A set keeps its best counting time.** Where only a set's best is stored, an excluded or derny-paced best is stored
+  together with the best one that counts, so a race that starts mid-set does not take the rider's ranked time away.
 - **A Derny period also makes track cycling times derny-paced**, as if the loops had read the derny, so the info screen
   option, steady efforts and drag estimates treat them alike.
 - **Precedence** when periods overlap: Race, then Derny, then Other. One badge says why; the session page lists every
@@ -38,5 +41,6 @@ A result is marked by time alone: a rider warming up on the track during a race 
 ## Deploy
 
 Four Statistics migrations: the table and column (default 0, no table rewrite), then one per rebuilt index, each built
-concurrently beside the old one and swapped in. They are separate so that each fits the migration job's deadline and a
-retry continues where it stopped. No backfill is needed: nothing changes until an admin adds a period.
+concurrently beside the old one, swapped in by renaming both in one transaction, and the old one dropped last. They are
+separate so that each fits the migration job's deadline; a run stopped anywhere leaves a valid index under the name, and
+a retry cleans up. No backfill is needed: nothing changes until an admin adds a period.
