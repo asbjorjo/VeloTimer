@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.1"></a>
+## [2.18.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.1) (2026-12-28)
+
+### Bug Fixes
+
+* **conditions:** use track sensor readings in the admin conditions history ([ba9b150](https://www.github.com/asbjorjo/VeloTimer/commit/ba9b1500a19cc630149d0df00a76e3819d8f5d23))
+* **conditions:** use track sensor readings in the admin conditions history ([#605](https://www.github.com/asbjorjo/VeloTimer/issues/605)) ([8ba7a19](https://www.github.com/asbjorjo/VeloTimer/commit/8ba7a1949bf1c436bbb3cf6bb50d39d460951594))
+
 <a name="2.18.0"></a>
 ## [2.18.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0) (2026-12-28)
 
