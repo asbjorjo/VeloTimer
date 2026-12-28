@@ -2770,6 +2770,9 @@
   <data name="ConditionsObservationsStart" xml:space="preserve"><value>Hent målinger</value></data>
   <data name="ConditionsObservationsStarted" xml:space="preserve"><value>Målingene hentes i bakgrunnen.</value></data>
   <data name="ConditionsHourlyObservedNote" xml:space="preserve"><value>Ett punkt per time: stasjonsmålinger der de er hentet, ellers Meteorologisk institutts varsel for timen.</value></data>
+  <data name="ConditionsSource_FacilitySensor" xml:space="preserve"><value>Sensor ved banen</value></data>
+  <data name="ConditionsHourlySensorNote" xml:space="preserve"><value>Ett punkt per time: sensoren ved banen der den har målt, ellers data fra Meteorologisk institutt.</value></data>
+  <data name="ConditionsDensityPartlyEstimated" xml:space="preserve"><value>Delvis anslått fra hallens vanlige verdier</value></data>
   <data name="SessionConditionsTitle" xml:space="preserve"><value>Forhold</value></data>
   <data name="SessionConditionsSubtitle" xml:space="preserve"><value>Lufta under denne økta. Tynnere luft går raskere.</value></data>
   <data name="SessionConditionsRange" xml:space="preserve"><value>{0}–{1} i løpet av økta</value></data>

@@ -2770,6 +2770,9 @@
   <data name="ConditionsObservationsStart" xml:space="preserve"><value>Fetch observations</value></data>
   <data name="ConditionsObservationsStarted" xml:space="preserve"><value>Observations will be fetched in the background.</value></data>
   <data name="ConditionsHourlyObservedNote" xml:space="preserve"><value>One point per hour: station observations where fetched, MET Norway's forecast for the other hours.</value></data>
+  <data name="ConditionsSource_FacilitySensor" xml:space="preserve"><value>Sensor at the track</value></data>
+  <data name="ConditionsHourlySensorNote" xml:space="preserve"><value>One point per hour: the track's sensor where it reported, MET Norway for the other hours.</value></data>
+  <data name="ConditionsDensityPartlyEstimated" xml:space="preserve"><value>Partly estimated from the hall's typical values</value></data>
   <data name="SessionConditionsTitle" xml:space="preserve"><value>Conditions</value></data>
   <data name="SessionConditionsSubtitle" xml:space="preserve"><value>The air during this session. Thinner air is faster.</value></data>
   <data name="SessionConditionsRange" xml:space="preserve"><value>{0}–{1} during the session</value></data>

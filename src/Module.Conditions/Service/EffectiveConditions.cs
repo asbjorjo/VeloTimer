@@ -55,9 +55,13 @@ public static class EffectiveConditions
     /// </summary>
     public static FacilityConditionsDTO? Compute(ConditionsFacility facility, ConditionsReading? latest,
         IReadOnlyCollection<SensorConditions> sensors, ConditionsWindow? window,
+        IReadOnlyDictionary<Guid, SensorWindow>? sensorWindows, DateTimeOffset now) =>
+        facility.ConditionsOff ? null : Combine(facility, latest, sensors, window, sensorWindows, now);
+
+    private static FacilityConditionsDTO? Combine(ConditionsFacility facility, ConditionsReading? latest,
+        IReadOnlyCollection<SensorConditions> sensors, ConditionsWindow? window,
         IReadOnlyDictionary<Guid, SensorWindow>? sensorWindows, DateTimeOffset now)
     {
-        if (facility.ConditionsOff) return null;
         var met = latest is not null && now - latest.FetchedAt <= MaximumAge ? latest : null;
         var recent = sensors.Where(sensor => now - sensor.Time <= SensorMaximumAge).ToList();
         if (met is null && recent.Count == 0) return null;
@@ -99,12 +103,7 @@ public static class EffectiveConditions
     public static FacilityConditionsHourDTO? Hour(ConditionsFacility facility, DateTimeOffset hour, ConditionsReading? met,
         IReadOnlyCollection<SensorConditions> sensors)
     {
-        var atHour = sensors.Select(sensor => new SensorConditions
-        {
-            SourceId = sensor.SourceId, Placement = sensor.Placement, Time = hour, Temperature = sensor.Temperature,
-            RelativeHumidity = sensor.RelativeHumidity, Pressure = sensor.Pressure,
-        }).ToList();
-        if (Compute(facility, met, atHour, null, null, hour) is not { } conditions) return null;
+        if (facility.ConditionsOff || Past(facility, hour, met, sensors) is not { } conditions) return null;
         return new FacilityConditionsHourDTO
         {
             FacilityId = facility.Id,
@@ -119,6 +118,21 @@ public static class EffectiveConditions
             AirDensity = conditions.AirDensity,
             AirDensityEstimated = conditions.AirDensityEstimated,
         };
+    }
+
+    /// <summary>
+    /// As <see cref="Hour"/>, with every value (pressure source, sea-level pressure, wind) and also for a facility whose
+    /// conditions are switched off: its admins still see what has been stored.
+    /// </summary>
+    public static FacilityConditionsDTO? Past(ConditionsFacility facility, DateTimeOffset hour, ConditionsReading? met,
+        IReadOnlyCollection<SensorConditions> sensors)
+    {
+        var atHour = sensors.Select(sensor => new SensorConditions
+        {
+            SourceId = sensor.SourceId, Placement = sensor.Placement, Time = hour, Temperature = sensor.Temperature,
+            RelativeHumidity = sensor.RelativeHumidity, Pressure = sensor.Pressure,
+        }).ToList();
+        return Combine(facility, met, atHour, null, null, hour);
     }
 
     /// <summary>
@@ -152,17 +166,6 @@ public static class EffectiveConditions
             _ => ((double?)null, (double?)null),
         };
         return meanPressure is { } p && meanTemperature is { } t && meanHumidity is { } h ? AirDensity.Of(p, t, h) : null;
-    }
-
-    /// <summary>
-    /// The density riders met at the time of a MET <paramref name="reading"/>, from MET and the facility's settings alone
-    /// (no sensor); null when it cannot be known.
-    /// </summary>
-    public static double? Density(ConditionsFacility facility, ConditionsReading reading)
-    {
-        var air = Air(facility, reading, []);
-        return StationPressure(facility, reading) is { } pressure && air.Temperature is { } t && air.Humidity is { } h
-            ? AirDensity.Of(pressure, t, h) : null;
     }
 
     /// <summary>

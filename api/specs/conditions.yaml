@@ -290,6 +290,9 @@ components:
         observedHours:
           type: integer
           format: int32
+        sensorHours:
+          type: integer
+          format: int32
     ConditionsSourceKind:
       type: string
       enum: [MetForecast, Typical, FacilitySensor, MetObservation]
