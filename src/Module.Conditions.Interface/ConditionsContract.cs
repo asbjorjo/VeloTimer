@@ -134,7 +134,7 @@ public sealed class FacilityConditionsHistoryDTO
     public string TimeZone { get; set; } = "UTC";
     public DateTimeOffset From { get; set; }
     public DateTimeOffset To { get; set; }
-    /// <summary>The densities rest on typical hall values rather than a measurement.</summary>
+    /// <summary>At least one density rests on typical hall values rather than a measurement.</summary>
     public bool AirDensityEstimated { get; set; }
     /// <summary>Oldest first; hours or days without a stored reading are left out.</summary>
     public List<ConditionsPointDTO> Points { get; set; } = [];
@@ -157,6 +157,8 @@ public sealed class ConditionsPointDTO
     public double? AirDensity { get; set; }
     /// <summary>Hours in the point taken from station observations; the rest are forecasts.</summary>
     public int ObservedHours { get; set; }
+    /// <summary>Hours in the point whose temperature or pressure a sensor at the track measured.</summary>
+    public int SensorHours { get; set; }
 }
 
 /// <summary>What a facility admin sees about the facility's conditions: its settings and every source's state.</summary>

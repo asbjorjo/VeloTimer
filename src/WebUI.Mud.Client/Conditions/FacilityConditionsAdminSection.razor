@@ -47,7 +47,7 @@
                             }
                         </MudTd>
                         <MudTd DataLabel="@L["ConditionsLastFetch"]">@(context.LastFetchedAt is { } fetched ? Display.ShortTimestamp(fetched) : "-")</MudTd>
-                        <MudTd DataLabel="@L["ConditionsNextFetch"]">@Display.ShortTimestamp(context.NextFetchAt)</MudTd>
+                        <MudTd DataLabel="@L["ConditionsNextFetch"]">@(context.Kind == ConditionsSourceKind.FacilitySensor ? "-" : Display.ShortTimestamp(context.NextFetchAt))</MudTd>
                         <MudTd DataLabel="@L["ConditionsStoredHours"]" Class="vt-num">
                             @context.Readings.ToString("N0", Display.NumberCulture)
                             @if (context.FirstReading is { } first) { <MudText Typo="Typo.caption" Class="vt-muted d-block">@L["ConditionsStoredSince", Display.Local(first).ToString("d", Display.DateTimeCulture)]</MudText> }
@@ -70,15 +70,19 @@
                 @if (_historyError is not null) { <MudAlert Severity="Severity.Warning" Dense="true">@_historyError</MudAlert> }
                 else if (_history is not null)
                 {
-                    var note = L[_bucket == "hour" ? (_history.Points.Any(point => point.ObservedHours > 0) ? "ConditionsHourlyObservedNote" : "ConditionsHourlyNote") : "ConditionsDailyNote"].Value;
+                    var measured = _history.Points.Any(point => point.SensorHours > 0);
+                    var note = L[_bucket == "hour" ? (measured ? "ConditionsHourlySensorNote" : _history.Points.Any(point => point.ObservedHours > 0) ? "ConditionsHourlyObservedNote" : "ConditionsHourlyNote") : "ConditionsDailyNote"].Value;
+                    var estimated = L[measured ? "ConditionsDensityPartlyEstimated" : "ConditionsDensityEstimated"].Value;
+                    // Never both on one line: without an elevation only the sensor's hours have a pressure at the track.
+                    var atTrack = _history.Points.Any(point => point.Pressure is not null);
                     <MudGrid Spacing="3">
                         <MudItem xs="12" md="6">
-                            <TrendChart Key="conditions-density" Title="@L["ConditionsChartDensity"]" Note="@(_history.AirDensityEstimated ? $"{note} {L["ConditionsDensityEstimated"]}." : note)"
+                            <TrendChart Key="conditions-density" Title="@L["ConditionsChartDensity"]" Note="@(_history.AirDensityEstimated ? $"{note} {estimated}." : note)"
                                         Height="220px" Series="@Series(point => point.AirDensity * 1000, L["ConditionsSeriesDensity"])" Options="_densityOptions" EmptyText="@L["ConditionsHistoryEmpty"]" />
                         </MudItem>
                         <MudItem xs="12" md="6">
-                            <TrendChart Key="conditions-pressure" Title="@L[_status.Elevation is null ? "ConditionsChartPressureSeaLevel" : "ConditionsChartPressure"]" Note="@note"
-                                        Height="220px" Series="@Series(point => (point.Pressure ?? point.PressureSeaLevel) / 100, L["ConditionsSeriesPressure"])" Options="_options" EmptyText="@L["ConditionsHistoryEmpty"]" />
+                            <TrendChart Key="conditions-pressure" Title="@L[atTrack ? "ConditionsChartPressure" : "ConditionsChartPressureSeaLevel"]" Note="@note"
+                                        Height="220px" Series="@Series(point => (atTrack ? point.Pressure : point.PressureSeaLevel) / 100, L["ConditionsSeriesPressure"])" Options="_options" EmptyText="@L["ConditionsHistoryEmpty"]" />
                         </MudItem>
                         <MudItem xs="12">
                             <TrendChart Key="conditions-temperature" Title="@L["ConditionsChartTemperature"]" Height="220px" Series="TemperatureSeries()" Options="_options" EmptyText="@L["ConditionsHistoryEmpty"]" />
@@ -204,8 +208,10 @@
 
     private List<ChartSeries<double>> TemperatureSeries()
     {
+        // Outdoors riders meet the outside air: a track sensor's where it reported, else the weather's.
+        if (_history?.Environment != ConditionsEnvironment.Indoor)
+            return Series(point => point.Temperature - AirDensity.ZeroCelsius, L["ConditionsOutside"]);
         var outside = Series(point => point.OutsideTemperature - AirDensity.ZeroCelsius, L["ConditionsOutside"]);
-        if (_history?.Environment != ConditionsEnvironment.Indoor) return outside;
         return [.. Series(point => point.Temperature - AirDensity.ZeroCelsius, L["ConditionsSeriesHall"]), .. outside];
     }
 

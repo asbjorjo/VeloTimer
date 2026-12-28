@@ -500,6 +500,56 @@ public sealed class MetForecastFetcherPostgresTests(PostgresFixture database) : 
     }
 
     [PostgresFact]
+    public async Task History_prefers_a_hall_sensor_to_the_typical_values()
+    {
+        await database.ResetAsync();
+        await RunAsync();
+        clock.Now = clock.Now.AddMinutes(3);
+        await RunAsync();
+        var day = new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero);
+        await SensorAsync(Hall, day.AddHours(12).AddMinutes(10), 288.15, 0.4, 98_900);
+        await SensorAsync(Hall, day.AddHours(13).AddMinutes(10), 290.15, 0.4, 99_000);
+        await SensorAsync(Hall, day.AddHours(13).AddMinutes(40), 292.15, 0.4, 99_200);
+
+        await using var provider = Services();
+        await using var scope = provider.CreateAsyncScope();
+        var history = scope.ServiceProvider.GetRequiredService<FacilityConditionsHistory>();
+        var facility = (await history.FacilityAsync(Hall, default))!;
+
+        // The range starts within the 12:00 hour, so that hour is left out for the sensor as it is for MET.
+        var hours = await history.ReadAsync(facility, ConditionsBucket.Hour, day.AddHours(12).AddMinutes(5), clock.Now, default);
+        Assert.Equal([13, 14], hours.Points.Select(point => point.Time.Hour));
+        var measured = hours.Points[0];
+        Assert.Equal((1, 1), (measured.Hours, measured.SensorHours));
+        Assert.Equal(291.15, measured.Temperature!.Value, 6);
+        Assert.Equal(99_100, measured.Pressure!.Value, 6);
+        Assert.Equal(AirDensity.Of(99_100, 291.15, 0.4), measured.AirDensity!.Value, 9);
+        Assert.Null(measured.OutsideTemperature);
+        // The sensor has no reading in the 14:00 hour: the typical values stand in.
+        var typical = hours.Points[1];
+        Assert.Equal((294.15, 0), (typical.Temperature!.Value, typical.SensorHours));
+        Assert.True(hours.AirDensityEstimated);
+
+        var only = await history.ReadAsync(facility, ConditionsBucket.Hour, day.AddHours(13), day.AddHours(14), default);
+        Assert.False(only.AirDensityEstimated);
+
+        // A day averages each value over the hours that have it.
+        var whole = Assert.Single((await history.ReadAsync(facility, ConditionsBucket.Day, day.AddHours(13), clock.Now, default)).Points);
+        Assert.Equal((2, 1), (whole.Hours, whole.SensorHours));
+        Assert.Equal((291.15 + 294.15) / 2, whole.Temperature!.Value, 6);
+        Assert.Equal(typical.OutsideTemperature!.Value, whole.OutsideTemperature!.Value, 6);
+
+        // Admins see what is stored also with conditions switched off.
+        facility.ConditionsOff = true;
+        Assert.Equal(2, (await history.ReadAsync(facility, ConditionsBucket.Hour, day.AddHours(13), clock.Now, default)).Points.Count);
+
+        // Three readings in two hours count as two stored hours.
+        var source = Assert.Single((await history.StatusAsync(facility, default)).Sources, source => source.Kind == ConditionsSourceKind.FacilitySensor);
+        Assert.Equal(2, source.Readings);
+        Assert.Equal(day.AddHours(12).AddMinutes(10), source.FirstReading);
+    }
+
+    [PostgresFact]
     public async Task Hours_leave_out_forecasts_made_long_before_the_hour()
     {
         await database.ResetAsync();

@@ -52,6 +52,7 @@ public sealed class FakeFacilityConditionsAdminService : IFacilityConditionsAdmi
                 Time = day.Key, Hours = day.Count(), Pressure = day.Average(p => p.Pressure), PressureSeaLevel = day.Average(p => p.PressureSeaLevel),
                 Temperature = day.Average(p => p.Temperature), OutsideTemperature = day.Average(p => p.OutsideTemperature),
                 OutsideRelativeHumidity = day.Average(p => p.OutsideRelativeHumidity), AirDensity = day.Average(p => p.AirDensity),
+                ObservedHours = day.Sum(p => p.ObservedHours), SensorHours = day.Sum(p => p.SensorHours),
             }).ToList()
             : hours;
         var environment = Status.TryGetValue(facilityId, out var status) ? status.Environment : ConditionsEnvironment.Indoor;
@@ -106,6 +107,26 @@ public sealed class FakeFacilityConditionsAdminService : IFacilityConditionsAdmi
             ],
             ObservationsAvailable = true,
         };
+        return fake;
+    }
+
+    /// <summary>The same hall with a sensor for the last ten days, swinging around 18 °C.</summary>
+    public static FakeFacilityConditionsAdminService HallWithSensor(Guid facilityId, DateTimeOffset now)
+    {
+        var fake = Hall(facilityId, now);
+        var measured = fake.Hours[facilityId].TakeLast(240).ToList();
+        foreach (var (point, index) in measured.Select((point, index) => (point, index)))
+        {
+            point.Temperature = 291.15 + 1.5 * Math.Sin(index / 24.0 * 2 * Math.PI);
+            point.AirDensity = AirDensity.Of(point.Pressure!.Value, point.Temperature.Value, 0.42);
+            point.SensorHours = 1;
+        }
+        fake.Status[facilityId].Sources.Add(new ConditionsSourceStatusDTO
+        {
+            Id = Guid.Parse("50c00000-0000-4000-8000-000000000003"), Kind = ConditionsSourceKind.FacilitySensor,
+            LastFetchedAt = now, NextFetchAt = measured[0].Time, Readings = measured.Count,
+            FirstReading = measured[0].Time, LastReading = now,
+        });
         return fake;
     }
 }

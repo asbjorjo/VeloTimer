@@ -56,9 +56,14 @@ or more than 731 days of days. Hours ahead of now are never included.
 zone; day points start at its local midnight), `from`, `to`, `airDensityEstimated`, `points`, `attribution`. Each
 `ConditionsPointDTO` has `time` (start of the hour or day, UTC), `hours` (stored hours in it), `pressure?`,
 `pressureSeaLevel?`, `temperature?`, `outsideTemperature?`, `outsideRelativeHumidity?`, `windSpeed?` and `airDensity?`,
-worked out per hour like the conditions now (with the facility's current elevation and typical values) and averaged
-over a day, and `observedHours` (hours taken from station observations). An hour with a `MetObservation` reading uses
-it; the `MetForecast` reading fills the other hours. Hours or days without a stored reading are left out.
+worked out per hour like the conditions now (with the facility's current elevation and typical values), and
+`observedHours` (hours taken from station observations) and `sensorHours` (hours whose temperature or pressure a track
+sensor measured). Each hour combines its MET reading with each facility sensor's mean over the hour by the precedence
+of the conditions now, so a hall sensor wins over the typical values. An hour with a `MetObservation` reading uses it as
+its MET reading; the `MetForecast` reading fills the other hours. `outside*`, `pressureSeaLevel` and `windSpeed` are
+`null` in an hour with sensor readings only. A day point averages each value over the hours that have it.
+`airDensityEstimated` is `true` when any density in the range uses a typical or assumed hall value. Hours or days
+without a stored reading are left out.
 
 ## Admin
 
@@ -67,7 +72,7 @@ facility without the subscription gate, also with conditions switched off. Never
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/conditions/admin/facilities/{facilityId}` | `FacilityConditionsStatusDTO`: `enabled` (the facility's switch), `hasLocation`, `elevation`, `environment`, `indoorTemperature`, `indoorRelativeHumidity`, and `sources`: each `ConditionsSourceStatusDTO` with `id`, `kind`, `lastFetchedAt`, `nextFetchAt`, `lastError`, `readings` (stored hours up to now), `firstReading`, `lastReading`, and for observations `station`, `stationName`, `stationDistance` (m), `stationElevation` (m), `fetchedUntil`. `observationsAvailable` says whether an observation backfill can start (Frost configured, a pin, conditions on). `404` for an unknown facility. |
+| `GET /api/conditions/admin/facilities/{facilityId}` | `FacilityConditionsStatusDTO`: `enabled` (the facility's switch), `hasLocation`, `elevation`, `environment`, `indoorTemperature`, `indoorRelativeHumidity`, and `sources`: each `ConditionsSourceStatusDTO` with `id`, `kind`, `lastFetchedAt`, `nextFetchAt`, `lastError`, `readings` (stored hours up to now; a sensor's per-minute readings count once an hour), `firstReading`, `lastReading`, and for observations `station`, `stationName`, `stationDistance` (m), `stationElevation` (m), `fetchedUntil`. `observationsAvailable` says whether an observation backfill can start (Frost configured, a pin, conditions on). `404` for an unknown facility. |
 | `GET /api/conditions/admin/facilities/{facilityId}/history?bucket&from&to` | `FacilityConditionsHistoryDTO`, as above. |
 | `POST /api/conditions/admin/facilities/{facilityId}/observations` | Body `ObservationBackfillRequest` `{ "from": "2025-01-01T00:00:00Z" }`: fetch station observations from the start of that hour up to now, then keep following. Hours already stored are fetched again. `204`; `400` when `from` is not in the past or more than 20 years back; `409` (`code` `conditions.observations_unavailable`) without Frost configured, a pin, or conditions on, and (`conditions.observations_busy`) while a replica is fetching them; `404` for an unknown facility. |
 

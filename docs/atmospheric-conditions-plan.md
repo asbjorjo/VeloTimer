@@ -42,8 +42,8 @@ differs from the design below:
   check a facility before it publishes.
 - No public history route: it had no caller, and an anonymous read of up to two years would need caching. Phase 3
   shows past conditions to riders from Statistics' hourly copy instead.
-- History reads MET readings only. Once facility sensors (phase 4) land, the history should use the same per-hour
-  choice of source as the conditions now.
+- History uses the same per-hour choice of source as the conditions now: a track sensor's hourly mean, then MET and the
+  typical hall values (since 2026-12-28; it read MET only until then).
 
 **Phase 3 implemented** (2026-12-20): Statistics' hourly copy, conditions on the session page and the rider's
 Results and conditions page (`/me/conditions`, coaches at `/coach/riders/{id}/conditions`). Contracts in

@@ -120,6 +120,17 @@ public class FacilityConditionsSectionTests
     }
 
     [Fact]
+    public async Task Admin_section_names_the_track_sensor_and_says_where_the_values_come_from()
+    {
+        var html = await Render<FacilityConditionsAdminSection>(new FakeFacilityConditionsService(),
+            FakeFacilityConditionsAdminService.HallWithSensor(Hall, Hour));
+        Assert.Contains("Sensor at the track", html);
+        Assert.Contains("the track's sensor where it reported", html);
+        Assert.Contains("Partly estimated from the hall's typical values", html);
+        Assert.DoesNotContain("Estimated from the hall's typical temperature", html);
+    }
+
+    [Fact]
     public async Task Admin_section_shows_the_source_what_is_missing_and_the_charts()
     {
         var admin = FakeFacilityConditionsAdminService.Hall(Hall, Hour);
