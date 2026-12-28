@@ -9,6 +9,7 @@
 @inject IDisplaysAdministrationService Displays
 @inject IFacilityService Facilities
 @inject IStatisticsService Statistics
+@inject IChallengesService Challenges
 @inject UnsavedChangesTracker Unsaved
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
@@ -353,6 +354,29 @@
                                 @if (PanelErr("settings.riderValues") is { } valuesError) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@valuesError</MudText> }
                             </fieldset>
                         }
+                        @if (panel.Kind == DisplayPanelKind.Challenge)
+                        {
+                            <MudSelect T="Guid?" Value="panel.ChallengeId" ValueChanged="id => ChallengeChanged(panel, id)" Label="@L["DisplaysChallenge"]" Variant="Variant.Outlined" ToStringFunc="ChallengeName"
+                                       HelperText="@L[ChallengeChoices.Count == 0 ? "DisplaysNoChallenges" : "DisplaysChallengeHelp"]" data-testid="display-challenge"
+                                       Error="@PanelHas("settings.challengeId")" ErrorText="@PanelErr("settings.challengeId")">
+                                @foreach (var challenge in ChallengeChoices)
+                                {
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)challenge.Id)">
+                                        <div>@ChallengeWords.Name(challenge)</div>
+                                        <MudText Typo="Typo.caption" Class="vt-muted">@L[$"ChallengesState{challenge.State}"] · @ChallengeWords.Period(Display, challenge.From, challenge.To, challenge.TimeZone)</MudText>
+                                    </MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudSelect T="DisplayChallengeView" @bind-Value="panel.ChallengeView" Label="@L["DisplaysChallengeView"]" Variant="Variant.Outlined" data-testid="display-challenge-view"
+                                       HelperText="@L[$"DisplaysChallengeView{panel.ChallengeView}Help"]">
+                                @foreach (var view in Enum.GetValues<DisplayChallengeView>()) { <MudSelectItem Value="view">@L[$"DisplaysChallengeView{view}"]</MudSelectItem> }
+                            </MudSelect>
+                            @if (panel.ChallengeTeams || HasTeams(panel.ChallengeId))
+                            {
+                                <MudSwitch T="bool" @bind-Value="panel.ChallengeTeams" Color="Color.Primary" Label="@L["DisplaysChallengeTeams"]" data-testid="display-challenge-teams" />
+                            }
+                            <MudText Typo="Typo.caption" Class="vt-muted">@L["DisplaysChallengeAfter"]</MudText>
+                        }
                         @if (panel.HasItem)
                         {
                             <MudSelect T="Guid?" @bind-Value="panel.ItemId" Label="@L["DisplaysItem"]" Variant="Variant.Outlined" ToStringFunc="ItemName"
@@ -446,6 +470,9 @@
                             <MudSelect T="DisplayLapMeasure" @bind-Value="panel.Measure" Label="@L["DisplaysMeasure"]" Variant="Variant.Outlined">
                                 @foreach (var measure in Enum.GetValues<DisplayLapMeasure>()) { <MudSelectItem Value="measure">@L["DisplaysMeasure" + measure]</MudSelectItem> }
                             </MudSelect>
+                        }
+                        @if (panel.Kind is DisplayPanelKind.LapTotals or DisplayPanelKind.Challenge)
+                        {
                             <MudNumericField T="int" @bind-Value="panel.ColumnCount" Label="@L["DisplaysColumnCount"]" Variant="Variant.Outlined"
                                              Min="DisplayLimits.MinimumColumnCount" Max="DisplayLimits.MaximumColumnCount"
                                              Error="@PanelHas("settings.columnCount")" ErrorText="@PanelErr("settings.columnCount")" />
@@ -494,6 +521,7 @@
     private IReadOnlyList<FacilityView> _facilities = [];
     private IReadOnlyList<VeloTime.Module.Statistics.Interface.Data.StatisticsItemDTO> _items = [];
     private VeloTime.Module.Statistics.Interface.Data.PublicStatisticsDiscoveryDTO? _discovery;
+    private List<VeloTime.Module.Challenges.Interface.RiderChallengeDTO> _challenges = [];
     private IReadOnlyDictionary<string, string[]> _fieldErrors = new Dictionary<string, string[]>();
     private bool _loading = true, _saving, _attempted, _conflict, _uploading, _panelIsNew;
     private string? _loadError, _formError, _assetError, _sanitized, _panelError, _renameText, _renameError;
@@ -524,7 +552,7 @@
     private async Task Reload()
     {
         _loading = true; _loadError = null;
-        var references = Task.WhenAll(LoadAssets(), LoadFacilities(), LoadDiscovery());
+        var references = Task.WhenAll(LoadAssets(), LoadFacilities(), LoadDiscovery(), LoadChallenges());
         try { Begin(await Displays.GetAsync(DisplayId, _lifetime.Token)); }
         catch (DisplayUiException e) { _saved = null; _loadError = e.ResourceKey; }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -532,6 +560,7 @@
         finally
         {
             await references;
+            await LoadUnlistedChallenges();
             UpdateItems();
             _loading = false;
         }
@@ -559,6 +588,49 @@
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception) { _discovery = null; }
     }
+
+    /// <summary>The challenges riders can see. Without them the picker is empty and the rest of the editor works.</summary>
+    private async Task LoadChallenges()
+    {
+        try { _challenges = [.. await Challenges.ListAsync(_lifetime.Token)]; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _challenges = []; }
+    }
+
+    /// <summary>Archived and cancelled challenges are not listed, but a panel may still name one: read it for its name.</summary>
+    private async Task LoadUnlistedChallenges()
+    {
+        foreach (var id in _draft.Pages.SelectMany(p => p.Panels).Where(p => p.Kind == DisplayPanelKind.Challenge).Select(p => p.ChallengeId).OfType<Guid>()
+                     .Distinct().Where(id => _challenges.All(c => c.Id != id)).ToList())
+        {
+            try { _challenges.Add(await Challenges.GetAsync(id, _lifetime.Token)); }
+            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+            catch (Exception) { /* Gone: the panel says so. */ }
+        }
+    }
+
+    /// <summary>Only challenges that are not cancelled and count the screen's facility; one across all facilities also has to be in its sport.</summary>
+    private IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO> ChallengeChoices
+    {
+        get
+        {
+            var sport = _facilities.FirstOrDefault(f => f.Id == _draft.FacilityId)?.Sport;
+            return _challenges.Where(c => c.State != VeloTime.Module.Challenges.Interface.ChallengeState.Cancelled && (c.AllFacilities ? sport is null || c.Sport == sport : c.Facilities.Any(f => f.Id == _draft.FacilityId))).ToList();
+        }
+    }
+
+    private VeloTime.Module.Challenges.Interface.ChallengeTeamRulesDTO? TeamsOf(Guid? id) => ChallengeChoices.FirstOrDefault(challenge => challenge.Id == id)?.Teams;
+    private bool HasTeams(Guid? id) => TeamsOf(id) is not null;
+
+    /// <summary>A challenge without teams has none to rank; one that only ranks teams starts with them.</summary>
+    private void ChallengeChanged(DisplayPanelDraft panel, Guid? id)
+    {
+        panel.ChallengeId = id;
+        panel.ChallengeTeams = TeamsOf(id) is { } teams && (panel.ChallengeTeams || !teams.RankRiders);
+    }
+
+    private string ChallengeName(Guid? id) => id is not { } value ? ""
+        : _challenges.FirstOrDefault(c => c.Id == value) is { } challenge ? ChallengeWords.Name(challenge) : L["DisplaysUnknownChallenge"];
 
     private void UpdateItems()
     {
@@ -715,6 +787,7 @@
         var parts = new List<string>();
         if (panel.HasItem && panel.ItemId is not null) parts.Add(ItemName(panel.ItemId));
         if (panel.HasPeriod) parts.Add(L["DisplaysPeriod" + panel.PeriodKind]);
+        if (panel.Kind == DisplayPanelKind.Challenge && panel.ChallengeId is not null) parts.Add(ChallengeName(panel.ChallengeId));
         if (panel.Kind == DisplayPanelKind.Image && panel.AssetId is { } asset) parts.Add(AssetName(asset));
         if (panel.Kind == DisplayPanelKind.Text && !string.IsNullOrWhiteSpace(panel.Text)) parts.Add(panel.Text.Length > 40 ? panel.Text[..40] + "…" : panel.Text);
         return string.Join(" · ", parts);

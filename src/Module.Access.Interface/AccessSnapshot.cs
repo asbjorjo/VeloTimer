@@ -138,6 +138,8 @@ public static class AccessPolicies
     public const string FacilityOverview = "Facility.Overview";
     public const string SessionsExport = "Statistics.Sessions.Export";
     public const string Messaging = "Messaging.Admin";
+    public const string Challenges = "Challenges.Admin";
+    public const string ScoresRead = "Statistics.Scores.Read";
 
     /// <summary>
     /// Anywhere policies are entry gates (a page or route group opens when the permission is held on any facility);
@@ -166,6 +168,10 @@ public static class AccessPolicies
         new(FacilitySubscriptions, AccessPolicyScope.Platform, [AccessPermissions.FacilitySubscriptionManage]),
         // The Export service reads a rider's own sessions to send them to the rider's services (session-export-plan phase 3).
         new(SessionsExport, AccessPolicyScope.Platform, [AccessPermissions.SessionsExport]),
+        // The Challenges service reads riders' scores to rank challenges (docs/challenges-plan.md).
+        new(ScoresRead, AccessPolicyScope.Platform, [AccessPermissions.ScoresRead]),
+        // Facility admins run their facility's challenges; the API checks every facility a challenge counts.
+        new(Challenges, AccessPolicyScope.Anywhere, [AccessPermissions.ChallengesManage]),
         // Dead-lettered messages carry every service's data, so reviewing them is platform-wide.
         new(Messaging, AccessPolicyScope.Platform, [AccessPermissions.MessagingManage]),
         // The admin Overview (docs/facility-admin-overview-plan.md) opens for any facility-shaped permission; each card

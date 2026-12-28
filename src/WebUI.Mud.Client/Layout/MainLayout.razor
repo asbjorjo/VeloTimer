@@ -173,15 +173,17 @@
         new("", "Today", NavLinkMatch.All),
         new("results", "AllResultsNav", NavLinkMatch.Prefix),
         new("hall-of-fame", "HallOfFame", NavLinkMatch.Prefix),
+        new(RiderRoutes.Challenges, "ChallengesTitle", NavLinkMatch.Prefix),
         new("facilities", "Facilities", NavLinkMatch.Prefix),
     ];
-    /// <summary>All results needs a sign-in, so signed-out visitors are not offered it.</summary>
-    private static readonly IReadOnlyList<SectionLink> AnonymousResultsLinks = [.. ResultsLinks.Where(link => link.Href != "results")];
+    /// <summary>All results and challenges need a sign-in, so signed-out visitors are not offered them.</summary>
+    private static readonly IReadOnlyList<SectionLink> AnonymousResultsLinks = [.. ResultsLinks.Where(link => link.Href is not ("results" or RiderRoutes.Challenges))];
     private static readonly IReadOnlyList<SectionLink> MyRidingLinks =
     [
         new(RiderRoutes.Overview, "MeOverview", NavLinkMatch.All),
         new(RiderRoutes.Sessions, "MySessions", NavLinkMatch.Prefix),
         new(RiderRoutes.PersonalBests, "PersonalBestsTitle", NavLinkMatch.Prefix),
+        new(RiderRoutes.Trophies, "TrophiesTitle", NavLinkMatch.Prefix),
         new(RiderRoutes.Conditions, "RiderConditionsTitle", NavLinkMatch.Prefix),
         new(RiderRoutes.RacePace, "RacePaceTitle", NavLinkMatch.Prefix),
         new(RiderRoutes.Live, "LiveTitle", NavLinkMatch.Prefix),

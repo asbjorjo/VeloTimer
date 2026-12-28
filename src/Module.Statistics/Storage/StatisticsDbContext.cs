@@ -148,6 +148,17 @@ public class StatisticsDbContext : BaseDbContext
             // Rider recomputes read the presences at a facility that overlap their cluster.
             e.HasIndex(p => new { p.FacilityId, p.TimeEnd, p.TimeStart }).HasDatabaseName("ix_derny_presence_facility_end");
         });
+        modelBuilder.Entity<LeaderboardExclusion>(e =>
+        {
+            e.ToTable("leaderboard_exclusion");
+            e.Property(p => p.Id).ValueGeneratedNever();
+            e.Property(p => p.Kind).HasConversion<short>();
+            e.Property(p => p.Reason).HasMaxLength(LeaderboardExclusionRules.MaximumReasonLength);
+            // The recompute and the session page read the periods at a facility that overlap a time range.
+            e.HasIndex(p => new { p.FacilityId, p.EndsAtUtc, p.StartsAtUtc }).HasDatabaseName("ix_leaderboard_exclusion_facility_end");
+            if (Database.IsNpgsql())
+                e.ToTable(t => t.HasCheckConstraint("ck_leaderboard_exclusion_period", "starts_at_utc < ends_at_utc"));
+        });
         modelBuilder.Entity<FacilityConditionsHour>(e =>
         {
             e.ToTable("facility_conditions_hour");
@@ -262,6 +273,7 @@ public class StatisticsDbContext : BaseDbContext
         {
             e.Property(s => s.IsValid).HasDefaultValue(true);
             e.Property(s => s.DernyPaced).HasDefaultValue(false);
+            e.Property(s => s.LeaderboardExclusion).HasConversion<short>().HasDefaultValue(LeaderboardExclusionKind.None);
             e.Property(s => s.RequiredCoursePointsSatisfied).HasDefaultValue(true);
             e.Property(s => s.ManualInvalidationNote).HasMaxLength(500);
             if (Database.IsNpgsql())
@@ -280,7 +292,7 @@ public class StatisticsDbContext : BaseDbContext
             e.HasIndex(s => new { s.TimeEnd, s.Id })
                 .IncludeProperties(s => new
                 {
-                    s.IsValid, s.StatisticsItemKey, s.StatsProfileUserId, s.Duration, s.Speed, s.FacilityKey
+                    s.IsValid, s.StatisticsItemKey, s.StatsProfileUserId, s.Duration, s.Speed, s.FacilityKey, s.LeaderboardExclusion
                 })
                 .IsCreatedConcurrently()
                 .HasDatabaseName("ix_statistics_entry_time_end_id");
@@ -291,10 +303,11 @@ public class StatisticsDbContext : BaseDbContext
             // the snake_case column name.
             if (Database.IsNpgsql())
             {
+                // leaderboard_exclusion is included in both for the same reason as derny_paced: every public board skips it.
                 // derny_paced is included so probes that skip derny-paced times stay index-only: the filter reads the
                 // index tuple instead of the heap (a bool fits the tuple's alignment padding, so the index does not grow).
                 e.HasIndex(s => new { s.StatisticsItemKey, s.StatsProfileUserId, s.FacilityKey, s.Duration, s.TimeEnd, s.Id })
-                    .IncludeProperties(s => s.DernyPaced)
+                    .IncludeProperties(s => new { s.DernyPaced, s.LeaderboardExclusion })
                     .HasFilter("is_valid")
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_rider_best");
@@ -302,6 +315,7 @@ public class StatisticsDbContext : BaseDbContext
                     .IsDescending(false, false, true, false, false)
                     // Only the Hall of Fame reads it, and the Hall of Fame never shows derny-paced times.
                     .HasFilter("is_valid AND NOT derny_paced")
+                    .IncludeProperties(s => s.LeaderboardExclusion)
                     .IsCreatedConcurrently()
                     .HasDatabaseName("ix_statistics_entry_hall_of_fame_speed");
             }

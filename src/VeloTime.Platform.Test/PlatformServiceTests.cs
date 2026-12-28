@@ -239,7 +239,8 @@ public sealed class PlatformServiceTests
     private const string AllPolicies = AccessPolicies.Facilities + "," + AccessPolicies.Timing + "," + AccessPolicies.Statistics + "," +
         AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
         AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
-        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.Messaging;
+        AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.Messaging + "," +
+        AccessPolicies.Challenges + "," + AccessPolicies.ScoresRead;
 
     [Theory]
     [InlineData("velotime-admin", true, "", AllPolicies)]
@@ -247,6 +248,8 @@ public sealed class PlatformServiceTests
         AccessPolicies.OwnershipRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
     [InlineData("export-api", false, AccessPermissions.SessionsExport + "," + AccessPermissions.NotificationsSend,
         AccessPolicies.NotificationsSend + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.References)]
+    [InlineData("challenges-api", false, AccessPermissions.ScoresRead + "," + AccessPermissions.NotificationsSend,
+        AccessPolicies.ScoresRead + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.References)]
     [InlineData("facilities-admin", false, "", "")]
     [InlineData("timing-admin", false, "", "")]
     [InlineData("statistics-admin", false, "", "")]
@@ -274,7 +277,7 @@ public sealed class PlatformServiceTests
     [InlineData(AccessRoles.FacilityAdmin, AccessObjectTypes.Facility, AccessPolicies.Facilities + "," + AccessPolicies.Displays + "," +
         AccessPolicies.TimingLink + "," + AccessPolicies.Access + "," + AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," +
         AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.Notifications + "," + AccessPolicies.References + "," +
-        AccessPolicies.FacilityOverview)]
+        AccessPolicies.FacilityOverview + "," + AccessPolicies.Challenges)]
     [InlineData(AccessRoles.FacilityDisplayAdmin, AccessObjectTypes.Facility, AccessPolicies.Displays + "," + AccessPolicies.References + "," + AccessPolicies.FacilityOverview)]
     [InlineData(AccessRoles.FacilityTimingViewer, AccessObjectTypes.Facility,
         AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.References + "," + AccessPolicies.FacilityOverview)]

@@ -32,6 +32,8 @@ contracts described below.
 - Timed categories leave out derny-paced entries (`DernyPaced`, see
   [statistics-derny-contract.md](statistics-derny-contract.md)): each profile's best unpaced time ranks, and a
   profile with only paced times is left out. Lap counts (`laps`) still count derny-paced laps.
+- Timed categories also leave out entries in a period the facility keeps off leaderboards
+  ([statistics-leaderboard-exclusions-contract.md](statistics-leaderboard-exclusions-contract.md)); `laps` counts them.
 - Other timed categories retain shortest-duration selection and ordering: per profile, then earliest
   completion, then native UUID entry order. Facility-filtered timed Lap also retains
   shortest-duration selection and ordering. Global timed Lap instead selects each profile's highest
@@ -132,6 +134,9 @@ an invariant decimal (`12` or `12.5`, no exponent), above 0 and at most 86 400, 
 value is a 400): `true` leaves out entries ridden while a derny was on track (latest filters before the limit; a
 leaderboard ranks each profile's best unpaced time, a residual filter on the same probe). The cached all-time
 leaderboard keys on it.
+
+A leaderboard, `best-results` and `IsBestOfDay` never use entries in a period the facility keeps off leaderboards
+([statistics-leaderboard-exclusions-contract.md](statistics-leaderboard-exclusions-contract.md)); `latest` still lists them.
 
 All three facility reads take an optional `timeZone` (an IANA id such as `Europe/Oslo`; anything else is a 400) that
 turns on request-time highlights for "today" in that zone (issue #406); without it every flag is false. Info screens

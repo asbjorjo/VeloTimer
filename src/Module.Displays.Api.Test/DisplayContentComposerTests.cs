@@ -18,7 +18,7 @@ public sealed class DisplayContentComposerTests
     private readonly TestClock clock = new(Now);
 
     private DisplayContentComposer Composer() =>
-        new(fake.StatisticsClient(), fake.FacilitiesClient(), fake.NotificationsClient(), fake.ConditionsClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
+        new(fake.StatisticsClient(), fake.FacilitiesClient(), fake.NotificationsClient(), fake.ConditionsClient(), fake.ChallengesClient(), cache, clock, NullLogger<DisplayContentComposer>.Instance);
 
     internal static DisplayDraftDTO AllKinds(int refreshSeconds = 10) => Normalised(Draft(
         Page(DisplayPageLayout.TwoColumns,
@@ -393,6 +393,56 @@ public sealed class DisplayContentComposerTests
     }
 
     private static readonly Guid Oval = Guid.Parse("0d000000-0000-4000-8000-000000000001");
+
+    private static readonly Guid Challenge = Guid.Parse("0c4a0000-0000-4000-8000-000000000001");
+    private async Task<DisplayContentPanelDTO> ChallengePanel(bool? teams = null) => (await Composer().ComposeAsync(Saved(Normalised(
+        Draft(Page(DisplayPageLayout.Single, Panel(0, DisplayPanelKind.Challenge, new(ChallengeId: Challenge, Rows: 24, ChallengeTeams: teams))))), teams == true ? 2 : 1))).Pages[0].Panels[0];
+
+    [Fact]
+    public async Task ChallengePanelHoldsTheChallengeAndSurvivesTheCache()
+    {
+        await ChallengePanel();
+        // The second composition reads the cached panel back.
+        var panel = await ChallengePanel();
+        var call = Assert.Single(fake.Calls("challenge"));
+        Assert.Equal($"/api/challenges/screens/{FakeDependencies.FacilityId}/{Challenge}?rows=24", call.PathAndQuery);
+        Assert.Equal(DisplayPanelStatus.Ok, panel.Status);
+        var challenge = panel.Challenge!;
+        Assert.Equal((DisplayChallengeState.Running, "Christmas laps", "Julerunder", DisplayChallengeMetric.Laps, 4),
+            (challenge.State, challenge.EnglishName, challenge.NorwegianName, challenge.Metric, challenge.RiderCount));
+        Assert.Equal([(100d, 2), (300d, 1)], challenge.Goals.Select(g => (g.Target, g.ReachedCount)));
+        Assert.Equal([(1, "Ada", 312d, 2), (2, "Bea", 104d, 1)], challenge.Rows.Select(r => (r.Rank, r.ProfileName, r.Score, r.GoalLevel)));
+    }
+
+    [Fact]
+    public async Task ChallengePanelOfTeamsAsksForThemAndKeepsTheCount()
+    {
+        var riders = await ChallengePanel();
+        Assert.Null(riders.Challenge!.TeamCount);
+        fake.Challenge = new
+        {
+            state = VeloTime.Module.Challenges.Interface.ChallengeState.Running, englishName = "Christmas laps", norwegianName = "Julerunder", metric = VeloTime.Module.Challenges.Interface.ChallengeMetric.Laps,
+            from = "2026-11-23T23:00:00+00:00", to = "2026-11-30T23:00:00+00:00", goals = Array.Empty<object>(), riderCount = 4, teamCount = 2,
+            rows = new[] { new { rank = 1, riderName = "Spin doctors", score = 312.0, goalLevel = 0 } }
+        };
+        // Saving the change gave the screen a new version.
+        var teams = await ChallengePanel(true);
+        Assert.Equal($"/api/challenges/screens/{FakeDependencies.FacilityId}/{Challenge}?rows=24&teams=true", fake.Calls("challenge").Last().PathAndQuery);
+        Assert.Equal((2, "Spin doctors"), (teams.Challenge!.TeamCount, Assert.Single(teams.Challenge.Rows).ProfileName));
+    }
+
+    [Fact]
+    public async Task ChallengePanelSaysWhenTheChallengeIsGoneAndWhenChallengesFails()
+    {
+        fake.Challenge = null;
+        var gone = await ChallengePanel();
+        Assert.Equal((DisplayPanelStatus.NotConfigured, DisplayPanelStatusReason.ChallengeNotAvailable, null), (gone.Status, gone.Reason, gone.Challenge));
+        clock.Now = Now.AddMinutes(1);
+        await cache.RemoveByTagAsync("*");
+        fake.Fail("challenge");
+        var failed = await ChallengePanel();
+        Assert.Equal((DisplayPanelStatus.Unavailable, DisplayPanelStatusReason.DependencyFailed), (failed.Status, failed.Reason));
+    }
 
     private async Task<DisplayContentPanelDTO> TrackMapPanel() => (await Composer().ComposeAsync(Saved(Normalised(
         Draft(Page(DisplayPageLayout.Single, Panel(0, DisplayPanelKind.TrackMap, new()))))))).Pages[0].Panels[0];

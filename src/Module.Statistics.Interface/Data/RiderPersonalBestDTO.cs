@@ -34,6 +34,7 @@ public sealed record RiderPersonalBestDTO(
 /// <param name="Speed">Average speed in metres per second.</param>
 /// <param name="DistanceMetres">The distance ridden, when known.</param>
 /// <param name="DernyPaced">Ridden while a derny was on track at the facility.</param>
+/// <param name="LeaderboardExclusion">Why the result does not count on leaderboards, or null when it does.</param>
 public sealed record RiderPersonalResultDTO(
     Guid EntryId,
     Guid SessionId,
@@ -42,7 +43,8 @@ public sealed record RiderPersonalResultDTO(
     TimeSpan Duration,
     double Speed,
     double? DistanceMetres,
-    bool DernyPaced = false)
+    bool DernyPaced = false,
+    LeaderboardExclusionKind? LeaderboardExclusion = null)
 {
     /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
     /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>

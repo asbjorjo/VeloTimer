@@ -1,0 +1,25 @@
+@using VeloTime.Module.Challenges.Interface
+
+@* Asks before a step that is hard to take back, with a reason for the challenge's history. Returns the reason, or "" for none. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-3">@Message</MudText>
+        <MudTextField T="string" @bind-Value="_reason" Immediate="true" Label="@L[Required ? "ChallengesReason" : "ChallengesReasonOptional"]" Lines="3" Variant="Variant.Outlined"
+                      MaxLength="ChallengeLimits.MaximumReasonLength" Counter="ChallengeLimits.MaximumReasonLength" HelperText="@L["ChallengesReasonHelp"]" data-testid="challenge-reason" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@L["ChallengesGoBack"]</MudButton>
+        <MudButton OnClick="Confirm" Disabled="@(Required && string.IsNullOrWhiteSpace(_reason))" Color="@(Danger ? Color.Error : Color.Primary)" Variant="Variant.Filled"
+                   data-testid="challenge-reason-confirm">@ConfirmText</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string Message { get; set; } = "";
+    [Parameter, EditorRequired] public string ConfirmText { get; set; } = "";
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Danger { get; set; }
+    private string? _reason;
+    private void Confirm() => Dialog.Close(DialogResult.Ok(_reason?.Trim() ?? ""));
+}

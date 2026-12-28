@@ -1,0 +1,46 @@
+# When set, this Secret replaces the chart-managed Secret. It must include
+# ConnectionStrings__velotimedb, ConnectionStrings__cache and CLIENT_SECRET (unless keycloakIdentity is on).
+existingSecret: ""
+# The service reads riders' scores from Statistics as the Keycloak service client velotime.challenges.api (realm role
+# challenges-api, docs/guides/challenges.md).
+secrets:
+  # The velotime.challenges.api client secret.
+  clientSecret: ""
+# The pod's service account token replaces the Keycloak client secret (docs/azure-workload-identity-plan.md).
+keycloakIdentity:
+  enabled: false
+  scope: ""
+oidcAudience: ""
+# Replicas share the work: each started challenge is refreshed by one of them.
+replicaCount: 1
+cache:
+  host: cache-service
+  port: 6379
+  user: default
+  password: ""
+database:
+  host: postgres-service
+  port: 5432
+  user: velotime
+  password: ""
+ports:
+- name: http
+  containerPort: 8080
+  protocol: TCP
+image:
+  pullPolicy: IfNotPresent
+migration:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+global:
+  image:
+    repository: ghcr.io/asbjorjo/
+    tag: 2.17.0
+  oidcAudience: ""
+  oidcAuthority: ""
+  imagePullSecrets:
+    - name: ghcr

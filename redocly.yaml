@@ -3,6 +3,7 @@ telemetry: off
 
 apis:
   access: { root: api/specs/access.yaml }
+  challenges: { root: api/specs/challenges.yaml }
   conditions: { root: api/specs/conditions.yaml }
   displays: { root: api/specs/displays.yaml }
   export: { root: api/specs/export.yaml }

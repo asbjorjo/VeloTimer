@@ -44,7 +44,9 @@ public enum RecomputeJobTrigger
     /// <summary>An administrator invalidated or restored a result.</summary>
     EntryDecision = 8,
     /// <summary>A database migration changed how results are derived.</summary>
-    Migration = 9
+    Migration = 9,
+    /// <summary>A period left out of leaderboards was added, changed or removed.</summary>
+    LeaderboardExclusion = 10
 }
 
 /// <summary>

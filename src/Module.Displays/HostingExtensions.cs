@@ -1,3 +1,4 @@
+using VeloTime.Module.Challenges.Client;
 using VeloTime.Module.Conditions.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +23,8 @@ public static class HostingExtensions
         builder.Services.AddNotificationsClient();
         // Anonymous Conditions reads: the facility's conditions now, for the conditions panel.
         builder.Services.AddConditionsClient();
+        // Anonymous Challenges reads: a challenge as screens show it, for the challenge panel.
+        builder.Services.AddChallengesClient();
         // Facility subscriptions: screens show content only while Info screens (and Website) are in effect.
         builder.Services.AddFacilityVisibility();
         builder.Services.AddScoped<DisplayContentComposer>();

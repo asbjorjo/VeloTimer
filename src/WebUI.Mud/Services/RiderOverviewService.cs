@@ -20,6 +20,7 @@ public sealed class RiderOverviewService(
     IHomeFacilityService homeFacility,
     IRankingProfileService ranking,
     IFacilityService facilities,
+    IChallengesService challenges,
     IHttpContextAccessor http,
     ILogger<RiderOverviewService> logger,
     TimeProvider? timeProvider = null) : IRiderOverviewService
@@ -49,7 +50,10 @@ public sealed class RiderOverviewService(
         var coached = own ? Card(RiderOverviewSections.CoachedRiders, ct => CoachedAsync(now, RiderOverviewSections.MaxCoachedRiders, null, ct), failed, cancellationToken) : Task.FromResult<IReadOnlyList<RiderOverviewCoachedRider>?>(null);
         var rankingDetails = own ? Card(RiderOverviewSections.Setup, ct => ranking.GetAsync(ct), failed, cancellationToken) : Task.FromResult<Contracts.RankingProfileDTO?>(null);
 
-        await Task.WhenAll(home, live, totals, list, latest, bests, owned, coaches, coached, rankingDetails);
+        var takingPart = Card(RiderOverviewSections.Challenges, ct => challenges.ListTakingPartAsync(riderId, ct), failed, cancellationToken);
+        var trophies = Card(RiderOverviewSections.Trophies, ct => challenges.ListTrophiesAsync(riderId, ct), failed, cancellationToken);
+
+        await Task.WhenAll(home, live, totals, list, latest, bests, owned, coaches, coached, rankingDetails, takingPart, trophies);
 
         var homeId = await home;
         RiderOverviewSetup? setup = null;
@@ -61,7 +65,10 @@ public sealed class RiderOverviewService(
             await live, await totals, await latest,
             listed?.Sessions.Skip(1).Take(RiderOverviewSections.RecentSessions).ToList(),
             await bests, await owned, await coaches, await coached, setup, homeId,
-            failed.Distinct().Order(StringComparer.Ordinal).ToList());
+            failed.Distinct().Order(StringComparer.Ordinal).ToList())
+        {
+            Challenges = await takingPart, Trophies = await trophies
+        };
     }
 
     /// <summary>Runs one card with its own timeout; a failure is logged, named in <paramref name="failed"/> and yields null.</summary>

@@ -41,6 +41,12 @@ client address and replica; set it only where the gateway sees visitors' own add
 [docs/track-map-plan.md](../track-map-plan.md#live-track-map-on-an-info-screen); tests:
 `node --test src/VeloTime.Platform.Test/DisplayTrack.test.mjs`.
 
+**Challenges.** A `challenge` panel shows one [challenge](challenges.md) that counts the screen's facility: its ranking, or how
+many have reached each goal and how far each rider is towards the last one. In a challenge with teams it can rank the teams instead of the riders, with the teams' own goals. The standings are stored about once a minute.
+A screen reads those, and asks Statistics only for the riders' names, at most every 10 s per panel. When the challenge is over the panel shows the winners until an admin changes the screen,
+also after the challenge is archived. A cancelled challenge leaves a message in the panel. Scripts are not needed, so it
+looks the same on basic screens; the bars are SVG because the screen's content security policy refuses inline styles.
+
 **Basic screens.** Kiosk browsers that do not run JavaScript use `/d/{slug}/b`: the server renders one page
 as a complete document with no `<script>` and a `<meta http-equiv="refresh">` to the next page,
 `/d/{slug}/b/{page}` (page 0 is `/d/{slug}/b`; pages 0–19 as for frames, wrapping around the
@@ -82,7 +88,7 @@ each only when its slug is absent, so admin edits survive later runs:
 `/d/sola-laps` shows the 35 latest Lap results (time and speed);
 `/d/sola-records` rotates five pages every 12 s (all time, today, this month, season and previous season), each
 with the top 5 for Lap, 200m and 4000m and the top 3 lap totals ("Rundejeger"; v1's 3000m table does not fit the four
-panel slots); and `/d/sola-lap-challenge` shows the top 24 lap totals in two columns, like v1's Sola 300, over
-a custom period for the Christmas window, 24–31 December in Oslo (from 24 December 00:00 to 1 January 00:00): this
-year's from July, last year's before July. The screen shows zeros until the window opens; an admin can change the
-period in the editor.
+panel slots); and `/d/sola-lap-challenge` shows the top 24 in two columns, like v1's Sola 300, from a seeded challenge:
+most laps at Sola Arena 24–31 December in Oslo (from 24 December 00:00 to 1 January 00:00; this year's from July, last
+year's before July), with a goal of 300 laps, for everyone who rides. The challenge is added when it is absent. A
+screen seeded before the challenge existed keeps its lap totals panel until an admin changes it or deletes the screen.

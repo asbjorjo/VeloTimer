@@ -261,6 +261,49 @@ public sealed class DisplayAdministrationTests
     }
 
     [Fact]
+    public async Task ChallengePanelsChooseAmongTheChallengesThatCountTheScreensFacility()
+    {
+        await using var test = Editor(new FakeDisplaysAdministration());
+        await test.Run(async () =>
+        {
+            Assert.Equal(7, test.Get<IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("ChallengeChoices").Count);
+            var draft = test.Get<DisplayEditorDraft>("_draft");
+            var page = draft.Pages[0];
+            await test.Invoke("EditPanel", page, page.Panels[0]);
+            var panel = test.Get<DisplayPanelDraft>("_panel");
+            panel.Kind = DisplayPanelKind.Challenge;
+            await test.Invoke("ApplyPanel");
+            Assert.Equal(["settings.challengeId"], test.Get<IReadOnlyDictionary<string, string[]>>("_panelErrors").Keys);
+            panel.ChallengeId = FakeChallenges.RunningId;
+            panel.Title = null;
+            await test.Invoke("ApplyPanel");
+            test.Set("_tab", 2);
+            await test.Render();
+            Assert.Contains("Christmas laps", test.Html);
+
+            // Teams can be ranked where there are some, and the choice does not follow to a challenge without.
+            await test.Invoke("ChallengeChanged", panel, (Guid?)FakeChallenges.TeamsRunningId);
+            Assert.False(panel.ChallengeTeams);
+            panel.ChallengeTeams = true;
+            await test.Invoke("ChallengeChanged", panel, (Guid?)FakeChallenges.TeamsUpcomingId);
+            Assert.True(panel.ChallengeTeams);
+            await test.Invoke("ChallengeChanged", panel, (Guid?)FakeChallenges.RunningId);
+            Assert.False(panel.ChallengeTeams);
+
+            // A cancelled challenge keeps its name on the panel and cannot be chosen.
+            var challenges = test.Get<List<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("_challenges");
+            var index = challenges.FindIndex(c => c.Id == FakeChallenges.RunningId);
+            challenges[index] = challenges[index] with { State = VeloTime.Module.Challenges.Interface.ChallengeState.Cancelled };
+            await test.Render();
+            Assert.Contains("Christmas laps", test.Html);
+            Assert.DoesNotContain(test.Get<IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("ChallengeChoices"), c => c.Id == FakeChallenges.RunningId);
+
+            draft.FacilityId = Guid.NewGuid();
+            Assert.Empty(test.Get<IReadOnlyList<VeloTime.Module.Challenges.Interface.RiderChallengeDTO>>("ChallengeChoices"));
+        });
+    }
+
+    [Fact]
     public async Task GeneralTabShowsTheBasicScreenAddressWithCopyAndOpen()
     {
         var api = new FakeDisplaysAdministration();
@@ -451,6 +494,17 @@ public sealed class DisplayAdministrationTests
         Assert.Null(copy.ToDto(oslo).Settings.ItemId);
         copy.Toggle(DisplayRiderValue.Speed, false);
         Assert.Null(copy.ToDto(oslo).Settings.RiderValues);
+    }
+
+    [Fact]
+    public void DraftRoundTripsAChallengePanel()
+    {
+        var id = Guid.NewGuid();
+        var settings = new DisplayPanelSettingsDTO(Rows: 24, ColumnCount: 2, ChallengeId: id, ChallengeView: DisplayChallengeView.Goals);
+        var panel = DisplayPanelDraft.From(new(0, DisplayPanelKind.Challenge, settings), TimeZoneInfo.Utc);
+        Assert.Equal(settings, panel.ToDto(TimeZoneInfo.Utc).Settings);
+        panel.Kind = DisplayPanelKind.LapTotals;
+        Assert.Null(panel.ToDto(TimeZoneInfo.Utc).Settings.ChallengeId);
     }
 
     [Fact]
@@ -740,7 +794,10 @@ public sealed class DisplayAdministrationTests
             bytes.Length > maxAllowedSize ? throw new IOException("Too large.") : new MemoryStream(bytes);
     }
 
-    private static async Task<WebApplication> Bff(IDisplaysAdministrationService api)
+    private static Task<WebApplication> Bff(IDisplaysAdministrationService api) => Bff(api, app => app.MapDisplayAdministrationBffEndpoints());
+
+    /// <summary>A test server with <paramref name="api"/>, cookie sign-in at <c>/signin</c> and the routes under test.</summary>
+    internal static async Task<WebApplication> Bff<TService>(TService api, Action<WebApplication> map) where TService : class
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -767,13 +824,13 @@ public sealed class DisplayAdministrationTests
             return Results.NoContent();
         });
         app.MapGet("/csrf", (HttpContext http, IAntiforgery csrf) => Results.Ok(csrf.GetAndStoreTokens(http).RequestToken));
-        app.MapDisplayAdministrationBffEndpoints();
+        map(app);
         await app.StartAsync();
         return app;
     }
 
     /// <summary>A test client with a cookie jar and the antiforgery header.</summary>
-    private sealed class Browser(HttpClient client)
+    internal sealed class Browser(HttpClient client)
     {
         private readonly Dictionary<string, string> _cookies = [];
         private string? _token;
@@ -817,7 +874,7 @@ public sealed class DisplayAdministrationTests
         private T _component = default!;
 
         public PageHarness(FakeDisplaysAdministration api, Dictionary<string, object?>? parameters = null,
-            System.Security.Claims.ClaimsPrincipal? user = null)
+            System.Security.Claims.ClaimsPrincipal? user = null, Action<IServiceCollection>? configure = null)
         {
             _parameters = parameters ?? [];
             var services = new ServiceCollection();
@@ -833,6 +890,8 @@ public sealed class DisplayAdministrationTests
             services.AddSingleton<IDisplaysAdministrationService>(api);
             services.AddSingleton<IFacilityService>(new DisplaySettingsBrowserHostTests.FakeFacilityService());
             services.AddSingleton<IStatisticsService>(new DisplaySettingsBrowserHostTests.FakeStatisticsService());
+            services.AddSingleton<IChallengesService>(new FakeChallenges());
+            configure?.Invoke(services);
             _provider = services.BuildServiceProvider();
             _renderer = new(_provider, _provider.GetRequiredService<ILoggerFactory>());
         }

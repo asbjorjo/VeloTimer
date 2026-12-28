@@ -244,13 +244,24 @@ public static partial class DisplayRules
                 normalised = normalised with { ItemId = settings.ItemId };
             }
         }
+        if (kind is DisplayPanelKind.LapTotals or DisplayPanelKind.Challenge)
+        {
+            var columnCount = settings.ColumnCount ?? 1;
+            Range(e, path + ".columnCount", columnCount, DisplayLimits.MinimumColumnCount, DisplayLimits.MaximumColumnCount);
+            normalised = normalised with { ColumnCount = columnCount };
+        }
+        if (kind == DisplayPanelKind.Challenge)
+        {
+            if (settings.ChallengeId is not { } challenge || challenge == Guid.Empty) e[path + ".challengeId"] = [Required];
+            var view = settings.ChallengeView ?? DisplayChallengeView.Ranking;
+            if (!Enum.IsDefined(view)) e[path + ".challengeView"] = [Invalid];
+            normalised = normalised with { ChallengeId = settings.ChallengeId, ChallengeView = view, ChallengeTeams = settings.ChallengeTeams == true ? true : null };
+        }
         if (kind == DisplayPanelKind.LapTotals)
         {
             var measure = settings.Measure ?? DisplayLapMeasure.Laps;
             if (!Enum.IsDefined(measure)) e[path + ".measure"] = [Invalid];
-            var columnCount = settings.ColumnCount ?? 1;
-            Range(e, path + ".columnCount", columnCount, DisplayLimits.MinimumColumnCount, DisplayLimits.MaximumColumnCount);
-            normalised = normalised with { Measure = measure, ColumnCount = columnCount };
+            normalised = normalised with { Measure = measure };
         }
         if (kind == DisplayPanelKind.Text)
             normalised = normalised with { Text = Text(e, path + ".text", settings.Text, DisplayLimits.MaximumPanelTextLength, required: true, trim: false) };

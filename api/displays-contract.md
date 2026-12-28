@@ -67,7 +67,7 @@ need. Policies live in `AccessPolicies` (`Module.Access.Interface`) and are regi
 
 Enums travel as string codes: theme `light`/`dark`; language `en`/`nb-NO`; layout `single`, `twoColumns`,
 `threeColumns`, `grid2x2`; panel kind `latestResults`, `leaderboard`, `lapTotals`, `activity`, `conditions`, `text`, `image`,
-`trackMap`;
+`trackMap`, `challenge`; challenge view `ranking`/`goals`;
 period `today`, `thisWeek`, `thisMonth`, `season`, `previousSeason`, `allTime`, `lastNDays`, `fixedWindow`; column
 `time`, `speed` (speed or pace, by the facility's sport), `split`, `clockTime`, `dayBest` (the rider's best time of
 the item today), `lapsToday` (the rider's laps today up to the result); both show a dash on results from before today; measure `laps`/`distance`; fit
@@ -107,6 +107,7 @@ fields get the defaults below. Normalising a normalised draft changes nothing.
 | `activity` | `period` required |
 | `conditions` | none (only `hideTitle`) |
 | `trackMap` | `riderValues` optional: distinct values of `speed`, `time` and `laps`, written under each rider's name in that order; empty is stored as null. `itemId` required with `time`, otherwise cleared |
+| `challenge` | `challengeId` required; `challengeView` (default `ranking`); `challengeTeams` (true ranks the teams instead of the riders; false is stored as absent); `rows` 3–48 (default 10); `columnCount` 1–3 (default 1). The id is not checked when saving: a challenge can be cancelled later anyway, and the panel then says so |
 | `text` | `text` 1–1000 characters (not trimmed; bold, italic and line breaks are rendered by the screen) |
 | `image` | `assetId` required; `fit` (default `fit`) |
 
@@ -200,13 +201,14 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | `DisplayNoticeDTO` | `id`, `severity` (`info`, `warning`, `error`), `title`, `body`: the facility's notices addressed to everyone that are active at composition time, in the display's language, most severe first. Read anonymously from Notifications (`GET /api/notifications/active?facilityId=`), cached per facility for the panel lifetime with a 12-hour last good list. Empty when `footer.showNotices` is off or nothing is known; null on an inactive screen. The frame shows at most 3 in the footer in place of its text, or in a footer bar of their own when the footer is off |
 | `DisplayContentFacilityDTO` | `id`, `name` and `sport` (the facility's current Facilities `SportType` name; the screen's participant words follow it). `name` and `sport` are null when Facilities is unreachable or no longer knows it |
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
-| `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?`, `conditions?`, `trackMap?` |
+| `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?`, `conditions?`, `trackMap?`, `challenge?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
 | `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew, isBirthday, isBestOfDay)` with `intermediates` (`DisplayIntermediateTimeDTO(distanceMetres?, elapsed)`), newest first |
 | `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc, isBirthday)`, competition ranks (1, 1, 3) |
 | `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres, isBirthday)` ranked by `measure` |
 | `DisplayConditionsDTO` | `indoor`, `updatedAt`, `airDensity?`, `airDensityEstimated`, `airDensityMean?`, `pressure?`, `pressureSeaLevel?`, `temperature?`, `relativeHumidity?`, `outsideTemperature?`, `windSpeed?`, `windFromDirection?`, `credit?`, `creditUrl?`: the facility's `FacilityConditionsDTO` ([conditions-contract.md](conditions-contract.md)) in SI units; the MET values and the credit are `null` when only facility sensors are recent, and the screen shows the credit (CC BY 4.0) whenever it is set |
 | `DisplayTrackMapDTO` | `tracks`: `DisplayTrackDTO(layoutId, closed, lapLengthMetres, outline, points)` with `outline` as `[longitude, latitude]` pairs in riding order and `points` as `DisplayTrackPointDTO(id, name, offsetMetres, timed)` measured along the lap. The riders are not in the content: the screen follows the facility live stream |
+| `DisplayChallengeDTO` | `state` (`upcoming`, `running`, `settling`, `final`), `englishName`, `norwegianName`, `metric` (`laps`, `distance`, `activeDays`, `bestTime`), `itemName?`, `fromUtc`, `toUtc`, `goals`: `DisplayChallengeGoalDTO(target, reachedCount)` easiest first, `riderCount`, `rows`: `DisplayChallengeRowDTO(rank, profileName, score, goalLevel)`, competition ranks. Scores and targets are laps, metres, days or seconds, by the metric. `teamCount?` is set when the rows are teams, with the team's name in `profileName` |
 | `DisplayActivityDTO` | `activeNow`, `sessions`, `riders`, `distanceMetres`, `activeWindow` (TimeSpan; "on track now" means a passing within it) |
 | `DisplayTextDTO` | `text` (bold `**`, italic `*`, line breaks; rendered by the UI) |
 | `DisplayImageDTO` | `assetId` (served by `GET /api/displays/assets/{id}`), `fit` |
@@ -248,6 +250,12 @@ from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount
   `GET /bff/facilities/{id}/live` ([track map plan](../docs/track-map-plan.md#live-track-map-on-an-info-screen)), and so
   are the `riderValues`. `itemName` names the item of the `time` value. An item that is not timed at the facility leaves
   it null, and the map still shows.
+- `challenge`: `GET /api/challenges/screens/{facilityId}/{challengeId}?rows=&teams=` (anonymous, inside the cluster only;
+  [challenges-contract.md](challenges-contract.md#info-screen-route)). `404` (gone, a draft, cancelled, or not counting the
+  facility) is `notConfigured`/`challengeNotAvailable`; other failures are `unavailable`. The panel's title defaults to
+  the challenge's name and its period is the challenge's. While it runs, `ranking` lists the riders (or the teams, with `challengeTeams`) and `goals` shows how
+  many have reached each goal and each rider's (or team's, with the goals of the teams) way to the last one; without goals it is the ranking. From the end on, both
+  show the winners above the rest, first marked as waiting for late rides and then as the final result.
 - `text`, `image`: from the settings, always `ok`.
 - `latestResults` and `leaderboard` also check the item against Statistics discovery (`GET public/discovery`): an item
   without a public configuration at the facility is `notConfigured`/`itemNotAtFacility`, and `itemName` is the

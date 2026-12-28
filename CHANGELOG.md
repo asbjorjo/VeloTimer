@@ -21,6 +21,48 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.0-alpha.5"></a>
+## [2.18.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.5) (2026-12-27)
+
+### Features
+
+* **challenges:** add goals for teams and copying a challenge with its teams ([#601](https://www.github.com/asbjorjo/VeloTimer/issues/601)) ([4cf64ca](https://www.github.com/asbjorjo/VeloTimer/commit/4cf64ca1e3596e8a14e15808db8a74c2d716b6a9))
+
+<a name="2.18.0-alpha.4"></a>
+## [2.18.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.4) (2026-12-27)
+
+### Features
+
+* **challenges:** add teams with invite links, rankings and trophies ([#600](https://www.github.com/asbjorjo/VeloTimer/issues/600)) ([e291b04](https://www.github.com/asbjorjo/VeloTimer/commit/e291b04147811af6ac5d861ca4a8ce350028aad9))
+
+<a name="2.18.0-alpha.3"></a>
+## [2.18.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.3) (2026-12-27)
+
+### Features
+
+* **displays:** show challenges on info screens ([#599](https://www.github.com/asbjorjo/VeloTimer/issues/599)) ([e68f789](https://www.github.com/asbjorjo/VeloTimer/commit/e68f789c1446081b890bc7acea13e5f8fb4ec364))
+
+<a name="2.18.0-alpha.2"></a>
+## [2.18.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.2) (2026-12-27)
+
+### Features
+
+* **challenges:** let riders join challenges, follow them and collect trophies ([#598](https://www.github.com/asbjorjo/VeloTimer/issues/598)) ([b3cb884](https://www.github.com/asbjorjo/VeloTimer/commit/b3cb884a5596036013f615eac016668c5b30db4e))
+
+<a name="2.18.0-alpha.1"></a>
+## [2.18.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.1) (2026-12-27)
+
+### Features
+
+* **challenges:** add challenges with standings, final results and trophies ([#597](https://www.github.com/asbjorjo/VeloTimer/issues/597)) ([a9d01e4](https://www.github.com/asbjorjo/VeloTimer/commit/a9d01e4a8074d8c5f2583a558a3daf78eafd9a8c))
+
+<a name="2.18.0-alpha.0"></a>
+## [2.18.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.0-alpha.0) (2026-12-27)
+
+### Features
+
+* **statistics:** keep periods off leaderboards with a reason ([#596](https://www.github.com/asbjorjo/VeloTimer/issues/596)) ([6cfbc99](https://www.github.com/asbjorjo/VeloTimer/commit/6cfbc994b1bb1306343b3359397b00a72a0e3d03))
+
 <a name="2.17.0"></a>
 ## [2.17.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.17.0) (2026-12-26)
 

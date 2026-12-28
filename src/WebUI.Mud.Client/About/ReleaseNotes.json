@@ -2,6 +2,60 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-27",
+      "title": {
+        "en": "Challenges with trophies, and races stay off the leaderboards",
+        "nb": "Utfordringer med trofeer, og ritt holdes utenfor ledertavlene"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Take part in challenges at your track: most laps, longest distance, most days or best time over a period. Find them under Results, Challenges, join, and follow your place and your next goal there and on your overview.",
+          "nb": "Bli med i utfordringer på banen din: flest runder, lengst distanse, flest dager eller beste tid over en periode. Du finner dem under Resultater, Utfordringer. Meld deg på, og følg plasseringen og neste mål der og på oversikten din."
+        },
+        {
+          "audience": "riders",
+          "en": "Reach a goal or finish in the top three to win a trophy. You get a notice when the result is final, and the trophies stay on your Trophies page.",
+          "nb": "Nå et mål eller bli blant de tre beste, så vinner du et trofé. Du får et varsel når resultatet er endelig, og trofeene blir liggende på siden Trofeer."
+        },
+        {
+          "audience": "riders",
+          "en": "Compete as a team in challenges that have teams: make one before the start and share its invite link, or open the link you were sent. Your rides count both for you and for the team, and the best three teams win trophies. A team can also have goals of its own to reach.",
+          "nb": "Konkurrer som lag i utfordringer med lag: lag et lag før start og del invitasjonslenken, eller åpne lenken du har fått. Turene dine teller både for deg og for laget, og de tre beste lagene vinner trofeer. Et lag kan også ha egne mål å nå."
+        },
+        {
+          "audience": "coaches",
+          "en": "The overview of a rider you coach shows their challenges and trophies.",
+          "nb": "Oversikten til en rytter du trener, viser utfordringene og trofeene til rytteren."
+        },
+        {
+          "audience": "admins",
+          "en": "Set up challenges for your facility under Admin, Challenges, for riders who join or for everyone who rides.",
+          "nb": "Lag utfordringer for anlegget ditt under Admin, Utfordringer, for de som melder seg på eller for alle som kjører."
+        },
+        {
+          "audience": "admins",
+          "en": "Let teams compete in a challenge: choose how a team is scored and how many can be on it. Under Teams on the challenge you can make, rename and remove teams and move riders, and an info screen can rank the teams. Copy the challenge with its teams to run it again.",
+          "nb": "La lag konkurrere i en utfordring: velg hvordan laget får resultatet sitt, og hvor mange som kan være med på det. Under Lag på utfordringen kan du lage, endre navn på og fjerne lag og flytte ryttere, og en infoskjerm kan rangere lagene. Kopier utfordringen med lagene for å arrangere den på nytt."
+        },
+        {
+          "audience": "admins",
+          "en": "Show a challenge on your info screens: the ranking or the progress to the goals, and the winners when it is over. Add a panel of the type Challenge under Admin, Info screens.",
+          "nb": "Vis en utfordring på infoskjermene: rangeringen eller veien til målene, og vinnerne når den er over. Legg til et panel av typen Utfordring under Admin, Infoskjermer."
+        },
+        {
+          "audience": "admins",
+          "en": "Mark races, derny sessions and other periods whose times should not count on leaderboards or in the Hall of Fame. Choose the date, the times and a reason, under Admin, Overview, Times left off leaderboards.",
+          "nb": "Merk ritt, dernyøkter og andre perioder der tidene ikke skal telle på ledertavler eller i Hall of Fame. Velg dato, klokkeslett og årsak under Admin, Oversikt, Tider utenfor ledertavlene."
+        },
+        {
+          "audience": "riders",
+          "en": "Times from a race or a derny session your track has marked get a badge and stay off the leaderboards. They still count in your own sessions and personal bests, and the session page shows the reason.",
+          "nb": "Tider fra et ritt eller en dernyøkt som banen har merket, får et merke og holdes utenfor ledertavlene. De teller fortsatt i dine egne økter og personlige rekorder, og siden til økten viser årsaken."
+        }
+      ]
+    },
+    {
       "date": "2026-12-25",
       "title": {
         "en": "All results needs a sign-in",

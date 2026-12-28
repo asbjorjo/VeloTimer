@@ -49,7 +49,7 @@ public sealed record DisplayContentPageDTO(
 
 /// <summary>
 /// One panel by slot, with its normalised settings echoed and the composed data for its kind: exactly one of
-/// LatestResults, Leaderboard, LapTotals, Activity, Text, Image, Conditions or TrackMap is set when Status is <c>ok</c>, none otherwise, except
+/// LatestResults, Leaderboard, LapTotals, Activity, Text, Image, Conditions, TrackMap or Challenge is set when Status is <c>ok</c>, none otherwise, except
 /// that LapTotals (with IsAvailable false) is also set for notConfigured/noDefaultLapItem.
 /// Period is the resolved period of period-based kinds (leaderboard, lapTotals, activity), also when not ok.
 /// ItemName is the Statistics item's name for item-based kinds (latestResults, leaderboard) and for a trackMap that
@@ -72,7 +72,8 @@ public sealed record DisplayContentPanelDTO(
     DisplayTextDTO? Text = null,
     DisplayImageDTO? Image = null,
     DisplayConditionsDTO? Conditions = null,
-    DisplayTrackMapDTO? TrackMap = null);
+    DisplayTrackMapDTO? TrackMap = null,
+    DisplayChallengeDTO? Challenge = null);
 
 /// <summary>
 /// A period resolved to UTC bounds <c>[FromUtc, ToUtc)</c> in the display's time zone at request time; a null bound
@@ -187,6 +188,30 @@ public sealed record DisplayTrackDTO(Guid LayoutId, bool Closed, double LapLengt
 
 /// <summary>A course point, OffsetMetres from the lap line along the layout. Timed: it has a timing loop now.</summary>
 public sealed record DisplayTrackPointDTO(Guid Id, string Name, double OffsetMetres, bool Timed);
+
+/// <summary>
+/// A challenge, from the Challenges API (api/challenges-contract.md). Both names travel, so the screen picks its own
+/// language. Goals are easiest first. RiderCount and ReachedCount may count private riders; Rows never name
+/// them. Rows are empty before the start. TeamCount is set when Rows are teams, whose names then are the ProfileNames.
+/// </summary>
+public sealed record DisplayChallengeDTO(
+    DisplayChallengeState State,
+    string EnglishName,
+    string NorwegianName,
+    DisplayChallengeMetric Metric,
+    string? ItemName,
+    DateTimeOffset FromUtc,
+    DateTimeOffset ToUtc,
+    IReadOnlyList<DisplayChallengeGoalDTO> Goals,
+    int RiderCount,
+    IReadOnlyList<DisplayChallengeRowDTO> Rows,
+    int? TeamCount = null);
+
+/// <summary>Target is in the metric's unit; ReachedCount includes riders who went on to a harder goal.</summary>
+public sealed record DisplayChallengeGoalDTO(double Target, int ReachedCount);
+
+/// <summary>Rank is a competition rank (1, 1, 3); GoalLevel is the highest goal reached, 0 for none.</summary>
+public sealed record DisplayChallengeRowDTO(int Rank, string ProfileName, double Score, int GoalLevel);
 
 /// <summary>Panel text: bold (**), italic (*) and line breaks are rendered by the UI.</summary>
 public sealed record DisplayTextDTO(string Text);

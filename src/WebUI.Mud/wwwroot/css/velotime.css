@@ -307,6 +307,8 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-badge-pb { background: color-mix(in srgb, var(--vt-azure) 18%, transparent); color: var(--vt-azure); }
 .vt-badge-record { background: var(--vt-sprint-red); color: #fff; }
 .vt-badge-derny { background: color-mix(in srgb, var(--vt-timber) 22%, transparent); color: color-mix(in srgb, var(--vt-timber) 70%, var(--vt-text)); }
+.vt-badge-excluded { background: color-mix(in srgb, var(--vt-text-muted) 18%, transparent); color: var(--vt-text); }
+.vt-session-exclusions { margin: 4px 0 0; padding-left: 18px; }
 
 /* Filter bar. */
 .vt-filter-bar { margin-bottom: 16px; }
@@ -729,6 +731,48 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
   .vt-me-grid > .vt-me-quarter { grid-column: span 12; }
   .vt-me-live-open { margin-left: 0; }
 }
+/* Challenges and trophies (docs/challenges-plan.md phase 2) */
+.vt-challenge-group { margin-bottom: 24px; }
+.vt-challenge-grid, .vt-trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.vt-challenge-grid > .vt-section, .vt-trophy-grid > .vt-section { margin-bottom: 0; min-width: 0; }
+.vt-challenge { display: flex; flex-direction: column; gap: 8px; }
+.vt-challenge-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.vt-challenge-head h3 { margin: 0; font-family: var(--vt-font-display, inherit); font-size: 1.25rem; line-height: 1.2; }
+.vt-challenge-head a { color: var(--vt-text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.vt-challenge-head a:hover { color: var(--vt-primary); }
+.vt-challenge-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-top: auto; }
+.vt-challenge-progress { display: grid; gap: 4px; }
+.vt-challenge-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.vt-challenge-score strong { font-family: var(--vt-font-display, inherit); font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.vt-challenge-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--vt-text-muted) 22%, transparent); overflow: hidden; }
+.vt-challenge-bar i { display: block; height: 100%; border-radius: 4px; background: var(--vt-track-blue); }
+.vt-challenge-about p { margin: 0 0 8px; }
+.vt-challenge-team { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.vt-team-members { list-style: none; margin: 12px 0; padding: 0; }
+.vt-team-members li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; border-bottom: 1px solid var(--vt-line); }
+.vt-team-score { margin-left: auto; font-variant-numeric: tabular-nums; }
+.vt-challenge-text { white-space: pre-line; overflow-wrap: anywhere; }
+.vt-challenge-subtitle { margin: 16px 0 8px; font-size: 1rem; }
+.vt-challenge-prizes { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.vt-challenge-prizes li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vt-challenge-prizes .vt-trophy-art { width: 36px; height: 36px; }
+.vt-me-challenges { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.vt-me-challenges li + li { padding-top: 14px; border-top: 1px solid var(--vt-line); }
+.vt-trophy { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.vt-trophy-list { display: grid; gap: 14px; }
+.vt-trophy-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
+.vt-trophy-text strong { font-family: var(--vt-font-display, inherit); font-size: 1.125rem; line-height: 1.2; }
+.vt-trophy-name { color: var(--vt-text); }
+.vt-trophy-art { --vt-metal: var(--vt-bronze); flex: none; width: 76px; height: 76px; }
+.vt-trophy-art.gold { --vt-metal: var(--vt-gold); }
+.vt-trophy-art.silver { --vt-metal: var(--vt-silver); }
+.vt-trophy-art.goal { --vt-metal: var(--vt-azure); }
+.vt-trophy-metal { fill: var(--vt-metal); }
+.vt-trophy-line { fill: none; stroke: var(--vt-metal); stroke-width: 6; stroke-linecap: round; }
+.vt-trophy-shade { fill: #000; opacity: 0.1; }
+.vt-trophy-ribbon { fill: var(--vt-sprint-red); }
+.vt-trophy-ring { fill: none; stroke: #fff; stroke-width: 1.5; opacity: 0.6; }
+.vt-trophy-sign { fill: #1B2430; }
 .vt-overview-attention { list-style: none; margin: 0; padding: 0; display: grid; }
 .vt-overview-attention li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--vt-line); }
 .vt-overview-attention li:first-child { border-top: 0; }

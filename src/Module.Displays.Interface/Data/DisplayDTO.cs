@@ -50,6 +50,8 @@ public sealed record DisplayThresholdDTO(DisplayThresholdDirection Direction, do
 /// HideBestOfDay (latest results): true stops marking the day's best time; false is stored as null.
 /// RiderValues (track map): what is written under each rider's name, in this order; none is stored as null. ItemId is
 /// the item of the <c>time</c> value.
+/// ChallengeId and ChallengeView (challenge): which challenge, and what to show of it while it runs. ChallengeTeams ranks its teams
+/// instead of the riders, where it has teams.
 /// </summary>
 public sealed record DisplayPanelSettingsDTO(
     Guid? ItemId = null,
@@ -66,7 +68,10 @@ public sealed record DisplayPanelSettingsDTO(
     bool? HideTitle = null,
     bool? ExcludeDernyPaced = null,
     bool? HideBestOfDay = null,
-    IReadOnlyList<DisplayRiderValue>? RiderValues = null);
+    IReadOnlyList<DisplayRiderValue>? RiderValues = null,
+    Guid? ChallengeId = null,
+    DisplayChallengeView? ChallengeView = null,
+    bool? ChallengeTeams = null);
 
 /// <summary>Slot is zero-based and below the page layout's slot count.</summary>
 public sealed record DisplayPanelDTO(

@@ -32,19 +32,21 @@ public sealed class AccessPermissionMatrixTests
         "Facilities.Admin", "Timing.Admin", "Statistics.Admin", "Displays.Admin", "CoursePointTimingLink.Write",
         "Administration.References", "Timing.Ownership.Read", "Transponder.Status.Admin", "Notifications.Admin", "Access.Admin",
         "Timing.Installations.Admin", "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Facilities.Subscriptions.Admin",
-        "Notifications.Send", "Facility.Overview", "Statistics.Sessions.Export", "Messaging.Admin"
+        "Notifications.Send", "Facility.Overview", "Statistics.Sessions.Export", "Messaging.Admin",
+        "Challenges.Admin", "Statistics.Scores.Read"
     ];
 
     private static readonly string[] Permissions =
     [
         "access.manage", "facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view",
         "entries.moderate", "statistics.definitions.manage", "statistics.recompute", "notifications.manage", "rider.view",
-        "timing.ownership.read", "facility.subscription.manage", "notifications.send", "statistics.sessions.export", "messaging.manage"
+        "timing.ownership.read", "facility.subscription.manage", "notifications.send", "statistics.sessions.export", "messaging.manage",
+        "challenges.manage", "statistics.scores.read"
     ];
 
     private static readonly string[] FacilityAdminPermissions =
         ["facility.manage", "displays.manage", "timing.view", "timing.manage", "transponders.view", "entries.moderate", "access.manage",
-         "notifications.manage"];
+         "notifications.manage", "challenges.manage"];
 
     /// <summary>
     /// One row of the matrix. The permission sets say what <c>Has(permission, scope)</c> answers on facility F, another
@@ -75,7 +77,7 @@ public sealed class AccessPermissionMatrixTests
         // Facility grants open the Anywhere entry gates only; the Platform policies stay closed (contract "Facility scope").
         ["facility-admin on F"] = (User, [Grant("facility-admin", "facility", FacilityF)],
             new(["Facilities.Admin", "Displays.Admin", "CoursePointTimingLink.Write", "Access.Admin", "Timing.Installations.Admin", "Notifications.Admin",
-                    "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Administration.References", "Facility.Overview"],
+                    "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Administration.References", "Facility.Overview", "Challenges.Admin"],
                 FacilityAdminPermissions, [], [], [], [], false)),
 
         ["facility-display-admin on F"] = (User, [Grant("facility-display-admin", "facility", FacilityF)],
@@ -101,6 +103,10 @@ public sealed class AccessPermissionMatrixTests
             Everywhere(["Notifications.Send", "Statistics.Sessions.Export", "Administration.References"],
                 ["statistics.sessions.export", "notifications.send"])),
 
+        ["challenges-api service account"] = (() => ServiceAccount("challenges-api"), [],
+            Everywhere(["Notifications.Send", "Statistics.Scores.Read", "Administration.References"],
+                ["statistics.scores.read", "notifications.send"])),
+
         // A signed-in user with no grants, and a removed human realm role that must no longer mean anything.
         ["plain user"] = (User, [], Everywhere([], [])),
         ["removed timing-admin realm role"] = (() => User("timing-admin"), [], Everywhere([], [])),
@@ -118,7 +124,7 @@ public sealed class AccessPermissionMatrixTests
         Assert.Equal(Permissions.Order(StringComparer.Ordinal), AccessPermissions.All.Order(StringComparer.Ordinal));
         var rolesInMatrix = Matrix.Values.SelectMany(row => row.Grants).Select(grant => grant.Role).Distinct().Order(StringComparer.Ordinal);
         Assert.Equal(rolesInMatrix, AccessRoles.All.Select(role => role.Name).Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "export-api", "statistics-processor" }, AccessRealmRoles.ServicePermissions.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "challenges-api", "export-api", "statistics-processor" }, AccessRealmRoles.ServicePermissions.Keys.Order(StringComparer.Ordinal));
     }
 
     [Theory]

@@ -15,12 +15,16 @@
             <MudNavLink Href="results" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Leaderboard">@L["AllResultsNav"]</MudNavLink>
         </AuthorizeView>
         <MudNavLink Href="hall-of-fame" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.WorkspacePremium">@L["HallOfFame"]</MudNavLink>
+        <AuthorizeView>
+            <MudNavLink Href="@RiderRoutes.Challenges" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Flag">@L["ChallengesTitle"]</MudNavLink>
+        </AuthorizeView>
         <MudNavLink Href="facilities" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Map">@L["Facilities"]</MudNavLink>
         <AuthorizeView>
             <div class="vt-rail-heading">@L[Site.Key("AreaMyRiding")]</div>
             <MudNavLink Href="@RiderRoutes.Overview" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">@L["MeOverview"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.Sessions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.DirectionsBike">@L["MySessions"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.PersonalBests" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["PersonalBestsTitle"]</MudNavLink>
+            <MudNavLink Href="@RiderRoutes.Trophies" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.MilitaryTech">@L["TrophiesTitle"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.Conditions" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Air">@L["RiderConditionsTitle"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.RacePace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Speed">@L["RacePaceTitle"]</MudNavLink>
             <MudNavLink Href="@RiderRoutes.Live" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Timer">@L["LiveTitle"]</MudNavLink>
@@ -55,6 +59,10 @@
     @if (access.Satisfies(AdministrationPolicies.Displays))
     {
         <MudNavLink Href="admin/displays" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Tv">@L["DisplaysTitle"]</MudNavLink>
+    }
+    @if (access.Satisfies(AdministrationPolicies.Challenges))
+    {
+        <MudNavLink Href="admin/challenges" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EmojiEvents">@L["ChallengesTitle"]</MudNavLink>
     }
     @if (access.Satisfies(AdministrationPolicies.Notifications))
     {
@@ -117,7 +125,8 @@
     [CascadingParameter] public global::VeloTime.WebUI.Mud.Client.Services.SiteSport Site { get; set; } = global::VeloTime.WebUI.Mud.Client.Services.SiteSport.Default;
 
     private static readonly string[] FacilityPolicies =
-        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.Displays, AdministrationPolicies.Notifications];
+        [AdministrationPolicies.Installations, AdministrationPolicies.TimingView, AdministrationPolicies.Displays, AdministrationPolicies.Challenges,
+         AdministrationPolicies.Notifications];
     private static readonly string[] PlatformPermissions =
         [VeloTime.Module.Access.Interface.AccessPermissions.FacilityManage, VeloTime.Module.Access.Interface.AccessPermissions.TimingManage,
          VeloTime.Module.Access.Interface.AccessPermissions.AccessManage];

@@ -212,6 +212,29 @@ public sealed class DisplayRulesTests
     }
 
     [Fact]
+    public void ChallengePanelNeedsAChallengeAndStartsAsARanking()
+    {
+        var id = Guid.NewGuid();
+        var draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.Challenge, new(ChallengeId: id, Measure: DisplayLapMeasure.Distance, Period: new(DisplayPeriodKind.Today))),
+            Panel(1, DisplayPanelKind.LapTotals, new(Period: new(DisplayPeriodKind.Today), ChallengeId: id, ChallengeView: DisplayChallengeView.Goals)))), out var errors);
+        Assert.Empty(errors);
+        Assert.Equal(new DisplayPanelSettingsDTO(Rows: 10, ColumnCount: 1, ChallengeId: id, ChallengeView: DisplayChallengeView.Ranking), draft!.Pages[0].Panels[0].Settings);
+        Assert.Equal((null, null), (draft.Pages[0].Panels[1].Settings.ChallengeId, draft.Pages[0].Panels[1].Settings.ChallengeView));
+
+        draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.Challenge, new(ChallengeId: id, ChallengeTeams: true)),
+            Panel(1, DisplayPanelKind.LapTotals, new(Period: new(DisplayPeriodKind.Today), ChallengeTeams: true)))), out _);
+        Assert.Equal((true, null), (draft!.Pages[0].Panels[0].Settings.ChallengeTeams, draft.Pages[0].Panels[1].Settings.ChallengeTeams));
+
+        DisplayRules.Normalize(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.Challenge, new()),
+            Panel(1, DisplayPanelKind.Challenge, new(ChallengeId: id, Rows: 2, ColumnCount: 4, ChallengeView: (DisplayChallengeView)9)))), out errors);
+        Assert.Equal(["pages[0].panels[0].settings.challengeId", "pages[0].panels[1].settings.challengeView", "pages[0].panels[1].settings.columnCount",
+            "pages[0].panels[1].settings.rows"], errors.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void HideTitleAppliesToEveryKindAndFalseIsDropped()
     {
         var draft = DisplayRules.Normalize(Draft(Page(DisplayPageLayout.Grid2x2,

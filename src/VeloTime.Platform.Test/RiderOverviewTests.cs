@@ -108,6 +108,9 @@ public sealed class RiderOverviewTests
         Assert.Contains("Ola Coach", html);
         Assert.Contains("data-testid=\"activity-bars\"", html);
         Assert.DoesNotContain("data-testid=\"card-failed\"", html);
+        Assert.Contains("Christmas laps", html);
+        Assert.Contains("188 laps to goal 3", html);
+        Assert.Contains("data-artwork=\"distance-gold\"", html);
     }
 
     [Fact]
@@ -157,6 +160,7 @@ public sealed class RiderOverviewTests
         Assert.DoesNotContain("data-testid=\"me-transponders\"", html);
         Assert.DoesNotContain("data-testid=\"me-account\"", html);
         Assert.DoesNotContain("data-testid=\"me-coaches\"", html);
+        Assert.Contains($"href=\"coach/riders/{rider:D}/trophies\"", html);
     }
 
     private static RiderOverviewService Service(IRiderSessionService? sessions = null, Wire.IStatisticsClient? statistics = null,
@@ -200,7 +204,7 @@ public sealed class RiderOverviewTests
         });
         var home = PlatformServiceTests.TestProxy.Create<IHomeFacilityService>((method, _) => (Guid?)FacilityId);
         var ranking = PlatformServiceTests.TestProxy.Create<IRankingProfileService>((method, _) => new RankingProfileDTO(null, null));
-        return new RiderOverviewService(statistics, sessions ?? Sessions([]), transponders, status, access, home, ranking, Facilities(),
+        return new RiderOverviewService(statistics, sessions ?? Sessions([]), transponders, status, access, home, ranking, Facilities(), new FakeChallenges(),
             new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user ?? new ClaimsPrincipal(new ClaimsIdentity()) } },
             NullLogger<RiderOverviewService>.Instance, new FixedTime(Now));
     }

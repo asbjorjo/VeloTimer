@@ -114,7 +114,13 @@ internal static class SteadyEffortEndpoints
         var (intervals, traffic) = await IntervalsAsync(storage, rider, session, cancellationToken);
         var dernies = await storage.Set<DernyPresence>().AsNoTracking()
             .Where(p => p.FacilityId == session.FacilityId && p.TimeStart <= session.TimeEnd && p.TimeEnd >= session.TimeStart)
-            .Select(p => new { p.TimeStart, p.TimeEnd }).ToListAsync(cancellationToken);
+            .Select(p => new { p.TimeStart, p.TimeEnd })
+            // Derny sessions an admin entered by hand, where the loops did not read the derny.
+            .Concat(storage.Set<LeaderboardExclusion>().AsNoTracking()
+                .Where(p => p.FacilityId == session.FacilityId && p.Kind == LeaderboardExclusionKind.Derny
+                    && p.StartsAtUtc < session.TimeEnd && p.EndsAtUtc > session.TimeStart)
+                .Select(p => new { TimeStart = p.StartsAtUtc, TimeEnd = p.EndsAtUtc }))
+            .ToListAsync(cancellationToken);
 
         var (efforts, none) = SteadyEfforts.Find(intervals,
             data.Recordings.Select(r => new SteadyRecording(

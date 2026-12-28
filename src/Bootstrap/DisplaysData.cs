@@ -21,7 +21,7 @@ internal static class DisplaysData
     /// <summary>The Statistics items the seeded panels reference.</summary>
     public sealed record Items(Guid Lap, Guid S200m, Guid S4000m);
 
-    private const string Zone = "Europe/Oslo";
+    public const string Zone = "Europe/Oslo";
 
     /// <summary>
     /// The Christmas lap challenge window of the season around <paramref name="now"/>, as in v1's Sola 300: from
@@ -39,7 +39,7 @@ internal static class DisplaysData
     private static DateTimeOffset Midnight(DateTime date, TimeZoneInfo zone) =>
         new DateTimeOffset(date, zone.GetUtcOffset(date)).ToUniversalTime();
 
-    public static IReadOnlyList<DisplayDraftDTO> Drafts(Guid facilityId, Items items, DateTimeOffset now) =>
+    public static IReadOnlyList<DisplayDraftDTO> Drafts(Guid facilityId, Items items) =>
     [
         Draft(facilityId, LapsSlug, "Sola Arena – siste runder", refreshSeconds: 10,
         [
@@ -58,21 +58,15 @@ internal static class DisplaysData
             RecordsPage(items, DisplayPeriodKind.Season, "Denne sesongen"),
             RecordsPage(items, DisplayPeriodKind.PreviousSeason, "Forrige sesong")
         ]),
-        // v1 Sola300: 24 riders by lap count in two columns over the Christmas window (custom period).
+        // v1 Sola300: 24 riders by lap count in two columns, from the seeded Christmas challenge.
         Draft(facilityId, LapChallengeSlug, "Sola Arena – rundeutfordring", refreshSeconds: 60,
         [
             new(DisplayPageLayout.Single, DisplayLimits.DefaultPageDurationSeconds,
-                [new(0, DisplayPanelKind.LapTotals,
-                    new(Period: Christmas(now), Rows: 24, Measure: DisplayLapMeasure.Laps, ColumnCount: 2))],
+                [new(0, DisplayPanelKind.Challenge,
+                    new(Rows: 24, ColumnCount: 2, ChallengeId: ChallengesData.Sola300, ChallengeView: DisplayChallengeView.Ranking))],
                 "Sola 300 Challenge")
         ])
     ];
-
-    private static DisplayPeriodDTO Christmas(DateTimeOffset now)
-    {
-        var (from, to) = ChristmasWindow(now);
-        return new(DisplayPeriodKind.FixedWindow, FromUtc: from, ToUtc: to);
-    }
 
     /// <summary>
     /// Adds each seeded display whose slug is absent, written as <c>DisplayService.CreateAsync</c> would: the
@@ -80,7 +74,7 @@ internal static class DisplaysData
     /// </summary>
     public static async Task SeedAsync(DisplaysDbContext db, Guid facilityId, Items items, DateTimeOffset now, CancellationToken ct)
     {
-        var drafts = Drafts(facilityId, items, now);
+        var drafts = Drafts(facilityId, items);
         var slugs = drafts.Select(d => d.Slug).ToArray();
         var existing = (await db.Displays.Where(d => slugs.Contains(d.Slug)).Select(d => d.Slug).ToListAsync(ct)).ToHashSet();
         foreach (var draft in drafts.Where(d => !existing.Contains(d.Slug)))

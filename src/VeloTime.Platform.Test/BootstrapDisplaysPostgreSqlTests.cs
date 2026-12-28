@@ -4,6 +4,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using VeloTime.Module.Challenges.Model;
+using VeloTime.Module.Challenges.Storage;
 using VeloTime.Module.Displays.Interface;
 using VeloTime.Module.Displays.Mapping;
 using VeloTime.Module.Displays.Storage;
@@ -52,6 +54,7 @@ public sealed class BootstrapDisplaysPostgreSqlTests
             builder.AddModuleStorage<StatisticsDbContext>(connectionName: "velotimedb");
             builder.AddModuleStorage<TimingDbContext>(connectionName: "velotimedb");
             builder.AddModuleStorage<DisplaysDbContext>(connectionName: "velotimedb");
+            builder.AddModuleStorage<ChallengesDbContext>(connectionName: "velotimedb");
             using var host = builder.Build();
 
             await using (var scope = host.Services.CreateAsyncScope())
@@ -60,6 +63,7 @@ public sealed class BootstrapDisplaysPostgreSqlTests
                 await scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Database.MigrateAsync();
                 await scope.ServiceProvider.GetRequiredService<TimingDbContext>().Database.MigrateAsync();
                 await scope.ServiceProvider.GetRequiredService<DisplaysDbContext>().Database.MigrateAsync();
+                await scope.ServiceProvider.GetRequiredService<ChallengesDbContext>().Database.MigrateAsync();
             }
 
             await RunWorkerAsync(host.Services);
@@ -111,20 +115,23 @@ public sealed class BootstrapDisplaysPostgreSqlTests
                 Assert.All(page.Panels, p => Assert.Equal(page.Panels[0].Settings.Period, p.Settings.Period));
             }
 
-            var challenge = displays.Single(d => d.Slug == "sola-lap-challenge").ToDraft();
-            var totals = Assert.Single(Assert.Single(challenge.Pages).Panels);
-            Assert.Equal(DisplayPanelKind.LapTotals, totals.Kind);
-            Assert.Equal((24, 2), (totals.Settings.Rows, totals.Settings.ColumnCount));
+            var screen = displays.Single(d => d.Slug == "sola-lap-challenge").ToDraft();
+            var ranking = Assert.Single(Assert.Single(screen.Pages).Panels);
+            Assert.Equal(DisplayPanelKind.Challenge, ranking.Kind);
+            Assert.Equal((24, 2), (ranking.Settings.Rows, ranking.Settings.ColumnCount));
+            var challenge = await check.ServiceProvider.GetRequiredService<ChallengesDbContext>().Challenges.AsNoTracking()
+                .Include(c => c.Facilities).Include(c => c.Goals).AsSplitQuery().SingleAsync();
+            Assert.Equal((ranking.Settings.ChallengeId, ChallengeStatus.Published), (challenge.Id, challenge.Status));
+            Assert.Equal(facility.Id, Assert.Single(challenge.Facilities).FacilityId);
+            Assert.Equal(300, Assert.Single(challenge.Goals).Target);
             // v1's Sola 300 window: 24 December 00:00 to 1 January 00:00 in Oslo.
             var oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
-            var period = totals.Settings.Period!;
-            Assert.Equal(DisplayPeriodKind.FixedWindow, period.Kind);
-            Assert.Equal((12, 24, TimeSpan.Zero), Wall(period.FromUtc!.Value));
-            Assert.Equal((1, 1, TimeSpan.Zero), Wall(period.ToUtc!.Value));
-            Assert.Equal(TimeSpan.FromDays(8), period.ToUtc - period.FromUtc);
-            (int, int, TimeSpan) Wall(DateTimeOffset instant)
+            Assert.Equal((12, 24, TimeSpan.Zero), Wall(challenge.FromUtc));
+            Assert.Equal((1, 1, TimeSpan.Zero), Wall(challenge.ToUtc));
+            Assert.Equal(TimeSpan.FromDays(8), challenge.ToUtc - challenge.FromUtc);
+            (int, int, TimeSpan) Wall(DateTime instant)
             {
-                var local = TimeZoneInfo.ConvertTime(instant, oslo);
+                var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(instant, DateTimeKind.Utc), oslo);
                 return (local.Month, local.Day, local.TimeOfDay);
             }
         }

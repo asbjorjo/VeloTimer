@@ -1,0 +1,52 @@
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@* The rider's place and score in one challenge, and what is next: the place ahead and the next goal. *@
+@if (Challenge.Progress is { } progress)
+{
+    <div class="vt-challenge-progress" data-testid="challenge-progress">
+        <div class="vt-challenge-score">
+            @if (progress.Score is { } score)
+            {
+                <strong>@ChallengeWords.Score(L, Display, Challenge.Metric, score)</strong>
+                @if (progress.Rank is { } rank) { <span>@L["ChallengeRank", rank]</span> }
+            }
+            else { <span class="vt-muted">@L[NoScore]</span> }
+        </div>
+        @if (progress.Team is { } team)
+        {
+            <div class="vt-challenge-team" data-testid="challenge-team-progress">
+                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" aria-hidden="true" />
+                <span class="vt-wrap">@team.Name</span>
+                @if (team.Score is { } together) { <strong>@ChallengeWords.Score(L, Display, Challenge.Metric, together)</strong> }
+                @if (team.Rank is { } place) { <span>@L["ChallengeRank", place]</span> }
+            </div>
+        }
+        @if (Challenge.Goals.Count > 0 && Fraction is { } fraction)
+        {
+            <div class="vt-challenge-bar" aria-hidden="true"><i style="width: @(fraction.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+        }
+        @if (Open)
+        {
+            @if (ChallengeWords.ToNextGoal(L, Display, Challenge) is { } goal) { <span class="vt-muted">@goal</span> }
+            @if (ChallengeWords.ToNextTeamGoal(L, Display, Challenge) is { } teamGoal) { <span class="vt-muted" data-testid="challenge-team-goal">@teamGoal</span> }
+            @if (ChallengeWords.ToNextPlace(L, Display, Challenge) is { } place) { <span class="vt-muted">@place</span> }
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RiderChallengeDTO Challenge { get; set; } = default!;
+
+    private string NoScore => Challenge.State switch
+    {
+        ChallengeState.Upcoming => "ChallengeJoined",
+        ChallengeState.Final or ChallengeState.Cancelled => "ChallengeNoResult",
+        _ => "ChallengeNoScoreYet"
+    };
+
+    private bool Open => Challenge.State is ChallengeState.Upcoming or ChallengeState.Running or ChallengeState.Settling;
+
+    /// <summary>The way to the next goal in per cent, or to the last one once all are reached. A best time has no such way.</summary>
+    private double? Fraction => Challenge.Metric == ChallengeMetric.BestTime || Challenge.Progress is not { } progress ? null
+        : Math.Clamp((progress.Score ?? 0) / Challenge.Goals[Math.Min(progress.GoalLevel, Challenge.Goals.Count - 1)] * 100, 0, 100);
+}

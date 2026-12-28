@@ -38,6 +38,7 @@ IResourceBuilder<ProjectResource> displaysmigrator;
 IResourceBuilder<ProjectResource> accessmigrator;
 IResourceBuilder<ProjectResource> exportmigrator;
 IResourceBuilder<ProjectResource> conditionsmigrator;
+IResourceBuilder<ProjectResource> challengesmigrator;
 IResourceBuilder<IResourceWithConnectionString> velotimedb;
 
 var k8s = builder.AddKubernetesEnvironment("k8s");
@@ -46,6 +47,7 @@ var servicebusconnection = builder.AddConnectionString("MessageBus");
 var statisticsprocsecret = builder.AddParameter("StatisticsProcessorSecret", secret: true);
 var timingprocsecret = builder.AddParameter("TimingProcessorSecret", secret: true);
 var exportapisecret = builder.AddParameter("ExportApiSecret", secret: true);
+var challengesapisecret = builder.AddParameter("ChallengesApiSecret", secret: true);
 var userdirectorysecret = builder.AddParameter("UserDirectorySecret", secret: true);
 
 //var keycloakconnection = builder.AddConnectionString("keycloak", "https+http://keycloak/realms/velotime");
@@ -58,6 +60,7 @@ var keycloak = builder.AddKeycloak("keycloak", 8888, keycloakadminuser, keycloak
     .WithEnvironment("STATISTICS_PROCESSOR_SECRET", statisticsprocsecret)
     .WithEnvironment("TIMING_PROCESSOR_SECRET", timingprocsecret)
     .WithEnvironment("EXPORT_API_SECRET", exportapisecret)
+    .WithEnvironment("CHALLENGES_API_SECRET", challengesapisecret)
     .WithEnvironment("USER_DIRECTORY_SECRET", userdirectorysecret)
     .WithOtlpExporter();
 
@@ -172,16 +175,27 @@ foreach (var setting in new[] { "ClientId", "ClientSecret", "RedirectUri", "Webh
         exportapi.WithEnvironment($"Export__Strava__{setting}", value);
 }
 
+// Challenges (docs/challenges-plan.md) read riders' scores from Statistics, and tell riders about trophies, with their own service client.
+var challengesapi = builder.AddProject<Projects.VeloTime_Module_Challenges_Api>("module-challenges-api")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("OIDC_AUDIENCE", oidcAudience)
+    .WithReference(cache)
+    .WithReference(velotimedb)
+    .WithReference(keycloak)
+    .WithEnvironment("CLIENT_SECRET", challengesapisecret)
+    .WaitFor(velotimedb);
+
 statisticsapi.WithReference(facilityapi);
+challengesapi.WithReference(statisticsapi).WithReference(facilityapi).WithReference(notificationsapi);
 exportapi.WithReference(statisticsapi).WithReference(facilityapi).WithReference(notificationsapi);
 facilityapi.WithReference(timingapi).WithReference(statisticsapi).WithReference(displaysapi).WithReference(notificationsapi);
 // Info screens show their facility's notices and conditions; facility notices check that the facility exists.
-displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi).WithReference(conditionsapi);
+displaysapi.WithReference(facilityapi).WithReference(statisticsapi).WithReference(notificationsapi).WithReference(conditionsapi).WithReference(challengesapi);
 notificationsapi.WithReference(facilityapi);
 // Conditions are fetched for facilities with a map pin and shown only for those with Website in effect.
 conditionsapi.WithReference(facilityapi);
 timingapi.WithReference(facilityapi).WithReference(statisticsapi);
-foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi, conditionsapi })
+foreach (var moduleapi in new[] { facilityapi, statisticsapi, timingapi, profilesapi, notificationsapi, displaysapi, conditionsapi, challengesapi })
 {
     moduleapi.WithReference(accessapi);
 }
@@ -196,6 +210,7 @@ var frontend = builder.AddProject<Projects.VeloTime_WebUI_Mud>("frontend")
     .WithReference(notificationsapi)
     .WithReference(displaysapi)
     .WithReference(exportapi)
+    .WithReference(challengesapi)
     .WithReference(conditionsapi)
     .WithReference(accessapi)
     .WithReference(timingapi)
@@ -319,6 +334,9 @@ if (migrate)
     exportmigrator = builder.AddProject<Projects.VeloTime_Module_Export_Migration>("module-export-migration")
         .WaitFor(velotimedb)
         .WithReference(velotimedb);
+    challengesmigrator = builder.AddProject<Projects.VeloTime_Module_Challenges_Migration>("module-challenges-migration")
+        .WaitFor(velotimedb)
+        .WithReference(velotimedb);
 
     facilityapi.WaitForCompletion(facilitiesmigrator);
     statisticsapi.WaitForCompletion(statisticsmigrator);
@@ -329,6 +347,7 @@ if (migrate)
     accessapi.WaitForCompletion(accessmigrator);
     exportapi.WaitForCompletion(exportmigrator);
     conditionsapi.WaitForCompletion(conditionsmigrator);
+    challengesapi.WaitForCompletion(challengesmigrator);
     statsproc.WaitForCompletion(statisticsmigrator);
     timingproc.WaitForCompletion(timingmigrator);
 
@@ -338,6 +357,7 @@ if (migrate)
         bootstrap.WaitForCompletion(statisticsmigrator);
         bootstrap.WaitForCompletion(timingmigrator);
         bootstrap.WaitForCompletion(displaysmigrator);
+        bootstrap.WaitForCompletion(challengesmigrator);
     }
 }
 

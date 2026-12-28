@@ -39,7 +39,7 @@ public sealed record UnavailablePublicStatisticsConfigurationDTO(
 
 /// <summary>
 /// One recorded entry. SpeedKmh is km/h; Duration retains storage precision. DernyPaced: ridden while a derny was on
-/// track at the facility.
+/// track at the facility. LeaderboardExclusion: why the entry does not count on leaderboards, or null when it does.
 /// </summary>
 public sealed record PublicStatisticsResultDTO(
     Guid Id,
@@ -50,7 +50,8 @@ public sealed record PublicStatisticsResultDTO(
     TimeSpan Duration,
     double SpeedKmh,
     DateTimeOffset TimeEnd,
-    bool DernyPaced = false);
+    bool DernyPaced = false,
+    LeaderboardExclusionKind? LeaderboardExclusion = null);
 
 /// <summary>UTC PostgreSQL completion timestamp and native UUID key; never an anchor-row lookup.</summary>
 public sealed record PublicStatisticsCursorDTO(DateTimeOffset TimeEnd, Guid Id);

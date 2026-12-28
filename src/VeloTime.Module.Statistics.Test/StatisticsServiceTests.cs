@@ -304,6 +304,34 @@ public sealed partial class StatisticsServiceTests
         Assert.Equal(kept, EntryDerivation.SetBest(windows.AsEnumerable().Reverse(), samples.AsEnumerable().Reverse()));
     }
 
+    [Fact]
+    public void SetBest_KeepsTheBestWindowThatCountsBesideAFasterOneThatDoesNot()
+    {
+        var parent = CreateSimpleConfig(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Parent", 100);
+        var aggregate = CreateMultiConfig(parent, 2, "Two laps", 200);
+        var (transponderId, facilityId) = (Guid.NewGuid(), Guid.NewGuid());
+        var time = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        // Laps of 12, 11, 10, 9 and 8 s: windows of 23, 21, 19 and 17 s.
+        var laps = new[] { 12, 11, 10, 9, 8 }.Aggregate(new List<StatisticsEntry>(), (list, seconds) =>
+        {
+            var start = list.Count == 0 ? time : list[^1].TimeEnd;
+            list.Add(CreateEntry(transponderId, parent, start, start.AddSeconds(seconds), facilityId));
+            return list;
+        });
+        var windows = EntryDerivation.Multi(aggregate, StatisticsDurationBounds.Unbounded, laps);
+        List<double> Kept() => EntryDerivation.SetBest(windows, []).Select(window => window.Duration.TotalSeconds).Order().ToList();
+        StatisticsEntry Window(int seconds) => windows.Single(window => window.Duration == TimeSpan.FromSeconds(seconds));
+        Assert.Equal([17], Kept());
+
+        Window(17).LeaderboardExclusion = Interface.Data.LeaderboardExclusionKind.Race;
+        Assert.Equal([17, 19], Kept());
+        // The fastest that counts was derny-paced: boards that hide those need the next one.
+        Window(19).DernyPaced = true;
+        Assert.Equal([17, 19, 21], Kept());
+        foreach (var window in windows) window.LeaderboardExclusion = Interface.Data.LeaderboardExclusionKind.Race;
+        Assert.Equal([17], Kept());
+    }
+
     private static IReadOnlyList<StatisticsEntry> Derive(SimpleStatisticsItemConfig config, params IEnumerable<Sample> samples) =>
         Derive(config, null, samples);
 

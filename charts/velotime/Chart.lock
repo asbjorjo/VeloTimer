@@ -26,6 +26,9 @@ dependencies:
 - name: module-conditions-api
   repository: file://charts/module-conditions-api
   version: 0.1.0
+- name: module-challenges-api
+  repository: file://charts/module-challenges-api
+  version: 0.1.0
 - name: mcp
   repository: file://charts/mcp
   version: 0.1.0
@@ -44,5 +47,5 @@ dependencies:
 - name: velotime-library
   repository: file://../velotime-library
   version: 0.2.4
-digest: sha256:c3c060a519a69f6cbe5156aba9fee9496849da1fa6ec581be5b1cb2c3eca43e2
+digest: sha256:ea68f9f6cc9a4776e96f179289d5bdb419e4bf7e6a64d424e3b6a47346ec6f24
 generated: "2026-12-21T07:00:00.000000000Z"

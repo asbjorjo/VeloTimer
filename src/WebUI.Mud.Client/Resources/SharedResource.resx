@@ -841,6 +841,7 @@
   <data name="StatisticsRecomputeTriggerDernyPeriods" xml:space="preserve"><value>Derny periods on track changed</value></data>
   <data name="StatisticsRecomputeTriggerEntryDecision" xml:space="preserve"><value>Result invalidated or restored</value></data>
   <data name="StatisticsRecomputeTriggerMigration" xml:space="preserve"><value>Database update</value></data>
+  <data name="StatisticsRecomputeTriggerLeaderboardExclusion" xml:space="preserve"><value>Period left off leaderboards changed</value></data>
   <data name="AgentCapabilities" xml:space="preserve"><value>Agent capabilities</value></data>
   <data name="RequestCapabilityReport" xml:space="preserve"><value>Ask agent for a new report</value></data>
   <data name="NoCapabilityReport" xml:space="preserve"><value>No report yet. The agent has not said what it can do.</value></data>
@@ -1501,7 +1502,7 @@
   <data name="DisplaysKindText" xml:space="preserve"><value>Text</value></data>
   <data name="DisplaysKindImage" xml:space="preserve"><value>Image</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Panel title</value></data>
-  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Optional; defaults to the distance or panel type.</value></data>
+  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Optional; defaults to the distance, challenge or panel type.</value></data>
   <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Hide title on the screen</value></data>
   <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Leaves out the title bar (title and period) so the panel content gets the whole slot.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distance</value></data>
@@ -2135,6 +2136,49 @@
   <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny transponder removed. Times are being re-marked.</value></data>
   <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>The derny transponders could not be changed.</value></data>
   <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>The derny transponders could not be loaded.</value></data>
+  <data name="LeaderboardExclusionsTitle" xml:space="preserve"><value>Times left off leaderboards</value></data>
+  <data name="LeaderboardExclusionsSubtitle" xml:space="preserve"><value>Mark races, derny sessions and other periods whose times should not count on leaderboards or in the Hall of Fame.</value></data>
+  <data name="LeaderboardExclusionsZone" xml:space="preserve"><value>Times are in the facility's time zone, {0}.</value></data>
+  <data name="LeaderboardExclusionsNoFacilities" xml:space="preserve"><value>You do not manage any facilities.</value></data>
+  <data name="LeaderboardExclusionsNone" xml:space="preserve"><value>No periods yet</value></data>
+  <data name="LeaderboardExclusionsNoneHelp" xml:space="preserve"><value>All valid times at this facility count on leaderboards.</value></data>
+  <data name="LeaderboardExclusionsLoadFailed" xml:space="preserve"><value>The periods could not be loaded.</value></data>
+  <data name="LeaderboardExclusionNew" xml:space="preserve"><value>Add period</value></data>
+  <data name="LeaderboardExclusionEdit" xml:space="preserve"><value>Edit period</value></data>
+  <data name="LeaderboardExclusionPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="LeaderboardExclusionReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="LeaderboardExclusionReasonHelp" xml:space="preserve"><value>Riders see this on their session page. For example the name of the race.</value></data>
+  <data name="LeaderboardExclusionStart" xml:space="preserve"><value>Starts</value></data>
+  <data name="LeaderboardExclusionEnd" xml:space="preserve"><value>Ends</value></data>
+  <data name="LeaderboardExclusionEffect" xml:space="preserve"><value>Times that overlap the period stay in the riders' own sessions and personal bests, and their laps still count. Leaderboards are updated in the background after you save.</value></data>
+  <data name="LeaderboardExclusionEndBeforeStart" xml:space="preserve"><value>The end must be after the start.</value></data>
+  <data name="LeaderboardExclusionTooLongPeriod" xml:space="preserve"><value>A period can be at most 31 days.</value></data>
+  <data name="LeaderboardExclusionInvalid" xml:space="preserve"><value>Check this field.</value></data>
+  <data name="LeaderboardExclusionSaved" xml:space="preserve"><value>Period saved. Leaderboards are being updated.</value></data>
+  <data name="LeaderboardExclusionSaveFailed" xml:space="preserve"><value>The period could not be saved.</value></data>
+  <data name="LeaderboardExclusionGone" xml:space="preserve"><value>Someone else has removed this period.</value></data>
+  <data name="LeaderboardExclusionTooMany" xml:space="preserve"><value>This facility has reached its limit of periods. Remove old ones first.</value></data>
+  <data name="LeaderboardExclusionRemoveQuestion" xml:space="preserve"><value>Remove period?</value></data>
+  <data name="LeaderboardExclusionRemoveConfirm" xml:space="preserve"><value>The times in "{0}" will count on leaderboards again.</value></data>
+  <data name="LeaderboardExclusionRemoved" xml:space="preserve"><value>Period removed. Leaderboards are being updated.</value></data>
+  <data name="LeaderboardExclusionRemoveFailed" xml:space="preserve"><value>The period could not be removed.</value></data>
+  <data name="LeaderboardExclusionStateUpcoming" xml:space="preserve"><value>Upcoming</value></data>
+  <data name="LeaderboardExclusionStateActive" xml:space="preserve"><value>Now</value></data>
+  <data name="LeaderboardExclusionStateEnded" xml:space="preserve"><value>Ended</value></data>
+  <data name="LeaderboardExclusionKindRace" xml:space="preserve"><value>Race</value></data>
+  <data name="LeaderboardExclusionKindDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionKindOther" xml:space="preserve"><value>Other</value></data>
+  <data name="LeaderboardExclusionKindHelpRace" xml:space="preserve"><value>Mass starts and other racing where riders draft in a bunch.</value></data>
+  <data name="LeaderboardExclusionKindHelpDerny" xml:space="preserve"><value>A derny session where the derny's transponder was not read. Times are also marked as derny-paced.</value></data>
+  <data name="LeaderboardExclusionKindHelpOther" xml:space="preserve"><value>Anything else, such as testing or a timing fault.</value></data>
+  <data name="LeaderboardExclusionBadgeRace" xml:space="preserve"><value>Race</value></data>
+  <data name="LeaderboardExclusionBadgeDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionBadgeOther" xml:space="preserve"><value>Not ranked</value></data>
+  <data name="LeaderboardExclusionHintRace" xml:space="preserve"><value>Ridden during a race. Not counted on leaderboards.</value></data>
+  <data name="LeaderboardExclusionHintDerny" xml:space="preserve"><value>Ridden during a derny session. Not counted on leaderboards.</value></data>
+  <data name="LeaderboardExclusionHintOther" xml:space="preserve"><value>Ridden in a period the facility has left off leaderboards.</value></data>
+  <data name="SessionExclusionsNotice" xml:space="preserve"><value>Some times in this session do not count on leaderboards. They still count for you.</value></data>
+  <data name="SessionExclusionsNoticeAll" xml:space="preserve"><value>Times in this session do not count on leaderboards. They still count for you.</value></data>
   <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Hide derny-paced times</value></data>
   <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Leaves out times ridden while a derny was on track.</value></data>
   <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Ranks each rider's best time ridden without a derny on track.</value></data>
@@ -3018,4 +3062,339 @@
   <data name="DeadLettersReasonUnknown" xml:space="preserve"><value>Not given</value></data>
   <data name="DeadLettersReasonMaxDelivery" xml:space="preserve"><value>Failed on every delivery attempt</value></data>
   <data name="DeadLettersReasonExpired" xml:space="preserve"><value>Expired before it was handled</value></data>
+  <data name="ChallengesTitle" xml:space="preserve"><value>Challenges</value></data>
+  <data name="ChallengesSubtitle" xml:space="preserve"><value>Riders compete over a period, and those who reach a goal or a top place get a trophy.</value></data>
+  <data name="ChallengesNew" xml:space="preserve"><value>New challenge</value></data>
+  <data name="ChallengesSearch" xml:space="preserve"><value>Search challenges</value></data>
+  <data name="ChallengesShowArchived" xml:space="preserve"><value>Show archived</value></data>
+  <data name="ChallengesEmpty" xml:space="preserve"><value>No challenges yet</value></data>
+  <data name="ChallengesEmptyHelp" xml:space="preserve"><value>Create a challenge, check it, and publish it when it is ready.</value></data>
+  <data name="ChallengesNoneMatch" xml:space="preserve"><value>No challenges match the filters</value></data>
+  <data name="ChallengesOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="ChallengesCopy" xml:space="preserve"><value>Copy to a new draft</value></data>
+  <data name="ChallengesCopied" xml:space="preserve"><value>Copied. This is the new draft.</value></data>
+  <data name="ChallengesDeleteQuestion" xml:space="preserve"><value>Delete the draft?</value></data>
+  <data name="ChallengesDeleteConfirm" xml:space="preserve"><value>“{0}” is deleted for good.</value></data>
+  <data name="ChallengesDeleted" xml:space="preserve"><value>Draft deleted.</value></data>
+  <data name="ChallengesBackToList" xml:space="preserve"><value>All challenges</value></data>
+  <data name="ChallengesStateDraft" xml:space="preserve"><value>Draft</value></data>
+  <data name="ChallengesStateUpcoming" xml:space="preserve"><value>Upcoming</value></data>
+  <data name="ChallengesStateRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="ChallengesStateSettling" xml:space="preserve"><value>Ended, waiting for late rides</value></data>
+  <data name="ChallengesStateFinal" xml:space="preserve"><value>Final</value></data>
+  <data name="ChallengesStateCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="ChallengesHeld" xml:space="preserve"><value>On hold</value></data>
+  <data name="ChallengesArchived" xml:space="preserve"><value>Archived</value></data>
+  <data name="ChallengesPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="ChallengesPeriodHelp" xml:space="preserve"><value>Rides count from the start and until the end. To include all of the last day, end at midnight the day after.</value></data>
+  <data name="ChallengesStarts" xml:space="preserve"><value>Starts</value></data>
+  <data name="ChallengesEnds" xml:space="preserve"><value>Ends</value></data>
+  <data name="ChallengesTimeZoneHelp" xml:space="preserve"><value>The period and the days follow this time zone.</value></data>
+  <data name="ChallengesMetric" xml:space="preserve"><value>What counts</value></data>
+  <data name="ChallengesMetricLaps" xml:space="preserve"><value>Laps</value></data>
+  <data name="ChallengesMetricDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="ChallengesMetricActiveDays" xml:space="preserve"><value>Days ridden</value></data>
+  <data name="ChallengesMetricBestTime" xml:space="preserve"><value>Best time</value></data>
+  <data name="ChallengesMetricHelpLaps" xml:space="preserve"><value>Every completed lap at the chosen facilities.</value></data>
+  <data name="ChallengesMetricHelpDistance" xml:space="preserve"><value>The length of every completed lap added up.</value></data>
+  <data name="ChallengesMetricHelpActiveDays" xml:space="preserve"><value>Days with at least one completed lap.</value></data>
+  <data name="ChallengesMetricHelpBestTime" xml:space="preserve"><value>Each rider's fastest time over one distance. Derny-paced times and times left off leaderboards do not count.</value></data>
+  <data name="ChallengesCounting" xml:space="preserve"><value>What to compete in</value></data>
+  <data name="ChallengesItemHelp" xml:space="preserve"><value>Items with public results at the chosen facilities.</value></data>
+  <data name="ChallengesFacilities" xml:space="preserve"><value>Facilities</value></data>
+  <data name="ChallengesAllFacilities" xml:space="preserve"><value>All facilities</value></data>
+  <data name="ChallengesAllFacilitiesSwitch" xml:space="preserve"><value>All facilities of the sport</value></data>
+  <data name="ChallengesFacilityCount" xml:space="preserve"><value>{0} facilities</value></data>
+  <data name="ChallengesWhere" xml:space="preserve"><value>Who and where</value></data>
+  <data name="ChallengesEveryoneHelp" xml:space="preserve"><value>Everyone with public statistics who rides at the chosen facilities takes part, without signing up.</value></data>
+  <data name="ChallengesJoinHelp" xml:space="preserve"><value>Riders who have joined take part.</value></data>
+  <data name="ChallengesTexts" xml:space="preserve"><value>Name and description</value></data>
+  <data name="ChallengesTextsHelp" xml:space="preserve"><value>Shown in the reader's language, so both are needed.</value></data>
+  <data name="ChallengesNameEnglish" xml:space="preserve"><value>Name (English)</value></data>
+  <data name="ChallengesNameNorwegian" xml:space="preserve"><value>Name (Norwegian Bokmål)</value></data>
+  <data name="ChallengesDescriptionEnglish" xml:space="preserve"><value>Description (English)</value></data>
+  <data name="ChallengesDescriptionNorwegian" xml:space="preserve"><value>Description (Norwegian Bokmål)</value></data>
+  <data name="ChallengesTrophies" xml:space="preserve"><value>Goals and trophies</value></data>
+  <data name="ChallengesGoalsHelp" xml:space="preserve"><value>Up to three goals. A rider gets a trophy for the hardest goal reached. Leave them empty for a challenge about places only.</value></data>
+  <data name="ChallengesGoalNumber" xml:space="preserve"><value>Goal {0}</value></data>
+  <data name="ChallengesGoalLevel" xml:space="preserve"><value>Goal {0}</value></data>
+  <data name="ChallengesGoal" xml:space="preserve"><value>Goal</value></data>
+  <data name="ChallengesPlacementTrophies" xml:space="preserve"><value>Trophies for first, second and third place</value></data>
+  <data name="ChallengesSettlingHours" xml:space="preserve"><value>Hours until the result is final</value></data>
+  <data name="ChallengesSettlingHelp" xml:space="preserve"><value>Counted from the end. Late rides and corrections still count until then.</value></data>
+  <data name="ChallengesUnitLaps" xml:space="preserve"><value>laps</value></data>
+  <data name="ChallengesUnitDays" xml:space="preserve"><value>days</value></data>
+  <data name="ChallengesLapsValue" xml:space="preserve"><value>{0} laps</value></data>
+  <data name="ChallengesDaysValue" xml:space="preserve"><value>{0} days</value></data>
+  <data name="ChallengesPlace" xml:space="preserve"><value>Place</value></data>
+  <data name="ChallengesPlace1" xml:space="preserve"><value>First place</value></data>
+  <data name="ChallengesPlace2" xml:space="preserve"><value>Second place</value></data>
+  <data name="ChallengesPlace3" xml:space="preserve"><value>Third place</value></data>
+  <data name="ChallengesTrophy" xml:space="preserve"><value>Trophy</value></data>
+  <data name="ChallengesNoTrophies" xml:space="preserve"><value>No trophies</value></data>
+  <data name="ChallengesNoTrophiesYet" xml:space="preserve"><value>Trophies are given when the result is final.</value></data>
+  <data name="ChallengesWithdraw" xml:space="preserve"><value>Withdraw</value></data>
+  <data name="ChallengesWithdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="ChallengesWithdrawHelp" xml:space="preserve"><value>The rider loses this trophy and cannot get it back. The other trophies and the result stay as they are.</value></data>
+  <data name="ChallengesTrophyWithdrawn" xml:space="preserve"><value>Trophy withdrawn.</value></data>
+  <data name="ChallengesTabSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="ChallengesTabStandings" xml:space="preserve"><value>Standings</value></data>
+  <data name="ChallengesTabTrophies" xml:space="preserve"><value>Trophies</value></data>
+  <data name="ChallengesTabHistory" xml:space="preserve"><value>History</value></data>
+  <data name="ChallengesCurrentStanding" xml:space="preserve"><value>Current standing</value></data>
+  <data name="ChallengesFinalResult" xml:space="preserve"><value>Final result</value></data>
+  <data name="ChallengesStandingsAt" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="ChallengesTakingPart" xml:space="preserve"><value>{0} taking part</value></data>
+  <data name="ChallengesWithResult" xml:space="preserve"><value>{0} with a result</value></data>
+  <data name="ChallengesPrivateCount" xml:space="preserve"><value>{0} private, not listed</value></data>
+  <data name="ChallengesNotStarted" xml:space="preserve"><value>The challenge has not started</value></data>
+  <data name="ChallengesNoRides" xml:space="preserve"><value>No rides yet</value></data>
+  <data name="ChallengesAction" xml:space="preserve"><value>What happened</value></data>
+  <data name="ChallengesActor" xml:space="preserve"><value>Who</value></data>
+  <data name="ChallengesAction_created" xml:space="preserve"><value>Created</value></data>
+  <data name="ChallengesAction_updated" xml:space="preserve"><value>Changed</value></data>
+  <data name="ChallengesAction_published" xml:space="preserve"><value>Published</value></data>
+  <data name="ChallengesAction_cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="ChallengesAction_held" xml:space="preserve"><value>Put on hold</value></data>
+  <data name="ChallengesAction_released" xml:space="preserve"><value>Taken off hold</value></data>
+  <data name="ChallengesAction_finish_requested" xml:space="preserve"><value>Result asked for early</value></data>
+  <data name="ChallengesAction_finalised" xml:space="preserve"><value>Result final and trophies given</value></data>
+  <data name="ChallengesAction_archived" xml:space="preserve"><value>Archived</value></data>
+  <data name="ChallengesAction_restored" xml:space="preserve"><value>Restored from the archive</value></data>
+  <data name="ChallengesAction_trophy_withdrawn" xml:space="preserve"><value>Trophy withdrawn</value></data>
+  <data name="ChallengesSaveDraft" xml:space="preserve"><value>Save draft</value></data>
+  <data name="ChallengesSaved" xml:space="preserve"><value>Challenge saved.</value></data>
+  <data name="ChallengesPublish" xml:space="preserve"><value>Publish</value></data>
+  <data name="ChallengesPublishQuestion" xml:space="preserve"><value>Publish the challenge?</value></data>
+  <data name="ChallengesPublishConfirm" xml:space="preserve"><value>It starts by itself {0}. From then on only the texts and the hours until the result is final can be changed.</value></data>
+  <data name="ChallengesPublishBegun" xml:space="preserve"><value>The period has already begun, so it starts now with the rides since then. After that only the texts and the hours until the result is final can be changed.</value></data>
+  <data name="ChallengesHold" xml:space="preserve"><value>Put the result on hold</value></data>
+  <data name="ChallengesHoldHelp" xml:space="preserve"><value>The result does not become final and no trophies are given until you take it off hold.</value></data>
+  <data name="ChallengesHoldReason" xml:space="preserve"><value>Reason: {0}</value></data>
+  <data name="ChallengesRelease" xml:space="preserve"><value>Take the result off hold</value></data>
+  <data name="ChallengesReleaseHelp" xml:space="preserve"><value>The result becomes final and trophies are given at the planned time, or within a minute if that has passed.</value></data>
+  <data name="ChallengesFinish" xml:space="preserve"><value>Make the result final now</value></data>
+  <data name="ChallengesFinishHelp" xml:space="preserve"><value>Rides and corrections that arrive later do not count. This cannot be undone.</value></data>
+  <data name="ChallengesCancel" xml:space="preserve"><value>Cancel the challenge</value></data>
+  <data name="ChallengesCancelHelp" xml:space="preserve"><value>No trophies are given. This cannot be undone, but you can copy the challenge to a new draft.</value></data>
+  <data name="ChallengesArchive" xml:space="preserve"><value>Archive</value></data>
+  <data name="ChallengesRestore" xml:space="preserve"><value>Restore from the archive</value></data>
+  <data name="ChallengesDonePublish" xml:space="preserve"><value>Challenge published.</value></data>
+  <data name="ChallengesDoneCancel" xml:space="preserve"><value>Challenge cancelled.</value></data>
+  <data name="ChallengesDoneHold" xml:space="preserve"><value>The result is on hold.</value></data>
+  <data name="ChallengesDoneRelease" xml:space="preserve"><value>The result is off hold.</value></data>
+  <data name="ChallengesDoneFinish" xml:space="preserve"><value>The result is being made final.</value></data>
+  <data name="ChallengesDoneArchive" xml:space="preserve"><value>Challenge archived.</value></data>
+  <data name="ChallengesDoneRestore" xml:space="preserve"><value>Challenge restored.</value></data>
+  <data name="ChallengesReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="ChallengesReasonOptional" xml:space="preserve"><value>Reason (optional)</value></data>
+  <data name="ChallengesReasonHelp" xml:space="preserve"><value>Other admins can read it.</value></data>
+  <data name="ChallengesGoBack" xml:space="preserve"><value>Go back</value></data>
+  <data name="ChallengesNextDraft" xml:space="preserve"><value>Riders are not counted until you publish it.</value></data>
+  <data name="ChallengesNextUpcoming" xml:space="preserve"><value>Starts {0}.</value></data>
+  <data name="ChallengesNextRunning" xml:space="preserve"><value>Ends {0}.</value></data>
+  <data name="ChallengesNextSettling" xml:space="preserve"><value>The result becomes final {0}.</value></data>
+  <data name="ChallengesNextHeld" xml:space="preserve"><value>The result does not become final until it is taken off hold.</value></data>
+  <data name="ChallengesNextFinishing" xml:space="preserve"><value>The result becomes final as soon as everything is counted.</value></data>
+  <data name="ChallengesNextFinal" xml:space="preserve"><value>The result became final {0}.</value></data>
+  <data name="ChallengesNextCancelled" xml:space="preserve"><value>No trophies are given.</value></data>
+  <data name="ChallengesRecomputePending" xml:space="preserve"><value>Corrections are still being worked through. The result waits for them.</value></data>
+  <data name="ChallengesProblemLaps" xml:space="preserve"><value>Some laps have no valid distance, so the standing is not updated. Correct the track layout and it continues by itself.</value></data>
+  <data name="ChallengesProblemFacilities" xml:space="preserve"><value>The facilities could not be read, so the standing is from earlier. It tries again by itself.</value></data>
+  <data name="ChallengesProblemNoFacilities" xml:space="preserve"><value>No facility counts now: none has an active Website subscription. The standing is from earlier, and the result does not become final until one does.</value></data>
+  <data name="ChallengesProblemStatistics" xml:space="preserve"><value>The statistics could not be read, so the standing is from earlier. It tries again by itself.</value></data>
+  <data name="ChallengesLocked" xml:space="preserve"><value>The challenge has started, so only the texts and the hours until the result is final can be changed.</value></data>
+  <data name="ChallengesNotFound" xml:space="preserve"><value>The challenge does not exist, or you do not run it.</value></data>
+  <data name="ChallengesVersionConflict" xml:space="preserve"><value>This challenge was changed while you had it open.</value></data>
+  <data name="ChallengesWrongState" xml:space="preserve"><value>The challenge has moved on, so this can no longer be done. Reload the page.</value></data>
+  <data name="ChallengesDependencyUnavailable" xml:space="preserve"><value>A service it depends on did not answer. Try again in a moment.</value></data>
+  <data name="ChallengesFixFields" xml:space="preserve"><value>Correct the marked fields.</value></data>
+  <data name="ChallengesRequestFailed" xml:space="preserve"><value>Something went wrong. Try again.</value></data>
+  <data name="ChallengesFacilitiesRequired" xml:space="preserve"><value>Choose at least one facility.</value></data>
+  <data name="ChallengesFacilitiesTooMany" xml:space="preserve"><value>Choose at most {0} facilities.</value></data>
+  <data name="ChallengesFacilitiesOtherSport" xml:space="preserve"><value>All the facilities must run the same sport.</value></data>
+  <data name="ChallengesFacilitiesNotFound" xml:space="preserve"><value>One of the facilities no longer exists.</value></data>
+  <data name="ChallengesItemNotFound" xml:space="preserve"><value>This item no longer exists.</value></data>
+  <data name="ChallengesEndsBeforeStart" xml:space="preserve"><value>The end must be after the start.</value></data>
+  <data name="ChallengesPeriodTooLong" xml:space="preserve"><value>A challenge lasts at most {0} days.</value></data>
+  <data name="ChallengesGoalsInvalid" xml:space="preserve"><value>Enter goals above zero. Laps and days are whole numbers, and times look like 1:15.500.</value></data>
+  <data name="ChallengesSettlingInvalid" xml:space="preserve"><value>Enter 0 to {0} hours.</value></data>
+  <data name="ChallengesAlreadyEnded" xml:space="preserve"><value>The period has ended, so nobody can join.</value></data>
+  <data name="ChallengesTooLong" xml:space="preserve"><value>Use at most {0} characters.</value></data>
+  <data name="ChallengesFieldInvalid" xml:space="preserve"><value>This value cannot be used.</value></data>
+  <data name="TrophiesTitle" xml:space="preserve"><value>Trophies</value></data>
+  <data name="TrophiesSubtitle" xml:space="preserve"><value>What you have won in challenges. They are yours for good.</value></data>
+  <data name="TrophiesEmpty" xml:space="preserve"><value>No trophies yet</value></data>
+  <data name="TrophiesEmptyHelp" xml:space="preserve"><value>Reach a goal or finish in the top three of a challenge to win one.</value></data>
+  <data name="ChallengesFind" xml:space="preserve"><value>Find a challenge</value></data>
+  <data name="ChallengesRiderSubtitle" xml:space="preserve"><value>Compete with others over a period, reach goals and win trophies.</value></data>
+  <data name="ChallengesNoneNow" xml:space="preserve"><value>No challenges here now</value></data>
+  <data name="ChallengesNoneNowHelp" xml:space="preserve"><value>The facilities set them up. New ones show here.</value></data>
+  <data name="ChallengesTakingPartIn" xml:space="preserve"><value>You are taking part</value></data>
+  <data name="ChallengesOpenToRiders" xml:space="preserve"><value>Open and coming up</value></data>
+  <data name="ChallengesFinished" xml:space="preserve"><value>Finished</value></data>
+  <data name="ChallengesLapValue" xml:space="preserve"><value>{0} lap</value></data>
+  <data name="ChallengesDayValue" xml:space="preserve"><value>{0} day</value></data>
+  <data name="ChallengesEnrolment" xml:space="preserve"><value>Who takes part</value></data>
+  <data name="ChallengesEnrolmentJoin" xml:space="preserve"><value>Riders who join</value></data>
+  <data name="ChallengesEnrolmentEveryone" xml:space="preserve"><value>Everyone who rides</value></data>
+  <data name="ChallengesRiderPage" xml:space="preserve"><value>See it as riders do</value></data>
+  <data name="ChallengeJoin" xml:space="preserve"><value>Join</value></data>
+  <data name="ChallengeLeave" xml:space="preserve"><value>Leave the challenge</value></data>
+  <data name="ChallengeJoinQuestion" xml:space="preserve"><value>Join “{0}”?</value></data>
+  <data name="ChallengeJoinHelp" xml:space="preserve"><value>Everything you ride in the period counts, also before you joined. Your name and result show in the ranking. If your statistics are private you are not listed or ranked, but you can still win trophies for goals. You can leave until the result is final.</value></data>
+  <data name="ChallengeJoinedMessage" xml:space="preserve"><value>You are in. Good luck!</value></data>
+  <data name="ChallengeLeaveQuestion" xml:space="preserve"><value>Leave “{0}”?</value></data>
+  <data name="ChallengeLeaveHelp" xml:space="preserve"><value>Your result is taken out of the ranking and you win no trophies. You can join again until the challenge ends.</value></data>
+  <data name="ChallengeLeftMessage" xml:space="preserve"><value>You have left the challenge.</value></data>
+  <data name="ChallengeJoined" xml:space="preserve"><value>Joined</value></data>
+  <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Nothing counted yet</value></data>
+  <data name="ChallengeNoResult" xml:space="preserve"><value>No result</value></data>
+  <data name="ChallengeRank" xml:space="preserve"><value>No. {0}</value></data>
+  <data name="ChallengeBehindPlace" xml:space="preserve"><value>{0} behind no. {1}</value></data>
+  <data name="ChallengeToGoal" xml:space="preserve"><value>{0} to goal {1}</value></data>
+  <data name="ChallengeGoalIs" xml:space="preserve"><value>Goal {0}: {1}</value></data>
+  <data name="ChallengeGoalReached" xml:space="preserve"><value>Reached</value></data>
+  <data name="ChallengeBeingChecked" xml:space="preserve"><value>The result is being checked and is final soon.</value></data>
+  <data name="ChallengeGone" xml:space="preserve"><value>This challenge is not available</value></data>
+  <data name="ChallengeAbout" xml:space="preserve"><value>About the challenge</value></data>
+  <data name="ChallengeRulesJoin" xml:space="preserve"><value>You take part by joining. Everything ridden in the period counts, also before joining.</value></data>
+  <data name="ChallengeRulesEveryone" xml:space="preserve"><value>Everyone with public statistics who rides here in the period takes part, without joining.</value></data>
+  <data name="ChallengePodium" xml:space="preserve"><value>First, second and third place</value></data>
+  <data name="ChallengeHighestGoal" xml:space="preserve"><value>You get the trophy for the highest goal you reach.</value></data>
+  <data name="ChallengeYou" xml:space="preserve"><value>Your progress</value></data>
+  <data name="ChallengeJoinPrompt" xml:space="preserve"><value>You have not joined.</value></data>
+  <data name="ChallengeRidePrompt" xml:space="preserve"><value>You show here once you have ridden, if your statistics are public.</value></data>
+  <data name="ChallengeDidNotTakePart" xml:space="preserve"><value>You did not take part.</value></data>
+  <data name="MeNoChallenges" xml:space="preserve"><value>You are not in a challenge now.</value></data>
+  <data name="CoachNoChallenges" xml:space="preserve"><value>Not in a challenge now.</value></data>
+  <data name="PrivacyStoredChallenges" xml:space="preserve"><value>The challenges you join, your results in them and your trophies. In challenges for everyone who rides, this is stored only while your profile is public, or if you had a result when the challenge ended. Your name and result show in the ranking to everyone signed in, unless your profile is private. In a team, your result also counts for the team, and the others on it see your name and result unless your profile is private. Coaches you have invited see your progress and your trophies.</value></data>
+  <data name="ScreenChallenge" xml:space="preserve"><value>Challenge</value></data>
+  <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} taking part</value></data>
+  <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starts {0}</value></data>
+  <data name="ScreenChallengeNotStarted" xml:space="preserve"><value>The ranking shows here when the challenge has started</value></data>
+  <data name="ScreenChallengeSettling" xml:space="preserve"><value>Ended, waiting for late rides</value></data>
+  <data name="ScreenChallengeFinal" xml:space="preserve"><value>Final result</value></data>
+  <data name="ScreenChallengeReached" xml:space="preserve"><value>{0} reached it</value></data>
+  <data name="ScreenChallengeTowards" xml:space="preserve"><value>Towards {0}</value></data>
+  <data name="ScreenMostDays" xml:space="preserve"><value>Most days on the track</value></data>
+  <data name="ScreenBestTime" xml:space="preserve"><value>Best time</value></data>
+  <data name="ScreenColumnDays" xml:space="preserve"><value>Days</value></data>
+  <data name="ScreenPanelChallengeNotAvailable" xml:space="preserve"><value>This challenge is cancelled or no longer includes this facility</value></data>
+  <data name="DisplaysKindChallenge" xml:space="preserve"><value>Challenge</value></data>
+  <data name="DisplaysChallenge" xml:space="preserve"><value>Challenge</value></data>
+  <data name="DisplaysChallengeHelp" xml:space="preserve"><value>Published challenges that include this facility.</value></data>
+  <data name="DisplaysNoChallenges" xml:space="preserve"><value>No published challenge includes this facility yet. Make one under Challenges.</value></data>
+  <data name="DisplaysUnknownChallenge" xml:space="preserve"><value>Unknown challenge</value></data>
+  <data name="DisplaysChallengeView" xml:space="preserve"><value>Show</value></data>
+  <data name="DisplaysChallengeViewRanking" xml:space="preserve"><value>Ranking</value></data>
+  <data name="DisplaysChallengeViewGoals" xml:space="preserve"><value>Progress to the goals</value></data>
+  <data name="DisplaysChallengeViewRankingHelp" xml:space="preserve"><value>Riders in order of their score.</value></data>
+  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>How many have reached each goal, and how far each rider or team is towards the last one. A challenge without goals shows the ranking.</value></data>
+  <data name="DisplaysChallengeAfter" xml:space="preserve"><value>When the challenge is over, the panel shows the winners until you change the screen.</value></data>
+  <data name="ScreenChallengeTeam" xml:space="preserve"><value>{0} team</value></data>
+  <data name="ScreenChallengeTeams" xml:space="preserve"><value>{0} teams</value></data>
+  <data name="ScreenColumnTeam" xml:space="preserve"><value>Team</value></data>
+  <data name="DisplaysChallengeTeams" xml:space="preserve"><value>Rank teams instead of riders</value></data>
+  <data name="ChallengeTeam" xml:space="preserve"><value>Team</value></data>
+  <data name="ChallengeTeams" xml:space="preserve"><value>Teams</value></data>
+  <data name="ChallengeTeamName" xml:space="preserve"><value>Team name</value></data>
+  <data name="ChallengeTeamMembers" xml:space="preserve"><value>Members</value></data>
+  <data name="ChallengeYourTeam" xml:space="preserve"><value>Your team</value></data>
+  <data name="ChallengeCaptain" xml:space="preserve"><value>Captain</value></data>
+  <data name="ChallengeTeamYou" xml:space="preserve"><value>{0} (you)</value></data>
+  <data name="ChallengeTeamYouAlone" xml:space="preserve"><value>You</value></data>
+  <data name="ChallengeTeamPlaces" xml:space="preserve"><value>{0} of {1} places taken</value></data>
+  <data name="ChallengeTeamNotCounting" xml:space="preserve"><value>(does not count)</value></data>
+  <data name="ChallengeNoTeamYet" xml:space="preserve"><value>Make a team and invite others with a link, or open the link a captain has sent you. Teams are locked when the challenge starts.</value></data>
+  <data name="ChallengeNoTeams" xml:space="preserve"><value>No teams yet</value></data>
+  <data name="ChallengeTeamsUntilStart" xml:space="preserve"><value>Teams can change until the challenge starts.</value></data>
+  <data name="ChallengeTeamCreate" xml:space="preserve"><value>Make a team</value></data>
+  <data name="ChallengeTeamCreated" xml:space="preserve"><value>Your team is ready. Share the invite link with the others.</value></data>
+  <data name="ChallengeTeamNameHelp" xml:space="preserve"><value>The name shows on the website and on info screens, so choose one that suits everyone.</value></data>
+  <data name="ChallengeTeamNameTaken" xml:space="preserve"><value>Another team has this name.</value></data>
+  <data name="ChallengeTeamRename" xml:space="preserve"><value>Rename</value></data>
+  <data name="ChallengeTeamRenamed" xml:space="preserve"><value>The team has a new name.</value></data>
+  <data name="ChallengeTeamInvite" xml:space="preserve"><value>Invite link</value></data>
+  <data name="ChallengeTeamInviteHelp" xml:space="preserve"><value>Anyone signed in with this link can join your team until the challenge starts.</value></data>
+  <data name="ChallengeTeamInviteCopy" xml:space="preserve"><value>Copy the invite link</value></data>
+  <data name="ChallengeTeamInviteReplace" xml:space="preserve"><value>New invite link</value></data>
+  <data name="ChallengeTeamInviteReplaceHelp" xml:space="preserve"><value>The link you have shared stops working. Members stay on the team.</value></data>
+  <data name="ChallengeTeamInviteReplaced" xml:space="preserve"><value>The team has a new invite link.</value></data>
+  <data name="ChallengeTeamRemoveMember" xml:space="preserve"><value>Take off the team</value></data>
+  <data name="ChallengeTeamRemoveMemberHelp" xml:space="preserve"><value>{0} stays in the challenge without a team. The invite link is replaced, so share the new one with those who have not joined yet.</value></data>
+  <data name="ChallengeTeamMemberRemoved" xml:space="preserve"><value>The rider is no longer on the team.</value></data>
+  <data name="ChallengeTeamLeave" xml:space="preserve"><value>Leave the team</value></data>
+  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>You stay in the challenge without a team. If you are the captain, the member who joined the challenge first takes over. A team without members is removed, unless it comes from an earlier challenge.</value></data>
+  <data name="ChallengeTeamLeft" xml:space="preserve"><value>You have left the team.</value></data>
+  <data name="ChallengeTeamInviteTitle" xml:space="preserve"><value>Join a team</value></data>
+  <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>You are invited to this team in {0}.</value></data>
+  <data name="ChallengeTeamInviteHasTeam" xml:space="preserve"><value>You are already on the team {0}. Leave it first to join another.</value></data>
+  <data name="ChallengeTeamInviteGone" xml:space="preserve"><value>This invite link does not work any more. Ask the captain for a new one.</value></data>
+  <data name="ChallengeTeamPrivacy" xml:space="preserve"><value>The others on the team see your name and result. If your profile is private, your result still counts for the team, but your name and result are not shown. In a small team the others may work it out from the total.</value></data>
+  <data name="ChallengeTeamJoin" xml:space="preserve"><value>Join the team</value></data>
+  <data name="ChallengeTeamJoined" xml:space="preserve"><value>You are now on the team {0}.</value></data>
+  <data name="ChallengeTeamToChallenge" xml:space="preserve"><value>To the challenge</value></data>
+  <data name="ChallengeTeamsLocked" xml:space="preserve"><value>The challenge has started, so the teams are locked.</value></data>
+  <data name="ChallengeAlreadyInTeam" xml:space="preserve"><value>You are already on a team in this challenge.</value></data>
+  <data name="ChallengeTeamFull" xml:space="preserve"><value>The team is full.</value></data>
+  <data name="ChallengeTooManyTeams" xml:space="preserve"><value>This challenge cannot have more teams.</value></data>
+  <data name="ChallengeTrophyWithTeam" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="ChallengeTeamRuleTotal" xml:space="preserve"><value>A team's score is what all its members have together.</value></data>
+  <data name="ChallengeTeamRuleBest" xml:space="preserve"><value>A team's score is the sum of its {0} best members.</value></data>
+  <data name="ChallengeTeamRuleAverage" xml:space="preserve"><value>A team's score is the average time of its {0} fastest members. A team with fewer times is not ranked.</value></data>
+  <data name="ChallengeTeamSize" xml:space="preserve"><value>A team has at most {0} members.</value></data>
+  <data name="ChallengeTeamsAndRiders" xml:space="preserve"><value>Teams and riders have a ranking each.</value></data>
+  <data name="ChallengeTeamsOnly" xml:space="preserve"><value>Only teams are ranked.</value></data>
+  <data name="ChallengeLeaveTeamHelp" xml:space="preserve"><value>You leave your team as well. You can join again until the challenge ends, but not change teams after the start.</value></data>
+  <data name="ChallengeJoinThenTeam" xml:space="preserve"><value>After joining you can make a team or join one with an invite link, until the challenge starts.</value></data>
+  <data name="ChallengeJoinWithoutTeam" xml:space="preserve"><value>The teams are locked, so you ride without one.</value></data>
+  <data name="ChallengeTeamPrompt" xml:space="preserve"><value>Make a team below, open a captain's invite link, or join without a team.</value></data>
+  <data name="ChallengesTeamsHelp" xml:space="preserve"><value>Riders make their own teams before the start and invite others with a link. The teams are locked when the challenge starts.</value></data>
+  <data name="ChallengesTeamsSwitch" xml:space="preserve"><value>Teams compete</value></data>
+  <data name="ChallengesTeamRule" xml:space="preserve"><value>Team score</value></data>
+  <data name="ChallengesTeamRuleTotal" xml:space="preserve"><value>Total of all members</value></data>
+  <data name="ChallengesTeamRuleBestMembers" xml:space="preserve"><value>Sum of the best members</value></data>
+  <data name="ChallengesTeamRuleAverage" xml:space="preserve"><value>Average of the fastest members</value></data>
+  <data name="ChallengesTeamBest" xml:space="preserve"><value>Members that count</value></data>
+  <data name="ChallengesTeamBestHelp" xml:space="preserve"><value>Makes teams of different sizes even.</value></data>
+  <data name="ChallengesTeamBestTimeHelp" xml:space="preserve"><value>A team with fewer times than this is not ranked.</value></data>
+  <data name="ChallengesTeamSize" xml:space="preserve"><value>Most members on a team</value></data>
+  <data name="ChallengesRankRiders" xml:space="preserve"><value>Rank riders as well</value></data>
+  <data name="ChallengesTeamsAlreadyStarted" xml:space="preserve"><value>A challenge with teams must start after it is published, so riders have time to make them.</value></data>
+  <data name="ChallengesTeamsInUse" xml:space="preserve"><value>There are already teams. Remove them first.</value></data>
+  <data name="ChallengesTeamsTooSmall" xml:space="preserve"><value>A team already has more members than this.</value></data>
+  <data name="ChallengesTeamSizeInvalid" xml:space="preserve"><value>Use {0} to {1} members.</value></data>
+  <data name="ChallengesTeamBestInvalid" xml:space="preserve"><value>Use at least 1, and not more than a team can have.</value></data>
+  <data name="ChallengesTeamRuleInvalid" xml:space="preserve"><value>Best times cannot be added up. Use the average of the fastest members.</value></data>
+  <data name="ChallengesTeamsNeedJoining" xml:space="preserve"><value>Teams need a challenge that riders join.</value></data>
+  <data name="ChallengesTeamsAdminHelp" xml:space="preserve"><value>You can change the teams until the result is final. A rider who moves takes their whole score along.</value></data>
+  <data name="ChallengesTeamsFinalHelp" xml:space="preserve"><value>The result is final. A name can still be changed; trophies keep the old one.</value></data>
+  <data name="ChallengesTeamsClosedHelp" xml:space="preserve"><value>The challenge is cancelled, so the teams can no longer be changed.</value></data>
+  <data name="ChallengesTeamRidersHelp" xml:space="preserve"><value>Riders who have joined, those without a team first.</value></data>
+  <data name="ChallengesNoRidersJoined" xml:space="preserve"><value>No one has joined yet</value></data>
+  <data name="ChallengesTeamSizeOf" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="ChallengesTeamCreated" xml:space="preserve"><value>The team is made. Share its invite link, or move riders to it.</value></data>
+  <data name="ChallengesTeamRemove" xml:space="preserve"><value>Remove team</value></data>
+  <data name="ChallengesTeamRemoveHelp" xml:space="preserve"><value>{0} is removed. Its members stay in the challenge without a team.</value></data>
+  <data name="ChallengesTeamRemoved" xml:space="preserve"><value>The team is removed.</value></data>
+  <data name="ChallengesTeamMove" xml:space="preserve"><value>Move</value></data>
+  <data name="ChallengesTeamMoveHelp" xml:space="preserve"><value>Choose the team for {0}. Full teams are not listed.</value></data>
+  <data name="ChallengesTeamMoved" xml:space="preserve"><value>The rider is moved.</value></data>
+  <data name="ChallengesNoTeam" xml:space="preserve"><value>No team</value></data>
+  <data name="ChallengesAction_team_created" xml:space="preserve"><value>Team made</value></data>
+  <data name="ChallengesAction_team_renamed" xml:space="preserve"><value>Team renamed</value></data>
+  <data name="ChallengesAction_team_removed" xml:space="preserve"><value>Team removed</value></data>
+  <data name="ChallengesAction_team_member_moved" xml:space="preserve"><value>Rider moved between teams</value></data>
+  <data name="ChallengesTeamMoveLink" xml:space="preserve"><value>The team they leave gets a new invite link, so the old one stops working.</value></data>
+  <data name="ChallengesCopyTeams" xml:space="preserve"><value>Copy with the teams</value></data>
+  <data name="ChallengesCopiedTeams" xml:space="preserve"><value>Copied with the teams. Riders are back on their team when they join.</value></data>
+  <data name="ChallengeTeamGoal" xml:space="preserve"><value>Team goal {0}</value></data>
+  <data name="ChallengesTeamGoalsHelp" xml:space="preserve"><value>Up to three goals for a team's score. Every member whose result counted gets a trophy for the hardest goal the team reached.</value></data>
+  <data name="ChallengeTeamGoalIs" xml:space="preserve"><value>Team goal {0}: {1}</value></data>
+  <data name="ChallengeToTeamGoal" xml:space="preserve"><value>The team has {0} to goal {1}</value></data>
+  <data name="ChallengeJoinPreviousTeam" xml:space="preserve"><value>You were on {0} last time, and are back on it when you join.</value></data>
+  <data name="ChallengePreviousTeam" xml:space="preserve"><value>You were on {0} last time. Join the challenge to be back on it, or make a new team.</value></data>
+  <data name="ChallengesTeamsDraftHelp" xml:space="preserve"><value>The teams have no riders yet. Riders who were on a copied team are back on it when they join before the start.</value></data>
+  <data name="ChallengesTeamCreatedDraft" xml:space="preserve"><value>The team is made. Its invite link is here once the challenge is published.</value></data>
 </root>

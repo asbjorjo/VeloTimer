@@ -1,0 +1,131 @@
+@page "/challenges"
+@attribute [Authorize]
+@using VeloTime.Module.Challenges.Interface
+@inherits PresentationComponentBase
+@inject IChallengesService Challenges
+@inject IFacilityService Facilities
+@inject NavigationManager Navigation
+@implements IDisposable
+@* Every challenge riders can see (docs/challenges-plan.md phase 2), for the site's sport. *@
+
+<PageTitle>@L["ChallengesTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@L["ChallengesTitle"]" Subtitle="@L["ChallengesRiderSubtitle"]">
+        <Actions>
+            <MudButton Href="@RiderRoutes.Trophies" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.EmojiEvents">@L["TrophiesTitle"]</MudButton>
+        </Actions>
+    </PageHeader>
+
+    @if (_error is not null)
+    {
+        <ErrorState Message="@L[_error]" OnRetry="Load" />
+    }
+    else if (!Display.IsReady || _items is null)
+    {
+        <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" />
+    }
+    else
+    {
+        @if (FacilityOptions.Count > 1)
+        {
+            <FilterBar>
+                <MudSelect T="Guid?" Value="_facility" ValueChanged="FacilityChanged" Label="@L["Facility"]" Variant="Variant.Outlined" Margin="Margin.Dense" ToStringFunc="FacilityName"
+                           data-testid="challenges-facility">
+                    <MudSelectItem T="Guid?" Value="null">@L["ChallengesAllFacilities"]</MudSelectItem>
+                    @foreach (var facility in FacilityOptions) { <MudSelectItem T="Guid?" Value="@((Guid?)facility.Id)">@facility.PickerName(L)</MudSelectItem> }
+                </MudSelect>
+            </FilterBar>
+        }
+        var shown = Shown.ToList();
+        var open = shown.Where(c => c.State != ChallengeState.Final).ToList();
+        @if (shown.Count == 0)
+        {
+            <EmptyState Title="@L["ChallengesNoneNow"]" Message="@L["ChallengesNoneNowHelp"]" Icon="@Icons.Material.Outlined.EmojiEvents" />
+        }
+        @Group("ChallengesTakingPartIn", open.Where(c => c.Progress is not null).OrderBy(c => c.To))
+        @Group("ChallengesOpenToRiders", open.Where(c => c.Progress is null && c.State != ChallengeState.Settling).OrderBy(c => c.To))
+        @Group("ChallengesFinished", shown.Where(c => c.State == ChallengeState.Final || c.State == ChallengeState.Settling && c.Progress is null))
+    }
+</MudContainer>
+
+@code {
+    [SupplyParameterFromQuery(Name = "facility")] public Guid? FacilityQuery { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private List<RiderChallengeDTO>? _items;
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private Guid? _facility;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _facility = FacilityQuery;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _error = null;
+        var facilities = LoadFacilities();
+        try { _items = (await Challenges.ListAsync(_lifetime.Token)).ToList(); }
+        catch (ChallengeUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "ChallengesRequestFailed"; }
+        await facilities;
+    }
+
+    private async Task LoadFacilities()
+    {
+        try { _facilities = (await Facilities.GetVisibleFacilitiesAsync(_lifetime.Token)).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _facilities = []; } // Only the filter needs them.
+    }
+
+    private IReadOnlyList<FacilityView> FacilityOptions => _facilities.Where(f => f.Sport == Site.Sport || f.Id == _facility).ToList();
+    private string FacilityName(Guid? id) => id is null ? L["ChallengesAllFacilities"] : _facilities.FirstOrDefault(f => f.Id == id)?.Name ?? L["DisplaysUnknownFacility"];
+
+    /// <summary>The site's sport, and any challenge of another sport the rider takes part in.</summary>
+    private IEnumerable<RiderChallengeDTO> Shown => (_items ?? [])
+        .Where(c => c.Sport == Site.Sport || c.Progress is not null)
+        .Where(c => _facility is not { } id || c.AllFacilities || c.Facilities.Any(f => f.Id == id));
+
+    private void FacilityChanged(Guid? facility)
+    {
+        _facility = facility;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("facility", facility), replace: true);
+    }
+
+    private void Changed(RiderChallengeDTO challenge)
+    {
+        if (_items?.FindIndex(c => c.Id == challenge.Id) is >= 0 and var index) _items![index] = challenge;
+    }
+
+    private RenderFragment Group(string title, IEnumerable<RiderChallengeDTO> challenges) => __builder =>
+    {
+        var list = challenges.ToList();
+        if (list.Count == 0) return;
+        <section class="vt-challenge-group" aria-label="@L[title]" data-testid="@title">
+            <MudText Typo="Typo.h5" HtmlTag="h2" Class="mb-3">@L[title]</MudText>
+            <div class="vt-challenge-grid">
+                @foreach (var challenge in list)
+                {
+                    <article class="vt-section vt-challenge" @key="challenge.Id" data-testid="challenge" data-challenge="@challenge.Id">
+                        <div class="vt-challenge-head">
+                            <h3><a href="@RiderRoutes.Challenge(challenge.Id)">@ChallengeWords.Name(challenge)</a></h3>
+                            <StatusChip Tone="@ChallengeWords.Tone(challenge.State)" Text="@L[$"ChallengesState{challenge.State}"]" State="@challenge.State.ToString().ToLowerInvariant()" />
+                        </div>
+                        <div class="vt-muted">@ChallengeWords.Where(L, challenge) · @ChallengeWords.Period(Display, challenge.From, challenge.To, challenge.TimeZone)</div>
+                        <div>@ChallengeWords.Metric(L, challenge.Metric, challenge.ItemName)</div>
+                        <ChallengeProgress Challenge="challenge" />
+                        <div class="vt-challenge-foot">
+                            <span class="vt-muted">@L["ChallengesTakingPart", challenge.RiderCount.ToString("N0", Display.NumberCulture)]</span>
+                            <ChallengeJoin Challenge="challenge" Changed="Changed" Size="Size.Small" />
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+    };
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

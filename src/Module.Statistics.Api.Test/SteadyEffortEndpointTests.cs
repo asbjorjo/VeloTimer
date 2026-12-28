@@ -133,6 +133,12 @@ public sealed class SteadyEffortEndpointTests(StatisticsApiFactory factory) : IC
         var paced = await ReadAsync(client, await SeedAsync(Start.AddDays(-14), derny: true));
         Assert.Empty(paced.Efforts);
         Assert.Equal(NoSteadyEffortReasons.Derny, paced.NoneReason);
+
+        // A derny session an admin entered by hand counts the same; a race does not make it one.
+        var entered = await ReadAsync(client, await SeedAsync(Start.AddDays(-21), period: LeaderboardExclusionKind.Derny));
+        Assert.Empty(entered.Efforts);
+        Assert.Equal(NoSteadyEffortReasons.Derny, entered.NoneReason);
+        Assert.Single((await ReadAsync(client, await SeedAsync(Start.AddDays(-28), period: LeaderboardExclusionKind.Race))).Efforts);
     }
 
     [Fact]
@@ -209,7 +215,7 @@ public sealed class SteadyEffortEndpointTests(StatisticsApiFactory factory) : IC
 
     /// <summary>Laps of 250 m in 20 s over two loops with a 1 Hz recording at a steady 300 W.</summary>
     private async Task<Guid> SeedAsync(DateTime? start = null, Guid? ahead = null, string? environment = "Indoor", bool derny = false,
-        int? power = 300, bool recording = true)
+        int? power = 300, bool recording = true, LeaderboardExclusionKind? period = null)
     {
         var begin = start ?? Start;
         var (transponder, second) = (Guid.NewGuid(), Guid.NewGuid());
@@ -253,6 +259,11 @@ public sealed class SteadyEffortEndpointTests(StatisticsApiFactory factory) : IC
                 FacilityId = facility, HourStart = begin.AddMinutes(-30).AddHours(hour), Environment = environment, AirDensity = 1.20 + hour * 0.03,
                 AirDensityEstimated = true, SyncedAtUtc = begin
             }));
+        if (period is { } kind) storage.Add(new LeaderboardExclusion
+        {
+            Id = Guid.NewGuid(), FacilityId = facility, Kind = kind, Reason = "Entered by hand", StartsAtUtc = begin.AddMinutes(-5), EndsAtUtc = end.AddMinutes(5),
+            CreatedAtUtc = begin, UpdatedAtUtc = begin
+        });
         if (derny) storage.Add(new DernyPresence { TransponderId = Guid.NewGuid(), FacilityId = facility, TimeStart = begin.AddMinutes(-5), TimeEnd = end });
         if (recording)
         {

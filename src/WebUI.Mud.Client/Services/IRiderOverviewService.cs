@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using VeloTime.Module.Challenges.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 
 namespace VeloTime.WebUI.Mud.Client.Services;
@@ -37,7 +38,14 @@ public sealed record RiderOverviewView(
     IReadOnlyList<RiderOverviewCoachedRider>? CoachedRiders,
     RiderOverviewSetup? Setup,
     Guid? HomeFacilityId,
-    IReadOnlyList<string> Failed);
+    IReadOnlyList<string> Failed)
+{
+    /// <summary>The challenges the rider takes part in that are not final, the one that ends first first.</summary>
+    public IReadOnlyList<RiderChallengeDTO>? Challenges { get; init; }
+
+    /// <summary>Latest first.</summary>
+    public IReadOnlyList<RiderTrophyDTO>? Trophies { get; init; }
+}
 
 /// <summary>The live session. Distance is metres; the last lap is the latest full lap of the track (a closed-loop sample).</summary>
 public sealed record RiderOverviewLive(Guid SessionId, Guid FacilityId, DateTimeOffset TimeStart, DateTimeOffset TimeEnd,
@@ -78,6 +86,8 @@ public static class RiderOverviewSections
     public const string Coaches = "coaches";
     public const string CoachedRiders = "coachedRiders";
     public const string Setup = "setup";
+    public const string Challenges = "challenges";
+    public const string Trophies = "trophies";
 
     /// <summary>Coached riders the overview lists at most.</summary>
     public const int MaxCoachedRiders = 10;

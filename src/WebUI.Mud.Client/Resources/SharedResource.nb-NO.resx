@@ -841,6 +841,7 @@
   <data name="StatisticsRecomputeTriggerDernyPeriods" xml:space="preserve"><value>Dernyperioder på banen endret</value></data>
   <data name="StatisticsRecomputeTriggerEntryDecision" xml:space="preserve"><value>Resultat underkjent eller gjenopprettet</value></data>
   <data name="StatisticsRecomputeTriggerMigration" xml:space="preserve"><value>Databaseoppdatering</value></data>
+  <data name="StatisticsRecomputeTriggerLeaderboardExclusion" xml:space="preserve"><value>Periode utenfor ledertavlene endret</value></data>
   <data name="AgentCapabilities" xml:space="preserve"><value>Agentfunksjoner</value></data>
   <data name="RequestCapabilityReport" xml:space="preserve"><value>Be agenten om en ny rapport</value></data>
   <data name="NoCapabilityReport" xml:space="preserve"><value>Ingen rapport ennå. Agenten har ikke meldt hva den kan.</value></data>
@@ -1501,7 +1502,7 @@
   <data name="DisplaysKindText" xml:space="preserve"><value>Tekst</value></data>
   <data name="DisplaysKindImage" xml:space="preserve"><value>Bilde</value></data>
   <data name="DisplaysPanelTitle" xml:space="preserve"><value>Paneltittel</value></data>
-  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Valgfritt; standard er distansen eller paneltypen.</value></data>
+  <data name="DisplaysPanelTitleHelp" xml:space="preserve"><value>Valgfritt; standard er distansen, utfordringen eller paneltypen.</value></data>
   <data name="DisplaysHidePanelTitle" xml:space="preserve"><value>Skjul tittel på skjermen</value></data>
   <data name="DisplaysHidePanelTitleHelp" xml:space="preserve"><value>Utelater tittellinjen (tittel og periode) slik at panelinnholdet får hele plassen.</value></data>
   <data name="DisplaysItem" xml:space="preserve"><value>Distanse</value></data>
@@ -2135,6 +2136,49 @@
   <data name="DernyTransponderRemoved" xml:space="preserve"><value>Derny-transponder fjernet. Tidene merkes på nytt.</value></data>
   <data name="DernyTransponderChangeFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke endres.</value></data>
   <data name="DernyTranspondersLoadFailed" xml:space="preserve"><value>Derny-transponderne kunne ikke lastes.</value></data>
+  <data name="LeaderboardExclusionsTitle" xml:space="preserve"><value>Tider utenfor ledertavlene</value></data>
+  <data name="LeaderboardExclusionsSubtitle" xml:space="preserve"><value>Merk ritt, dernyøkter og andre perioder der tidene ikke skal telle på ledertavler eller i Hall of Fame.</value></data>
+  <data name="LeaderboardExclusionsZone" xml:space="preserve"><value>Klokkeslett er i anleggets tidssone, {0}.</value></data>
+  <data name="LeaderboardExclusionsNoFacilities" xml:space="preserve"><value>Du administrerer ingen anlegg.</value></data>
+  <data name="LeaderboardExclusionsNone" xml:space="preserve"><value>Ingen perioder ennå</value></data>
+  <data name="LeaderboardExclusionsNoneHelp" xml:space="preserve"><value>Alle gyldige tider på dette anlegget teller på ledertavlene.</value></data>
+  <data name="LeaderboardExclusionsLoadFailed" xml:space="preserve"><value>Periodene kunne ikke lastes.</value></data>
+  <data name="LeaderboardExclusionNew" xml:space="preserve"><value>Legg til periode</value></data>
+  <data name="LeaderboardExclusionEdit" xml:space="preserve"><value>Rediger periode</value></data>
+  <data name="LeaderboardExclusionPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="LeaderboardExclusionReason" xml:space="preserve"><value>Årsak</value></data>
+  <data name="LeaderboardExclusionReasonHelp" xml:space="preserve"><value>Rytterne ser dette på siden til økten sin. For eksempel navnet på rittet.</value></data>
+  <data name="LeaderboardExclusionStart" xml:space="preserve"><value>Starter</value></data>
+  <data name="LeaderboardExclusionEnd" xml:space="preserve"><value>Slutter</value></data>
+  <data name="LeaderboardExclusionEffect" xml:space="preserve"><value>Tider som overlapper perioden, blir værende i rytternes egne økter og personlige rekorder, og rundene teller fortsatt. Ledertavlene oppdateres i bakgrunnen når du har lagret.</value></data>
+  <data name="LeaderboardExclusionEndBeforeStart" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
+  <data name="LeaderboardExclusionTooLongPeriod" xml:space="preserve"><value>En periode kan vare i høyst 31 dager.</value></data>
+  <data name="LeaderboardExclusionInvalid" xml:space="preserve"><value>Kontroller dette feltet.</value></data>
+  <data name="LeaderboardExclusionSaved" xml:space="preserve"><value>Perioden er lagret. Ledertavlene oppdateres.</value></data>
+  <data name="LeaderboardExclusionSaveFailed" xml:space="preserve"><value>Perioden kunne ikke lagres.</value></data>
+  <data name="LeaderboardExclusionGone" xml:space="preserve"><value>Noen andre har fjernet denne perioden.</value></data>
+  <data name="LeaderboardExclusionTooMany" xml:space="preserve"><value>Anlegget har nådd grensen for antall perioder. Fjern gamle først.</value></data>
+  <data name="LeaderboardExclusionRemoveQuestion" xml:space="preserve"><value>Fjerne perioden?</value></data>
+  <data name="LeaderboardExclusionRemoveConfirm" xml:space="preserve"><value>Tidene i «{0}» vil telle på ledertavlene igjen.</value></data>
+  <data name="LeaderboardExclusionRemoved" xml:space="preserve"><value>Perioden er fjernet. Ledertavlene oppdateres.</value></data>
+  <data name="LeaderboardExclusionRemoveFailed" xml:space="preserve"><value>Perioden kunne ikke fjernes.</value></data>
+  <data name="LeaderboardExclusionStateUpcoming" xml:space="preserve"><value>Kommende</value></data>
+  <data name="LeaderboardExclusionStateActive" xml:space="preserve"><value>Nå</value></data>
+  <data name="LeaderboardExclusionStateEnded" xml:space="preserve"><value>Avsluttet</value></data>
+  <data name="LeaderboardExclusionKindRace" xml:space="preserve"><value>Ritt</value></data>
+  <data name="LeaderboardExclusionKindDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionKindOther" xml:space="preserve"><value>Annet</value></data>
+  <data name="LeaderboardExclusionKindHelpRace" xml:space="preserve"><value>Fellesstarter og annen konkurranse der ryttere ligger på hjul i felt.</value></data>
+  <data name="LeaderboardExclusionKindHelpDerny" xml:space="preserve"><value>En dernyøkt der transponderen på dernyen ikke ble lest. Tidene merkes også som derny-assistert.</value></data>
+  <data name="LeaderboardExclusionKindHelpOther" xml:space="preserve"><value>Alt annet, for eksempel testing eller feil på tidtakingen.</value></data>
+  <data name="LeaderboardExclusionBadgeRace" xml:space="preserve"><value>Ritt</value></data>
+  <data name="LeaderboardExclusionBadgeDerny" xml:space="preserve"><value>Derny</value></data>
+  <data name="LeaderboardExclusionBadgeOther" xml:space="preserve"><value>Teller ikke</value></data>
+  <data name="LeaderboardExclusionHintRace" xml:space="preserve"><value>Kjørt under et ritt. Teller ikke på ledertavlene.</value></data>
+  <data name="LeaderboardExclusionHintDerny" xml:space="preserve"><value>Kjørt under en dernyøkt. Teller ikke på ledertavlene.</value></data>
+  <data name="LeaderboardExclusionHintOther" xml:space="preserve"><value>Kjørt i en periode anlegget har holdt utenfor ledertavlene.</value></data>
+  <data name="SessionExclusionsNotice" xml:space="preserve"><value>Noen av tidene i denne økten teller ikke på ledertavlene. De teller fortsatt for deg.</value></data>
+  <data name="SessionExclusionsNoticeAll" xml:space="preserve"><value>Tidene i denne økten teller ikke på ledertavlene. De teller fortsatt for deg.</value></data>
   <data name="DisplaysExcludeDernyPaced" xml:space="preserve"><value>Skjul derny-assisterte tider</value></data>
   <data name="DisplaysExcludeDernyPacedHelp" xml:space="preserve"><value>Utelater tider kjørt mens en derny var på banen.</value></data>
   <data name="DisplaysExcludeDernyPacedLeaderboardHelp" xml:space="preserve"><value>Rangerer hver rytters beste tid kjørt uten derny på banen.</value></data>
@@ -3018,4 +3062,339 @@
   <data name="DeadLettersReasonUnknown" xml:space="preserve"><value>Ikke oppgitt</value></data>
   <data name="DeadLettersReasonMaxDelivery" xml:space="preserve"><value>Feilet ved alle leveringsforsøk</value></data>
   <data name="DeadLettersReasonExpired" xml:space="preserve"><value>Utløp før den ble behandlet</value></data>
+  <data name="ChallengesTitle" xml:space="preserve"><value>Utfordringer</value></data>
+  <data name="ChallengesSubtitle" xml:space="preserve"><value>Rytterne konkurrerer over en periode, og de som når et mål eller en topplassering får et trofé.</value></data>
+  <data name="ChallengesNew" xml:space="preserve"><value>Ny utfordring</value></data>
+  <data name="ChallengesSearch" xml:space="preserve"><value>Søk i utfordringer</value></data>
+  <data name="ChallengesShowArchived" xml:space="preserve"><value>Vis arkiverte</value></data>
+  <data name="ChallengesEmpty" xml:space="preserve"><value>Ingen utfordringer ennå</value></data>
+  <data name="ChallengesEmptyHelp" xml:space="preserve"><value>Opprett en utfordring, se over den, og publiser den når den er klar.</value></data>
+  <data name="ChallengesNoneMatch" xml:space="preserve"><value>Ingen utfordringer passer med filtrene</value></data>
+  <data name="ChallengesOpen" xml:space="preserve"><value>Åpne</value></data>
+  <data name="ChallengesCopy" xml:space="preserve"><value>Kopier til et nytt utkast</value></data>
+  <data name="ChallengesCopied" xml:space="preserve"><value>Kopiert. Dette er det nye utkastet.</value></data>
+  <data name="ChallengesDeleteQuestion" xml:space="preserve"><value>Slette utkastet?</value></data>
+  <data name="ChallengesDeleteConfirm" xml:space="preserve"><value>«{0}» slettes for godt.</value></data>
+  <data name="ChallengesDeleted" xml:space="preserve"><value>Utkastet er slettet.</value></data>
+  <data name="ChallengesBackToList" xml:space="preserve"><value>Alle utfordringer</value></data>
+  <data name="ChallengesStateDraft" xml:space="preserve"><value>Utkast</value></data>
+  <data name="ChallengesStateUpcoming" xml:space="preserve"><value>Kommende</value></data>
+  <data name="ChallengesStateRunning" xml:space="preserve"><value>Pågår</value></data>
+  <data name="ChallengesStateSettling" xml:space="preserve"><value>Avsluttet, venter på sene turer</value></data>
+  <data name="ChallengesStateFinal" xml:space="preserve"><value>Endelig</value></data>
+  <data name="ChallengesStateCancelled" xml:space="preserve"><value>Avlyst</value></data>
+  <data name="ChallengesHeld" xml:space="preserve"><value>På vent</value></data>
+  <data name="ChallengesArchived" xml:space="preserve"><value>Arkivert</value></data>
+  <data name="ChallengesPeriod" xml:space="preserve"><value>Periode</value></data>
+  <data name="ChallengesPeriodHelp" xml:space="preserve"><value>Turer teller fra start og frem til slutt. For å få med hele den siste dagen, sett slutt til midnatt dagen etter.</value></data>
+  <data name="ChallengesStarts" xml:space="preserve"><value>Starter</value></data>
+  <data name="ChallengesEnds" xml:space="preserve"><value>Slutter</value></data>
+  <data name="ChallengesTimeZoneHelp" xml:space="preserve"><value>Perioden og dagene følger denne tidssonen.</value></data>
+  <data name="ChallengesMetric" xml:space="preserve"><value>Det som teller</value></data>
+  <data name="ChallengesMetricLaps" xml:space="preserve"><value>Runder</value></data>
+  <data name="ChallengesMetricDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="ChallengesMetricActiveDays" xml:space="preserve"><value>Dager på banen</value></data>
+  <data name="ChallengesMetricBestTime" xml:space="preserve"><value>Beste tid</value></data>
+  <data name="ChallengesMetricHelpLaps" xml:space="preserve"><value>Hver fullførte runde på de valgte anleggene.</value></data>
+  <data name="ChallengesMetricHelpDistance" xml:space="preserve"><value>Lengden på alle fullførte runder lagt sammen.</value></data>
+  <data name="ChallengesMetricHelpActiveDays" xml:space="preserve"><value>Dager med minst én fullført runde.</value></data>
+  <data name="ChallengesMetricHelpBestTime" xml:space="preserve"><value>Den raskeste tiden til hver rytter på én distanse. Tider bak derny og tider holdt utenfor ledertavlene teller ikke.</value></data>
+  <data name="ChallengesCounting" xml:space="preserve"><value>Hva det konkurreres i</value></data>
+  <data name="ChallengesItemHelp" xml:space="preserve"><value>Elementer med offentlige resultater på de valgte anleggene.</value></data>
+  <data name="ChallengesFacilities" xml:space="preserve"><value>Anlegg</value></data>
+  <data name="ChallengesAllFacilities" xml:space="preserve"><value>Alle anlegg</value></data>
+  <data name="ChallengesAllFacilitiesSwitch" xml:space="preserve"><value>Alle anlegg for idretten</value></data>
+  <data name="ChallengesFacilityCount" xml:space="preserve"><value>{0} anlegg</value></data>
+  <data name="ChallengesWhere" xml:space="preserve"><value>Hvem og hvor</value></data>
+  <data name="ChallengesEveryoneHelp" xml:space="preserve"><value>Alle med offentlig statistikk som kjører på de valgte anleggene er med, uten påmelding.</value></data>
+  <data name="ChallengesJoinHelp" xml:space="preserve"><value>Ryttere som har meldt seg på er med.</value></data>
+  <data name="ChallengesTexts" xml:space="preserve"><value>Navn og beskrivelse</value></data>
+  <data name="ChallengesTextsHelp" xml:space="preserve"><value>Vises på språket til den som leser, så begge trengs.</value></data>
+  <data name="ChallengesNameEnglish" xml:space="preserve"><value>Navn (engelsk)</value></data>
+  <data name="ChallengesNameNorwegian" xml:space="preserve"><value>Navn (norsk bokmål)</value></data>
+  <data name="ChallengesDescriptionEnglish" xml:space="preserve"><value>Beskrivelse (engelsk)</value></data>
+  <data name="ChallengesDescriptionNorwegian" xml:space="preserve"><value>Beskrivelse (norsk bokmål)</value></data>
+  <data name="ChallengesTrophies" xml:space="preserve"><value>Mål og trofeer</value></data>
+  <data name="ChallengesGoalsHelp" xml:space="preserve"><value>Opptil tre mål. En rytter får trofé for det vanskeligste målet som er nådd. La dem stå tomme for en utfordring som bare handler om plassering.</value></data>
+  <data name="ChallengesGoalNumber" xml:space="preserve"><value>Mål {0}</value></data>
+  <data name="ChallengesGoalLevel" xml:space="preserve"><value>Mål {0}</value></data>
+  <data name="ChallengesGoal" xml:space="preserve"><value>Mål</value></data>
+  <data name="ChallengesPlacementTrophies" xml:space="preserve"><value>Trofeer for første, andre og tredje plass</value></data>
+  <data name="ChallengesSettlingHours" xml:space="preserve"><value>Timer til resultatet er endelig</value></data>
+  <data name="ChallengesSettlingHelp" xml:space="preserve"><value>Regnes fra slutten. Sene turer og rettelser teller fortsatt frem til da.</value></data>
+  <data name="ChallengesUnitLaps" xml:space="preserve"><value>runder</value></data>
+  <data name="ChallengesUnitDays" xml:space="preserve"><value>dager</value></data>
+  <data name="ChallengesLapsValue" xml:space="preserve"><value>{0} runder</value></data>
+  <data name="ChallengesDaysValue" xml:space="preserve"><value>{0} dager</value></data>
+  <data name="ChallengesPlace" xml:space="preserve"><value>Plass</value></data>
+  <data name="ChallengesPlace1" xml:space="preserve"><value>Førsteplass</value></data>
+  <data name="ChallengesPlace2" xml:space="preserve"><value>Andreplass</value></data>
+  <data name="ChallengesPlace3" xml:space="preserve"><value>Tredjeplass</value></data>
+  <data name="ChallengesTrophy" xml:space="preserve"><value>Trofé</value></data>
+  <data name="ChallengesNoTrophies" xml:space="preserve"><value>Ingen trofeer</value></data>
+  <data name="ChallengesNoTrophiesYet" xml:space="preserve"><value>Trofeer deles ut når resultatet er endelig.</value></data>
+  <data name="ChallengesWithdraw" xml:space="preserve"><value>Trekk tilbake</value></data>
+  <data name="ChallengesWithdrawn" xml:space="preserve"><value>Trukket tilbake</value></data>
+  <data name="ChallengesWithdrawHelp" xml:space="preserve"><value>Rytteren mister dette trofeet og kan ikke få det tilbake. De andre trofeene og resultatet blir som de er.</value></data>
+  <data name="ChallengesTrophyWithdrawn" xml:space="preserve"><value>Trofeet er trukket tilbake.</value></data>
+  <data name="ChallengesTabSettings" xml:space="preserve"><value>Innstillinger</value></data>
+  <data name="ChallengesTabStandings" xml:space="preserve"><value>Stilling</value></data>
+  <data name="ChallengesTabTrophies" xml:space="preserve"><value>Trofeer</value></data>
+  <data name="ChallengesTabHistory" xml:space="preserve"><value>Historikk</value></data>
+  <data name="ChallengesCurrentStanding" xml:space="preserve"><value>Stillingen nå</value></data>
+  <data name="ChallengesFinalResult" xml:space="preserve"><value>Endelig resultat</value></data>
+  <data name="ChallengesStandingsAt" xml:space="preserve"><value>Oppdatert {0}</value></data>
+  <data name="ChallengesTakingPart" xml:space="preserve"><value>{0} er med</value></data>
+  <data name="ChallengesWithResult" xml:space="preserve"><value>{0} med resultat</value></data>
+  <data name="ChallengesPrivateCount" xml:space="preserve"><value>{0} private, ikke listet</value></data>
+  <data name="ChallengesNotStarted" xml:space="preserve"><value>Utfordringen har ikke startet</value></data>
+  <data name="ChallengesNoRides" xml:space="preserve"><value>Ingen turer ennå</value></data>
+  <data name="ChallengesAction" xml:space="preserve"><value>Hva som skjedde</value></data>
+  <data name="ChallengesActor" xml:space="preserve"><value>Hvem</value></data>
+  <data name="ChallengesAction_created" xml:space="preserve"><value>Opprettet</value></data>
+  <data name="ChallengesAction_updated" xml:space="preserve"><value>Endret</value></data>
+  <data name="ChallengesAction_published" xml:space="preserve"><value>Publisert</value></data>
+  <data name="ChallengesAction_cancelled" xml:space="preserve"><value>Avlyst</value></data>
+  <data name="ChallengesAction_held" xml:space="preserve"><value>Satt på vent</value></data>
+  <data name="ChallengesAction_released" xml:space="preserve"><value>Tatt av vent</value></data>
+  <data name="ChallengesAction_finish_requested" xml:space="preserve"><value>Resultatet bedt om tidlig</value></data>
+  <data name="ChallengesAction_finalised" xml:space="preserve"><value>Resultatet endelig og trofeer delt ut</value></data>
+  <data name="ChallengesAction_archived" xml:space="preserve"><value>Arkivert</value></data>
+  <data name="ChallengesAction_restored" xml:space="preserve"><value>Hentet frem fra arkivet</value></data>
+  <data name="ChallengesAction_trophy_withdrawn" xml:space="preserve"><value>Trofé trukket tilbake</value></data>
+  <data name="ChallengesSaveDraft" xml:space="preserve"><value>Lagre utkast</value></data>
+  <data name="ChallengesSaved" xml:space="preserve"><value>Utfordringen er lagret.</value></data>
+  <data name="ChallengesPublish" xml:space="preserve"><value>Publiser</value></data>
+  <data name="ChallengesPublishQuestion" xml:space="preserve"><value>Publisere utfordringen?</value></data>
+  <data name="ChallengesPublishConfirm" xml:space="preserve"><value>Den starter av seg selv {0}. Fra da kan bare tekstene og timene til resultatet er endelig endres.</value></data>
+  <data name="ChallengesPublishBegun" xml:space="preserve"><value>Perioden er allerede i gang, så den starter nå med turene siden da. Etter det kan bare tekstene og timene til resultatet er endelig endres.</value></data>
+  <data name="ChallengesHold" xml:space="preserve"><value>Sett resultatet på vent</value></data>
+  <data name="ChallengesHoldHelp" xml:space="preserve"><value>Resultatet blir ikke endelig og ingen trofeer deles ut før du tar det av vent.</value></data>
+  <data name="ChallengesHoldReason" xml:space="preserve"><value>Årsak: {0}</value></data>
+  <data name="ChallengesRelease" xml:space="preserve"><value>Ta resultatet av vent</value></data>
+  <data name="ChallengesReleaseHelp" xml:space="preserve"><value>Resultatet blir endelig og trofeer deles ut til planlagt tid, eller innen ett minutt hvis den er passert.</value></data>
+  <data name="ChallengesFinish" xml:space="preserve"><value>Gjør resultatet endelig nå</value></data>
+  <data name="ChallengesFinishHelp" xml:space="preserve"><value>Turer og rettelser som kommer senere teller ikke. Dette kan ikke angres.</value></data>
+  <data name="ChallengesCancel" xml:space="preserve"><value>Avlys utfordringen</value></data>
+  <data name="ChallengesCancelHelp" xml:space="preserve"><value>Ingen trofeer deles ut. Dette kan ikke angres, men du kan kopiere utfordringen til et nytt utkast.</value></data>
+  <data name="ChallengesArchive" xml:space="preserve"><value>Arkiver</value></data>
+  <data name="ChallengesRestore" xml:space="preserve"><value>Hent frem fra arkivet</value></data>
+  <data name="ChallengesDonePublish" xml:space="preserve"><value>Utfordringen er publisert.</value></data>
+  <data name="ChallengesDoneCancel" xml:space="preserve"><value>Utfordringen er avlyst.</value></data>
+  <data name="ChallengesDoneHold" xml:space="preserve"><value>Resultatet er satt på vent.</value></data>
+  <data name="ChallengesDoneRelease" xml:space="preserve"><value>Resultatet er tatt av vent.</value></data>
+  <data name="ChallengesDoneFinish" xml:space="preserve"><value>Resultatet gjøres endelig.</value></data>
+  <data name="ChallengesDoneArchive" xml:space="preserve"><value>Utfordringen er arkivert.</value></data>
+  <data name="ChallengesDoneRestore" xml:space="preserve"><value>Utfordringen er hentet frem.</value></data>
+  <data name="ChallengesReason" xml:space="preserve"><value>Årsak</value></data>
+  <data name="ChallengesReasonOptional" xml:space="preserve"><value>Årsak (valgfritt)</value></data>
+  <data name="ChallengesReasonHelp" xml:space="preserve"><value>Andre administratorer kan lese den.</value></data>
+  <data name="ChallengesGoBack" xml:space="preserve"><value>Gå tilbake</value></data>
+  <data name="ChallengesNextDraft" xml:space="preserve"><value>Ingen teller med før du publiserer den.</value></data>
+  <data name="ChallengesNextUpcoming" xml:space="preserve"><value>Starter {0}.</value></data>
+  <data name="ChallengesNextRunning" xml:space="preserve"><value>Slutter {0}.</value></data>
+  <data name="ChallengesNextSettling" xml:space="preserve"><value>Resultatet blir endelig {0}.</value></data>
+  <data name="ChallengesNextHeld" xml:space="preserve"><value>Resultatet blir ikke endelig før det tas av vent.</value></data>
+  <data name="ChallengesNextFinishing" xml:space="preserve"><value>Resultatet blir endelig så snart alt er regnet med.</value></data>
+  <data name="ChallengesNextFinal" xml:space="preserve"><value>Resultatet ble endelig {0}.</value></data>
+  <data name="ChallengesNextCancelled" xml:space="preserve"><value>Ingen trofeer deles ut.</value></data>
+  <data name="ChallengesRecomputePending" xml:space="preserve"><value>Rettelser er fortsatt under behandling. Resultatet venter på dem.</value></data>
+  <data name="ChallengesProblemLaps" xml:space="preserve"><value>Noen runder mangler gyldig lengde, så stillingen oppdateres ikke. Rett baneoppsettet, så fortsetter den av seg selv.</value></data>
+  <data name="ChallengesProblemFacilities" xml:space="preserve"><value>Anleggene kunne ikke leses, så stillingen er fra tidligere. Den prøver igjen av seg selv.</value></data>
+  <data name="ChallengesProblemNoFacilities" xml:space="preserve"><value>Ingen anlegg teller nå: ingen har et aktivt nettsideabonnement. Stillingen er fra tidligere, og resultatet blir ikke endelig før et anlegg har det.</value></data>
+  <data name="ChallengesProblemStatistics" xml:space="preserve"><value>Statistikken kunne ikke leses, så stillingen er fra tidligere. Den prøver igjen av seg selv.</value></data>
+  <data name="ChallengesLocked" xml:space="preserve"><value>Utfordringen har startet, så bare tekstene og timene til resultatet er endelig kan endres.</value></data>
+  <data name="ChallengesNotFound" xml:space="preserve"><value>Utfordringen finnes ikke, eller du styrer den ikke.</value></data>
+  <data name="ChallengesVersionConflict" xml:space="preserve"><value>Denne utfordringen ble endret mens du hadde den åpen.</value></data>
+  <data name="ChallengesWrongState" xml:space="preserve"><value>Utfordringen har gått videre, så dette kan ikke gjøres lenger. Last siden på nytt.</value></data>
+  <data name="ChallengesDependencyUnavailable" xml:space="preserve"><value>En tjeneste den er avhengig av svarte ikke. Prøv igjen om litt.</value></data>
+  <data name="ChallengesFixFields" xml:space="preserve"><value>Rett feltene som er markert.</value></data>
+  <data name="ChallengesRequestFailed" xml:space="preserve"><value>Noe gikk galt. Prøv igjen.</value></data>
+  <data name="ChallengesFacilitiesRequired" xml:space="preserve"><value>Velg minst ett anlegg.</value></data>
+  <data name="ChallengesFacilitiesTooMany" xml:space="preserve"><value>Velg høyst {0} anlegg.</value></data>
+  <data name="ChallengesFacilitiesOtherSport" xml:space="preserve"><value>Alle anleggene må ha samme idrett.</value></data>
+  <data name="ChallengesFacilitiesNotFound" xml:space="preserve"><value>Et av anleggene finnes ikke lenger.</value></data>
+  <data name="ChallengesItemNotFound" xml:space="preserve"><value>Dette elementet finnes ikke lenger.</value></data>
+  <data name="ChallengesEndsBeforeStart" xml:space="preserve"><value>Slutten må være etter starten.</value></data>
+  <data name="ChallengesPeriodTooLong" xml:space="preserve"><value>En utfordring varer høyst {0} dager.</value></data>
+  <data name="ChallengesGoalsInvalid" xml:space="preserve"><value>Skriv mål over null. Runder og dager er hele tall, og tider ser ut som 1:15,500.</value></data>
+  <data name="ChallengesSettlingInvalid" xml:space="preserve"><value>Skriv 0 til {0} timer.</value></data>
+  <data name="ChallengesAlreadyEnded" xml:space="preserve"><value>Perioden er over, så ingen kan melde seg på.</value></data>
+  <data name="ChallengesTooLong" xml:space="preserve"><value>Bruk høyst {0} tegn.</value></data>
+  <data name="ChallengesFieldInvalid" xml:space="preserve"><value>Denne verdien kan ikke brukes.</value></data>
+  <data name="TrophiesTitle" xml:space="preserve"><value>Trofeer</value></data>
+  <data name="TrophiesSubtitle" xml:space="preserve"><value>Det du har vunnet i utfordringer. De er dine for godt.</value></data>
+  <data name="TrophiesEmpty" xml:space="preserve"><value>Ingen trofeer ennå</value></data>
+  <data name="TrophiesEmptyHelp" xml:space="preserve"><value>Nå et mål eller bli blant de tre beste i en utfordring for å vinne et.</value></data>
+  <data name="ChallengesFind" xml:space="preserve"><value>Finn en utfordring</value></data>
+  <data name="ChallengesRiderSubtitle" xml:space="preserve"><value>Konkurrer med andre over en periode, nå mål og vinn trofeer.</value></data>
+  <data name="ChallengesNoneNow" xml:space="preserve"><value>Ingen utfordringer her nå</value></data>
+  <data name="ChallengesNoneNowHelp" xml:space="preserve"><value>Det er anleggene som lager dem. Nye vises her.</value></data>
+  <data name="ChallengesTakingPartIn" xml:space="preserve"><value>Du er med</value></data>
+  <data name="ChallengesOpenToRiders" xml:space="preserve"><value>Åpne og kommende</value></data>
+  <data name="ChallengesFinished" xml:space="preserve"><value>Avsluttet</value></data>
+  <data name="ChallengesLapValue" xml:space="preserve"><value>{0} runde</value></data>
+  <data name="ChallengesDayValue" xml:space="preserve"><value>{0} dag</value></data>
+  <data name="ChallengesEnrolment" xml:space="preserve"><value>Hvem som er med</value></data>
+  <data name="ChallengesEnrolmentJoin" xml:space="preserve"><value>De som melder seg på</value></data>
+  <data name="ChallengesEnrolmentEveryone" xml:space="preserve"><value>Alle som kjører</value></data>
+  <data name="ChallengesRiderPage" xml:space="preserve"><value>Se den slik deltakerne ser den</value></data>
+  <data name="ChallengeJoin" xml:space="preserve"><value>Bli med</value></data>
+  <data name="ChallengeLeave" xml:space="preserve"><value>Meld deg av</value></data>
+  <data name="ChallengeJoinQuestion" xml:space="preserve"><value>Bli med i «{0}»?</value></data>
+  <data name="ChallengeJoinHelp" xml:space="preserve"><value>Alt du kjører i perioden teller, også før du ble med. Navnet og resultatet ditt vises i rangeringen. Er statistikken din privat, blir du ikke listet eller rangert, men du kan fortsatt få trofeer for mål. Du kan melde deg av til resultatet er endelig.</value></data>
+  <data name="ChallengeJoinedMessage" xml:space="preserve"><value>Du er med. Lykke til!</value></data>
+  <data name="ChallengeLeaveQuestion" xml:space="preserve"><value>Melde deg av «{0}»?</value></data>
+  <data name="ChallengeLeaveHelp" xml:space="preserve"><value>Resultatet ditt tas ut av rangeringen, og du får ingen trofeer. Du kan bli med igjen frem til utfordringen slutter.</value></data>
+  <data name="ChallengeLeftMessage" xml:space="preserve"><value>Du er meldt av utfordringen.</value></data>
+  <data name="ChallengeJoined" xml:space="preserve"><value>Påmeldt</value></data>
+  <data name="ChallengeNoScoreYet" xml:space="preserve"><value>Ingenting er telt ennå</value></data>
+  <data name="ChallengeNoResult" xml:space="preserve"><value>Uten resultat</value></data>
+  <data name="ChallengeRank" xml:space="preserve"><value>Nr. {0}</value></data>
+  <data name="ChallengeBehindPlace" xml:space="preserve"><value>{0} bak nr. {1}</value></data>
+  <data name="ChallengeToGoal" xml:space="preserve"><value>{0} til mål {1}</value></data>
+  <data name="ChallengeGoalIs" xml:space="preserve"><value>Mål {0}: {1}</value></data>
+  <data name="ChallengeGoalReached" xml:space="preserve"><value>Nådd</value></data>
+  <data name="ChallengeBeingChecked" xml:space="preserve"><value>Resultatet kontrolleres og blir snart endelig.</value></data>
+  <data name="ChallengeGone" xml:space="preserve"><value>Denne utfordringen er ikke tilgjengelig</value></data>
+  <data name="ChallengeAbout" xml:space="preserve"><value>Om utfordringen</value></data>
+  <data name="ChallengeRulesJoin" xml:space="preserve"><value>Du er med ved å melde deg på. Alt som kjøres i perioden teller, også før påmeldingen.</value></data>
+  <data name="ChallengeRulesEveryone" xml:space="preserve"><value>Alle med offentlig statistikk som kjører her i perioden er med, uten påmelding.</value></data>
+  <data name="ChallengePodium" xml:space="preserve"><value>Første, andre og tredje plass</value></data>
+  <data name="ChallengeHighestGoal" xml:space="preserve"><value>Du får trofeet for det høyeste målet du når.</value></data>
+  <data name="ChallengeYou" xml:space="preserve"><value>Din fremgang</value></data>
+  <data name="ChallengeJoinPrompt" xml:space="preserve"><value>Du er ikke påmeldt.</value></data>
+  <data name="ChallengeRidePrompt" xml:space="preserve"><value>Du vises her når du har kjørt, hvis statistikken din er offentlig.</value></data>
+  <data name="ChallengeDidNotTakePart" xml:space="preserve"><value>Du var ikke med.</value></data>
+  <data name="MeNoChallenges" xml:space="preserve"><value>Du er ikke med i noen utfordring nå.</value></data>
+  <data name="CoachNoChallenges" xml:space="preserve"><value>Ikke med i noen utfordring nå.</value></data>
+  <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. På et lag teller resultatet ditt også for laget, og de andre på laget ser navnet og resultatet ditt med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
+  <data name="ScreenChallenge" xml:space="preserve"><value>Utfordring</value></data>
+  <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} deltar</value></data>
+  <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starter {0}</value></data>
+  <data name="ScreenChallengeNotStarted" xml:space="preserve"><value>Rangeringen vises her når utfordringen har startet</value></data>
+  <data name="ScreenChallengeSettling" xml:space="preserve"><value>Avsluttet, venter på sene turer</value></data>
+  <data name="ScreenChallengeFinal" xml:space="preserve"><value>Endelig resultat</value></data>
+  <data name="ScreenChallengeReached" xml:space="preserve"><value>{0} har nådd det</value></data>
+  <data name="ScreenChallengeTowards" xml:space="preserve"><value>Mot {0}</value></data>
+  <data name="ScreenMostDays" xml:space="preserve"><value>Flest dager på banen</value></data>
+  <data name="ScreenBestTime" xml:space="preserve"><value>Beste tid</value></data>
+  <data name="ScreenColumnDays" xml:space="preserve"><value>Dager</value></data>
+  <data name="ScreenPanelChallengeNotAvailable" xml:space="preserve"><value>Denne utfordringen er avlyst eller gjelder ikke lenger dette anlegget</value></data>
+  <data name="DisplaysKindChallenge" xml:space="preserve"><value>Utfordring</value></data>
+  <data name="DisplaysChallenge" xml:space="preserve"><value>Utfordring</value></data>
+  <data name="DisplaysChallengeHelp" xml:space="preserve"><value>Publiserte utfordringer som gjelder dette anlegget.</value></data>
+  <data name="DisplaysNoChallenges" xml:space="preserve"><value>Ingen publiserte utfordringer gjelder dette anlegget ennå. Lag en under Utfordringer.</value></data>
+  <data name="DisplaysUnknownChallenge" xml:space="preserve"><value>Ukjent utfordring</value></data>
+  <data name="DisplaysChallengeView" xml:space="preserve"><value>Vis</value></data>
+  <data name="DisplaysChallengeViewRanking" xml:space="preserve"><value>Rangering</value></data>
+  <data name="DisplaysChallengeViewGoals" xml:space="preserve"><value>Veien til målene</value></data>
+  <data name="DisplaysChallengeViewRankingHelp" xml:space="preserve"><value>Rytterne i rekkefølge etter resultat.</value></data>
+  <data name="DisplaysChallengeViewGoalsHelp" xml:space="preserve"><value>Hvor mange som har nådd hvert mål, og hvor langt hver rytter eller hvert lag er på vei mot det siste. En utfordring uten mål viser rangeringen.</value></data>
+  <data name="DisplaysChallengeAfter" xml:space="preserve"><value>Når utfordringen er over, viser panelet vinnerne til du endrer skjermen.</value></data>
+  <data name="ScreenChallengeTeam" xml:space="preserve"><value>{0} lag</value></data>
+  <data name="ScreenChallengeTeams" xml:space="preserve"><value>{0} lag</value></data>
+  <data name="ScreenColumnTeam" xml:space="preserve"><value>Lag</value></data>
+  <data name="DisplaysChallengeTeams" xml:space="preserve"><value>Ranger lag i stedet for ryttere</value></data>
+  <data name="ChallengeTeam" xml:space="preserve"><value>Lag</value></data>
+  <data name="ChallengeTeams" xml:space="preserve"><value>Lag</value></data>
+  <data name="ChallengeTeamName" xml:space="preserve"><value>Lagnavn</value></data>
+  <data name="ChallengeTeamMembers" xml:space="preserve"><value>Medlemmer</value></data>
+  <data name="ChallengeYourTeam" xml:space="preserve"><value>Laget ditt</value></data>
+  <data name="ChallengeCaptain" xml:space="preserve"><value>Kaptein</value></data>
+  <data name="ChallengeTeamYou" xml:space="preserve"><value>{0} (deg)</value></data>
+  <data name="ChallengeTeamYouAlone" xml:space="preserve"><value>Deg</value></data>
+  <data name="ChallengeTeamPlaces" xml:space="preserve"><value>{0} av {1} plasser tatt</value></data>
+  <data name="ChallengeTeamNotCounting" xml:space="preserve"><value>(teller ikke)</value></data>
+  <data name="ChallengeNoTeamYet" xml:space="preserve"><value>Lag et lag og inviter andre med en lenke, eller åpne lenken en kaptein har sendt deg. Lagene låses når utfordringen starter.</value></data>
+  <data name="ChallengeNoTeams" xml:space="preserve"><value>Ingen lag ennå</value></data>
+  <data name="ChallengeTeamsUntilStart" xml:space="preserve"><value>Lagene kan endres til utfordringen starter.</value></data>
+  <data name="ChallengeTeamCreate" xml:space="preserve"><value>Lag et lag</value></data>
+  <data name="ChallengeTeamCreated" xml:space="preserve"><value>Laget ditt er klart. Del invitasjonslenken med de andre.</value></data>
+  <data name="ChallengeTeamNameHelp" xml:space="preserve"><value>Navnet vises på nettsiden og på infoskjermer, så velg et som passer for alle.</value></data>
+  <data name="ChallengeTeamNameTaken" xml:space="preserve"><value>Et annet lag har dette navnet.</value></data>
+  <data name="ChallengeTeamRename" xml:space="preserve"><value>Endre navn</value></data>
+  <data name="ChallengeTeamRenamed" xml:space="preserve"><value>Laget har fått nytt navn.</value></data>
+  <data name="ChallengeTeamInvite" xml:space="preserve"><value>Invitasjonslenke</value></data>
+  <data name="ChallengeTeamInviteHelp" xml:space="preserve"><value>Alle som er logget inn og har denne lenken, kan bli med på laget ditt til utfordringen starter.</value></data>
+  <data name="ChallengeTeamInviteCopy" xml:space="preserve"><value>Kopier invitasjonslenken</value></data>
+  <data name="ChallengeTeamInviteReplace" xml:space="preserve"><value>Ny invitasjonslenke</value></data>
+  <data name="ChallengeTeamInviteReplaceHelp" xml:space="preserve"><value>Lenken du har delt, slutter å virke. Medlemmene blir værende på laget.</value></data>
+  <data name="ChallengeTeamInviteReplaced" xml:space="preserve"><value>Laget har fått en ny invitasjonslenke.</value></data>
+  <data name="ChallengeTeamRemoveMember" xml:space="preserve"><value>Ta av laget</value></data>
+  <data name="ChallengeTeamRemoveMemberHelp" xml:space="preserve"><value>{0} er fortsatt med i utfordringen uten lag. Invitasjonslenken byttes ut, så del den nye med de som ikke har blitt med ennå.</value></data>
+  <data name="ChallengeTeamMemberRemoved" xml:space="preserve"><value>Rytteren er ikke lenger på laget.</value></data>
+  <data name="ChallengeTeamLeave" xml:space="preserve"><value>Forlat laget</value></data>
+  <data name="ChallengeTeamLeaveHelp" xml:space="preserve"><value>Du er fortsatt med i utfordringen uten lag. Er du kaptein, tar medlemmet som meldte seg på utfordringen først, over. Et lag uten medlemmer fjernes, med mindre det kommer fra en tidligere utfordring.</value></data>
+  <data name="ChallengeTeamLeft" xml:space="preserve"><value>Du har forlatt laget.</value></data>
+  <data name="ChallengeTeamInviteTitle" xml:space="preserve"><value>Bli med på et lag</value></data>
+  <data name="ChallengeTeamInviteOffer" xml:space="preserve"><value>Du er invitert til dette laget i {0}.</value></data>
+  <data name="ChallengeTeamInviteHasTeam" xml:space="preserve"><value>Du er allerede på laget {0}. Forlat det først for å bli med på et annet.</value></data>
+  <data name="ChallengeTeamInviteGone" xml:space="preserve"><value>Denne invitasjonslenken virker ikke lenger. Be kapteinen om en ny.</value></data>
+  <data name="ChallengeTeamPrivacy" xml:space="preserve"><value>De andre på laget ser navnet og resultatet ditt. Er profilen din privat, teller resultatet ditt fortsatt for laget, men navnet og resultatet vises ikke. På et lite lag kan de andre regne det ut fra totalen.</value></data>
+  <data name="ChallengeTeamJoin" xml:space="preserve"><value>Bli med på laget</value></data>
+  <data name="ChallengeTeamJoined" xml:space="preserve"><value>Du er nå på laget {0}.</value></data>
+  <data name="ChallengeTeamToChallenge" xml:space="preserve"><value>Til utfordringen</value></data>
+  <data name="ChallengeTeamsLocked" xml:space="preserve"><value>Utfordringen har startet, så lagene er låst.</value></data>
+  <data name="ChallengeAlreadyInTeam" xml:space="preserve"><value>Du er allerede på et lag i denne utfordringen.</value></data>
+  <data name="ChallengeTeamFull" xml:space="preserve"><value>Laget er fullt.</value></data>
+  <data name="ChallengeTooManyTeams" xml:space="preserve"><value>Denne utfordringen kan ikke ha flere lag.</value></data>
+  <data name="ChallengeTrophyWithTeam" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="ChallengeTeamRuleTotal" xml:space="preserve"><value>Lagets resultat er det alle medlemmene har til sammen.</value></data>
+  <data name="ChallengeTeamRuleBest" xml:space="preserve"><value>Lagets resultat er summen av de {0} beste medlemmene.</value></data>
+  <data name="ChallengeTeamRuleAverage" xml:space="preserve"><value>Lagets resultat er snittiden til de {0} raskeste medlemmene. Et lag med færre tider blir ikke rangert.</value></data>
+  <data name="ChallengeTeamSize" xml:space="preserve"><value>Et lag har høyst {0} medlemmer.</value></data>
+  <data name="ChallengeTeamsAndRiders" xml:space="preserve"><value>Lag og ryttere har hver sin rangering.</value></data>
+  <data name="ChallengeTeamsOnly" xml:space="preserve"><value>Bare lag rangeres.</value></data>
+  <data name="ChallengeLeaveTeamHelp" xml:space="preserve"><value>Du forlater laget også. Du kan melde deg på igjen til utfordringen slutter, men ikke bytte lag etter start.</value></data>
+  <data name="ChallengeJoinThenTeam" xml:space="preserve"><value>Når du er påmeldt, kan du lage et lag eller bli med på et med en invitasjonslenke, til utfordringen starter.</value></data>
+  <data name="ChallengeJoinWithoutTeam" xml:space="preserve"><value>Lagene er låst, så du kjører uten lag.</value></data>
+  <data name="ChallengeTeamPrompt" xml:space="preserve"><value>Lag et lag nedenfor, åpne en kapteins invitasjonslenke, eller meld deg på uten lag.</value></data>
+  <data name="ChallengesTeamsHelp" xml:space="preserve"><value>Rytterne lager egne lag før start og inviterer andre med en lenke. Lagene låses når utfordringen starter.</value></data>
+  <data name="ChallengesTeamsSwitch" xml:space="preserve"><value>Lag konkurrerer</value></data>
+  <data name="ChallengesTeamRule" xml:space="preserve"><value>Lagets resultat</value></data>
+  <data name="ChallengesTeamRuleTotal" xml:space="preserve"><value>Summen av alle medlemmene</value></data>
+  <data name="ChallengesTeamRuleBestMembers" xml:space="preserve"><value>Summen av de beste medlemmene</value></data>
+  <data name="ChallengesTeamRuleAverage" xml:space="preserve"><value>Snittet av de raskeste medlemmene</value></data>
+  <data name="ChallengesTeamBest" xml:space="preserve"><value>Medlemmer som teller</value></data>
+  <data name="ChallengesTeamBestHelp" xml:space="preserve"><value>Gjør lag av ulik størrelse jevnbyrdige.</value></data>
+  <data name="ChallengesTeamBestTimeHelp" xml:space="preserve"><value>Et lag med færre tider enn dette blir ikke rangert.</value></data>
+  <data name="ChallengesTeamSize" xml:space="preserve"><value>Flest medlemmer på et lag</value></data>
+  <data name="ChallengesRankRiders" xml:space="preserve"><value>Ranger ryttere også</value></data>
+  <data name="ChallengesTeamsAlreadyStarted" xml:space="preserve"><value>En utfordring med lag må starte etter at den er publisert, så rytterne rekker å lage dem.</value></data>
+  <data name="ChallengesTeamsInUse" xml:space="preserve"><value>Det finnes allerede lag. Fjern dem først.</value></data>
+  <data name="ChallengesTeamsTooSmall" xml:space="preserve"><value>Et lag har allerede flere medlemmer enn dette.</value></data>
+  <data name="ChallengesTeamSizeInvalid" xml:space="preserve"><value>Bruk {0} til {1} medlemmer.</value></data>
+  <data name="ChallengesTeamBestInvalid" xml:space="preserve"><value>Bruk minst 1, og ikke flere enn et lag kan ha.</value></data>
+  <data name="ChallengesTeamRuleInvalid" xml:space="preserve"><value>Beste tider kan ikke summeres. Bruk snittet av de raskeste medlemmene.</value></data>
+  <data name="ChallengesTeamsNeedJoining" xml:space="preserve"><value>Lag krever en utfordring som rytterne melder seg på.</value></data>
+  <data name="ChallengesTeamsAdminHelp" xml:space="preserve"><value>Du kan endre lagene til resultatet er endelig. En rytter som flyttes, tar med seg hele resultatet sitt.</value></data>
+  <data name="ChallengesTeamsFinalHelp" xml:space="preserve"><value>Resultatet er endelig. Et navn kan fortsatt endres; trofeene beholder det gamle.</value></data>
+  <data name="ChallengesTeamsClosedHelp" xml:space="preserve"><value>Utfordringen er avlyst, så lagene kan ikke lenger endres.</value></data>
+  <data name="ChallengesTeamRidersHelp" xml:space="preserve"><value>Ryttere som er påmeldt, de uten lag først.</value></data>
+  <data name="ChallengesNoRidersJoined" xml:space="preserve"><value>Ingen har meldt seg på ennå</value></data>
+  <data name="ChallengesTeamSizeOf" xml:space="preserve"><value>{0} av {1}</value></data>
+  <data name="ChallengesTeamCreated" xml:space="preserve"><value>Laget er laget. Del invitasjonslenken, eller flytt ryttere til det.</value></data>
+  <data name="ChallengesTeamRemove" xml:space="preserve"><value>Fjern lag</value></data>
+  <data name="ChallengesTeamRemoveHelp" xml:space="preserve"><value>{0} fjernes. Medlemmene er fortsatt med i utfordringen uten lag.</value></data>
+  <data name="ChallengesTeamRemoved" xml:space="preserve"><value>Laget er fjernet.</value></data>
+  <data name="ChallengesTeamMove" xml:space="preserve"><value>Flytt</value></data>
+  <data name="ChallengesTeamMoveHelp" xml:space="preserve"><value>Velg lag for {0}. Fulle lag vises ikke.</value></data>
+  <data name="ChallengesTeamMoved" xml:space="preserve"><value>Rytteren er flyttet.</value></data>
+  <data name="ChallengesNoTeam" xml:space="preserve"><value>Uten lag</value></data>
+  <data name="ChallengesAction_team_created" xml:space="preserve"><value>Lag laget</value></data>
+  <data name="ChallengesAction_team_renamed" xml:space="preserve"><value>Lag fikk nytt navn</value></data>
+  <data name="ChallengesAction_team_removed" xml:space="preserve"><value>Lag fjernet</value></data>
+  <data name="ChallengesAction_team_member_moved" xml:space="preserve"><value>Rytter flyttet mellom lag</value></data>
+  <data name="ChallengesTeamMoveLink" xml:space="preserve"><value>Laget rytteren forlater, får en ny invitasjonslenke, så den gamle slutter å virke.</value></data>
+  <data name="ChallengesCopyTeams" xml:space="preserve"><value>Kopier med lagene</value></data>
+  <data name="ChallengesCopiedTeams" xml:space="preserve"><value>Kopiert med lagene. Rytterne er tilbake på laget sitt når de melder seg på.</value></data>
+  <data name="ChallengeTeamGoal" xml:space="preserve"><value>Lagmål {0}</value></data>
+  <data name="ChallengesTeamGoalsHelp" xml:space="preserve"><value>Opptil tre mål for resultatet til laget. Alle medlemmer med et resultat som teller, får trofé for det vanskeligste målet laget har nådd.</value></data>
+  <data name="ChallengeTeamGoalIs" xml:space="preserve"><value>Lagmål {0}: {1}</value></data>
+  <data name="ChallengeToTeamGoal" xml:space="preserve"><value>Laget har {0} igjen til mål {1}</value></data>
+  <data name="ChallengeJoinPreviousTeam" xml:space="preserve"><value>Du var med på {0} sist, og er tilbake på laget når du melder deg på.</value></data>
+  <data name="ChallengePreviousTeam" xml:space="preserve"><value>Du var med på {0} sist. Meld deg på for å være tilbake på laget, eller lag et nytt lag.</value></data>
+  <data name="ChallengesTeamsDraftHelp" xml:space="preserve"><value>Lagene har ingen ryttere ennå. Ryttere som var med på et kopiert lag, er tilbake på det når de melder seg på før start.</value></data>
+  <data name="ChallengesTeamCreatedDraft" xml:space="preserve"><value>Laget er laget. Invitasjonslenken vises her når utfordringen er publisert.</value></data>
 </root>

@@ -13,6 +13,7 @@ How each part works today.
 | [WebUI](guides/webui.md) | The web app, its backend for frontend, output caching and display preferences |
 | [Statistics](guides/statistics.md) | Public results and Hall of Fame |
 | [Info screens](guides/info-screens.md) | Facility info screens |
+| [Challenges](guides/challenges.md) | Challenges over a period, their results and trophies |
 | [Session export](guides/session-export.md) | FIT and TCX downloads, and export to Strava |
 | [Administration](guides/administration.md) | Administration pages, facility subscriptions and transponder status |
 | [Access control](guides/access-control.md) | Roles, grants, coaches and access tokens |
@@ -44,6 +45,7 @@ Plans record why a feature was built the way it was. They can be older than the 
 - [Plan: remote configuration for timing agents](agent-remote-configuration-plan.md)
 - [Atmospheric conditions and air density](atmospheric-conditions-plan.md)
 - [Azure access without stored secrets (Keycloak-brokered identity)](azure-workload-identity-plan.md)
+- [Challenges, teams and trophies](challenges-plan.md)
 - [CI and release pipeline plan](ci-plan.md)
 - [Cookie consent plan](cookie-consent-plan.md)
 - [Derny-paced times](derny-paced-plan.md)
@@ -53,6 +55,7 @@ Plans record why a feature was built the way it was. They can be older than the 
 - [Hall of Fame implementation plan](hall-of-fame-plan.md)
 - [Facility info screens](info-screens-plan.md)
 - [Plan: migrate legacy (v1) statistics by replaying v1 passings](legacy-statistics-migration-plan.md)
+- [Periods left off leaderboards](leaderboard-exclusions-plan.md)
 - [Live rider lap times](live-rider-feed-plan.md)
 - [Plan: loop status history and loop health graphs for admins](loop-health-plan.md)
 - [VeloTime MCP server](mcp-server-plan.md)

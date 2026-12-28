@@ -328,6 +328,40 @@ public sealed class PublicFacilityStatisticsTests
     }
 
     [Fact]
+    public async Task ExcludedPeriodsNeverRankButStayInLatestResults() => await AssertExcludedPeriods(false);
+
+    [PublicStatisticsPostgreSqlFact]
+    public async Task PostgreSql_ExcludedPeriodsNeverRankButStayInLatestResults() => await AssertExcludedPeriods(true);
+
+    private static async Task AssertExcludedPeriods(bool postgres)
+    {
+        await using var host = await PublicStatisticsTestHost.CreateAsync(postgres);
+        var config = Config("200m");
+        var (a, b) = (Profile("A"), Profile("B"));
+        var now = DateTime.UtcNow;
+        Guid aRace = Guid.NewGuid(), aSolo = Guid.NewGuid(), bRace = Guid.NewGuid();
+        var entries = new[]
+        {
+            Entry(config, a, 11, now.AddSeconds(-3), id: aRace), Entry(config, a, 13, now.AddSeconds(-2), id: aSolo),
+            Entry(config, b, 12, now.AddSeconds(-1), id: bRace)
+        };
+        entries[0].LeaderboardExclusion = LeaderboardExclusionKind.Race;
+        entries[2].LeaderboardExclusion = LeaderboardExclusionKind.Derny;
+        await host.SeedAsync(entries.Cast<object>().ToArray());
+        using var client = PublicStatisticsDiscoveryTests.Anonymous(host);
+
+        foreach (var window in new[] { "", $"&from={Format(now.AddHours(-1))}" })
+            Assert.Equal([aSolo], (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, window))).Rows.Select(row => row.EntryId));
+        // Latest results still show them; the star for the day's best goes to the best time that counts.
+        var latest = (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, "&timeZone=UTC"))).Entries;
+        Assert.Equal([bRace, aSolo, aRace], latest.Select(e => e.Id));
+        Assert.DoesNotContain(latest, e => e.IsBestOfDay && e.Id != aSolo);
+        // Today's best results, and any other period's.
+        foreach (var path in new[] { "", $"?facilityId={PublicStatisticsTestHost.Facility}&from={Format(now.AddHours(-1))}" })
+            Assert.Equal([aSolo], (await client.GetFromJsonAsync<List<BestStatisticsResultDTO>>("/api/statistics/best-results" + path))!.Select(r => r.Id));
+    }
+
+    [Fact]
     public async Task AllTimeAndRunningListsAreReusedWhileClosedWindowsStayLive()
     {
         await using var host = await PublicStatisticsTestHost.CreateAsync(hallOfFameCacheSeconds: 300);

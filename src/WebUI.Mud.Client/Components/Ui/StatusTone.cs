@@ -1,3 +1,5 @@
+using VeloTime.Module.Statistics.Interface.Data;
+
 namespace VeloTime.WebUI.Mud.Client.Components.Ui;
 
 /// <summary>Shared status language for loops, transponders, jobs and notices.</summary>
@@ -19,7 +21,8 @@ public sealed record ResultsTableRow(
     string? Href = null,
     string? DateTitle = null,
     string? Time = null,
-    bool DernyPaced = false)
+    bool DernyPaced = false,
+    LeaderboardExclusionKind? Exclusion = null)
 {
     /// <summary>A small line under the primary value, such as intermediate times.</summary>
     public string? PrimaryNote { get; init; }

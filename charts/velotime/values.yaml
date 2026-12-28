@@ -1,7 +1,7 @@
 global:
   image:
     repository: ghcr.io/asbjorjo/
-    tag: 2.17.0
+    tag: 2.18.0-alpha.5
   oidcAudience: ""
   oidcAuthority: ""
   imagePullSecrets:
@@ -181,6 +181,7 @@ migrationJobs:
     access: {}
     export: {}
     conditions: {}
+    challenges: {}
 # Dev seed data (Sola Arena facility, timing installation, statistics items and info screens).
 # Runs as a hook after the schema migration Jobs, so it needs no migrations of its own.
 # Off by default; enable only in environments that should get the seed data.
