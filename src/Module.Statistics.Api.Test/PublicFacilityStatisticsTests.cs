@@ -314,6 +314,14 @@ public sealed class PublicFacilityStatisticsTests
 
         Assert.Equal([bPaced, aUnpaced, aPaced],
             (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, ""))).Entries.Select(e => e.Id));
+        // Shown times say whether they are derny-paced, on the cached all-time board (read twice) and a windowed one too.
+        Assert.Equal([(bPaced, true), (aUnpaced, false), (aPaced, true)],
+            (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, ""))).Entries.Select(e => (e.Id, e.DernyPaced)));
+        foreach (var window in new[] { "", "", $"&from={Format(T0)}" })
+            Assert.Equal([(aPaced, true), (bPaced, true)],
+                (await Get<PublicLeaderboardDTO>(client, Leaderboard(config.StatisticsItemId, window))).Rows.Select(row => (row.EntryId, row.DernyPaced)));
+        Assert.False(Assert.Single((await Get<PublicLeaderboardDTO>(client,
+            Leaderboard(config.StatisticsItemId, "&excludeDernyPaced=true"))).Rows).DernyPaced);
         Assert.Equal([aUnpaced],
             (await Get<PublicLatestEntriesDTO>(client, Latest(config.StatisticsItemId, "&excludeDernyPaced=true"))).Entries.Select(e => e.Id));
         Assert.Equal([aPaced, bPaced],

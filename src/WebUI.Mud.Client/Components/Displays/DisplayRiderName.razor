@@ -1,6 +1,8 @@
 @namespace VeloTime.WebUI.Mud.Client.Components.Displays
 @* The rider name cell: the name (cut with an ellipsis) and, after it, a cake on the rider's birthday and a gold star for
-   the day's best time (issue #406). The marks are one character wide and never shrink, so narrow columns keep the name. *@
+   the day's best time (issue #406), then the derny
+   symbol (as under Transponders seen here) on a time ridden while a derny was on track. The marks are one character wide
+   and never shrink, so narrow columns keep the name. *@
 <span class="vt-display-cell vt-display-cell-name" role="cell">
     <span class="vt-display-name-text">@Name</span>
     @if (IsBirthday)
@@ -11,6 +13,10 @@
     {
         <span class="vt-display-flag vt-display-flag-best" role="img" aria-label="@Format["ScreenBestOfDay"]" title="@Format["ScreenBestOfDay"]">★</span>
     }
+    @if (DernyPaced)
+    {
+        <span class="vt-display-flag vt-display-flag-derny" role="img" aria-label="@Format["Derny"]" title="@Format["DernyPacedHint"]"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">@((MarkupString)Icons.Material.Filled.TwoWheeler)</svg></span>
+    }
 </span>
 
 @code {
@@ -18,4 +24,5 @@
     [Parameter, EditorRequired] public DisplayFormat Format { get; set; } = default!;
     [Parameter] public bool IsBirthday { get; set; }
     [Parameter] public bool IsBestOfDay { get; set; }
+    [Parameter] public bool DernyPaced { get; set; }
 }

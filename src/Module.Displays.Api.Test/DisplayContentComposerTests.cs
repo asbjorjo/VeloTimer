@@ -109,6 +109,26 @@ public sealed class DisplayContentComposerTests
     }
 
     [Fact]
+    public async Task DernyPacedTimesAreMarkedOnLatestResultsAndLeaderboards()
+    {
+        object Entry(int id, string name, bool paced) => new
+        {
+            id = Guid.Parse($"0e200000-0000-4000-8000-{id:x12}"), profileName = name, duration = "00:00:11", speedMetresPerSecond = 18.2,
+            distanceMetres = 200.0, timeEnd = Now.AddMinutes(-id), splitDurations = Array.Empty<string>(), dernyPaced = paced
+        };
+        fake.Latest.Add(Entry(1, "Paced", true));
+        fake.Latest.Add(Entry(2, "Alone", false));
+        var content = await Composer().ComposeAsync(Saved(Normalised(Draft(Page(DisplayPageLayout.TwoColumns,
+            Panel(0, DisplayPanelKind.LatestResults, new(ItemId: FakeDependencies.Item200)),
+            Panel(1, DisplayPanelKind.Leaderboard, new(ItemId: FakeDependencies.Item200, Period: new(DisplayPeriodKind.Today))))))));
+
+        Assert.Equal([("Paced", true), ("Alone", false)],
+            content.Pages[0].Panels[0].LatestResults!.Rows.Select(row => (row.ProfileName, row.DernyPaced)));
+        Assert.Equal([("Ada", false), ("Bea", false), ("Cy", true)],
+            content.Pages[0].Panels[1].Leaderboard!.Rows.Select(row => (row.ProfileName, row.DernyPaced)));
+    }
+
+    [Fact]
     public async Task DayColumnsAskStatisticsForEachRidersBestAndLapsToday()
     {
         fake.Latest.Add(new

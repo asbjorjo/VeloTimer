@@ -97,11 +97,15 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 .vt-display-rows > .vt-display-row.vt-display-row-new { background: var(--vt-display-new); box-shadow: inset 0.6vmin 0 0 var(--vt-sprint-red); }
 @supports (width: 1cqmin) { .vt-display-rows > .vt-display-row.vt-display-row-new { box-shadow: inset 0.6cqmin 0 0 var(--vt-sprint-red); } }
 .vt-display-cell { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; font-variant-numeric: tabular-nums; }
-.vt-display-cell-name { flex: 1 1 auto; min-width: 4em; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 0.4em; }
+.vt-display-cell-name { flex: 1 1 auto; min-width: 4em; text-align: left; font-weight: 600; display: flex; align-items: center; }
 /* Issue #406: the name gives way to the birthday cake and the day's-best star; the day's best time sits on gold. */
 .vt-display-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.vt-display-flag { flex: none; line-height: 1; }
-.vt-display-flag-best { display: inline-flex; align-items: center; justify-content: center; width: 1.25em; height: 1.25em; border-radius: 999px; background: var(--vt-gold); color: #111827; font-size: 0.8em; }
+/* Margins, not a flex gap, which older screen browsers (Chrome 56) ignore. */
+.vt-display-flag { flex: none; margin-left: 0.4em; line-height: 1; }
+.vt-display-flag-best { margin-left: 0.5em; display: inline-flex; align-items: center; justify-content: center; width: 1.25em; height: 1.25em; border-radius: 999px; background: var(--vt-gold); color: #111827; font-size: 0.8em; }
+/* The derny symbol on solid timber, so it reads from across the hall in both themes. */
+.vt-display-flag-derny { display: inline-flex; align-items: center; justify-content: center; width: 1.25em; height: 1em; border-radius: 0.25em; background: var(--vt-timber); color: #111827; }
+.vt-display-flag-derny > svg { width: 1em; height: 1em; }
 .vt-display-rows > .vt-display-row-best > .vt-display-cell-time { box-sizing: border-box; padding: 0 0.3em; border-radius: 0.3em; background: var(--vt-gold); color: #111827; font-weight: 700; }
 .vt-display-rows > .vt-display-row.vt-display-row-best { box-shadow: inset 0.6vmin 0 0 var(--vt-gold); }
 @supports (width: 1cqmin) { .vt-display-rows > .vt-display-row.vt-display-row-best { box-shadow: inset 0.6cqmin 0 0 var(--vt-gold); } }

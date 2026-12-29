@@ -9,6 +9,7 @@ namespace VeloTime.Module.Statistics.Interface.Data;
 /// IsBirthday and IsBestOfDay are set only when the request names a time zone: IsBirthday when it is the rider's
 /// birthday there today and the rider shows a birthday flag (issue #406); IsBestOfDay when the entry ended today there
 /// and no valid public entry of the item at the facility today is faster (ties all count).
+/// DernyPaced marks a time ridden while a derny was on track (docs/derny-paced-plan.md).
 /// </summary>
 public sealed record PublicLatestEntryDTO(
     Guid Id,
@@ -19,7 +20,8 @@ public sealed record PublicLatestEntryDTO(
     DateTimeOffset TimeEnd,
     IReadOnlyList<TimeSpan> SplitDurations,
     bool IsBirthday = false,
-    bool IsBestOfDay = false)
+    bool IsBestOfDay = false,
+    bool DernyPaced = false)
 {
     /// <summary>Intermediate times inside the result, in passing order (see <see cref="StatisticsIntermediateTimeDTO"/>).
     /// Empty when the configuration has no intermediate course points or the result passed none of them.</summary>
@@ -42,7 +44,7 @@ public sealed record PublicLatestEntriesDTO(IReadOnlyList<PublicLatestEntryDTO> 
 /// <summary>
 /// One public profile's best (shortest) entry in the window. Rank is a competition rank by duration
 /// (1, 1, 3); speed is metres per second and TimeEnd is UTC. IsBirthday is set only when the request names a time zone
-/// and it is the rider's birthday there today and the rider shows a birthday flag.
+/// and it is the rider's birthday there today and the rider shows a birthday flag. DernyPaced as on <see cref="PublicLatestEntryDTO"/>.
 /// </summary>
 public sealed record PublicLeaderboardRowDTO(
     int Rank,
@@ -51,7 +53,8 @@ public sealed record PublicLeaderboardRowDTO(
     TimeSpan Duration,
     double SpeedMetresPerSecond,
     DateTimeOffset TimeEnd,
-    bool IsBirthday = false);
+    bool IsBirthday = false,
+    bool DernyPaced = false);
 
 /// <summary>Ordered by duration, then TimeEnd, then entry ID; never expanded for ties at the limit.</summary>
 public sealed record PublicLeaderboardDTO(IReadOnlyList<PublicLeaderboardRowDTO> Rows);

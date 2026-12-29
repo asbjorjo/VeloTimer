@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-29",
+      "title": {
+        "en": "Derny times are marked on info screens",
+        "nb": "Dernytider merkes på infoskjermene"
+      },
+      "items": [
+        {
+          "audience": "everyone",
+          "en": "Info screens now show a derny symbol beside the rider's name on times ridden behind a derny, on latest results and leaderboards.",
+          "nb": "Infoskjermer viser nå et dernysymbol ved navnet til rytteren på tider kjørt bak en derny, på siste resultater og resultatlister."
+        }
+      ]
+    },
+    {
       "date": "2026-12-27",
       "title": {
         "en": "Challenges with trophies, and races stay off the leaderboards",

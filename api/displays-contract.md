@@ -203,8 +203,8 @@ second. The UI converts to km/h or pace and to local time, and localizes period 
 | `DisplayContentPageDTO` | `id`, `order` (zero-based rotation position), `title?` (replaces the header title), `durationSeconds`, `layout`, `panels` (by slot) |
 | `DisplayContentPanelDTO` | `id`, `slot`, `kind`, `title?`, `settings` (the normalised `DisplayPanelSettingsDTO`, so `columns`, `rows`, `measure`, `columnCount`, `highlightSeconds` are available to the renderer), `status`, `reason?`, `period?`, `itemName?`, and one data field: `latestResults?`, `leaderboard?`, `lapTotals?`, `activity?`, `text?`, `image?`, `conditions?`, `trackMap?`, `challenge?` |
 | `DisplayResolvedPeriodDTO` | `kind`, `fromUtc?` (inclusive), `toUtc?` (exclusive), `days?` (lastNDays), `seasonStartYear?`, `seasonEndYear?` (season and previousSeason) |
-| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew, isBirthday, isBestOfDay)` with `intermediates` (`DisplayIntermediateTimeDTO(distanceMetres?, elapsed)`), newest first |
-| `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc, isBirthday)`, competition ranks (1, 1, 3) |
+| `DisplayLatestResultsDTO` | `rows`: `DisplayLatestResultRowDTO(entryId, profileName, duration, speedMetresPerSecond, distanceMetres?, timeEndUtc, splitDurations, isNew, isBirthday, isBestOfDay, dernyPaced)` with `intermediates` (`DisplayIntermediateTimeDTO(distanceMetres?, elapsed)`), newest first |
+| `DisplayLeaderboardDTO` | `rows`: `DisplayLeaderboardRowDTO(rank, entryId, profileName, duration, speedMetresPerSecond, timeEndUtc, isBirthday, dernyPaced)`, competition ranks (1, 1, 3) |
 | `DisplayLapTotalsDTO` | `isAvailable`, `measure`, `rows`: `DisplayLapTotalsRowDTO(rank, profileName, lapCount, distanceMetres, isBirthday)` ranked by `measure` |
 | `DisplayConditionsDTO` | `indoor`, `updatedAt`, `airDensity?`, `airDensityEstimated`, `airDensityMean?`, `pressure?`, `pressureSeaLevel?`, `temperature?`, `relativeHumidity?`, `outsideTemperature?`, `windSpeed?`, `windFromDirection?`, `credit?`, `creditUrl?`: the facility's `FacilityConditionsDTO` ([conditions-contract.md](conditions-contract.md)) in SI units; the MET values and the credit are `null` when only facility sensors are recent, and the screen shows the credit (CC BY 4.0) whenever it is set |
 | `DisplayTrackMapDTO` | `tracks`: `DisplayTrackDTO(layoutId, closed, lapLengthMetres, outline, points)` with `outline` as `[longitude, latitude]` pairs in riding order and `points` as `DisplayTrackPointDTO(id, name, offsetMetres, timed)` measured along the lap. The riders are not in the content: the screen follows the facility live stream |
@@ -233,6 +233,8 @@ from before today. They are asked from Statistics (`riderDayBest`/`riderLapCount
   after the rider's name, and a gold star after the name, a gold time and a gold row marker on the day's best time. Panel data is cached
   for at most 10 seconds, so the flags follow local midnight without a date in the cache key; a last good panel served
   during a Statistics outage keeps the flags it had.
+- `dernyPaced` on latest and leaderboard rows is Statistics' `DernyPaced`: a time ridden while a derny was on track.
+  The screen shows the derny symbol after the rider's name. With `excludeDernyPaced` no such row is left to mark.
 - `leaderboard`: `GET leaderboard?itemId&from&to&limit=rows` over the resolved period.
 - `lapTotals`: `GET lap-totals?from&to&limit=rows&measure`. No lap item for the facility's layout: `notConfigured`/`noDefaultLapItem`
   with `lapTotals.isAvailable = false` and no rows.

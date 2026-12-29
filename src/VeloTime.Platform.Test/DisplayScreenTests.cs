@@ -198,6 +198,23 @@ public sealed class DisplayScreenTests
         Assert.DoesNotContain("vt-display-cell-split", await RenderFrame(With(Row("Ada"))));
     }
 
+    [Theory]
+    [InlineData(DisplayLanguage.English)]
+    [InlineData(DisplayLanguage.NorwegianBokmal)]
+    public async Task Frame_MarksEveryDernyPacedTimeOnLatestResultsAndLeaderboards(DisplayLanguage language)
+    {
+        var content = DisplaySamples.Content(Now, language: language);
+        var paced = content.Pages[0].Panels.Sum(panel => (panel.LatestResults?.Rows.Count(row => row.DernyPaced) ?? 0)
+            + (panel.Leaderboard?.Rows.Count(row => row.DernyPaced) ?? 0));
+        var html = await RenderFrame(content);
+
+        Assert.True(paced > 1);
+        // A mark of its own beside the name, so a long name cannot cut it off.
+        Assert.Equal(paced, System.Text.RegularExpressions.Regex.Count(html,
+            "<span class=\"vt-display-name-text\">[^<]*</span>(?:(?!vt-display-name-text).)*?<span class=\"vt-display-flag vt-display-flag-derny\" role=\"img\" aria-label=\"Derny\"[^>]*><svg",
+            System.Text.RegularExpressions.RegexOptions.Singleline));
+    }
+
     [Fact]
     public async Task Frame_LatestResultsShowEachRidersBestAndLapsToday()
     {

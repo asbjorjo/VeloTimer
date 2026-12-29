@@ -155,7 +155,7 @@ public sealed class FakeDependencies : HttpMessageHandler
                 {
                     new { rank = 1, entryId = Guid.Parse("0e000000-0000-4000-8000-000000000001"), profileName = "Ada", duration = "00:00:11.5000000", speedMetresPerSecond = 17.39, timeEnd = "2026-11-29T08:00:00+00:00" },
                     new { rank = 1, entryId = Guid.Parse("0e000000-0000-4000-8000-000000000002"), profileName = "Bea", duration = "00:00:11.5000000", speedMetresPerSecond = 17.39, timeEnd = "2026-11-29T09:00:00+00:00" },
-                    new { rank = 3, entryId = Guid.Parse("0e000000-0000-4000-8000-000000000003"), profileName = "Cy", duration = "00:00:12", speedMetresPerSecond = 16.67, timeEnd = "2026-11-29T09:30:00+00:00" }
+                    new { rank = 3, entryId = Guid.Parse("0e000000-0000-4000-8000-000000000003"), profileName = "Cy", duration = "00:00:12", speedMetresPerSecond = 16.67, timeEnd = "2026-11-29T09:30:00+00:00", dernyPaced = true }
                 }
             },
             "lap-totals" => LapItemAvailable
