@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.2"></a>
+## [2.18.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.2) (2026-12-29)
+
+### Bug Fixes
+
+* **displays:** show the challenge ranking on Tizen 4 screens ([f97c502](https://www.github.com/asbjorjo/VeloTimer/commit/f97c502fde4caf66cc784d5fc360aa8a1ab5720d))
+* **displays:** show the challenge ranking on Tizen 4 screens ([#607](https://www.github.com/asbjorjo/VeloTimer/issues/607)) ([5457649](https://www.github.com/asbjorjo/VeloTimer/commit/545764969c40cc4a01bde1eed35cc9176e8f0169))
+
 <a name="2.18.1"></a>
 ## [2.18.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.1) (2026-12-28)
 
