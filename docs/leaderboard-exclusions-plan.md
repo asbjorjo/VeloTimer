@@ -14,7 +14,7 @@ records either. Contract:
   best-of-day mark. There is no option to show them there.
 - **Still the rider's own.** The result stays valid, laps count in lap totals, and it can be a personal best, marked
   with a badge (owner, 2026-12-27: "Just mark them"). The website's results list also shows the badge; latest results
-  on an info screen list the time without one.
+  on an info screen mark only derny-paced times, with the derny symbol.
 - **A set keeps its best counting time.** Where only a set's best is stored, an excluded or derny-paced best is stored
   together with the best one that counts, so a race that starts mid-set does not take the rider's ranked time away.
 - **A Derny period also makes track cycling times derny-paced**, as if the loops had read the derny, so the info screen

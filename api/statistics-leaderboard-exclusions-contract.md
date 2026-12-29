@@ -38,5 +38,6 @@ the bare array. The page is `/admin/leaderboard-exclusions`.
 
 `LeaderboardExclusion` (the kind, or null when the entry counts) is on `RiderSessionEntryDTO`, `RiderPersonalResultDTO`,
 `PublicStatisticsResultDTO` and `AdminStatisticsEntryDTO`, and `BestLeaderboardExclusion` on `RiderSessionItemBestDTO`. The
-WebUI shows a badge; the latest results of info screens (`PublicLatestEntryDTO`) do not carry the mark.
+WebUI shows a badge. The latest results of info screens (`PublicLatestEntryDTO`) do not carry the kind: they carry
+`DernyPaced`, which a Derny period also sets, and mark those times with the derny symbol; race and other periods are not marked.
 `RiderSessionDetailDTO.LeaderboardExclusions` lists the periods that overlap the session, earliest first, with kind, reason, start and end, so the rider reads why. The public results carry only the kind, not the reason.
