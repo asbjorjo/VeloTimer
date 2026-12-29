@@ -1,16 +1,20 @@
 @using VeloTime.Module.Statistics.Interface.Data
 @* The marks beside a time: why it does not count on leaderboards (an excluded period), and derny-paced. A derny period
-   already says "Derny", so that mark is not shown twice. Never colour alone: the label and the title explain it. *@
-@if (Exclusion is { } kind && kind != LeaderboardExclusionKind.None)
+   shows the derny symbol with its own hint, once. Never colour alone: the label and the title explain it. *@
+@if (Exclusion == LeaderboardExclusionKind.Derny)
 {
-    <span class="@Class(kind)" title="@L["LeaderboardExclusionHint" + kind]" data-testid="exclusion-badge">@L["LeaderboardExclusionBadge" + kind]</span>
+    <DernyBadge Hint="@L["LeaderboardExclusionHintDerny"]" />
 }
-@if (DernyPaced && Exclusion != LeaderboardExclusionKind.Derny) { <DernyBadge /> }
+else
+{
+    @if (Exclusion is { } kind && kind != LeaderboardExclusionKind.None)
+    {
+        <span class="vt-badge vt-badge-excluded" title="@L["LeaderboardExclusionHint" + kind]" data-testid="exclusion-badge">@L["LeaderboardExclusionBadge" + kind]</span>
+    }
+    @if (DernyPaced) { <DernyBadge /> }
+}
 
 @code {
     [Parameter] public bool DernyPaced { get; set; }
     [Parameter] public LeaderboardExclusionKind? Exclusion { get; set; }
-
-    private static string Class(LeaderboardExclusionKind kind) =>
-        $"vt-badge {(kind == LeaderboardExclusionKind.Derny ? "vt-badge-derny" : "vt-badge-excluded")}";
 }
