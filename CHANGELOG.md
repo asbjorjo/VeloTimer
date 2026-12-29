@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.5"></a>
+## [2.18.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.5) (2026-12-29)
+
+### Bug Fixes
+
+* **displays:** mark derny-paced times on info screens ([e14be3e](https://www.github.com/asbjorjo/VeloTimer/commit/e14be3e1af599ccaa8320fe3a61e783b711024a2))
+* **displays:** mark derny-paced times on info screens ([#610](https://www.github.com/asbjorjo/VeloTimer/issues/610)) ([c0213bc](https://www.github.com/asbjorjo/VeloTimer/commit/c0213bcf93e539085c84e1a82c54b701ca51d8ca))
+* **displays:** space info screen marks without flex gap ([13a2fc6](https://www.github.com/asbjorjo/VeloTimer/commit/13a2fc658e31169f9c08aa7e5b0bc8a05f8ab868))
+
 <a name="2.18.4"></a>
 ## [2.18.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.4) (2026-12-29)
 
