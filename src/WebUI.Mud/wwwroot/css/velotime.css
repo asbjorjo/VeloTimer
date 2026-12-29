@@ -735,7 +735,13 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-challenge-group { margin-bottom: 24px; }
 .vt-challenge-grid, .vt-trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .vt-challenge-grid > .vt-section, .vt-trophy-grid > .vt-section { margin-bottom: 0; min-width: 0; }
-.vt-challenge { display: flex; flex-direction: column; gap: 8px; }
+/* The whole card opens the challenge: the title link stretches over it, and the join button stays above. */
+.vt-challenge { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.vt-challenge:hover { border-color: var(--vt-primary); }
+.vt-challenge h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--vt-radius-card); }
+.vt-challenge h3 a:focus-visible { outline: none; }
+.vt-challenge h3 a:focus-visible::after { outline: 2px solid var(--vt-primary); outline-offset: 2px; }
+.vt-challenge-foot .mud-button-root { position: relative; z-index: 1; }
 .vt-challenge-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .vt-challenge-head h3 { margin: 0; font-family: var(--vt-font-display, inherit); font-size: 1.25rem; line-height: 1.2; }
 .vt-challenge-head a { color: var(--vt-text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
