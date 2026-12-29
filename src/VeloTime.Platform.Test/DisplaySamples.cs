@@ -96,11 +96,11 @@ internal static class DisplaySamples
         var latest = new DisplayLatestResultsDTO(Enumerable.Range(0, 24).Select(i => new DisplayLatestResultRowDTO(
             Entry(1, i), Names[i % Names.Length], TimeSpan.FromMilliseconds(17_200 + i * 7 % 13 * 100), 250 / (17.2 + (i * 7 % 13) / 10.0),
             250, now.AddSeconds(-4 - i * 37), [TimeSpan.FromMilliseconds(8_400 + i % 5 * 100), TimeSpan.FromMilliseconds(8_800 + i % 3 * 100)], i < 2,
-            IsBirthday: i == 2, IsBestOfDay: i == 0))
+            IsBirthday: i == 2, IsBestOfDay: i == 0, DernyPaced: i is 0 or 2 or 3 or 5))
             .ToArray());
         var leaderboard = new DisplayLeaderboardDTO(Enumerable.Range(0, 10).Select(i => new DisplayLeaderboardRowDTO(
             i == 2 ? 2 : i + 1, Entry(2, i), Names[(i + 5) % Names.Length], TimeSpan.FromMilliseconds(11_410 + i * 230),
-            200 / (11.41 + i * 0.23), now.AddMinutes(-20 - i * 9), IsBirthday: (i + 5) % Names.Length == 6)).ToArray());
+            200 / (11.41 + i * 0.23), now.AddMinutes(-20 - i * 9), IsBirthday: (i + 5) % Names.Length == 6, DernyPaced: i is 1 or 4)).ToArray());
         var laps = new DisplayLapTotalsDTO(true, DisplayLapMeasure.Laps, Enumerable.Range(0, 24).Select(i => new DisplayLapTotalsRowDTO(
             i + 1, Names[i], 412 - i * 13, (412 - i * 13) * 250.0, IsBirthday: i == 2)).ToArray());
         var columns = new[] { DisplayResultColumn.Time, DisplayResultColumn.Speed, DisplayResultColumn.Split, DisplayResultColumn.ClockTime };

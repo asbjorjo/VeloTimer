@@ -36,7 +36,8 @@ same routes under `/api/admin/facilities/{facilityId}/derny-transponders` and an
 
 ## Where the mark shows
 
-`DernyPaced` (default `false`) is on `RiderSessionEntryDTO`, `RiderPersonalResultDTO`, `PublicStatisticsResultDTO`
-and `AdminStatisticsEntryDTO`, and `BestDernyPaced` on `RiderSessionItemBestDTO`. The WebUI shows a "Derny" badge.
+`DernyPaced` (default `false`) is on `RiderSessionEntryDTO`, `RiderPersonalResultDTO`, `PublicStatisticsResultDTO`,
+`PublicLatestEntryDTO`, `PublicLeaderboardRowDTO` and `AdminStatisticsEntryDTO`, and `BestDernyPaced` on `RiderSessionItemBestDTO`. The WebUI shows a "Derny" badge,
+and info screens show the derny symbol on latest results and leaderboards.
 Public latest and leaderboard take `excludeDernyPaced` ([statistics-public-contract.md](statistics-public-contract.md));
 info screen panels set it with `excludeDernyPaced` ([displays-contract.md](displays-contract.md)).

@@ -150,6 +150,9 @@ send the display's time zone.
   ended today is faster (ties all count). It honours `excludeDernyPaced` and ignores the duration thresholds. One
   `MIN(duration)` over today's slice of the `(facility, item, time)` index, asked only when a row is from today.
 
+`DernyPaced` on `latest` and `leaderboard` rows marks a time ridden while a derny was on track
+([statistics-derny-contract.md](statistics-derny-contract.md)); it needs no parameter and defaults to false.
+
 `latest` also takes `riderDayBest` and `riderLapCount` (`true` or `false`, default `false`; any other value, or `true`
 without `timeZone`, is a 400). Info screens ask for them when a latest results panel shows the `dayBest` or
 `lapsToday` column. Both are filled only on rows that ended today in the zone; older rows get null, so both read only

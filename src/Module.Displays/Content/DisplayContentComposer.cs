@@ -267,7 +267,7 @@ public sealed class DisplayContentComposer(
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Latest: response.Entries.Select(e =>
                         new DisplayLatestResultRowDTO(e.Id, e.ProfileName, Duration(e.Duration), e.SpeedMetresPerSecond,
                             e.DistanceMetres, e.TimeEnd.ToUniversalTime(), e.SplitDurations.Select(Duration).ToArray(), false,
-                            e.IsBirthday, e.IsBestOfDay)
+                            e.IsBirthday, e.IsBestOfDay, e.DernyPaced)
                         {
                             Intermediates = (e.Intermediates ?? []).Select(i => new DisplayIntermediateTimeDTO(i.DistanceMetres, Duration(i.Elapsed))).ToArray(),
                             RiderDayBest = e.RiderDayBest is { } best ? Duration(best) : null,
@@ -281,7 +281,7 @@ public sealed class DisplayContentComposer(
                         ThresholdBelow(settings.Threshold), ThresholdAbove(settings.Threshold), ExcludeDernyPaced(settings), timeZone, token);
                     return new PanelData(DisplayPanelStatus.Ok, ItemName: itemName, Leaderboard: new DisplayLeaderboardDTO(response.Rows.Select(r =>
                         new DisplayLeaderboardRowDTO(r.Rank, r.EntryId, r.ProfileName, Duration(r.Duration), r.SpeedMetresPerSecond,
-                            r.TimeEnd.ToUniversalTime(), r.IsBirthday)).ToArray()));
+                            r.TimeEnd.ToUniversalTime(), r.IsBirthday, r.DernyPaced)).ToArray()));
                 }
                 case DisplayPanelKind.LapTotals:
                 {

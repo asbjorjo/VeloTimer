@@ -92,7 +92,8 @@ public sealed record DisplayResolvedPeriodDTO(
 /// Newest first. IsNew is true when the entry ended within the panel's highlightSeconds of GeneratedAtUtc. IsBirthday is
 /// true on the rider's birthday in the display's time zone when the rider shows a birthday flag (issue #406).
 /// IsBestOfDay is true when the entry is the fastest public time of the item at the facility today in the display's time
-/// zone (ties all count), unless the panel's hideBestOfDay is set.
+/// zone (ties all count), unless the panel's hideBestOfDay is set. DernyPaced is true on a time ridden while a
+/// derny was on track; the screen marks it.
 /// </summary>
 public sealed record DisplayLatestResultsDTO(IReadOnlyList<DisplayLatestResultRowDTO> Rows);
 
@@ -107,7 +108,8 @@ public sealed record DisplayLatestResultRowDTO(
     IReadOnlyList<TimeSpan> SplitDurations,
     bool IsNew,
     bool IsBirthday = false,
-    bool IsBestOfDay = false)
+    bool IsBestOfDay = false,
+    bool DernyPaced = false)
 {
     /// <summary>A Simple item's intermediate times in passing order (the 100 m of a 200 m); empty for Multi items and
     /// items without intermediate points.</summary>
@@ -125,7 +127,7 @@ public sealed record DisplayLatestResultRowDTO(
 /// <summary>Time from a result's start to an intermediate point, and the distance ridden to it in metres when known.</summary>
 public sealed record DisplayIntermediateTimeDTO(double? DistanceMetres, TimeSpan Elapsed);
 
-/// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3). IsBirthday as on latest results.</summary>
+/// <summary>Best entry per rider in the period; Rank is a competition rank (1, 1, 3). IsBirthday and DernyPaced as on latest results.</summary>
 public sealed record DisplayLeaderboardDTO(IReadOnlyList<DisplayLeaderboardRowDTO> Rows);
 
 public sealed record DisplayLeaderboardRowDTO(
@@ -135,7 +137,8 @@ public sealed record DisplayLeaderboardRowDTO(
     TimeSpan Duration,
     double SpeedMetresPerSecond,
     DateTimeOffset TimeEndUtc,
-    bool IsBirthday = false);
+    bool IsBirthday = false,
+    bool DernyPaced = false);
 
 /// <summary>
 /// Lap count and distance per rider for the facility's default lap item, ranked by Measure. IsAvailable is false

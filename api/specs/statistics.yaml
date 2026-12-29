@@ -5608,6 +5608,9 @@ components:
         isBestOfDay:
           type: boolean
           default: false
+        dernyPaced:
+          type: boolean
+          default: false
         intermediates:
           type: array
           items:
@@ -5648,6 +5651,9 @@ components:
           type: string
           format: date-time
         isBirthday:
+          type: boolean
+          default: false
+        dernyPaced:
           type: boolean
           default: false
     PublicProfileNameDTO:

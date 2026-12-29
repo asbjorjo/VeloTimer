@@ -25,7 +25,7 @@ else
             {
                 <div class="@RowClass(row)" role="row"
                      data-new="@(row.IsNew ? "true" : null)" data-best="@(row.IsBestOfDay ? "true" : null)">
-                    <DisplayRiderName Name="@row.ProfileName" Format="Format" IsBirthday="row.IsBirthday" IsBestOfDay="row.IsBestOfDay" />
+                    <DisplayRiderName Name="@row.ProfileName" Format="Format" IsBirthday="row.IsBirthday" IsBestOfDay="row.IsBestOfDay" DernyPaced="row.DernyPaced" />
                     @foreach (var column in Columns)
                     {
                         <span class="vt-display-cell vt-display-cell-@DisplayFormat.Code(column)" role="cell">@Value(row, column)</span>

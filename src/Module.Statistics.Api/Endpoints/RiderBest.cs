@@ -92,7 +92,7 @@ internal static class RiderBest
 
     /// <summary>One rider's best entry, with what leaderboards and Hall of Fame show.</summary>
     internal sealed record Best(Guid EntryId, Guid UserId, string ProfileName, TimeSpan Duration, double Speed,
-        DateTime TimeEnd, Guid FacilityId);
+        DateTime TimeEnd, Guid FacilityId, bool DernyPaced);
 
     /// <summary>
     /// Each public rider's single best entry in scope, best first, at most <paramref name="limit"/>. The per-pair
@@ -109,7 +109,7 @@ internal static class RiderBest
     {
         var probes = PerRiderAndFacility(storage, itemId, facilityId, facilities, official, from, to, below, excludeDernyPaced, ranking, riders)
             .Select(entry => new Best(entry.Id, entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName,
-                entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id));
+                entry.Duration, entry.Speed, entry.TimeEnd, entry.Facility.Id, entry.DernyPaced));
         var candidates = await (ranking ?? RankingFilter.Open).ProbeAsync(storage, probes, cancellationToken,
             period: from is not null || to is not null);
         return candidates

@@ -64,7 +64,7 @@ internal static class PublicFacilityStatisticsEndpoints
             .Select(entry => new
             {
                 entry.Id, UserId = entry.StatsProfileUserId!.Value, entry.StatsProfile!.ProfileName, entry.Duration, entry.Speed,
-                entry.DistanceMetres, entry.TimeEnd, entry.LeaderboardExclusion, IsMulti = entry.StatisticsItemConfig is MultiStatisticsItemConfig
+                entry.DistanceMetres, entry.TimeEnd, entry.LeaderboardExclusion, entry.DernyPaced, IsMulti = entry.StatisticsItemConfig is MultiStatisticsItemConfig
             })
             .ToListAsync(cancellationToken);
         var splits = await MultiSplits(storage, rows.Where(row => row.IsMulti).Select(row => row.Id).ToArray(), cancellationToken);
@@ -100,7 +100,8 @@ internal static class PublicFacilityStatisticsEndpoints
         return TypedResults.Ok(new PublicLatestEntriesDTO(rows.Select(row => new PublicLatestEntryDTO(
             row.Id, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), row.DistanceMetres, Utc(row.TimeEnd),
             splits.GetValueOrDefault(row.Id, []), birthdays.Contains(row.UserId),
-            dayBest is { } best && row.LeaderboardExclusion == LeaderboardExclusionKind.None && row.Duration <= best && today is { } shown && row.TimeEnd >= shown.StartUtc && row.TimeEnd < shown.EndUtc)
+            dayBest is { } best && row.LeaderboardExclusion == LeaderboardExclusionKind.None && row.Duration <= best && today is { } shown && row.TimeEnd >= shown.StartUtc && row.TimeEnd < shown.EndUtc,
+            row.DernyPaced)
         {
             Intermediates = intermediates.GetValueOrDefault(row.Id, []),
             RiderDayBest = riderBests is not null && todayIds.Contains(row.Id) && riderBests.TryGetValue(row.UserId, out var riderBest)
@@ -165,7 +166,7 @@ internal static class PublicFacilityStatisticsEndpoints
             PublicHighlights.Today(request.TimeZone, clock), cancellationToken);
         return TypedResults.Ok(new PublicLeaderboardDTO(rows.Select(row => new PublicLeaderboardRowDTO(
             row.Rank, row.EntryId, row.ProfileName, row.Duration, FiniteSpeed(row.Speed), Utc(row.TimeEnd),
-            birthdays.Contains(row.UserId))).ToList()));
+            birthdays.Contains(row.UserId), row.DernyPaced)).ToList()));
     }
 
     /// <summary>
@@ -181,7 +182,7 @@ internal static class PublicFacilityStatisticsEndpoints
         return Ranked(bests.Select(best => new LeaderboardRow
         {
             EntryId = best.EntryId, UserId = best.UserId, ProfileName = best.ProfileName, Duration = best.Duration, Speed = best.Speed,
-            TimeEnd = best.TimeEnd
+            TimeEnd = best.TimeEnd, DernyPaced = best.DernyPaced
         }).ToList());
     }
 
@@ -338,6 +339,7 @@ internal static class PublicFacilityStatisticsEndpoints
         public TimeSpan Duration { get; set; }
         public double Speed { get; set; }
         public DateTime TimeEnd { get; set; }
+        public bool DernyPaced { get; set; }
     }
 
     internal sealed class LapTotalsSnapshot
