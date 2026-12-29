@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.3"></a>
+## [2.18.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.3) (2026-12-29)
+
+### Bug Fixes
+
+* **webui:** open a challenge from anywhere on its card ([a132289](https://www.github.com/asbjorjo/VeloTimer/commit/a132289d004b325e283e1567963f366e5ba77e7d))
+* **webui:** open a challenge from anywhere on its card ([#608](https://www.github.com/asbjorjo/VeloTimer/issues/608)) ([9d92a05](https://www.github.com/asbjorjo/VeloTimer/commit/9d92a050ac190d3a355371e13991b91c844e5cd8))
+
 <a name="2.18.2"></a>
 ## [2.18.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.2) (2026-12-29)
 
