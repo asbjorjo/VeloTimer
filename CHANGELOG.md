@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.6"></a>
+## [2.18.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.6) (2026-12-29)
+
+### Bug Fixes
+
+* **webui:** say what the derny symbol means in What's new ([9fc3d63](https://www.github.com/asbjorjo/VeloTimer/commit/9fc3d63cdd2c58cc1da7b181a49dc1f15097cc8c))
+* **webui:** show the derny symbol instead of the Derny label ([44fab38](https://www.github.com/asbjorjo/VeloTimer/commit/44fab38e271c1040a12ff114be04af612a371b77))
+* **webui:** show the derny symbol instead of the Derny label ([#611](https://www.github.com/asbjorjo/VeloTimer/issues/611)) ([56abbc4](https://www.github.com/asbjorjo/VeloTimer/commit/56abbc4a3579be29102456193c4e8bc0f1b6696a))
+
 <a name="2.18.5"></a>
 ## [2.18.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.5) (2026-12-29)
 
