@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.4"></a>
+## [2.18.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.4) (2026-12-29)
+
+### Bug Fixes
+
+* **webui:** fit long badges and the focus ring in result rows ([c92e73b](https://www.github.com/asbjorjo/VeloTimer/commit/c92e73b7ce6419a5429464cb7068fb411fce01f3))
+* **webui:** keep result badges visible beside long rider names ([79d5217](https://www.github.com/asbjorjo/VeloTimer/commit/79d52175b10cd352ab8e9970aeb2a48a8bfd931b))
+* **webui:** keep result badges visible beside long rider names ([#609](https://www.github.com/asbjorjo/VeloTimer/issues/609)) ([1bc7ef4](https://www.github.com/asbjorjo/VeloTimer/commit/1bc7ef49a613d43eb9169c709d36e27037736f8c))
+
 <a name="2.18.3"></a>
 ## [2.18.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.3) (2026-12-29)
 
