@@ -59,7 +59,9 @@ html.vt-display-document, html.vt-display-document > body { margin: 0; height: 1
 .vt-display-subtitle { max-width: 100%; font-size: 2.3vmin; font-size: 2.3cqmin; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vt-display-clock { font-family: var(--vt-font-display); font-weight: 700; font-size: 5vmin; font-size: 5cqmin; font-variant-numeric: tabular-nums; }
 
-.vt-display-body { flex: 1 1 auto; min-height: 0; display: grid; gap: 1.6vmin; gap: 1.6cqmin; padding: 1.6vmin; padding: 1.6cqmin; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+/* The zero flex basis matters: with an auto basis Chrome 56 (Samsung Tizen 4 screens) sizes the fr rows to the content, so
+   panels do not fill the screen and the challenge ranking, which has a zero basis of its own, gets no height at all. */
+.vt-display-body { flex: 1 1 0; min-height: 0; display: grid; gap: 1.6vmin; gap: 1.6cqmin; padding: 1.6vmin; padding: 1.6cqmin; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .vt-display-layout-twocolumns .vt-display-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vt-display-layout-threecolumns .vt-display-body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .vt-display-layout-grid2x2 .vt-display-body { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
