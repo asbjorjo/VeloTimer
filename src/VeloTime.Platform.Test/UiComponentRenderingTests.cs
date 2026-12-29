@@ -159,6 +159,8 @@ public sealed class UiComponentRenderingTests
         });
         Assert.Matches("""<span class="vt-result-name">\s*Bo\s*</span>\s*<span class="vt-badge vt-badge-derny""", html);
         Assert.Matches("""<span class="vt-result-name">\s*Wilhelmina Featherstonehaugh\s*</span>\s*<span class="vt-badge vt-badge-derny""", html);
+        // A symbol named for screen readers, once per row also when the time is in a derny period.
+        Assert.Equal(2, Count(html, "role=\"img\" aria-label=\"Derny\""));
     }
 
     [Fact]

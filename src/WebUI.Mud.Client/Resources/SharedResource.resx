@@ -2172,7 +2172,6 @@
   <data name="LeaderboardExclusionKindHelpDerny" xml:space="preserve"><value>A derny session where the derny's transponder was not read. Times are also marked as derny-paced.</value></data>
   <data name="LeaderboardExclusionKindHelpOther" xml:space="preserve"><value>Anything else, such as testing or a timing fault.</value></data>
   <data name="LeaderboardExclusionBadgeRace" xml:space="preserve"><value>Race</value></data>
-  <data name="LeaderboardExclusionBadgeDerny" xml:space="preserve"><value>Derny</value></data>
   <data name="LeaderboardExclusionBadgeOther" xml:space="preserve"><value>Not ranked</value></data>
   <data name="LeaderboardExclusionHintRace" xml:space="preserve"><value>Ridden during a race. Not counted on leaderboards.</value></data>
   <data name="LeaderboardExclusionHintDerny" xml:space="preserve"><value>Ridden during a derny session. Not counted on leaderboards.</value></data>

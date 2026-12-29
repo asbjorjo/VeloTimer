@@ -175,6 +175,7 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 /* The padding, taken back by the margin, leaves room for a linked name's focus ring inside the clipped box. */
 .vt-result-name { box-sizing: border-box; min-width: 0; max-width: calc(100% + 10px); margin: -5px; padding: 5px; overflow: hidden; text-overflow: ellipsis; }
 .vt-result-rider .vt-badge { flex: 0 1 auto; margin-left: 0; white-space: normal; }
+.vt-result-rider .vt-badge-derny { flex: none; align-self: center; }
 .vt-results-table .facility-inline { display: none; }
 /* Below desktop width the fixed percentage columns squeeze values into ellipses: size the number and date columns to their
    content instead, let the rider and facility columns take what is left (truncating with a title), and wrap long headers. */
@@ -311,7 +312,8 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-badge { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 2px; }
 .vt-badge-pb { background: color-mix(in srgb, var(--vt-azure) 18%, transparent); color: var(--vt-azure); }
 .vt-badge-record { background: var(--vt-sprint-red); color: #fff; }
-.vt-badge-derny { background: color-mix(in srgb, var(--vt-timber) 22%, transparent); color: color-mix(in srgb, var(--vt-timber) 70%, var(--vt-text)); }
+/* The derny symbol, solid timber as on info screens (velotime-display.css). */
+.vt-badge-derny { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1rem; padding: 0; font-size: 1rem; vertical-align: -2px; background: var(--vt-timber); color: #111827; }
 .vt-badge-excluded { background: color-mix(in srgb, var(--vt-text-muted) 18%, transparent); color: var(--vt-text); }
 .vt-session-exclusions { margin: 4px 0 0; padding-left: 18px; }
 

@@ -2172,7 +2172,6 @@
   <data name="LeaderboardExclusionKindHelpDerny" xml:space="preserve"><value>En dernyøkt der transponderen på dernyen ikke ble lest. Tidene merkes også som derny-assistert.</value></data>
   <data name="LeaderboardExclusionKindHelpOther" xml:space="preserve"><value>Alt annet, for eksempel testing eller feil på tidtakingen.</value></data>
   <data name="LeaderboardExclusionBadgeRace" xml:space="preserve"><value>Ritt</value></data>
-  <data name="LeaderboardExclusionBadgeDerny" xml:space="preserve"><value>Derny</value></data>
   <data name="LeaderboardExclusionBadgeOther" xml:space="preserve"><value>Teller ikke</value></data>
   <data name="LeaderboardExclusionHintRace" xml:space="preserve"><value>Kjørt under et ritt. Teller ikke på ledertavlene.</value></data>
   <data name="LeaderboardExclusionHintDerny" xml:space="preserve"><value>Kjørt under en dernyøkt. Teller ikke på ledertavlene.</value></data>

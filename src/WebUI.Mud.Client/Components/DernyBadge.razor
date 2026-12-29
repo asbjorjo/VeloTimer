@@ -1,3 +1,8 @@
-@* Marks a time ridden while a derny was on track at the facility (docs/derny-paced-plan.md). Never colour alone: the
-   label says "Derny" and the title explains it. *@
-<span class="vt-badge vt-badge-derny" title="@L["DernyPacedHint"]" data-testid="derny-badge">@L["Derny"]</span>
+@* Marks a time ridden while a derny was on track at the facility (docs/derny-paced-plan.md), with the symbol info screens
+   use too. Never colour alone: the symbol is named "Derny" and the title explains it. *@
+<span class="vt-badge vt-badge-derny" role="img" aria-label="@L["Derny"]" title="@(Hint ?? L["DernyPacedHint"])" data-testid="derny-badge"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">@((MarkupString)Icons.Material.Filled.TwoWheeler)</svg></span>
+
+@code {
+    /// <summary>Why the time is marked, when it is not only that a derny was on track.</summary>
+    [Parameter] public string? Hint { get; set; }
+}

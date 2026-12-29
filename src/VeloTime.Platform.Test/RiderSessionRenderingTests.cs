@@ -91,12 +91,14 @@ public sealed class RiderSessionRenderingTests
         Assert.Matches(@"<strong>Race</strong>: Winter Cup \(5:20\sPM – 5:30\sPM\)", html);
         Assert.Matches("exclusion-badge[^>]*>Race<", html);
 
-        // The whole session: no times to name. A derny period shows one Derny badge, not two.
+        // The whole session: no times to name. A derny period shows the derny symbol once, with why it does not count.
         var derny = new SessionLeaderboardExclusionDTO(LeaderboardExclusionKind.Derny, "Derny night", Start.AddHours(-1), Start.AddHours(3));
         html = System.Net.WebUtility.HtmlDecode(await Render(samplesFail: false, exclusions: [derny]));
         Assert.Contains("Times in this session do not count on leaderboards.", html);
         Assert.Contains("<strong>Derny</strong>: Derny night</li>", html);
-        Assert.DoesNotContain("derny-badge", html);
+        Assert.DoesNotContain("exclusion-badge", html);
+        Assert.Matches("aria-label=\"Derny\" title=\"Ridden during a derny session. Not counted on leaderboards.\" data-testid=\"derny-badge\"><svg", html);
+        Assert.DoesNotMatch("</svg></span>\\s*<span class=\"vt-badge vt-badge-derny", html);
     }
 
     [Fact]

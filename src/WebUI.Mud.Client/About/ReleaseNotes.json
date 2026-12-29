@@ -4,14 +4,19 @@
     {
       "date": "2026-12-29",
       "title": {
-        "en": "Derny times are marked on info screens",
-        "nb": "Dernytider merkes på infoskjermene"
+        "en": "A symbol marks derny times, also on info screens",
+        "nb": "Et symbol merker dernytider, også på infoskjermer"
       },
       "items": [
         {
           "audience": "everyone",
-          "en": "Info screens now show a derny symbol beside the rider's name on times ridden behind a derny, on latest results and leaderboards.",
-          "nb": "Infoskjermer viser nå et dernysymbol ved navnet til rytteren på tider kjørt bak en derny, på siste resultater og resultatlister."
+          "en": "A small motorbike beside a time now means it was ridden while a derny was on the track. It replaces the Derny label in results, sessions and personal bests.",
+          "nb": "En liten motorsykkel ved en tid betyr nå at den er kjørt mens en derny var på banen. Den erstatter Derny-merket i resultater, økter og personlige rekorder."
+        },
+        {
+          "audience": "everyone",
+          "en": "Info screens now show a derny symbol beside the rider's name on times ridden while a derny was on the track, on latest results and leaderboards.",
+          "nb": "Infoskjermer viser nå et dernysymbol ved navnet til rytteren på tider kjørt mens en derny var på banen, på siste resultater og resultatlister."
         }
       ]
     },
