@@ -58,10 +58,13 @@
                                 <td class="rank"><span class="vt-rank">@(row.Rank?.ToString() ?? "·")</span></td>
                             }
                             <th scope="row" title="@row.Rider">
-                                @if (row.Href is not null) { <a href="@row.Href">@row.Rider</a> } else { @row.Rider }
-                                @if (row.Badge == ResultBadge.PersonalBest) { <span class="vt-badge vt-badge-pb">@L["BadgePersonalBest"]</span> }
-                                @if (row.Badge == ResultBadge.Record) { <span class="vt-badge vt-badge-record">@L["BadgeRecord"]</span> }
-                                <ResultMarks DernyPaced="row.DernyPaced" Exclusion="row.Exclusion" />
+                                @* Only the name truncates: badges keep their size and move under a name that leaves them no room. *@
+                                <span class="vt-result-rider">
+                                    <span class="vt-result-name">@if (row.Href is not null) { <a href="@row.Href">@row.Rider</a> } else { @row.Rider }</span>
+                                    @if (row.Badge == ResultBadge.PersonalBest) { <span class="vt-badge vt-badge-pb">@L["BadgePersonalBest"]</span> }
+                                    @if (row.Badge == ResultBadge.Record) { <span class="vt-badge vt-badge-record">@L["BadgeRecord"]</span> }
+                                    <ResultMarks DernyPaced="row.DernyPaced" Exclusion="row.Exclusion" />
+                                </span>
                                 @if (FacilityHeader is not null && row.Facility is not null) { <span class="facility-inline">@row.Facility</span> }
                             </th>
                             <td class="numeric primary">@row.Primary@if (row.PrimaryNote is { } note) { <span class="vt-result-note">@note</span> }</td>

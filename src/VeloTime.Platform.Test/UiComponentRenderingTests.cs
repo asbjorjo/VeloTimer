@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using MudBlazor.Services;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Components.Ui;
 
 namespace VeloTime.Platform.Test;
@@ -136,6 +137,28 @@ public sealed class UiComponentRenderingTests
         Assert.Contains("vt-badge-pb\">PB<", html);
         Assert.Equal(2, Count(html, "class=\"placeholder-row\""));
         Assert.Equal(5, Count(html, "scope=\"col\""));
+    }
+
+    /// <summary>
+    /// On a phone a long name hid the badge after it, so only riders with short names looked derny-paced: the name
+    /// truncates on its own and the badges stay outside it.
+    /// </summary>
+    [Fact]
+    public async Task ResultsTable_KeepsBadgesOutsideTheTruncatedName()
+    {
+        IReadOnlyList<ResultsTableRow> rows =
+        [
+            new("Bo", "22.187", DernyPaced: true),
+            new("Wilhelmina Featherstonehaugh", "22.151", DernyPaced: true, Exclusion: LeaderboardExclusionKind.Derny)
+        ];
+        var html = await Render<ResultsTable>(new()
+        {
+            [nameof(ResultsTable.Rows)] = rows,
+            [nameof(ResultsTable.RiderHeader)] = "Rider",
+            [nameof(ResultsTable.PrimaryHeader)] = "Time"
+        });
+        Assert.Matches("""<span class="vt-result-name">\s*Bo\s*</span>\s*<span class="vt-badge vt-badge-derny""", html);
+        Assert.Matches("""<span class="vt-result-name">\s*Wilhelmina Featherstonehaugh\s*</span>\s*<span class="vt-badge vt-badge-derny""", html);
     }
 
     [Fact]
