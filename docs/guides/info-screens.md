@@ -59,6 +59,8 @@ engines without container queries, every container-unit size in `velotime-displa
 viewport units (the screen document's frame is the viewport), custom properties and `var()` declarations take
 container units only under `@supports (width: 1cqmin)`, and portrait screens stack columns with a
 `@media (max-aspect-ratio: 999/1000)` rule scoped to `.vt-display-screen`; the admin preview keeps container units.
+Tizen 4 TVs run Chrome 56: `.vt-display-body` keeps a zero flex basis, because that engine otherwise sizes the panels to
+their content instead of the screen.
 Screen addresses are short because TVs have clumsy on-screen keyboards. The earlier addresses `/display/{slug}`,
 `/display/{slug}/basic` and `/display/{slug}/basic/{page}` answer a 302 redirect (query string kept, not permanent so a rollback cannot strand a TV) to the
 short ones, so screens set up before the change keep working.

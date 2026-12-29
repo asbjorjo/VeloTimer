@@ -930,6 +930,9 @@ public sealed class DisplayScreenTests
         Assert.True(checkedDeclarations > 30, $"Only {checkedDeclarations} container-unit declarations found.");
         Assert.Contains("@media (max-aspect-ratio: 999/1000)", block);
         Assert.Contains(".vt-display-screen .vt-display-layout-twocolumns .vt-display-body", block);
+        // Chrome 56 (Tizen 4 screens) gives the body's fr rows the panel's height only from a zero flex basis; with an auto
+        // basis the panel shrinks to its content and the challenge ranking gets no height at all.
+        Assert.Contains(".vt-display-body { flex: 1 1 0;", block);
         // Theme colours avoid color-mix, which older engines drop (custom properties cannot fall back).
         var themes = css[css.IndexOf(".vt-display-theme-light {", StringComparison.Ordinal)..start];
         Assert.DoesNotContain("color-mix", themes[..themes.IndexOf("html.vt-display-document", StringComparison.Ordinal)]);
