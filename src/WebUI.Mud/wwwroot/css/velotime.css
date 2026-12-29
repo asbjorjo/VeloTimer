@@ -170,6 +170,11 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-results-table .result-row:hover { background: var(--vt-hover); }
 .vt-results-table .result-row.highlight { background: color-mix(in srgb, var(--vt-track-blue) 10%, transparent); box-shadow: inset 4px 0 0 var(--vt-track-blue); }
 .vt-results-table td.date .time-part { color: var(--vt-text-muted); }
+/* A long name is cut with an ellipsis, never its badges: they wrap under the name when both do not fit. */
+.vt-result-rider { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+/* The padding, taken back by the margin, leaves room for a linked name's focus ring inside the clipped box. */
+.vt-result-name { box-sizing: border-box; min-width: 0; max-width: calc(100% + 10px); margin: -5px; padding: 5px; overflow: hidden; text-overflow: ellipsis; }
+.vt-result-rider .vt-badge { flex: 0 1 auto; margin-left: 0; white-space: normal; }
 .vt-results-table .facility-inline { display: none; }
 /* Below desktop width the fixed percentage columns squeeze values into ellipses: size the number and date columns to their
    content instead, let the rider and facility columns take what is left (truncating with a title), and wrap long headers. */
