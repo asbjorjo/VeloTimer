@@ -34,16 +34,18 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
     public async Task<RidingTeamDTO> CreateAsync(Guid caller, string? callerName, CreateRidingTeamRequest request, CancellationToken ct)
     {
         var name = TeamName(request.Name);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await CheckTeamsAsync(caller, ct);
         var now = Now;
         var team = new RidingTeam
         {
             Id = Guid.CreateVersion7(), Name = name, RiderLink = NewLink(), CoachLink = NewLink(), CreatedBy = caller, CreatedAt = now
         };
-        var person = Person(team.Id, caller, callerName, request.Rides ? RidingTeamRoles.Rider : RidingTeamRoles.Coach, manages: true, now);
+        var person = Person(team.Id, caller, callerName, request.Rides ? RidingTeamRoles.Rider : RidingTeamRoles.Coach, manages: true, now, sharesAfter: null);
         db.Add(team);
         db.Add(person);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return ToDto(team, [person], caller);
     }
 
@@ -102,7 +104,7 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
 
     /// <summary>
     /// Joins with a link. Someone already in the team with the other role changes to the link's: a rider who becomes a coach
-    /// stops sharing, and a coach who becomes a rider shares from now on.
+    /// stops sharing, and a coach who becomes a rider starts.
     /// </summary>
     public async Task<RidingTeamDTO> AcceptAsync(Guid caller, string? callerName, string? token, CancellationToken ct)
     {
@@ -121,7 +123,9 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
                 // The index allows one open stay, so the old one is closed first.
                 await db.SaveChangesAsync(ct);
             }
-            db.Add(Person(team.Id, caller, callerName, role, me?.Manages ?? false, Now));
+            var stopped = await db.RidingTeamPeople.Where(p => p.TeamId == team.Id && p.UserId == caller && p.Role == RidingTeamRoles.Rider)
+                .MaxAsync(p => p.LeftAt, ct);
+            db.Add(Person(team.Id, caller, callerName, role, me?.Manages ?? false, Now, stopped));
         }, ct);
         return await GetAsync(caller, found.Id, ct);
     }
@@ -166,8 +170,12 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
     private static string? RoleOf(RidingTeam team, string link) =>
         team.RiderLink == link ? RidingTeamRoles.Rider : team.CoachLink == link ? RidingTeamRoles.Coach : null;
 
+    /// <summary>Call it in the transaction that adds the person: it takes their lock, so joining several teams at once can't
+    /// pass the limit. The lock comes after a team's row lock, never before one.</summary>
     private async Task CheckTeamsAsync(Guid caller, CancellationToken ct)
     {
+        var key = $"riding-team-person:{caller:D}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
         if (await db.RidingTeamPeople.CountAsync(p => p.UserId == caller && p.LeftAt == null, ct) >= RidingTeamLimits.TeamsPerPerson)
             throw new AccessException(AccessProblemCodes.TeamLimit, 409, $"You can be in {RidingTeamLimits.TeamsPerPerson} teams; leave one first.");
     }
@@ -189,9 +197,11 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
     private static bool IsFull(List<RidingTeamPerson> people, string role) =>
         people.Count(p => p.Role == role) >= (role == RidingTeamRoles.Rider ? RidingTeamLimits.Riders : RidingTeamLimits.Coaches);
 
-    private static RidingTeamPerson Person(Guid teamId, Guid userId, string? name, string role, bool manages, DateTime now) => new()
+    private static RidingTeamPerson Person(Guid teamId, Guid userId, string? name, string role, bool manages, DateTime now,
+        DateTime? sharesAfter) => new()
     {
-        Id = Guid.CreateVersion7(), TeamId = teamId, UserId = userId, Name = AccessService.DisplayName(name), Role = role, Manages = manages, JoinedAt = now
+        Id = Guid.CreateVersion7(), TeamId = teamId, UserId = userId, Name = AccessService.DisplayName(name), Role = role, Manages = manages, JoinedAt = now,
+        SharesAfter = sharesAfter
     };
 
     private static string TeamName(string? value) => value?.Trim() is { Length: > 0 and <= RidingTeamLimits.NameMaxLength } name
@@ -205,7 +215,8 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
         var me = people.SingleOrDefault(p => p.UserId == caller) ?? throw NotFound();
         return new(team.Id, team.Name, Utc(team.CreatedAt), me.Role, me.Manages,
             people.OrderByDescending(p => p.Role, StringComparer.Ordinal).ThenBy(p => p.JoinedAt).ThenBy(p => p.Id)
-                .Select(p => new RidingTeamPersonDTO(p.UserId, p.Name, p.Role, p.Manages, Utc(p.JoinedAt), p.UserId == caller)).ToList(),
+                .Select(p => new RidingTeamPersonDTO(p.UserId, p.Name, p.Role, p.Manages, Utc(p.JoinedAt),
+                    p.SharesAfter is { } after ? Utc(after) : null, p.UserId == caller)).ToList(),
             me.Manages ? team.RiderLink : null, me.Manages ? team.CoachLink : null);
     }
 

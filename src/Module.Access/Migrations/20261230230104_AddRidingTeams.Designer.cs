@@ -12,7 +12,7 @@ using VeloTime.Module.Access.Storage;
 namespace VeloTime.Module.Access.Migrations
 {
     [DbContext(typeof(AccessDbContext))]
-    [Migration("20261230224845_AddRidingTeams")]
+    [Migration("20261230230104_AddRidingTeams")]
     partial class AddRidingTeams
     {
         /// <inheritdoc />
@@ -318,6 +318,10 @@ namespace VeloTime.Module.Access.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("role")
                         .UseCollation("C");
+
+                    b.Property<DateTime?>("SharesAfter")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("shares_after");
 
                     b.Property<Guid>("TeamId")
                         .HasColumnType("uuid")

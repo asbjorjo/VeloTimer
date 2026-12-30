@@ -119,12 +119,16 @@ accounts get no access. Every route takes a Keycloak token; personal access toke
 | `POST /api/access/teams/invite/preview` | any user with a link | `RidingTeamInviteDTO(teamId, name, role, riders, currentRole, full)`; body `AccessInviteTokenRequest(token)` |
 | `POST /api/access/teams/invite/accept` | any user with a link | joined; accepting again changes nothing |
 
-- A `rider` is timed and shares; a `coach` only looks. What a rider rode before `joinedAt` is not shared. Leaving and coming
-  back, or changing between rider and coach (accepting the other link), starts a new stay with a new `joinedAt`.
+- A `rider` is timed and shares; a `coach` only looks. Leaving and coming back, or changing between rider and coach
+  (accepting the other link), starts a new stay with a new `joinedAt`.
+- A rider shares from the start of the day of `people[].joinedAt`, in the time zone of the facility ridden at, so a team made
+  after a practice sees that practice. Nothing from before `people[].sharesAfter` is shared: when the person last stopped being
+  one of the team's riders, null if they never did. Someone who leaves and comes back the same day does not share the
+  morning again.
 - A link works for several people until it is replaced. Its token is stored as it is, so managers can copy it again. When
   a manager takes someone out, both links are replaced.
 - A team keeps at least one manager while anyone else is in it. The last person who leaves deletes it.
-- At most 12 riders and 6 coaches in a team, and 20 teams for one person.
+- At most 12 riders and 6 coaches in a team, and 20 teams for one person, also when they join several at once.
 - `people[].name` is the name in the token when the person joined.
 - Someone who is not in the team gets 404 `team_not_found`, whether it exists or not. Other codes: `forbidden` (403),
   `team_name` (400), `unknown_role` (400, a link that is neither rider nor coach), `invite_not_found` (404, unknown or

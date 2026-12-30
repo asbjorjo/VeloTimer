@@ -41,6 +41,7 @@ namespace VeloTime.Module.Access.Migrations
                     role = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false, collation: "C"),
                     manages = table.Column<bool>(type: "boolean", nullable: false),
                     joined_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    shares_after = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     left_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     ended_by = table.Column<Guid>(type: "uuid", nullable: true)
                 },

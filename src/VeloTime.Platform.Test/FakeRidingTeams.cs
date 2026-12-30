@@ -29,7 +29,7 @@ public sealed class FakeRidingTeams : IRidingTeamsService
             [Person(Ida, "Ida Berg", RidingTeamRoles.Rider, true, 0), Person(Me, "Kari Nordmann", RidingTeamRoles.Coach, false, 4)], null, null)
     ];
 
-    private static RidingTeamPersonDTO Person(Guid id, string? name, string role, bool manages, int day) => new(id, name, role, manages, Start.AddDays(day), id == Me);
+    private static RidingTeamPersonDTO Person(Guid id, string? name, string role, bool manages, int day) => new(id, name, role, manages, Start.AddDays(day), null, id == Me);
 
     private RidingTeamDTO Find(Guid id) => _teams.SingleOrDefault(t => t.Id == id) ?? throw new AccessUiException(404, AccessProblemCodes.TeamNotFound);
 

@@ -144,6 +144,26 @@ public sealed class RidingTeamTests(PostgresFixture database) : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task Coming_back_the_same_day_does_not_share_what_was_stopped()
+    {
+        var team = await Create(anna);
+        Assert.Null(Assert.Single(team.People).SharesAfter);
+        await Read<RidingTeamDTO>(await Accept(ben, team.RiderLink));
+        factory.Clock.Now += TimeSpan.FromMinutes(10);
+        var stopped = factory.Clock.Now;
+        // A rider who becomes a coach, leaves and comes back as a rider last shared as a rider.
+        await Read<RidingTeamDTO>(await Accept(ben, team.CoachLink));
+        factory.Clock.Now += TimeSpan.FromMinutes(10);
+        Assert.Equal(HttpStatusCode.NoContent, (await As(ben).DeleteAsync(Url(team.Id, ben))).StatusCode);
+        factory.Clock.Now += TimeSpan.FromMinutes(10);
+        var back = await Read<RidingTeamDTO>(await Accept(ben, team.RiderLink));
+        Assert.Equal((factory.Clock.Now, stopped), (back.People.Single(p => p.IsMe).JoinedAt, back.People.Single(p => p.IsMe).SharesAfter));
+        // Someone who has only coached the team never shared, so nothing was stopped.
+        await Read<RidingTeamDTO>(await Accept(cleo, team.CoachLink));
+        Assert.Null((await Read<RidingTeamDTO>(await Accept(cleo, team.RiderLink))).People.Single(p => p.IsMe).SharesAfter);
+    }
+
+    [PostgresFact]
     public async Task A_team_keeps_a_manager_until_the_last_person_leaves()
     {
         var team = await Create(anna, rides: false);
@@ -192,6 +212,18 @@ public sealed class RidingTeamTests(PostgresFixture database) : IAsyncLifetime
         for (var i = 0; i < RidingTeamLimits.TeamsPerPerson; i++) await Create(anna, name: $"Team {i}");
         await AssertProblem(await As(anna).PostAsJsonAsync(AccessRoutes.Teams, new CreateRidingTeamRequest("One more", true)), HttpStatusCode.Conflict, AccessProblemCodes.TeamLimit);
         await AssertProblem(await Accept(anna, (await Create(ben)).RiderLink), HttpStatusCode.Conflict, AccessProblemCodes.TeamLimit);
+    }
+
+    [PostgresFact]
+    public async Task The_limit_holds_when_one_person_creates_and_joins_teams_at_once()
+    {
+        for (var i = 1; i < RidingTeamLimits.TeamsPerPerson; i++) await Create(anna, name: $"Team {i}");
+        var links = new List<string>();
+        for (var i = 0; i < 3; i++) links.Add((await Create(ben, name: $"Other {i}")).RiderLink!);
+        var responses = await Task.WhenAll(links.Select(link => Accept(anna, link)).Concat(Enumerable.Range(0, 3)
+            .Select(i => As(anna).PostAsJsonAsync(AccessRoutes.Teams, new CreateRidingTeamRequest($"New {i}", true)))));
+        Assert.Single(responses, r => r.IsSuccessStatusCode);
+        Assert.Equal(RidingTeamLimits.TeamsPerPerson, (await As(anna).GetFromJsonAsync<List<RidingTeamDTO>>(AccessRoutes.Teams))!.Count);
     }
 
     [PostgresFact]

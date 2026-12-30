@@ -18,8 +18,8 @@ public class RidingTeam
 }
 
 /// <summary>
-/// One stay of a person in a team. Coming back, or changing between rider and coach, starts a new one, so what a rider rode
-/// while they were not one of its riders is never shared.
+/// One stay of a person in a team. Coming back, or changing between rider and coach, starts a new one, and
+/// nothing from before a rider last stopped sharing is shared again.
 /// </summary>
 public class RidingTeamPerson
 {
@@ -33,6 +33,9 @@ public class RidingTeamPerson
     /// <summary>Whether they manage the team: its name, links and people.</summary>
     public bool Manages { get; set; }
     public DateTime JoinedAt { get; init; }
+    /// <summary>When the person last stopped being one of the team's riders. Sharing counts from the day they joined, so
+    /// without this a rider who comes back the same day would share again what they had stopped sharing.</summary>
+    public DateTime? SharesAfter { get; init; }
     public DateTime? LeftAt { get; set; }
     /// <summary>Who ended the stay: the person, or a manager.</summary>
     public Guid? EndedBy { get; set; }

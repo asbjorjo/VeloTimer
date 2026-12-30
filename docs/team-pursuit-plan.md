@@ -79,6 +79,8 @@ to one challenge and lock at its start.
 - Any rider can create one and becomes its manager. Others join through an invite link, like coaches do today, so
   there is no searchable list of riders.
 - **Joining shares the efforts you ride with the team, from the day you join.** The join page says so before you accept.
+  The day is the one at the track. Someone who leaves stops sharing at once, and coming back does not share again what they rode
+  before they left.
 - Members see only the stretch ridden together: loop times, order, gaps and pace of the members in the line. They do not see
   the rest of each other's sessions, personal bests, weight or power.
 - A team's coach sees the same as members. Seeing a rider's whole sessions still needs that rider's own coach invite.

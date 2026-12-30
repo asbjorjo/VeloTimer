@@ -316,6 +316,10 @@ namespace VeloTime.Module.Access.Migrations
                         .HasColumnName("role")
                         .UseCollation("C");
 
+                    b.Property<DateTime?>("SharesAfter")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("shares_after");
+
                     b.Property<Guid>("TeamId")
                         .HasColumnType("uuid")
                         .HasColumnName("team_id");
