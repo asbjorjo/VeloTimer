@@ -20,6 +20,7 @@ app.UsePersonalTokenScopes();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
 app.MapAccessEndpoints();
+app.MapRidingTeamEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

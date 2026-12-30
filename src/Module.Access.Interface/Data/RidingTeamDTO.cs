@@ -1,0 +1,43 @@
+namespace VeloTime.Module.Access.Interface.Data;
+
+/// <summary>What someone is in a riding team (docs/team-pursuit-plan.md): a rider is timed and shares, a coach only looks.</summary>
+public static class RidingTeamRoles
+{
+    public const string Rider = "rider";
+    public const string Coach = "coach";
+
+    public static bool IsKnown(string? role) => role is Rider or Coach;
+}
+
+public static class RidingTeamLimits
+{
+    public const int NameMaxLength = 60;
+    public const int Riders = 12;
+    public const int Coaches = 6;
+    /// <summary>How many teams one person can be in.</summary>
+    public const int TeamsPerPerson = 20;
+}
+
+/// <summary>Someone in a team. What a rider rode before <paramref name="JoinedAt"/> is not shared with the team.</summary>
+public sealed record RidingTeamPersonDTO(Guid UserId, string? Name, string Role, bool Manages, DateTimeOffset JoinedAt);
+
+/// <summary>
+/// A team as one of its people sees it: <paramref name="Role"/> and <paramref name="Manages"/> are the caller's own.
+/// <paramref name="RiderLink"/> and <paramref name="CoachLink"/> are the tokens of the links to join with, for managers only.
+/// Each works for several people until it is replaced.
+/// </summary>
+public sealed record RidingTeamDTO(Guid Id, string Name, DateTimeOffset CreatedAt, string Role, bool Manages,
+    IReadOnlyList<RidingTeamPersonDTO> People, string? RiderLink, string? CoachLink);
+
+/// <summary>Creates a team its creator manages; with <paramref name="Rides"/> they are one of its riders, else a coach.</summary>
+public sealed record CreateRidingTeamRequest(string Name, bool Rides);
+
+public sealed record RenameRidingTeamRequest(string Name);
+
+public sealed record SetRidingTeamManagerRequest(bool Manages);
+
+/// <summary>
+/// What a team link offers. <paramref name="CurrentRole"/> is the caller's role when they are in the team already, and
+/// <paramref name="Full"/> tells that nobody more can join with this link.
+/// </summary>
+public sealed record RidingTeamInviteDTO(Guid TeamId, string Name, string Role, int Riders, string? CurrentRole, bool Full);

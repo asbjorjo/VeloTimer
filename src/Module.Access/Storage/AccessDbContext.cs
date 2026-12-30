@@ -11,6 +11,8 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
     public DbSet<AccessGrant> Grants => Set<AccessGrant>();
     public DbSet<AccessInvite> Invites => Set<AccessInvite>();
     public DbSet<PersonalAccessToken> PersonalTokens => Set<PersonalAccessToken>();
+    public DbSet<RidingTeam> RidingTeams => Set<RidingTeam>();
+    public DbSet<RidingTeamPerson> RidingTeamPeople => Set<RidingTeamPerson>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,6 +56,31 @@ public sealed class AccessDbContext(DbContextOptions<AccessDbContext> options) :
             entity.Property(t => t.Scopes).HasMaxLength(200).UseCollation("C");
             // The Account list and the per-user limit read a user's tokens.
             entity.HasIndex(t => t.UserId);
+        });
+
+        modelBuilder.Entity<RidingTeam>(entity =>
+        {
+            entity.ToTable("riding_team");
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Id).ValueGeneratedNever();
+            entity.Property(t => t.Name).HasMaxLength(RidingTeamLimits.NameMaxLength);
+            entity.Property(t => t.RiderLink).HasMaxLength(64).UseCollation("C");
+            entity.Property(t => t.CoachLink).HasMaxLength(64).UseCollation("C");
+            entity.HasIndex(t => t.RiderLink).IsUnique();
+            entity.HasIndex(t => t.CoachLink).IsUnique();
+        });
+
+        modelBuilder.Entity<RidingTeamPerson>(entity =>
+        {
+            entity.ToTable("riding_team_person");
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Id).ValueGeneratedNever();
+            entity.Property(p => p.Role).HasMaxLength(16).UseCollation("C");
+            entity.Property(p => p.Name).HasMaxLength(AccessGrantLimits.SubjectNameMaxLength);
+            entity.HasOne<RidingTeam>().WithMany().HasForeignKey(p => p.TeamId).OnDelete(DeleteBehavior.Cascade);
+            // Nobody is in a team twice at once; past stays are kept.
+            entity.HasIndex(p => new { p.TeamId, p.UserId }).IsUnique().HasFilter("left_at IS NULL");
+            entity.HasIndex(p => p.UserId).HasFilter("left_at IS NULL");
         });
     }
 }

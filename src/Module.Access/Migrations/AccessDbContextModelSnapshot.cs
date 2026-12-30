@@ -18,7 +18,7 @@ namespace VeloTime.Module.Access.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("access")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -228,6 +228,125 @@ namespace VeloTime.Module.Access.Migrations
                         .HasDatabaseName("ix_personal_token_user_id");
 
                     b.ToTable("personal_token", "access");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Access.Model.RidingTeam", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CoachLink")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("coach_link")
+                        .UseCollation("C");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("RiderLink")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("rider_link")
+                        .UseCollation("C");
+
+                    b.HasKey("Id")
+                        .HasName("pk_riding_team");
+
+                    b.HasIndex("CoachLink")
+                        .IsUnique()
+                        .HasDatabaseName("ix_riding_team_coach_link");
+
+                    b.HasIndex("RiderLink")
+                        .IsUnique()
+                        .HasDatabaseName("ix_riding_team_rider_link");
+
+                    b.ToTable("riding_team", "access");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Access.Model.RidingTeamPerson", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("EndedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ended_by");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<DateTime?>("LeftAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("left_at");
+
+                    b.Property<bool>("Manages")
+                        .HasColumnType("boolean")
+                        .HasColumnName("manages");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role")
+                        .UseCollation("C");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_riding_team_person");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_riding_team_person_user_id")
+                        .HasFilter("left_at IS NULL");
+
+                    b.HasIndex("TeamId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_riding_team_person_team_id_user_id")
+                        .HasFilter("left_at IS NULL");
+
+                    b.ToTable("riding_team_person", "access");
+                });
+
+            modelBuilder.Entity("VeloTime.Module.Access.Model.RidingTeamPerson", b =>
+                {
+                    b.HasOne("VeloTime.Module.Access.Model.RidingTeam", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_riding_team_person_riding_team_team_id");
                 });
 #pragma warning restore 612, 618
         }

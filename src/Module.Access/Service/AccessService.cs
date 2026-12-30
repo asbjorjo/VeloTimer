@@ -391,7 +391,7 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
         : AccessInviteStatuses.Open;
 
     /// <summary>A token display name trimmed and cut to the stored length; blank names are not recorded.</summary>
-    private static string? DisplayName(string? value)
+    internal static string? DisplayName(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         var name = value.Trim();
@@ -403,5 +403,5 @@ public sealed class AccessService(AccessDbContext db, HybridCache cache, TimePro
 
     public static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 
-    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    internal static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

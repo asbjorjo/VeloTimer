@@ -133,14 +133,16 @@ reused. Without a target, the effort is compared with its own average after the 
 
 ### Access: teams and who may see them
 
-- New tables for the team (name, manager) and an object type `team` with roles `team-member`, `team-manager` and `team-coach`
-  and the permissions `team.view` and `team.manage`. Grants, history, the 30-second snapshot and revocation work as for
-  coaches.
-- Only riders count in the line. `team-coach` gives the view without being timed.
-- Team links must work for several people, while invites today are single use. The team gets one link that stays valid
-  until a manager replaces it, as challenge teams have.
-- `GET /teams/{id}/members` returns the members and when each joined, for anyone with `team.view`. Statistics calls it with the
-  caller's own token.
+- Two tables: the team (name, links) and each person's stay in it (rider or coach, manager or not, joined, left). The contract is
+  [Riding teams](../api/access-contract.md#riding-teams).
+- Only riders count in the line. A coach gets the view without being timed.
+- **Being in the team is what opens it, not a grant.** The first draft had an object type `team` with roles and permissions. Every
+  rider in a team would then hold a permission, and holding any permission opens the lookups meant for administrators. It
+  would also have put teams in the role lists for notices and invites.
+- The team has two links, one for riders and one for coaches. Each works for several people until a manager replaces it, as
+  the link of a challenge team does.
+- `GET /teams/{id}` returns the people and when each joined, for anyone in the team. Statistics calls it with the caller's own
+  token.
 
 **Why not reuse coach access:** four riders would need twelve coach grants, each opening every session. **Why not reuse challenge
 teams:** they end with the challenge and share a score, not a ride.
@@ -199,9 +201,9 @@ Deploy order: Access migration and API, Statistics API, then WebUI. All changes 
 
 ## Decisions
 
-The first is confirmed by the owner (2026-12-30). The rest are recommendations.
+All confirmed by the owner (2026-12-30).
 
-1. **What members share**: only efforts ridden together, from the day they join. Confirmed.
+1. **What members share**: only efforts ridden together, from the day they join.
 2. **Who makes teams**: any rider, by invite link.
 3. **Team time**: third rider, as in the rules. Second for a pair.
 4. **Finding efforts**: automatic, with the fastest 4000 m suggested and adjustable.
