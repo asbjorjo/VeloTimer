@@ -1,0 +1,51 @@
+@using VeloTime.Module.Access.Interface.Data
+
+@* Asks for a team's name, and for a new team whether its creator rides in it. Stays open with the reason when refused. *@
+<MudDialog>
+    <DialogContent>
+        <MudTextField T="string" @bind-Value="_name" Immediate="true" AutoFocus="true" Label="@L["RidingTeamName"]" Variant="Variant.Outlined" MaxLength="RidingTeamLimits.NameMaxLength"
+                      Counter="RidingTeamLimits.NameMaxLength" Error="@(_error is not null)" ErrorText="@_error" OnKeyUp="@(e => e.Key == "Enter" ? Confirm() : Task.CompletedTask)"
+                      data-testid="riding-team-name" />
+        @if (AskRides)
+        {
+            <MudSwitch T="bool" @bind-Value="_rides" Color="Color.Primary" Label="@L["RidingTeamIRide"]" data-testid="riding-team-rides" />
+            <MudText Typo="Typo.body2" Class="vt-muted">@(_rides ? L["RidingTeamSharing"] : L["RidingTeamIRideHelp"])</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">@L["Cancel"]</MudButton>
+        <MudButton OnClick="Confirm" Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" Color="Color.Primary" Variant="Variant.Filled" data-testid="riding-team-save">@ConfirmText</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string ConfirmText { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+    /// <summary>For a new team: offer to be a coach only.</summary>
+    [Parameter] public bool AskRides { get; set; }
+    /// <summary>Saves the team; a refusal is an <see cref="AccessUiException"/>.</summary>
+    [Parameter, EditorRequired] public Func<string, bool, Task<RidingTeamDTO>> Save { get; set; } = default!;
+    private string? _name, _error;
+    private bool _busy, _rides = true;
+
+    protected override void OnInitialized() => _name = Name;
+
+    private async Task Confirm()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_name)) return;
+        (_busy, _error) = (true, null);
+        try { Dialog.Close(DialogResult.Ok(await Save(_name.Trim(), _rides))); }
+        catch (AccessUiException e) { _error = L[e.ResourceKey]; }
+        catch (Exception) { _error = L["AccessRequestFailed"]; }
+        finally { _busy = false; }
+    }
+
+    /// <summary>The saved team, or null when cancelled.</summary>
+    public static async Task<RidingTeamDTO?> ShowAsync(IDialogService dialogs, string title, string confirm, string? name, bool askRides, Func<string, bool, Task<RidingTeamDTO>> save)
+    {
+        var parameters = new DialogParameters<RidingTeamDialog> { { d => d.ConfirmText, confirm }, { d => d.Name, name }, { d => d.AskRides, askRides }, { d => d.Save, save } };
+        var dialog = await dialogs.ShowAsync<RidingTeamDialog>(title, parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraSmall });
+        return await dialog.Result is { Canceled: false, Data: RidingTeamDTO team } ? team : null;
+    }
+}

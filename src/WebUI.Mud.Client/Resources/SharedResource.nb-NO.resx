@@ -3274,6 +3274,7 @@
   <data name="MeNoChallenges" xml:space="preserve"><value>Du er ikke med i noen utfordring nå.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Ikke med i noen utfordring nå.</value></data>
   <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. På et lag teller resultatet ditt også for laget, og de andre på laget ser navnet og resultatet ditt med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
+  <data name="PrivacyStoredTeams" xml:space="preserve"><value>Lagene du er med på, om du kjører eller er trener, når du ble med og navnet fra kontoen din på det tidspunktet. Alle på laget ser dette, og dragene rytterne kjører sammen fra den dagen de blir med. Når du forlater laget eller det blir slettet, ser de det ikke lenger, men vi beholder det, sammen med når du sluttet og hvem som avsluttet det.</value></data>
   <data name="ScreenChallenge" xml:space="preserve"><value>Utfordring</value></data>
   <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} deltar</value></data>
   <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starter {0}</value></data>
@@ -3402,4 +3403,73 @@
   <data name="ChallengePreviousTeam" xml:space="preserve"><value>Du var med på {0} sist. Meld deg på for å være tilbake på laget, eller lag et nytt lag.</value></data>
   <data name="ChallengesTeamsDraftHelp" xml:space="preserve"><value>Lagene har ingen ryttere ennå. Ryttere som var med på et kopiert lag, er tilbake på det når de melder seg på før start.</value></data>
   <data name="ChallengesTeamCreatedDraft" xml:space="preserve"><value>Laget er laget. Invitasjonslenken vises her når utfordringen er publisert.</value></data>
+  <data name="RidingTeamsTitle" xml:space="preserve"><value>Lag</value></data>
+  <data name="RidingTeamsSubtitle" xml:space="preserve"><value>Sjekk farten på dragene dere kjører sammen.</value></data>
+  <data name="RidingTeamsEmpty" xml:space="preserve"><value>Du er ikke med på noe lag ennå</value></data>
+  <data name="RidingTeamsEmptyHelp" xml:space="preserve"><value>Lag et lag og del lenken med dem du kjører med, eller åpne en lenke noen har sendt deg.</value></data>
+  <data name="RidingTeamCreate" xml:space="preserve"><value>Lag et lag</value></data>
+  <data name="RidingTeamCreated" xml:space="preserve"><value>Laget er klart. Del lenken med de andre.</value></data>
+  <data name="RidingTeamName" xml:space="preserve"><value>Lagnavn</value></data>
+  <data name="RidingTeamIRide" xml:space="preserve"><value>Jeg kjører på dette laget</value></data>
+  <data name="RidingTeamIRideHelp" xml:space="preserve"><value>La denne stå av hvis du bare er trener for laget.</value></data>
+  <data name="RidingTeamRiders" xml:space="preserve"><value>{0} ryttere</value></data>
+  <data name="RidingTeamOneRider" xml:space="preserve"><value>1 rytter</value></data>
+  <data name="RidingTeamRole_rider" xml:space="preserve"><value>Rytter</value></data>
+  <data name="RidingTeamRole_coach" xml:space="preserve"><value>Trener</value></data>
+  <data name="RidingTeamManager" xml:space="preserve"><value>Lagleder</value></data>
+  <data name="RidingTeamRidersTitle" xml:space="preserve"><value>Ryttere</value></data>
+  <data name="RidingTeamCoachesTitle" xml:space="preserve"><value>Trenere</value></data>
+  <data name="RidingTeamNoRiders" xml:space="preserve"><value>Ingen ryttere ennå. Del lenken for ryttere nedenfor.</value></data>
+  <data name="RidingTeamPlaces" xml:space="preserve"><value>{0} av {1} plasser tatt</value></data>
+  <data name="RidingTeamJoinedOn" xml:space="preserve"><value>Med siden {0}</value></data>
+  <data name="RidingTeamYou" xml:space="preserve"><value>{0} (deg)</value></data>
+  <data name="RidingTeamYouAlone" xml:space="preserve"><value>Deg</value></data>
+  <data name="RidingTeamUnnamed" xml:space="preserve"><value>Uten navn</value></data>
+  <data name="RidingTeamManage" xml:space="preserve"><value>Administrer {0}</value></data>
+  <data name="RidingTeamMakeManager" xml:space="preserve"><value>Gjør til lagleder</value></data>
+  <data name="RidingTeamStopManager" xml:space="preserve"><value>Fjern som lagleder</value></data>
+  <data name="RidingTeamRemove" xml:space="preserve"><value>Ta av laget</value></data>
+  <data name="RidingTeamRemoveHelp_rider" xml:space="preserve"><value>{0} er ikke lenger med på laget og slutter å dele med det, også drag som allerede er kjørt. Invitasjonslenkene byttes ut, så del de nye med de som ikke har blitt med ennå.</value></data>
+  <data name="RidingTeamRemoveHelp_coach" xml:space="preserve"><value>{0} er ikke lenger med på laget og ser ikke lenger dragene til laget. Invitasjonslenkene byttes ut, så del de nye med de som ikke har blitt med ennå.</value></data>
+  <data name="RidingTeamRemoved" xml:space="preserve"><value>{0} er ikke lenger med på laget.</value></data>
+  <data name="RidingTeamLinksTitle" xml:space="preserve"><value>Inviter flere</value></data>
+  <data name="RidingTeamLinksHelp" xml:space="preserve"><value>Alle som er logget inn og har en lenke, kan bli med, og hver lenke virker for flere. Bare lagledere ser lenkene.</value></data>
+  <data name="RidingTeamLink_rider" xml:space="preserve"><value>Lenke for ryttere</value></data>
+  <data name="RidingTeamLink_coach" xml:space="preserve"><value>Lenke for trenere, som ser dragene uten å bli tidtatt</value></data>
+  <data name="RidingTeamLinkCopy" xml:space="preserve"><value>Kopier lenken</value></data>
+  <data name="RidingTeamLinkReplace" xml:space="preserve"><value>Bytt ut lenken</value></data>
+  <data name="RidingTeamLinkReplaceHelp" xml:space="preserve"><value>Lenken du har delt, slutter å virke. De som har blitt med, blir værende på laget.</value></data>
+  <data name="RidingTeamLinkReplaced" xml:space="preserve"><value>Laget har fått en ny lenke.</value></data>
+  <data name="RidingTeamRename" xml:space="preserve"><value>Endre navn</value></data>
+  <data name="RidingTeamRenamed" xml:space="preserve"><value>Laget har fått nytt navn.</value></data>
+  <data name="RidingTeamLeave" xml:space="preserve"><value>Forlat laget</value></data>
+  <data name="RidingTeamLeaveRiderHelp" xml:space="preserve"><value>Du slutter å dele med laget med en gang, også drag du allerede har kjørt.</value></data>
+  <data name="RidingTeamLeaveCoachHelp" xml:space="preserve"><value>Du ser ikke lenger dragene til laget.</value></data>
+  <data name="RidingTeamLeaveLastHelp" xml:space="preserve"><value>Du er den eneste som er igjen, så laget blir slettet.</value></data>
+  <data name="RidingTeamLeft" xml:space="preserve"><value>Du har forlatt laget.</value></data>
+  <data name="RidingTeamDelete" xml:space="preserve"><value>Slett laget</value></data>
+  <data name="RidingTeamDeleteHelp" xml:space="preserve"><value>Laget blir borte for alle, og ingen deler med det lenger. Dette kan ikke angres.</value></data>
+  <data name="RidingTeamDeleted" xml:space="preserve"><value>Laget er slettet.</value></data>
+  <data name="RidingTeamBack" xml:space="preserve"><value>Alle lag</value></data>
+  <data name="RidingTeamSharing" xml:space="preserve"><value>Ryttere deler dragene de kjører sammen, fra den dagen de blir med: sløyfetider, rekkefølge, luker og fart. Resten av øktene, personlige rekorder og watt forblir private.</value></data>
+  <data name="RidingTeamJoinTitle" xml:space="preserve"><value>Bli med på et lag</value></data>
+  <data name="RidingTeamJoinOffer_rider" xml:space="preserve"><value>Du er invitert til å kjøre på dette laget.</value></data>
+  <data name="RidingTeamJoinOffer_coach" xml:space="preserve"><value>Du er invitert som trener for dette laget.</value></data>
+  <data name="RidingTeamJoinSoFar" xml:space="preserve"><value>Laget har {0} så langt.</value></data>
+  <data name="RidingTeamJoinShares_rider" xml:space="preserve"><value>Fra i dag ser alle på laget, også trenerne, dragene dere kjører sammen: sløyfetidene dine, plassen i rekken, luker og fart. De ser også navnet fra kontoen din.</value></data>
+  <data name="RidingTeamJoinPrivate_rider" xml:space="preserve"><value>Resten av øktene dine, personlige rekorder og watt forblir private. Du kan forlate laget når som helst, og da slutter delingen, også for tidligere drag.</value></data>
+  <data name="RidingTeamJoinShares_coach" xml:space="preserve"><value>Du ser dragene rytterne kjører sammen. Du deler ingenting fra din egen kjøring, og laget ser navnet fra kontoen din.</value></data>
+  <data name="RidingTeamJoinChange_rider" xml:space="preserve"><value>Du er trener for dette laget nå. Blir du med som rytter, begynner du å dele.</value></data>
+  <data name="RidingTeamJoinChange_coach" xml:space="preserve"><value>Du er rytter på dette laget nå. Blir du trener, slutter du å dele, også drag du allerede har kjørt.</value></data>
+  <data name="RidingTeamJoin_rider" xml:space="preserve"><value>Bli med som rytter</value></data>
+  <data name="RidingTeamJoin_coach" xml:space="preserve"><value>Bli med som trener</value></data>
+  <data name="RidingTeamJoined" xml:space="preserve"><value>Du er nå med på {0}.</value></data>
+  <data name="RidingTeamAlreadyIn" xml:space="preserve"><value>Du er allerede med på dette laget.</value></data>
+  <data name="RidingTeamOpen" xml:space="preserve"><value>Åpne laget</value></data>
+  <data name="RidingTeamLinkGone" xml:space="preserve"><value>Denne invitasjonslenken virker ikke lenger. Be laget om en ny.</value></data>
+  <data name="RidingTeamNotFound" xml:space="preserve"><value>Du er ikke med på dette laget, eller det er slettet.</value></data>
+  <data name="RidingTeamNameInvalid" xml:space="preserve"><value>Gi laget et navn på høyst 60 tegn.</value></data>
+  <data name="RidingTeamFull" xml:space="preserve"><value>Laget er fullt.</value></data>
+  <data name="RidingTeamLimit" xml:space="preserve"><value>Du er med på 20 lag, og det er det høyeste antallet. Forlat ett først.</value></data>
+  <data name="RidingTeamLastManager" xml:space="preserve"><value>Laget må ha en lagleder. Gjør noen andre til lagleder først, eller slett laget.</value></data>
 </root>

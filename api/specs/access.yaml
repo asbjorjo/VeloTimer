@@ -3,11 +3,11 @@
 openapi: 3.1.1
 info:
   title: VeloTime Access API
-  description: Roles, invitations, role snapshots and personal access tokens.
+  description: Roles, invitations, role snapshots, riding teams and personal access tokens.
   version: 1.0.0
 tags:
   - name: Access
-    description: Roles, invitations, role snapshots and personal access tokens.
+    description: Roles, invitations, role snapshots, riding teams and personal access tokens.
 paths:
   /api/access/me/snapshot:
     get:
@@ -395,6 +395,295 @@ paths:
           $ref: '#/components/responses/NotFoundProblem'
         '409':
           $ref: '#/components/responses/ConflictProblem'
+  /api/access/teams:
+    get:
+      operationId: ListMyRidingTeams
+      tags: [Access]
+      summary: The teams the caller rides in or coaches, by name
+      security:
+        - Bearer: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RidingTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+    post:
+      operationId: CreateRidingTeam
+      tags: [Access]
+      summary: Creates a team the caller manages, as one of its riders or as a coach
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRidingTeamRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/access/teams/invite/preview:
+    post:
+      operationId: PreviewRidingTeamInvite
+      tags: [Access]
+      summary: What a team link offers, for the person to confirm
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessInviteTokenRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamInviteDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/access/teams/invite/accept:
+    post:
+      operationId: AcceptRidingTeamInvite
+      tags: [Access]
+      summary: Joins the team of a link as the caller, or changes the caller's role in it
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessInviteTokenRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/access/teams/{id}:
+    get:
+      operationId: GetRidingTeam
+      tags: [Access]
+      summary: One team with its people. 404 for anyone who is not in it, platform admins included
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+    put:
+      operationId: RenameRidingTeam
+      tags: [Access]
+      summary: Renames a team (its managers)
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameRidingTeamRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+    delete:
+      operationId: DeleteRidingTeam
+      tags: [Access]
+      summary: Deletes a team (its managers); nobody shares with it any more
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/access/teams/{id}/links/{role}:
+    post:
+      operationId: ReplaceRidingTeamLink
+      tags: [Access]
+      summary: Makes a new link for riders or coaches (managers); the old one stops working
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+  /api/access/teams/{id}/people/{userId}:
+    put:
+      operationId: SetRidingTeamManager
+      tags: [Access]
+      summary: Makes someone in the team a manager of it, or takes that away (managers)
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetRidingTeamManagerRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+    delete:
+      operationId: RemoveRidingTeamPerson
+      tags: [Access]
+      summary: Takes someone out of the team (managers), or the caller themself; their sharing stops at once
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
 components:
   securitySchemes:
     Bearer:
@@ -669,6 +958,14 @@ components:
           type: ['null', array]
           items:
             type: string
+    CreateRidingTeamRequest:
+      type: object
+      required: [name, rides]
+      properties:
+        name:
+          type: string
+        rides:
+          type: boolean
     PersonalTokenCreatedDTO:
       type: object
       required: [token, value]
@@ -735,3 +1032,78 @@ components:
           type: ['null', string]
         code:
           type: string
+    RenameRidingTeamRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    RidingTeamDTO:
+      type: object
+      required: [id, name, createdAt, role, manages, people, riderLink, coachLink]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        role:
+          type: string
+        manages:
+          type: boolean
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/RidingTeamPersonDTO'
+        riderLink:
+          type: ['null', string]
+        coachLink:
+          type: ['null', string]
+    RidingTeamInviteDTO:
+      type: object
+      required: [teamId, name, role, riders, currentRole, full]
+      properties:
+        teamId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          type: string
+        riders:
+          type: integer
+          format: int32
+        currentRole:
+          type: ['null', string]
+        full:
+          type: boolean
+    RidingTeamPersonDTO:
+      type: object
+      required: [userId, name, role, manages, joinedAt, sharesAfter, isMe]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: ['null', string]
+        role:
+          type: string
+        manages:
+          type: boolean
+        joinedAt:
+          type: string
+          format: date-time
+        sharesAfter:
+          type: ['null', string]
+          format: date-time
+        isMe:
+          type: boolean
+    SetRidingTeamManagerRequest:
+      type: object
+      required: [manages]
+      properties:
+        manages:
+          type: boolean

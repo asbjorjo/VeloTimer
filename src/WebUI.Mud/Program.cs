@@ -342,6 +342,7 @@ app.MapDisplayAdministrationBffEndpoints();
 app.MapChallengeAdministrationBffEndpoints();
 app.MapChallengeBffEndpoints();
 app.MapAccessBffEndpoints();
+app.MapRidingTeamBffEndpoints();
 app.MapLanguageSelectionEndpoints();
 app.MapCookieConsentEndpoints();
 app.MapLegacyRiderRouteEndpoints();

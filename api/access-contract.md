@@ -54,7 +54,7 @@ invites for a rider.
 
 Failures are ProblemDetails with a `code` extension from `AccessProblemCodes`: `unknown_role` (400),
 `scope_mismatch` (400), `forbidden` (403), `already_granted` (409), `last_facility_admin` (409),
-`grant_not_found` (404), `invite_not_found` (404), `invite_unavailable` (409).
+`grant_not_found` (404), `invite_not_found` (404), `invite_unavailable` (409). [Riding teams](#riding-teams) have their own.
 
 ## Snapshots and caching
 
@@ -98,6 +98,41 @@ user search and direct grants, and adding a coach by email read Keycloak's admin
 `velotime-user-directory`: realm-management `view-users` and `query-users`, secret `USER_DIRECTORY_CLIENT_SECRET`).
 The BFF checks the route's `AccessPolicies` first, so administrators need no Keycloak roles. Without the secret the
 lookups fail and sign-in is unaffected.
+
+## Riding teams
+
+Teams of riders who look at the efforts they ride together ([team pursuit plan](../docs/team-pursuit-plan.md)); not the
+teams of a challenge. `riding_team` holds the name and two links, `riding_team_person` each stay of a person. Being in the
+team is what opens it: there is no role, grant or permission for it, nothing in the snapshot, and platform admins and service
+accounts get no access. Every route takes a Keycloak token; personal access tokens are refused.
+
+| Route | Who | Result |
+| --- | --- | --- |
+| `GET /api/access/teams` | any user | `RidingTeamDTO[]`: the caller's teams by name |
+| `POST /api/access/teams` | any user | 201 `RidingTeamDTO`; body `CreateRidingTeamRequest(name, rides)`. The creator manages it, as a rider (`rides`) or a coach |
+| `GET /api/access/teams/{id}` | its people | `RidingTeamDTO(id, name, createdAt, role, manages, people[], riderLink, coachLink)`; `role` and `manages` are the caller's, the links are null unless they manage |
+| `PUT /api/access/teams/{id}` | its managers | renamed; body `RenameRidingTeamRequest(name)` |
+| `DELETE /api/access/teams/{id}` | its managers | 204; everyone's stay ends |
+| `POST /api/access/teams/{id}/links/{role}` | its managers | a new `rider` or `coach` link; the old one stops working |
+| `PUT /api/access/teams/{id}/people/{userId}` | its managers | body `SetRidingTeamManagerRequest(manages)` |
+| `DELETE /api/access/teams/{id}/people/{userId}` | its managers, or the person themself | 204 |
+| `POST /api/access/teams/invite/preview` | any user with a link | `RidingTeamInviteDTO(teamId, name, role, riders, currentRole, full)`; body `AccessInviteTokenRequest(token)` |
+| `POST /api/access/teams/invite/accept` | any user with a link | joined; accepting again changes nothing |
+
+- A `rider` is timed and shares; a `coach` only looks. Leaving and coming back, or changing between rider and coach
+  (accepting the other link), starts a new stay with a new `joinedAt`.
+- A rider shares from the start of the day of `people[].joinedAt`, in the time zone of the facility ridden at, so a team made
+  after a practice sees that practice. Nothing from before `people[].sharesAfter` is shared: when the person last stopped being
+  one of the team's riders, null if they never did. Someone who leaves and comes back the same day does not share the
+  morning again.
+- A link works for several people until it is replaced. Its token is stored as it is, so managers can copy it again. When
+  a manager takes someone out, both links are replaced.
+- A team keeps at least one manager while anyone else is in it. The last person who leaves deletes it.
+- At most 12 riders and 6 coaches in a team, and 20 teams for one person, also when they join several at once.
+- `people[].name` is the name in the token when the person joined.
+- Someone who is not in the team gets 404 `team_not_found`, whether it exists or not. Other codes: `forbidden` (403),
+  `team_name` (400), `unknown_role` (400, a link that is neither rider nor coach), `invite_not_found` (404, unknown or
+  replaced link), `team_full`, `team_limit` and `last_team_manager` (409).
 
 ## Facility scope (phase 2)
 

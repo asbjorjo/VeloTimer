@@ -15,6 +15,7 @@ public static class HostingExtensions
         builder.AddModuleCache();
         builder.Services.AddScoped<AccessService>();
         builder.Services.AddScoped<PersonalTokenService>();
+        builder.Services.AddScoped<RidingTeamService>();
         return builder;
     }
 }

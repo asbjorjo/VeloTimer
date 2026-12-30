@@ -16,6 +16,8 @@ public static class RiderRoutes
     public const string Account = "me/account";
 
     public const string Trophies = "me/trophies";
+    /// <summary>Riding teams (docs/team-pursuit-plan.md); the teams of a challenge live on the challenge.</summary>
+    public const string Teams = "me/teams";
     /// <summary>Open to every signed-in user, next to the results.</summary>
     public const string Challenges = "challenges";
 
@@ -32,6 +34,10 @@ public static class RiderRoutes
     public static string Challenge(Guid id) => $"{Challenges}/{id:D}";
     /// <summary>The link a captain shares to invite someone to the team.</summary>
     public static string TeamInvite(Guid challengeId, string token) => $"{Challenge(challengeId)}/join/{Uri.EscapeDataString(token)}";
+
+    public static string Team(Guid id) => $"{Teams}/{id:D}";
+    /// <summary>The link a riding team's manager shares to let riders or coaches in.</summary>
+    public static string RidingTeamInvite(string token) => $"{Teams}/join/{Uri.EscapeDataString(token)}";
 
     public static string Transponder(Guid id) => $"{Transponders}/{id:D}";
 

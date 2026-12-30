@@ -68,5 +68,6 @@ builder.Services.AddScoped<IDisplaysAdministrationService, DisplaysAdministratio
 builder.Services.AddScoped<IChallengesAdministrationService, ChallengesAdministrationHttpService>();
 builder.Services.AddScoped<IChallengesService, ChallengesHttpService>();
 builder.Services.AddScoped<IAccessAdministrationService, AccessAdministrationHttpService>();
+builder.Services.AddScoped<IRidingTeamsService, RidingTeamsHttpService>();
 
 await builder.Build().RunAsync();
