@@ -36,8 +36,8 @@ Published work points the same way:
 - In a [wind tunnel][barry], riders 2 to 4 had 45, 55 and 57 % less drag than alone. Leading is therefore by far the hardest
   place, and turn length is the main way to spread the load.
 - [Models of the pursuit][wagner] treat changes as happening in the banking, which makes the half lap the natural step.
-  In their 3000 m
-  example, choosing the turn lengths as well as the power gave the fastest result.
+  In
+  their 3000 m example, choosing the turn lengths as well as the power gave the fastest result.
 - [The USA team's model][usa] planned who leads, for how long, and when the fourth rider drops off, in half and quarter laps.
 - [Canada's performance staff][canada] say that a tenth of a second in a lap matters, and get a timing report on every ride.
 
