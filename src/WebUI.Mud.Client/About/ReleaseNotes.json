@@ -22,16 +22,7 @@
           "audience": "coaches",
           "en": "Coaches join with a link of their own and see the same pacing as the riders.",
           "nb": "Trenere blir med via en egen lenke og ser det samme som rytterne."
-        }
-      ]
-    },
-    {
-      "date": "2026-12-30",
-      "title": {
-        "en": "Clearer messages when a transponder can't be registered",
-        "nb": "Tydeligere meldinger når en transponder ikke kan registreres"
-      },
-      "items": [
+        },
         {
           "audience": "riders",
           "en": "If a transponder is registered to someone else, or its code isn't valid, the registration form now says so and tells you what to do.",
