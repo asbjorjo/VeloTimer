@@ -299,6 +299,9 @@
   <data name="TransponderDeleted" xml:space="preserve"><value>Transponder deleted.</value></data>
   <data name="SelectOwnerSearchResults" xml:space="preserve"><value>Select an owner from the search results.</value></data>
   <data name="RegistrationEndBeforeStart" xml:space="preserve"><value>Registration end date cannot be before its start date.</value></data>
+  <data name="TransponderOwnedByAnother" xml:space="preserve"><value>This transponder is registered to someone else during this period. If they have stopped using it, ask them to end their ownership, or choose a later start date if it has already ended.</value></data>
+  <data name="OwnershipPeriodTaken" xml:space="preserve"><value>Another owner has this transponder during this period. End that ownership first, or choose other dates.</value></data>
+  <data name="TransponderCodeInvalid" xml:space="preserve"><value>This transponder code isn’t valid. Check the code printed on the transponder and try again.</value></data>
   <data name="InvalidRegistrationResponse" xml:space="preserve"><value>The registration could not be completed. Please try again.</value></data>
   <data name="ConfirmOwnershipChange" xml:space="preserve"><value>Confirm ownership change</value></data>
   <data name="OwnershipConfirmationDetails" xml:space="preserve"><value>Existing ownership: {0}. Proposed ownership: {1}. This may shorten existing coverage. If ownership changed, review these updated dates before confirming.</value></data>

@@ -299,6 +299,9 @@
   <data name="TransponderDeleted" xml:space="preserve"><value>Transponderen er slettet.</value></data>
   <data name="SelectOwnerSearchResults" xml:space="preserve"><value>Velg en eier fra søkeresultatene.</value></data>
   <data name="RegistrationEndBeforeStart" xml:space="preserve"><value>Sluttdatoen for registreringen kan ikke være før startdatoen.</value></data>
+  <data name="TransponderOwnedByAnother" xml:space="preserve"><value>Transponderen er registrert på en annen i denne perioden. Hvis den andre har sluttet å bruke den, be om at eierperioden avsluttes, eller velg en senere startdato hvis den allerede er avsluttet.</value></data>
+  <data name="OwnershipPeriodTaken" xml:space="preserve"><value>En annen eier har transponderen i denne perioden. Avslutt den eierperioden først, eller velg andre datoer.</value></data>
+  <data name="TransponderCodeInvalid" xml:space="preserve"><value>Transponderkoden er ikke gyldig. Kontroller koden som står på transponderen, og prøv igjen.</value></data>
   <data name="InvalidRegistrationResponse" xml:space="preserve"><value>Kunne ikke fullføre registreringen. Prøv igjen.</value></data>
   <data name="ConfirmOwnershipChange" xml:space="preserve"><value>Bekreft endring av eierperiode</value></data>
   <data name="OwnershipConfirmationDetails" xml:space="preserve"><value>Eksisterende eierperioder: {0}. Foreslått eierperiode: {1}. Dette kan forkorte eksisterende dekning. Hvis eierskapet er endret, bør du kontrollere de oppdaterte datoene før du bekrefter.</value></data>

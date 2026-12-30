@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-30",
+      "title": {
+        "en": "Clearer messages when a transponder can't be registered",
+        "nb": "Tydeligere meldinger når en transponder ikke kan registreres"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "If a transponder is registered to someone else, or its code isn't valid, the registration form now says so and tells you what to do.",
+          "nb": "Hvis en transponder er registrert på en annen, eller koden ikke er gyldig, sier registreringsskjemaet nå fra om det og hva du kan gjøre."
+        }
+      ]
+    },
+    {
       "date": "2026-12-29",
       "title": {
         "en": "A symbol marks derny times, also on info screens",

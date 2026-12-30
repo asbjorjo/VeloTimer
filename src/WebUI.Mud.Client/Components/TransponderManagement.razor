@@ -23,7 +23,8 @@
         <MudButton OnClick="Register" Disabled="@(_busy || !_namesLoaded)" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">@L["RegisterTransponder"]</MudButton>
     </Actions>
 </PageHeader>
-@if (_error is not null)
+@* An open editor shows the error itself: on a phone it covers the page. *@
+@if (_error is not null && _editor is null)
 {
     <MudAlert Severity="Severity.Error" ShowCloseIcon="true" CloseIconClicked="() => _error = null" Class="mb-4">@_error</MudAlert>
 }
@@ -31,6 +32,7 @@
     <ChildContent>
     @if (_editor is not null)
     {
+    @if (_error is not null) { <MudAlert Severity="Severity.Error" Class="mb-4" role="alert" data-testid="transponder-editor-error">@_error</MudAlert> }
     <MudForm @ref="_form" @bind-IsValid="_valid">
         <MudGrid>
             @if (_editor == "register")
@@ -595,7 +597,7 @@ else
             Snackbar.Add(L["Saved"], Severity.Success);
             await Load();
         }
-        catch (HttpRequestException exception) { _error = ErrorFor(exception); }
+        catch (HttpRequestException exception) { _error = SaveErrorFor(exception); }
         catch (PresentationValidationException exception) { _error = L[exception.ResourceKey]; }
         catch (Exception) { _error = L["RequestFailed"]; }
         finally { _busy = false; }
@@ -660,6 +662,14 @@ else
         _ => L["Unknown"].Value
     };
     private string Format(DateTimeOffset? value) => Display.Timestamp(value);
+    // The editor already checks the dates and the owner, so a rejected registration means an unknown code.
+    private string SaveErrorFor(HttpRequestException exception) => (_editor, exception.StatusCode) switch
+    {
+        ("register" or "ownership", System.Net.HttpStatusCode.Conflict) =>
+            L[Administration ? "OwnershipPeriodTaken" : "TransponderOwnedByAnother"].Value,
+        ("register", System.Net.HttpStatusCode.BadRequest) => L["TransponderCodeInvalid"].Value,
+        _ => ErrorFor(exception)
+    };
     private string ErrorFor(HttpRequestException exception) => exception.StatusCode switch
     {
         System.Net.HttpStatusCode.Unauthorized => L["SignInRequired"].Value,
