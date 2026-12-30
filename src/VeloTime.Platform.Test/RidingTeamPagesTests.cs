@@ -113,7 +113,8 @@ public sealed class RidingTeamPagesTests
         {
             Assert.Contains("The breakaway", test.Html);
             Assert.Contains("The team has 3 riders so far.", test.Html);
-            Assert.Contains("From today, everyone in the team sees the efforts you ride together", test.Html);
+            Assert.Contains("From today, everyone in the team, coaches included, sees the efforts you ride together", test.Html);
+            Assert.Contains("the name from your account", test.Html);
             Assert.Contains("personal bests and your power stay private", test.Html);
             Assert.Empty(api.Calls);
             await test.Invoke("Join");

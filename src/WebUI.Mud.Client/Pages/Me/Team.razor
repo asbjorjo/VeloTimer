@@ -126,7 +126,7 @@
 
     private async Task Remove(RidingTeamPersonDTO person)
     {
-        if (!await Ask("RidingTeamRemove", L["RidingTeamRemoveHelp", Name(person)])) return;
+        if (!await Ask("RidingTeamRemove", L[$"RidingTeamRemoveHelp_{person.Role}", Name(person)])) return;
         await Change(async () =>
         {
             await Api.RemoveAsync(TeamId, person.UserId, _lifetime.Token);
