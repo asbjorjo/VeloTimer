@@ -21,6 +21,14 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.18.7"></a>
+## [2.18.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.7) (2026-12-30)
+
+### Bug Fixes
+
+* **webui:** explain why a transponder registration was refused ([583f17d](https://www.github.com/asbjorjo/VeloTimer/commit/583f17d92149c51ebd1b8fd467a51b4ea206ee7f))
+* **webui:** explain why a transponder registration was refused ([#612](https://www.github.com/asbjorjo/VeloTimer/issues/612)) ([d426c6f](https://www.github.com/asbjorjo/VeloTimer/commit/d426c6f223ba1809d627ddf50fe0ecc03ca041dc))
+
 <a name="2.18.6"></a>
 ## [2.18.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.6) (2026-12-29)
 
