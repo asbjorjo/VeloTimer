@@ -1,0 +1,220 @@
+# Team pursuit pacing
+
+Status: plan, not built. Requested by the owner on 2026-12-30. The [decisions](#decisions) are recommendations until the
+owner confirms them. Surveyed `develop` at 2.18.7.
+
+## Ask
+
+Riders practise team pursuits, typically 4000 m, and need to check the pacing of the group. Let them analyse their
+statistics as a team.
+
+## Summary
+
+- **The passings already hold the answer.** Riders in a line cross each timing loop 0.1 to 0.2 s apart, and times are stored to
+  the millisecond. That is enough to see who leads, when they change and how close the line is.
+- **What is missing is permission and a shared view.** A rider can only open their own sessions, and each session shows one
+  rider's laps. Those laps mislead in a team: a rider's lap reads slower in the lap where they swing off, although the
+  team kept its pace.
+- **Riders form a team and share only what they ride together.** Everything else in their sessions stays private.
+- **First useful version:** phases 1 and 2, teams and the pacing page for one effort.
+
+## What riders and coaches need to see
+
+| Question | Answer on the page |
+| --- | --- |
+| Did we hold the pace? | Team lap and half-lap times against a target, with the running difference |
+| Who lifted or dropped the pace? | Pace of each turn at the front, against the turn before |
+| Were the turns right? | Length of each turn, and each rider's share of the front |
+| Did the changes cost us? | Pace through each change, and how long the rider took to get back on |
+| Did the line hold together? | Gap between riders at every loop, and where a gap opened |
+| Who was struggling? | A rider whose gaps grow, whose turns slow down, or who leaves the line |
+| Are we improving? | Efforts side by side |
+
+Published work points the same way:
+
+- The official time is [the third rider's front wheel][uci], and half laps are timed on that rider too.
+- In a [wind tunnel][barry], riders 2 to 4 had 45, 55 and 57 % less drag than alone. Leading is therefore by far the hardest
+  place, and turn length is the main way to spread the load.
+- [Models of the pursuit][wagner] treat changes as happening in the banking, which makes the half lap the natural step.
+  In their 3000 m
+  example, choosing the turn lengths as well as the power gave the fastest result.
+- [The USA team's model][usa] planned who leads, for how long, and when the fourth rider drops off, in half and quarter laps.
+- [Canada's performance staff][canada] say that a tenth of a second in a lap matters, and get a timing report on every ride.
+
+## What the timing data shows
+
+### Checked on real rides
+
+Three 4000 m rides by two riders taking turns, from public results at Sola, two of them read at two loops half a lap apart:
+
+- One rider was in front for several laps, then the other. The rides had ten changes, and in the two rides read twice both
+  loops gave the same turns.
+- The rider behind was mostly 0.13 to 0.17 s back, about two metres from transponder to transponder.
+- In the lap of a change, the rider swinging off had a lap 0.13 to 0.21 s slower than the front of the pair. That is
+  the misleading lap above, as large as the pacing errors riders look for.
+
+**Not checked:** a full team of four. Four transponders cross a loop within about half a second, and it is not known how often one
+is missed. Phase 2 starts by checking this on a real ride.
+
+### Limits
+
+- **Changes are seen between loops, not as they happen.** On Sola's layout Red, Finish and Green are on the straights, and
+  the 200m and 100m loops are in the bends, where a change may be half done. A change is counted when the new leader is
+  still ahead at the next loop.
+- **Gaps are between transponders**, so they include about a bike length and depend on where each one is mounted. The page
+  shows seconds, and never a wheel gap in centimetres.
+- **A standing start has no gun time.** The clock starts when the transponders first cross the loop, slightly after the start.
+  The opening half lap and the total are marked as estimates.
+- **The team time is not official.** It uses the third transponder, not the third front wheel.
+- **Every rider needs their own registered transponder.** A missing rider changes who appears to lead, so the page must
+  say when a member was not timed. Somebody who is not in the team is never shown, only that an unknown rider was in the line.
+
+## How it works for riders
+
+### Teams
+
+A team is a lasting group: a name, its members and optionally a coach. It is separate from the teams in Challenges, which belong
+to one challenge and lock at its start.
+
+- Any rider can create one and becomes its manager. Others join through an invite link, like coaches do today, so
+  there is no searchable list of riders.
+- **Joining shares the efforts you ride with the team, from the day you join.** The join page says so before you accept.
+- Members see only the stretch ridden together: loop times, order, gaps and pace of the members in the line. They do not see
+  the rest of each other's sessions, personal bests, weight or power.
+- A team's coach sees the same as members. Seeing a rider's whole sessions still needs that rider's own coach invite.
+- Leaving stops the sharing at once, also for earlier efforts. The remaining members then see that a rider is missing.
+- A team has at most 12 members. A rider can be in several.
+
+### Finding efforts
+
+No start button. VeloTime looks for stretches where at least two members ride in a line:
+
+1. Two riders are together when they cross the same loop within 1 s of the rider ahead. The line can stretch from first
+   to last.
+2. A stretch lasts from the first loop to the last where that holds, and is kept from 1000 m up. One missed reading does not end it.
+3. Within it, the fastest 4000 m of the team is suggested as the effort. Members can choose another distance (1000, 2000 or
+   3000 m, or the whole stretch) and move the start.
+
+A slow warm-up in a line is also a stretch, so the list shows the pace and puts the fastest first. The 1 s limit and the
+minimum distance are starting values to tune in phase 2.
+
+### The pacing page
+
+`/me/teams/{team}/efforts/{effort}`, from top to bottom:
+
+1. **Result**: team time, average lap, fastest and slowest lap, difference from the target, air density.
+2. **Pace**: a chart of half-lap times with the target line and one colour per leading rider, so a surge or a fade is seen
+   together with who made it. Table underneath, with laps and the running difference.
+3. **Turns**: one row per turn: rider, laps led, average lap, change from the previous turn, and time to get back on.
+4. **Line**: the order at every loop with the gap to the rider ahead. Opened gaps are marked.
+5. **Riders**: share of the front, average pace in front, average gap, and where they left the line.
+
+On phones the turns come first and the pace table is collapsed.
+
+**Definitions**
+
+| Figure | Definition |
+| --- | --- |
+| Team pace | Time between the first member crossing a loop and the first member crossing it one lap (or half lap) later. Not affected by changes |
+| Team time | First member over the start to the third member over the finish. The second counts for a pair, and the page says which |
+| Turn | The time a rider is first at consecutive loops, counted in half laps |
+| Change cost | Team pace in the half lap of the change, against the mean of the half laps before and after |
+| Back on | Time from last being first to being last in the line and within 1 s of the rider ahead |
+| Off the line | More than 1 s behind the rider ahead until the end of the effort. Dropping the fourth rider can be planned, so it is a fact, not a fault |
+
+Half laps need two loops half a lap apart. Sola has Red and Green. Tracks without such a pair show whole laps only.
+
+### Target
+
+The team enters a target time or lap time, with a slower opening lap. `RacePace.Schedule` already spreads a time over laps and can be
+reused. Without a target, the effort is compared with its own average after the opening lap.
+
+## Design
+
+### Access: teams and who may see them
+
+- New tables for the team (name, manager) and an object type `team` with roles `team-member`, `team-manager` and `team-coach`
+  and the permissions `team.view` and `team.manage`. Grants, history, the 30-second snapshot and revocation work as for
+  coaches.
+- Only riders count in the line. `team-coach` gives the view without being timed.
+- Team links must work for several people, while invites today are single use. The team gets one link that stays valid
+  until a manager replaces it, as challenge teams have.
+- `GET /teams/{id}/members` returns the members and when each joined, for anyone with `team.view`. Statistics calls it with the
+  caller's own token.
+
+**Why not reuse coach access:** four riders would need twelve coach grants, each opening every session. **Why not reuse challenge
+teams:** they end with the challenge and share a score, not a ride.
+
+### Statistics: working out an effort
+
+- `GET /teams/{teamId}/efforts?from&to` lists stretches, and `GET /teams/{teamId}/efforts/detail?start&end` works one out.
+- Both read the members' existing samples by transponder and time, which already has an index. Ownership limits
+  (`OwnedUntil`), hidden facilities and derny periods apply as on the session page.
+- Each member's rides count only from the date they joined.
+- **Worked out when read, nothing stored and no recompute.** At most 12 members and 31 days per list. Measure before adding a cache.
+- The line analysis is a pure class, `TeamLine`, fed with (rider, loop, time). It gets unit tests without a database.
+- Names, targets and notes on an effort are kept by team and time, as race marks are, so they survive a recompute.
+
+### WebUI
+
+"Teams" under My riding, the join page, and the pacing page. The session page links to a team effort when the set was one. New
+texts in both languages, plus a What's new item.
+
+Speed skating has a team pursuit too, also timed on the third skater. Nothing here depends on cycling except the default distances,
+so it can follow when that sport is live.
+
+## Phases
+
+| Phase | Scope | Size |
+| --- | --- | --- |
+| 1. Teams | Access model, contract, invite link, join, leave, coach, `/me/teams` | Medium |
+| 2. Pacing | Check a real ride with four riders, then `TeamLine`, effort list and pacing page | Large |
+| 3. Targets and comparison | Saved target, names and notes, two efforts side by side, trend, CSV | Medium |
+| 4. Live | Lap, difference from target and turns for a coach trackside, on the existing squad stream | Medium |
+| 5. Power | Watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
+
+Phases 1 and 2 are released together, because a team without the pacing page gives riders nothing.
+
+Deploy order: Access migration and API, Statistics API, then WebUI. All changes are additive.
+
+## Risks
+
+- **Missed readings with four riders close together.** One missing time must read as "not timed", never as a change of
+  leader. If misses are common, the order needs smoothing over several loops.
+- **Two teams on the track.** Only members count in the line, so another team is never mixed in. Other passings are used for one
+  thing: to say that an unknown rider was in the line, as the clear-air check does today.
+- **Sharing by mistake.** Members can see when they rode together. The join page has to be clear, and leaving has to be easy.
+- **Small differences look important.** Half laps are shown to a hundredth of a second. Text says what happened, not who
+  is to blame.
+
+## Tests that decide it works
+
+- Four riders with known turns give the right order, turns and changes, also with one reading missing at any loop.
+- A change does not alter the team pace when the front keeps its speed.
+- A member never sees another member's passing outside the shared stretch, from before they joined, or after they left.
+- An unknown rider in the line is never named.
+- The team time equals the third member's finish minus the first member's start.
+- A transponder that changed owner mid-session counts for each owner's part only.
+- A recompute keeps targets and notes on the right effort.
+
+## Decisions
+
+Recommendations, waiting for the owner:
+
+1. **What members share**: only efforts ridden together, from the day they join.
+2. **Who makes teams**: any rider, by invite link.
+3. **Team time**: third rider, as in the rules. Second for a pair.
+4. **Finding efforts**: automatic, with the fastest 4000 m suggested and adjustable.
+5. **Order**: teams and the pacing page first, then targets, live and power.
+6. **Subscription**: part of the Website subscription, as sessions and challenges are.
+
+## Sources
+
+[UCI track rules][uci] (articles 3.2.077 to 3.2.092), [drag in a team pursuit][barry], [pacing strategies for team pursuit][wagner],
+[the USA team's planning model][usa], [The art of the team pursuit][canada].
+
+[uci]: https://assets.ctfassets.net/761l7gh5x5an/7IE4WjTvQLqeRF5aniDP34/886f3c73d9f0241465b71f9e2e0833d8/PART_3_E_-_As_of_01.09.2026.pdf
+[barry]: https://flair.monash.edu/publications/pdfs/BaBuThShBr_SpEn_2015.pdf
+[wagner]: https://arxiv.org/pdf/1104.0775
+[usa]: https://pubsonline.informs.org/doi/pdf/10.1287/inte.2025.0283
+[canada]: https://cyclingcanada.ca/?p=47653

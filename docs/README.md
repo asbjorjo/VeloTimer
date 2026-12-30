@@ -76,5 +76,6 @@ Plans record why a feature was built the way it was. They can be older than the 
 - [Statistics approval-limit editor](statistics-thresholds-ui.md)
 - [Statistics validity-threshold messaging rollout](statistics-validity-thresholds-messaging.md)
 - [Statistics item validity thresholds](statistics-validity-thresholds-plan.md)
+- [Team pursuit pacing](team-pursuit-plan.md)
 - [Time-bound timing-point/coursepoint associations](time-bound-timing-associations-plan.md)
 - [Track layouts on a map](track-map-plan.md)
