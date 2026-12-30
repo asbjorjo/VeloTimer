@@ -10,6 +10,8 @@ tags:
     description: Results, leaderboards, items and configurations.
   - name: RiderSessions
     description: A rider's sessions, laps and progress.
+  - name: TeamEfforts
+    description: What a riding team rode together, and its pacing.
   - name: RiderLive
     description: A rider's laps while they ride.
   - name: FacilityLive
@@ -4340,6 +4342,91 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/statistics/teams/{teamId}/efforts:
+    get:
+      operationId: ListTeamEfforts
+      tags: [TeamEfforts]
+      summary: List what the riders of a riding team rode together in a period of at most 31 days, the fastest first (anyone
+        in the team)
+      security:
+        - Bearer: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamEffortsDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/teams/{teamId}/efforts/detail:
+    get:
+      operationId: GetTeamEffort
+      tags: [TeamEfforts]
+      summary: "Get the pacing of one effort of a riding team: laps, turns in front, and the line at every loop (anyone in the
+        team)"
+      security:
+        - Bearer: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: metres
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamEffortDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequiredProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
 components:
   securitySchemes:
     Bearer:
@@ -7591,6 +7678,271 @@ components:
         dragAreaLapMax:
           type: ['null', number]
           format: double
+    TeamEffortChoiceDTO:
+      type: object
+      required:
+        - start
+        - distanceMetres
+        - seconds
+        - whole
+      properties:
+        start:
+          type: string
+          format: date-time
+        distanceMetres:
+          type: number
+          format: double
+        seconds:
+          type: ['null', number]
+          format: double
+        whole:
+          type: boolean
+    TeamEffortDTO:
+      type: object
+      required:
+        - start
+        - end
+        - facilityId
+        - distanceMetres
+        - seconds
+        - timedRider
+        - lapMetres
+        - airDensity
+        - airDensityEstimated
+        - standing
+        - halfLaps
+        - othersInLine
+        - derny
+        - choices
+        - earlier
+        - later
+        - marks
+        - turns
+        - riders
+        - passes
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        facilityId:
+          type: string
+          format: uuid
+        distanceMetres:
+          type: number
+          format: double
+        seconds:
+          type: ['null', number]
+          format: double
+        timedRider:
+          type: integer
+          format: int32
+        lapMetres:
+          type: number
+          format: double
+        airDensity:
+          type: ['null', number]
+          format: double
+        airDensityEstimated:
+          type: boolean
+        standing:
+          type: boolean
+        halfLaps:
+          type: boolean
+        othersInLine:
+          type: boolean
+        derny:
+          type: boolean
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamEffortChoiceDTO'
+        earlier:
+          type: ['null', string]
+          format: date-time
+        later:
+          type: ['null', string]
+          format: date-time
+        marks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamEffortMarkDTO'
+        turns:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamEffortTurnDTO'
+        riders:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamEffortRiderDTO'
+        passes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamEffortPassDTO'
+    TeamEffortMarkDTO:
+      type: object
+      required:
+        - distanceMetres
+        - seconds
+        - lapSeconds
+        - halfLapSeconds
+      properties:
+        distanceMetres:
+          type: number
+          format: double
+        seconds:
+          type: ['null', number]
+          format: double
+        lapSeconds:
+          type: ['null', number]
+          format: double
+        halfLapSeconds:
+          type: ['null', number]
+          format: double
+    TeamEffortPassDTO:
+      type: object
+      required:
+        - distanceMetres
+        - seconds
+        - places
+      properties:
+        distanceMetres:
+          type: number
+          format: double
+        seconds:
+          type: ['null', number]
+          format: double
+        places:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamEffortPlaceDTO'
+    TeamEffortPlaceDTO:
+      type: object
+      required:
+        - rider
+        - state
+        - gap
+      properties:
+        rider:
+          type: string
+          format: uuid
+        state:
+          type: string
+        gap:
+          type: ['null', number]
+          format: double
+    TeamEffortRiderDTO:
+      type: object
+      required:
+        - rider
+        - frontShare
+        - frontLapSeconds
+        - averageGap
+        - leftAtMetres
+        - notTimed
+      properties:
+        rider:
+          type: string
+          format: uuid
+        frontShare:
+          type: number
+          format: double
+        frontLapSeconds:
+          type: ['null', number]
+          format: double
+        averageGap:
+          type: ['null', number]
+          format: double
+        leftAtMetres:
+          type: ['null', number]
+          format: double
+        notTimed:
+          type: integer
+          format: int32
+    TeamEffortSummaryDTO:
+      type: object
+      required:
+        - start
+        - distanceMetres
+        - seconds
+        - timedRider
+        - lapSeconds
+        - facilityId
+        - riders
+        - stretchMetres
+      properties:
+        start:
+          type: string
+          format: date-time
+        distanceMetres:
+          type: number
+          format: double
+        seconds:
+          type: number
+          format: double
+        timedRider:
+          type: integer
+          format: int32
+        lapSeconds:
+          type: number
+          format: double
+        facilityId:
+          type: string
+          format: uuid
+        riders:
+          type: array
+          items:
+            type: string
+            format: uuid
+        stretchMetres:
+          type: number
+          format: double
+    TeamEffortTurnDTO:
+      type: object
+      required:
+        - rider
+        - startMetres
+        - distanceMetres
+        - lapSeconds
+        - lapChange
+        - changeSeconds
+        - backOnSeconds
+      properties:
+        rider:
+          type: string
+          format: uuid
+        startMetres:
+          type: number
+          format: double
+        distanceMetres:
+          type: number
+          format: double
+        lapSeconds:
+          type: ['null', number]
+          format: double
+        lapChange:
+          type: ['null', number]
+          format: double
+        changeSeconds:
+          type: ['null', number]
+          format: double
+        backOnSeconds:
+          type: ['null', number]
+          format: double
+    TeamEffortsDTO:
+      type: object
+      required:
+        - efforts
+        - more
+      properties:
+        efforts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamEffortSummaryDTO'
+        more:
+          type: boolean
     UnavailablePublicStatisticsConfigurationDTO:
       type: object
       required: [configuration, reason]

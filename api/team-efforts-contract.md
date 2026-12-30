@@ -1,0 +1,51 @@
+# Team efforts API contract
+
+What the riders of a [riding team](access-contract.md#riding-teams) rode together, and how they paced it
+(plan: [docs/team-pursuit-plan.md](../docs/team-pursuit-plan.md)). Owner: Module.Statistics. Times are UTC, quantities SI, durations
+in seconds. Responses are `no-store` and worked out on every read; nothing is stored.
+
+## Access
+
+Anyone in the team, rider or coach. Statistics asks Access for the team with the caller's own token on every read, so leaving a team
+closes it at once. Everyone else gets 404, as for a team that does not exist. 503 when Access can't be reached. Personal access
+tokens are not accepted.
+
+A rider's times count from the start of the day they joined, in the time zone of the facility, and never from before
+`sharesAfter`. Times after a transponder changed owner are not theirs. Riders are user ids; the names are in the team.
+
+What leaves here is only what the team's riders rode in a line, and those who had just left it. A rider who does not share yet, and anyone
+outside the team, shows as `othersInLine` and nothing more.
+
+## Finding efforts
+
+`GET /api/statistics/teams/{teamId}/efforts?from&to` (`ListTeamEfforts`), at most 31 days.
+
+- Two riders are together when they cross the same loop at most 1 s after the rider ahead. The first and last of the line can be
+  further apart. A stretch is at least 1,000 m of that, in track cycling. Missed readings do not end it.
+- Each stretch gives one effort: the fastest 4,000 m in it, or 3,000, 2,000 or 1,000 m when it is shorter. A start with a loop half
+  a lap away is preferred, because only it gives half laps.
+- `TeamEffortsDTO`: the fastest average speed first, at most 100, and `more` when there were others. Facilities without the Website
+  subscription are left out.
+
+## One effort
+
+`GET /api/statistics/teams/{teamId}/efforts/detail?start&metres` (`GetTeamEffort`)
+
+`start` and `metres` (4000, 3000, 2000 or 1000) are those of the effort. The nearest start in the stretch is used. Without `metres` it is
+the whole stretch around `start`. 404 when nothing was ridden together then, 402 at a facility without the Website subscription.
+
+- `seconds`: first rider over the start to `timedRider` over the finish. That is the third, as in the rules, or the second for a pair and for a
+  team that is down to two. Null when a loop missed somebody who may decide it.
+- `marks`: the front of the team at every half lap (`halfLaps`) or lap, whoever it is, so a change of leader does not slow it. Null where
+  the loop may have missed the leader.
+- `turns`: a rider leads from the first loop where they are in front and still ahead of the old leader the next time both are read. One missed
+  reading is never a change; it can move one to the next loop. `changeSeconds` is the half lap of the change against the mean of its
+  neighbours, `backOnSeconds` the time from the last loop in front to being last in the line.
+- `riders`: share of the distance in front, average lap there, average gap in the line, and `leftAtMetres` when they were more than 1 s behind
+  until the end, for at least half a lap.
+- `passes`: the line at every loop. `state` is `InLine`, `Off` (riding, but not in the line), `NotTimed` (missed by the loop) or `Away`.
+- `standing`: the first lap was at least 15 % slower than the median one. The clock starts at the first loop, so the time before it is not in.
+- `othersInLine`: a transponder outside the team was in the line or within 1 s ahead of it at three loops or more, so the front may not be the
+  team's.
+- `derny`: a derny was on the track, read by the loops or entered by an admin.
+- `choices`, `earlier` and `later`: what to ask for to see another distance or a start one lap away.

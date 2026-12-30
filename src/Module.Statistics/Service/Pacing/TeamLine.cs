@@ -228,6 +228,9 @@ public static class TeamLine
 
     public static TeamWindow Whole(TeamTrack track, TeamStretch stretch) => Window(track, stretch, 0, stretch.Passes.Count - 1);
 
+    /// <summary>Who rode in the line in one piece of a stretch.</summary>
+    public static IReadOnlyList<Guid> Riders(TeamStretch stretch, TeamWindow window) => Regulars(stretch, window.First, window.Last);
+
     private static IReadOnlyList<Guid> Regulars(TeamStretch stretch, int first, int last) => Regulars(stretch.Passes.Skip(first).Take(last - first + 1).ToList());
 
     private static TeamWindow Window(TeamTrack track, TeamStretch stretch, int first, int last)

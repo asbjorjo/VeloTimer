@@ -21,6 +21,9 @@ builder.Services.AddHttpClient<ICourseLayoutReferences, CourseLayoutReferences>(
     client.BaseAddress = new Uri("https+http://module-facilities-api"));
 builder.Services.AddHttpClient<IPublicCoursePointNames, PublicCoursePointNames>(client =>
     client.BaseAddress = new Uri("https+http://module-facilities-api"));
+// Riding teams (api/team-efforts-contract.md): Access says who is in one.
+builder.Services.AddHttpClient<IRidingTeamReader, RidingTeamReader>(client =>
+    client.BaseAddress = new Uri("https+http://module-access-api"));
 builder.Services.AddScoped<PublicStatisticsDiscovery>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<StatisticsKeyCache>();
