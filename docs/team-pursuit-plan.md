@@ -1,7 +1,7 @@
 # Team pursuit pacing
 
-Status: plan, not built. Requested by the owner on 2026-12-30. The [decisions](#decisions) are recommendations until the
-owner confirms them. Surveyed `develop` at 2.18.7.
+Status: plan, not built. Requested by the owner on 2026-12-30. The owner has confirmed what members
+share; the other [decisions](#decisions) are recommendations until confirmed. Surveyed `develop` at 2.18.7.
 
 ## Ask
 
@@ -199,9 +199,9 @@ Deploy order: Access migration and API, Statistics API, then WebUI. All changes 
 
 ## Decisions
 
-Recommendations, waiting for the owner:
+The first is confirmed by the owner (2026-12-30). The rest are recommendations.
 
-1. **What members share**: only efforts ridden together, from the day they join.
+1. **What members share**: only efforts ridden together, from the day they join. Confirmed.
 2. **Who makes teams**: any rider, by invite link.
 3. **Team time**: third rider, as in the rules. Second for a pair.
 4. **Finding efforts**: automatic, with the fastest 4000 m suggested and adjustable.
