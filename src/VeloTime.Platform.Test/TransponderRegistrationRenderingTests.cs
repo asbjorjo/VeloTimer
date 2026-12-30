@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -66,8 +67,26 @@ public sealed class TransponderRegistrationRenderingTests
         Assert.Empty(await SaveRegistration(MidnightTransitions.Zone, date, endBoundary ? date : null, false, succeeds: false));
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, false, "registered to someone else")]
+    [InlineData(HttpStatusCode.Conflict, true, "Another owner has this transponder")]
+    [InlineData(HttpStatusCode.BadRequest, false, "code isn’t valid")]
+    [InlineData(HttpStatusCode.BadRequest, true, "code isn’t valid")]
+    public async Task Save_RegisterOwnershipRefused_ExplainsWhyInsideTheEditor(HttpStatusCode status, bool administration, string expected)
+    {
+        var html = "";
+        Assert.Single(await SaveRegistration("Europe/Oslo", new(2026, 3, 29), null, administration, succeeds: false,
+            refusal: status, inspect: value => html = WebUtility.HtmlDecode(value)));
+        // On a phone the editor covers the page, so an alert outside it is never seen.
+        var alert = html.IndexOf("data-testid=\"transponder-editor-error\"", StringComparison.Ordinal);
+        Assert.True(alert > html.IndexOf("vt-editor-body", StringComparison.Ordinal), html);
+        Assert.Contains(expected, html[alert..]);
+        Assert.Equal(html.IndexOf(expected, StringComparison.Ordinal), html.LastIndexOf(expected, StringComparison.Ordinal));
+        Assert.DoesNotContain("cannot be deleted", html);
+    }
+
     private static async Task<List<RegisterTransponderRequest>> SaveRegistration(string zone, DateTime start, DateTime? end,
-        bool administration, bool succeeds = true)
+        bool administration, bool succeeds = true, HttpStatusCode? refusal = null, Action<string>? inspect = null)
     {
         var requests = new List<RegisterTransponderRequest>();
         var services = new ServiceCollection();
@@ -85,6 +104,7 @@ public sealed class TransponderRegistrationRenderingTests
                 Assert.Equal(administration, args[1]);
                 Assert.False(Assert.IsType<CancellationToken>(args[2]).IsCancellationRequested);
                 requests.Add(Assert.IsType<RegisterTransponderRequest>(args[0]));
+                if (refusal is { } status) throw new HttpRequestException("Refused.", null, status);
                 return new RegisterTransponderResult(false, null, []);
             }
             Assert.Equal(nameof(ITransponderManagementService.GetTranspondersAsync), method.Name);
@@ -121,6 +141,7 @@ public sealed class TransponderRegistrationRenderingTests
             host!.Refresh(); // Mount the actual MudForm and editor controls before executing Save.
             Assert.NotNull(Field<MudForm>(component!, "_form"));
             await Invoke(component!, "Save");
+            host.Refresh(); // Save ran outside a UI event, so nothing else renders its outcome.
             Assert.False(Field<bool>(component!, "_busy"));
             if (succeeds)
             {
@@ -130,8 +151,9 @@ public sealed class TransponderRegistrationRenderingTests
             else
             {
                 Assert.Equal("register", Field<string>(component!, "_editor"));
-                Assert.Empty(requests);
+                if (refusal is null) Assert.Empty(requests);
                 Assert.Contains("alert", root.ToHtmlString());
+                inspect?.Invoke(root.ToHtmlString());
             }
         });
         return requests;
