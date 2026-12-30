@@ -433,6 +433,7 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton<IChallengesService>(new FakeChallenges());
         // Riding teams (/me/teams).
         builder.Services.AddSingleton<IRidingTeamsService>(new FakeRidingTeams());
+        builder.Services.AddSingleton<ITeamEffortsService>(new FakeTeamEfforts());
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
         builder.Services.AddSingleton<IDeadLetterService, FakeDeadLetterService>();

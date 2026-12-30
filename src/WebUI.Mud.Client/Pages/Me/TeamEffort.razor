@@ -1,0 +1,290 @@
+@page "/me/teams/{TeamId:guid}/efforts"
+@attribute [Authorize]
+@using System.Net
+@using VeloTime.Module.Access.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Conditions
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inherits PresentationComponentBase
+@inject IRidingTeamsService Teams
+@inject ITeamEffortsService Efforts
+@inject IFacilityService Facilities
+@implements IDisposable
+@* The pacing of one effort of a riding team (docs/team-pursuit-plan.md "The pacing page"). *@
+
+<PageTitle>@Title</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@Title" Subtitle="@Subtitle">
+        <Actions>
+            <MudButton Href="@RiderRoutes.Team(TeamId)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@(_team?.Name ?? L["RidingTeamsTitle"].Value)</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_missing)
+    {
+        <div data-testid="team-effort-missing"><EmptyState Title="@L["TeamEffortMissing"]" Message="@L["TeamEffortMissingHelp"]" Icon="@Icons.Material.Outlined.Groups" /></div>
+    }
+    else if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
+    else if (_effort is not { } effort || _names is not { } names || !Display.IsReady) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" /> }
+    else
+    {
+        <div class="vt-effort-pick" data-testid="team-effort-choices">
+            <nav aria-label="@L["TeamEffortDistance"]">
+                @foreach (var choice in effort.Choices)
+                {
+                    var current = choice.Whole ? Metres is null : Metres is not null && Math.Abs(choice.DistanceMetres - effort.DistanceMetres) < 10;
+                    <a class="@($"vt-choice{(current ? " active" : "")}")" aria-current="@(current ? "true" : null)" href="@TeamEffortRoutes.Page(TeamId, choice.Start, choice.Whole ? null : Whole(choice.DistanceMetres))">
+                        @(choice.Whole ? L["TeamEffortWhole", TeamEffortText.Metres(Display, choice.DistanceMetres)] : TeamEffortText.Metres(Display, choice.DistanceMetres))
+                    </a>
+                }
+            </nav>
+            @if (effort.Earlier is not null || effort.Later is not null)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <MudButton Href="@Move(effort.Earlier)" Disabled="effort.Earlier is null" Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ChevronLeft">@L["TeamEffortEarlier"]</MudButton>
+                    <MudButton Href="@Move(effort.Later)" Disabled="effort.Later is null" Size="Size.Small" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ChevronRight">@L["TeamEffortLater"]</MudButton>
+                </div>
+            }
+        </div>
+
+        <div class="vt-tiles vt-effort-tiles" data-testid="team-effort-result">
+            <StatTile Label="@L["TeamEffortTime"]" Value="@(effort.Seconds is { } seconds ? TeamEffortText.Time(Display, seconds) : "–")" Tone="StatusTone.Info" TestId="team-effort-time"
+                      Caption="@L[effort.Seconds is null ? "TeamEffortNoTime" : effort.TimedRider == 3 ? "TeamEffortThird" : "TeamEffortSecond"]" />
+            @if (_laps.Count > 0)
+            {
+                <StatTile Label="@L["TeamEffortAverageLap"]" Value="@TeamEffortText.Lap(Display, _laps.Average())" Caption="@L[effort.Standing ? "TeamEffortAfterOpening" : "TeamEffortFrontNote"]" TestId="team-effort-lap" />
+                <StatTile Label="@L["TeamEffortFastestSlowest"]" Value="@($"{TeamEffortText.Lap(Display, _laps.Min())}–{TeamEffortText.Lap(Display, _laps.Max())}")"
+                          Caption="@L["TeamEffortSpread", TeamEffortText.Lap(Display, _laps.Max() - _laps.Min())]" TestId="team-effort-spread" />
+            }
+            @if (effort.AirDensity is { } density)
+            {
+                <StatTile Label="@L["TeamEffortAir"]" Value="@ConditionsFormat.Density(density, Display.NumberCulture)" Unit="kg/m³" Caption="@(effort.AirDensityEstimated ? L["TeamEffortAirEstimated"] : null)" TestId="team-effort-air" />
+            }
+        </div>
+        @foreach (var note in Notes(effort))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" data-testid="team-effort-note">@L[note]</MudAlert>
+        }
+
+        <div class="vt-effort-sections">
+            <PageSection Title="@L["TeamEffortPace"]" Subtitle="@L[effort.HalfLaps ? "TeamEffortPaceHalfHelp" : "TeamEffortPaceHelp"]" TestId="team-effort-pace" Class="vt-effort-pace">
+                <TeamPaceChart Effort="effort" Names="names" />
+                @if (effort.Standing) { <MudText Typo="Typo.caption" Class="d-block vt-muted">@L["TeamEffortChartOpening"]</MudText> }
+                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" Class="mt-2" OnClick="() => _paceOpen = !_paceOpen" aria-expanded="@(_paceOpen ? "true" : "false")"
+                           EndIcon="@(_paceOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" data-testid="team-effort-pace-toggle">@L["TeamEffortPaceTable"]</MudButton>
+                @if (_paceOpen)
+                {
+                    <MudSimpleTable Dense="true" Hover="true" data-testid="team-effort-pace-table">
+                        <thead><tr><th class="vt-num">@L["TeamEffortDistance"]</th><th class="vt-num">@L["Time"]</th>@if (effort.HalfLaps) { <th class="vt-num">@L["TeamEffortHalfLap"]</th> }<th class="vt-num">@L["TeamEffortLap"]</th><th class="vt-num">@L["TeamEffortRunning"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var mark in effort.Marks.Skip(1))
+                            {
+                                <tr>
+                                    <td class="vt-num">@TeamEffortText.Metres(Display, mark.DistanceMetres)</td>
+                                    <td class="vt-num">@Timed(mark.Seconds, s => TeamEffortText.Time(Display, s))</td>
+                                    @if (effort.HalfLaps) { <td class="vt-num">@Timed(mark.HalfLapSeconds, s => TeamEffortText.Lap(Display, s))</td> }
+                                    <td class="vt-num">@(IsWholeLap(mark) ? Timed(mark.LapSeconds, s => TeamEffortText.Lap(Display, s)) : "")</td>
+                                    <td class="vt-num">@(Running(mark) is { } running ? TeamEffortText.Change(Display, running) : "–")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    <MudText Typo="Typo.caption" Class="d-block vt-muted mt-2">@L[effort.Standing ? "TeamEffortRunningStandingHelp" : "TeamEffortRunningHelp"]</MudText>
+                }
+            </PageSection>
+
+            <PageSection Title="@L["TeamEffortTurns"]" Subtitle="@L[effort.HalfLaps ? "TeamEffortTurnsHelp" : "TeamEffortTurnsLapHelp"]" TestId="team-effort-turns" Class="vt-effort-turns">
+                <MudSimpleTable Dense="true" Hover="true">
+                    <thead>
+                        <tr>
+                            <th>@L["TeamEffortRider"]</th><th class="vt-num">@L["TeamEffortLaps"]</th><th class="vt-num">@L["TeamEffortAverageLap"]</th><th class="vt-num">@L["TeamEffortFromPrevious"]</th>
+                            @if (effort.HalfLaps) { <th class="vt-num vt-effort-wide">@L["TeamEffortChangeCost"]</th> }<th class="vt-num vt-effort-wide">@L["TeamEffortBackOn"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var turn in effort.Turns)
+                        {
+                            <tr data-testid="team-effort-turn">
+                                <td>@Rider(turn.Rider)</td>
+                                <td class="vt-num">@Laps(turn.DistanceMetres)</td>
+                                <td class="vt-num">@Timed(turn.LapSeconds, s => TeamEffortText.Lap(Display, s))</td>
+                                <td class="vt-num">@(turn.LapChange is { } change ? TeamEffortText.Change(Display, change) : "–")</td>
+                                @if (effort.HalfLaps) { <td class="vt-num vt-effort-wide">@(turn.ChangeSeconds is { } cost ? TeamEffortText.Change(Display, cost) : "–")</td> }
+                                <td class="vt-num vt-effort-wide">@(turn.BackOnSeconds is { } back ? L["TeamEffortSeconds", back.ToString("0.0", Display.NumberCulture)] : "–")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                <MudText Typo="Typo.caption" Class="d-block vt-muted mt-2 vt-effort-wide">@(effort.HalfLaps ? $"{L["TeamEffortChangeHelp"]} " : "")@L["TeamEffortBackOnHelp"]</MudText>
+            </PageSection>
+
+            <PageSection Title="@L["RidingTeamRidersTitle"]" TestId="team-effort-riders" Class="vt-effort-riders-section">
+                <MudSimpleTable Dense="true" Hover="true">
+                    <thead><tr><th>@L["TeamEffortRider"]</th><th class="vt-num">@L["TeamEffortFrontShare"]</th><th class="vt-num">@L["TeamEffortFrontLap"]</th><th class="vt-num">@L["TeamEffortGap"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var rider in effort.Riders)
+                        {
+                            <tr data-testid="team-effort-rider">
+                                <td>
+                                    @Rider(rider.Rider)
+                                    @if (rider.LeftAtMetres is { } left) { <div class="vt-muted">@L["TeamEffortLeft", TeamEffortText.Metres(Display, left)]</div> }
+                                    @if (rider.NotTimed > 0) { <div class="vt-muted">@(rider.NotTimed == 1 ? L["TeamEffortMissedOne"] : L["TeamEffortMissed", rider.NotTimed])</div> }
+                                </td>
+                                <td class="vt-num">@rider.FrontShare.ToString("P0", Display.NumberCulture)</td>
+                                <td class="vt-num">@Timed(rider.FrontLapSeconds, s => TeamEffortText.Lap(Display, s), "–")</td>
+                                <td class="vt-num">@(rider.AverageGap is { } gap ? L["TeamEffortSeconds", TeamEffortText.Lap(Display, gap)] : "–")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                <MudText Typo="Typo.caption" Class="d-block vt-muted mt-2">@L["TeamEffortGapHelp"]</MudText>
+            </PageSection>
+
+            <PageSection Title="@L["TeamEffortLine"]" Subtitle="@L["TeamEffortLineHelp"]" TestId="team-effort-line" Class="vt-effort-line" @bind-Expanded="_lineOpen">
+                <div class="vt-line-scroll" tabindex="0" role="region" aria-label="@L["TeamEffortLine"]">
+                    <table class="vt-line-table">
+                        <thead><tr><th scope="col" class="vt-num">@L["TeamEffortDistance"]</th>@for (var i = 1; i <= effort.Riders.Count; i++) { <th scope="col">@i</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var pass in effort.Passes.Take(_shown))
+                            {
+                                <tr>
+                                    <th scope="row" class="vt-num">@TeamEffortText.Metres(Display, pass.DistanceMetres)</th>
+                                    @foreach (var place in pass.Places)
+                                    {
+                                        <td class="@(place.State == TeamPlaceStates.InLine ? null : "vt-muted")" data-state="@place.State">
+                                            <i class="vt-rider-dot" style="background: @names.Color(place.Rider)" aria-hidden="true"></i>
+                                            <span>@names.Short(place.Rider)</span>
+                                            <span class="@(place.Gap > OpenGap ? "vt-gap vt-gap-open" : "vt-gap")">@Place(place)</span>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (effort.Passes.Count > _shown) { <MudButton Variant="Variant.Text" Color="Color.Primary" Class="mt-2" OnClick="() => _shown += Page">@L["ShowMore"]</MudButton> }
+            </PageSection>
+        </div>
+        @if (effort.AirDensity is not null)
+        {
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                @L["ConditionsCreditPrefix"] <MudLink Href="https://www.met.no/en" Target="_blank" rel="noopener" Typo="Typo.caption">MET Norway</MudLink>
+                (<MudLink Href="https://creativecommons.org/licenses/by/4.0/" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink>)
+            </MudText>
+        }
+    }
+</MudContainer>
+
+@code {
+    /// <summary>Loops shown in the line before "Show more".</summary>
+    private const int Page = 60;
+    /// <summary>A gap in seconds that is marked as opened.</summary>
+    private const double OpenGap = 0.5;
+
+    [Parameter] public Guid TeamId { get; set; }
+    [SupplyParameterFromQuery(Name = "start")] public string? StartQuery { get; set; }
+    /// <summary>Null is the whole stretch.</summary>
+    [SupplyParameterFromQuery(Name = "metres")] public int? Metres { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private (Guid, string?, int?)? _loadedFor;
+    private RidingTeamDTO? _team;
+    private TeamRiderNames? _names;
+    private TeamEffortDTO? _effort;
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<double> _laps = [];
+    private string? _error;
+    private bool _missing, _paceOpen, _lineOpen;
+    private int _shown = Page;
+
+    private string Title => _effort is { } effort && Display.IsReady ? L["TeamEffortTitle", TeamEffortText.Metres(Display, effort.DistanceMetres)] : L["TeamEffortPacing"];
+
+    private string? Subtitle => _effort is not { } effort || !Display.IsReady ? null
+        : string.Join(" · ", new[] { Display.ShortTimestamp(effort.Start), _facilities.FirstOrDefault(f => f.Id == effort.FacilityId)?.Name }.Where(s => s is not null));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (TeamId, StartQuery, Metres);
+        if (_loadedFor == key) return;
+        _loadedFor = key;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var key = _loadedFor;
+        (_error, _missing) = (null, false);
+        if (!DateTimeOffset.TryParse(StartQuery, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var start)
+            || Metres is { } metres && !TeamEffortLimits.Distances.Contains(metres))
+        {
+            _missing = true;
+            return;
+        }
+        try
+        {
+            if (_team?.Id != TeamId)
+            {
+                (_effort, _team) = (null, await Teams.GetAsync(TeamId, _lifetime.Token));
+                _names = new(_team, L["RidingTeamUnnamed"]);
+            }
+            if (_facilities.Count == 0) _facilities = await Tracks();
+            var effort = await Efforts.GetAsync(TeamId, start, Metres, _lifetime.Token);
+            if (key != _loadedFor) return;
+            (_effort, _shown) = (effort, Page);
+            _laps = effort.Marks.Where(m => m.LapSeconds is not null && IsWholeLap(m, effort) && !(effort.Standing && m.DistanceMetres < effort.LapMetres * 1.5))
+                .Select(m => m.LapSeconds!.Value).ToList();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (AccessUiException e) when (key == _loadedFor) { _error = e.ResourceKey; }
+        catch (HttpRequestException e) when (key == _loadedFor && e.StatusCode == HttpStatusCode.NotFound) { _missing = true; }
+        catch (Exception) when (key == _loadedFor) { _error = "TeamEffortFailed"; }
+        catch (Exception) { }
+    }
+
+    /// <summary>Track names are extra: the page works without them.</summary>
+    private async Task<IReadOnlyList<FacilityView>> Tracks()
+    {
+        try { return (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToList(); }
+        catch (Exception) when (!_lifetime.IsCancellationRequested) { return []; }
+    }
+
+    private static IEnumerable<string> Notes(TeamEffortDTO effort)
+    {
+        if (effort.Standing) yield return "TeamEffortStanding";
+        if (effort.OthersInLine) yield return "TeamEffortOthers";
+        if (effort.Derny) yield return "TeamEffortDerny";
+    }
+
+    private string? Move(DateTimeOffset? start) => start is { } at ? TeamEffortRoutes.Page(TeamId, at, Metres) : null;
+    /// <summary>Loops are not exactly a kilometre apart; the choice is.</summary>
+    private static int Whole(double metres) => (int)Math.Round(metres / 1000) * 1000;
+
+    private bool IsWholeLap(TeamEffortMarkDTO mark) => IsWholeLap(mark, _effort!);
+    private static bool IsWholeLap(TeamEffortMarkDTO mark, TeamEffortDTO effort) =>
+        Math.Abs(mark.DistanceMetres / effort.LapMetres - Math.Round(mark.DistanceMetres / effort.LapMetres)) < 0.01;
+
+    /// <summary>
+    /// How far the front was behind (+) or ahead (−) of an even pace to its last time, counted from the end of the opening lap after a
+    /// standing start.
+    /// </summary>
+    private double? Running(TeamEffortMarkDTO mark)
+    {
+        var timed = _effort!.Marks.Where(m => m.Seconds is not null && (!_effort.Standing || m.DistanceMetres > _effort.LapMetres - 1)).ToList();
+        if (timed.Count < 2 || mark.Seconds is not { } seconds || mark.DistanceMetres < timed[0].DistanceMetres) return null;
+        var (first, last) = (timed[0], timed[^1]);
+        return seconds - first.Seconds - (mark.DistanceMetres - first.DistanceMetres) * (last.Seconds - first.Seconds) / (last.DistanceMetres - first.DistanceMetres);
+    }
+
+    private string Laps(double metres) => (metres / _effort!.LapMetres).ToString("0.#", Display.NumberCulture);
+    private string Timed(double? seconds, Func<double, string> text, string? none = null) => seconds is { } value ? text(value) : none ?? L["TeamEffortNotTimed"];
+
+    private string Place(TeamEffortPlaceDTO place) => place.State switch
+    {
+        TeamPlaceStates.NotTimed => L["TeamEffortNotTimed"],
+        TeamPlaceStates.Away => L["TeamEffortAway"],
+        _ => place.Gap is { } gap ? $"+{TeamEffortText.Lap(Display, gap)}" : place.State == TeamPlaceStates.Off ? L["TeamEffortOff"] : "",
+    };
+
+    private RenderFragment Rider(Guid rider) => @<span class="vt-rider"><i class="vt-rider-dot" style="background: @_names!.Color(rider)" aria-hidden="true"></i>@_names.Name(rider)</span>;
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

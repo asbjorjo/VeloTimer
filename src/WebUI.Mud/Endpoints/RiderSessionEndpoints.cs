@@ -17,6 +17,7 @@ internal static class RiderSessionEndpoints
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
         MapRacePace(me);
+        MapTeamEfforts(endpoints.MapGroup("/teams/{teamId:guid}/efforts").RequireAuthorization());
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
         // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
         me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
@@ -157,6 +158,23 @@ internal static class RiderSessionEndpoints
     /// <summary>The rider in the route, or null on the <c>/me</c> group.</summary>
     private static Guid? Rider(HttpContext http) =>
         http.GetRouteValue("riderId") is { } value && Guid.TryParse(value.ToString(), out var rider) ? rider : null;
+
+    /// <summary>What a riding team rode together (api/team-efforts-contract.md); the Statistics API asks Access who is in it.</summary>
+    private static void MapTeamEfforts(RouteGroupBuilder group)
+    {
+        group.MapGet("", async (Guid teamId, DateTimeOffset from, DateTimeOffset to, HttpContext http, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await efforts.ListAsync(teamId, from, to, cancellationToken));
+        });
+        group.MapGet("/detail", async (Guid teamId, DateTimeOffset start, int? metres, HttpContext http, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await efforts.GetAsync(teamId, start, metres, cancellationToken));
+        });
+    }
 
     /// <summary>Race pace and the race effort marks it starts from (api/race-pace-contract.md); the Statistics API checks the values.</summary>
     private static void MapRacePace(RouteGroupBuilder group)

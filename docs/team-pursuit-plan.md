@@ -1,6 +1,6 @@
 # Team pursuit pacing
 
-Status: phase 1 (teams) built, phase 2 (pacing) next. Requested by the owner on 2026-12-30, who confirmed the
+Status: phases 1 (teams) and 2 (pacing) built, not yet checked on four riders in a line. Requested by the owner on 2026-12-30, who confirmed the
 [decisions](#decisions) the same day. Surveyed `develop` at 2.18.7.
 
 ## Ask
@@ -54,7 +54,8 @@ Three 4000 m rides by two riders taking turns, from public results at Sola, two 
   the misleading lap above, as large as the pacing errors riders look for.
 
 **Not checked:** a full team of four. Four transponders cross a loop within about half a second, and it is not known how often one
-is missed. Phase 2 starts by checking this on a real ride.
+is missed. No real ride by four known riders was at hand while building phase 2, so the page is tried on calculated rides with
+readings taken out. Check a real one before relying on the turns of a full team.
 
 ### Limits
 
@@ -98,14 +99,14 @@ No start button. VeloTime looks for stretches where at least two members ride in
    3000 m, or the whole stretch) and move the start.
 
 A slow warm-up in a line is also a stretch, so the list shows the pace and puts the fastest first. The 1 s limit and the
-minimum distance are starting values to tune in phase 2.
+minimum distance are starting values to tune on real rides.
 
 ### The pacing page
 
-`/me/teams/{team}/efforts/{effort}`, from top to bottom:
+`/me/teams/{team}/efforts?start&metres`, from top to bottom:
 
-1. **Result**: team time, average lap, fastest and slowest lap, difference from the target, air density.
-2. **Pace**: a chart of half-lap times with the target line and one colour per leading rider, so a surge or a fade is seen
+1. **Result**: team time, average lap, fastest and slowest lap, air density. The difference from a target comes in phase 3.
+2. **Pace**: a chart of half-lap times with their average (later the target) and one colour per leading rider, so a surge or a fade is seen
    together with who made it. Table underneath, with laps and the running difference.
 3. **Turns**: one row per turn: rider, laps led, average lap, change from the previous turn, and time to get back on.
 4. **Line**: the order at every loop with the gap to the rider ahead. Opened gaps are marked.
@@ -151,7 +152,8 @@ teams:** they end with the challenge and share a score, not a ride.
 
 ### Statistics: working out an effort
 
-- `GET /teams/{teamId}/efforts?from&to` lists stretches, and `GET /teams/{teamId}/efforts/detail?start&end` works one out.
+- `GET /teams/{teamId}/efforts?from&to` lists stretches, and `GET /teams/{teamId}/efforts/detail?start&metres` works one out:
+  [Team efforts](../api/team-efforts-contract.md).
 - Both read the members' existing samples by transponder and time, which already has an index. Ownership limits
   (`OwnedUntil`), hidden facilities and derny periods apply as on the session page.
 - Each member's rides count only from the date they joined.
@@ -161,7 +163,7 @@ teams:** they end with the challenge and share a score, not a ride.
 
 ### WebUI
 
-"Teams" under My riding, the join page, and the pacing page. The session page links to a team effort when the set was one. New
+"Teams" under My riding, the join page, and the pacing page. Later, the session page links to a team effort when the set was one. New
 texts in both languages, plus a What's new item.
 
 Speed skating has a team pursuit too, also timed on the third skater. Nothing here depends on cycling except the default distances,
@@ -172,13 +174,13 @@ so it can follow when that sport is live.
 | Phase | Scope | Size |
 | --- | --- | --- |
 | 1. Teams | Access model, contract, invite link, join, leave, coach, `/me/teams` | Medium |
-| 2. Pacing | Check a real ride with four riders, then `TeamLine`, effort list and pacing page | Large |
-| 3. Targets and comparison | Saved target, names and notes, two efforts side by side, trend, CSV | Medium |
+| 2. Pacing | `TeamLine`, effort list and pacing page | Large |
+| 3. Targets and comparison | Saved target, names and notes, two efforts side by side, trend, CSV, link from the session page | Medium |
 | 4. Live | Lap, difference from target and turns for a coach trackside, on the existing squad stream | Medium |
 | 5. Power | Watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
 
-Phases 1 and 2 are released together, because a team without the pacing page gives riders nothing. Until phase 2 the team pages
-(`/me/teams`) are not in the menu or in What's new.
+Phases 1 and 2 are released together, because a team without the pacing page gives riders nothing. The menu entry and
+What's new come with phase 2.
 
 Deploy order: Access migration and API, Statistics API, then WebUI. All changes are additive.
 
