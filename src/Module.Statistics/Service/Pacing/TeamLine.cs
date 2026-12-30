@@ -34,11 +34,13 @@ public sealed record TeamTrack(double LapMetres, IReadOnlyDictionary<Guid, doubl
 }
 
 /// <summary>
-/// The line over one loop, first rider first, <paramref name="Metres"/> into the stretch. <paramref name="Behind"/> are the
-/// team's riders who followed within half a lap without being in the line.
+/// The line over one loop, first rider first, <paramref name="Metres"/> into the stretch. A leader who got clear of the others is
+/// still its first rider. <paramref name="Behind"/> are riders who were in the line at most a lap before or after.
 /// </summary>
 public sealed record TeamPass(Guid Loop, double Metres, IReadOnlyList<TeamCrossing> Line, IReadOnlyList<TeamCrossing> Behind)
 {
+    /// <summary>Riders who left the line longer ago and still ride within half a lap: they count at the finish only.</summary>
+    internal IReadOnlyList<TeamCrossing> Gone { get; init; } = [];
     public DateTime Time => Line[0].Time;
     internal IEnumerable<TeamCrossing> All => Line.Concat(Behind);
 }
@@ -71,7 +73,11 @@ public enum TeamRiderState
 public sealed record TeamPlace(Guid Rider, TeamRiderState State, double? Gap);
 
 /// <summary>The line at one loop: riders in the order they crossed, then those without a time.</summary>
-public sealed record TeamLinePass(Guid Loop, double Metres, double? Seconds, Guid? Leader, IReadOnlyList<TeamPlace> Places);
+public sealed record TeamLinePass(Guid Loop, double Metres, double? Seconds, Guid? Leader, IReadOnlyList<TeamPlace> Places)
+{
+    /// <summary>A leader well clear of the line left it, or came back to it: the time since the loop before is not anybody's pace.</summary>
+    internal bool NewFront { get; init; }
+}
 
 /// <summary>The front of the team at a whole or half lap; null where a time is missing.</summary>
 public sealed record TeamMark(double Metres, double? Seconds, double? LapSeconds, double? HalfLapSeconds);
@@ -92,6 +98,8 @@ public static class TeamLine
     /// <summary>The most a rider may be behind the rider ahead to be in the line.</summary>
     public const double GapSeconds = 1;
     public const double MinMetres = 1000;
+    /// <summary>How far a rider who joins later has to stay in the line to be in it. Someone being overtaken is in it for less.</summary>
+    private const double JoinMetres = MinMetres / 2;
     /// <summary>How far a distance between loops may be off the one asked for.</summary>
     internal const double MetresTolerance = 2;
     /// <summary>Slower or faster between two loops means that the riders stopped, or that the passes don't belong together.</summary>
@@ -110,8 +118,10 @@ public static class TeamLine
         foreach (var chain in chains)
         {
             var riders = chain.Select(c => c.Rider).ToHashSet();
-            var best = open.Select(line => (Line: line, Metres: Advance(track, line, chain[0]), Shared: Recent(track, line).Count(riders.Contains)))
-                .Where(l => l.Metres is not null && l.Shared > 1).OrderByDescending(l => l.Shared).ThenByDescending(l => l.Line[^1].Time).FirstOrDefault();
+            var best = open.Select(line => (Line: line, Metres: Advance(track, line, chain[0]), Recent: Recent(track, line)))
+                .Select(l => (l.Line, l.Metres, Shared: l.Recent.Count(riders.Contains), Missing: l.Recent.Count(x => !riders.Contains(x))))
+                .Where(l => l.Metres is not null && l.Shared > 1)
+                .OrderByDescending(l => l.Shared).ThenBy(l => l.Missing).ThenByDescending(l => l.Line[^1].Time).FirstOrDefault();
             if (best.Line is not null) best.Line.Add(new(chain[0].Loop, best.Line[^1].Metres + best.Metres!.Value, chain, []));
             else open.Add([new(chain[0].Loop, 0, chain, [])]);
             // Nobody comes back to a line two slow laps later.
@@ -119,27 +129,82 @@ public static class TeamLine
             done.AddRange(gone);
             open.RemoveAll(gone.Contains);
         }
-        var stretches = done.Concat(open).Where(l => l[^1].Metres >= MinMetres).Select(l => new TeamStretch(WithBehind(track, byLoop, l))).Where(s => s.Riders.Count > 1).ToList();
+        var stretches = done.Concat(open).Where(l => l[^1].Metres >= MinMetres).Select(l => Followed(track, byLoop, l))
+            .Where(l => l.Count > 0 && l[^1].Metres >= MinMetres).Select(l => new TeamStretch(l)).Where(s => s.Riders.Count > 1).ToList();
         // The back of a line that has split is a line of its own; it is already shown as the riders who left the front one.
         return stretches.Where(s => !stretches.Any(o => o != s && o.Riders.Count > s.Riders.Count && s.Riders.All(o.Riders.Contains) && o.Start <= s.Start && o.End >= s.End))
             .OrderBy(s => s.Start).ToList();
     }
 
-    private static List<TeamPass> WithBehind(TeamTrack track, ILookup<Guid, TeamCrossing> byLoop, List<TeamPass> passes)
+    /// <summary>
+    /// The passes with each rider followed from loop to loop. Somebody who is only passed is taken out, a leader who gets clear is
+    /// put back in front, and so are those who dropped behind for a lap. A rider who was away has to stay in the line for a while
+    /// to be in it again, so that a dropped rider who is lapped is not its leader.
+    /// </summary>
+    private static List<TeamPass> Followed(TeamTrack track, ILookup<Guid, TeamCrossing> byLoop, List<TeamPass> passes)
     {
         var sorted = passes.Select(p => p.Loop).Distinct().ToDictionary(l => l, l => byLoop[l].OrderBy(c => c.Time).ToList());
-        return passes.Select((pass, i) =>
+        // Where each rider was at each pass: seconds behind the line, less than zero ahead of it, zero in it.
+        var near = new List<Dictionary<Guid, (TeamCrossing Crossing, double Offset)>>();
+        var quarter = new List<double>();
+        for (var i = 0; i < passes.Count; i++)
         {
-            var (from, to) = (passes[Math.Max(0, i - 1)], passes[Math.Min(passes.Count - 1, i + 1)]);
-            var until = pass.Time + (to.Time - from.Time) * (track.LapMetres / 2 / (to.Metres - from.Metres));
-            var seen = pass.Line.Select(c => c.Rider).ToHashSet();
+            var (pass, from, to) = (passes[i], passes[Math.Max(0, i - 1)], passes[Math.Min(passes.Count - 1, i + 1)]);
+            var half = (to.Time - from.Time).TotalSeconds * (track.LapMetres / 2 / (to.Metres - from.Metres));
+            quarter.Add(half / 2);
+            var here = pass.Line.ToDictionary(c => c.Rider, c => (c, 0.0));
             var all = sorted[pass.Loop];
-            var behind = new List<TeamCrossing>();
-            for (var at = FirstAfter(all, pass.Line[^1].Time); at < all.Count && all[at].Time <= until; at++)
-                if (seen.Add(all[at].Rider)) behind.Add(all[at]);
-            return pass with { Behind = behind };
-        }).ToList();
+            for (var at = FirstAfter(all, pass.Time.AddSeconds(-half)); at < all.Count && (all[at].Time - pass.Line[^1].Time).TotalSeconds <= half; at++)
+            {
+                var crossing = all[at];
+                var offset = crossing.Time < pass.Time ? (crossing.Time - pass.Time).TotalSeconds : Math.Max(0, (crossing.Time - pass.Line[^1].Time).TotalSeconds);
+                if (offset != 0 && (!here.TryGetValue(crossing.Rider, out var other) || Math.Abs(offset) < Math.Abs(other.Item2))) here[crossing.Rider] = (crossing, offset);
+            }
+            near.Add(here);
+        }
+
+        var line = passes.Select(_ => new List<TeamCrossing>()).ToList();
+        var behind = passes.Select(_ => new List<TeamCrossing>()).ToList();
+        var gone = passes.Select(_ => new List<TeamCrossing>()).ToList();
+        foreach (var rider in passes.SelectMany(p => p.Line).Select(c => c.Rider).Distinct())
+        {
+            var spell = new List<int>();
+            for (var i = 0; i < passes.Count; i++)
+            {
+                if (!near[i].TryGetValue(rider, out var now)) continue;
+                if (spell.Count > 0 && !Follows(spell[^1], i, near[spell[^1]][rider].Offset, now.Offset)) Close();
+                // Whoever is outside the line without having been in it is somebody else's, except where the stretch begins.
+                if (spell.Count > 0 || now.Offset == 0 || Near(0, i)) spell.Add(i);
+            }
+            Close();
+
+            void Close()
+            {
+                var inLine = spell.Where(i => near[i][rider].Offset == 0).ToList();
+                // Overtaking a teammate slowly takes a lap or two. Whoever was there from the start had not been caught.
+                if (inLine.Count >= Least(passes.Count) && (Near(0, inLine[0]) || passes[inLine[^1]].Metres - passes[inLine[0]].Metres >= JoinMetres - MetresTolerance))
+                    foreach (var i in spell)
+                    {
+                        var (crossing, offset) = near[i][rider];
+                        var before = inLine.LastOrDefault(x => x <= i, -1);
+                        var after = inLine.FirstOrDefault(x => x >= i, -1);
+                        var close = before >= 0 && Near(before, i) || after >= 0 && Near(i, after);
+                        if (offset == 0 || offset < 0 && (close || before >= 0 && after >= 0)) line[i].Add(crossing);
+                        else (close ? behind : gone)[i].Add(crossing);
+                    }
+                spell.Clear();
+            }
+        }
+        var kept = passes.Select((pass, i) => new TeamPass(pass.Loop, pass.Metres, Ordered(line[i]), Ordered(behind[i])) { Gone = Ordered(gone[i]) })
+            .Where(p => p.Line.Count > 0).ToList();
+        return kept.Count == 0 ? [] : kept.Select(p => p with { Metres = p.Metres - kept[0].Metres }).ToList();
+
+        bool Near(int from, int to) => passes[to].Metres - passes[from].Metres <= track.LapMetres + MetresTolerance;
+        // Someone who is lapped jumps from half a lap behind to half a lap ahead.
+        bool Follows(int from, int to, double before, double now) => (Near(from, to) || to - from <= 2) && Math.Abs(now - before) < quarter[to];
     }
+
+    private static List<TeamCrossing> Ordered(IEnumerable<TeamCrossing> crossings) => crossings.OrderBy(c => c.Time).ThenBy(c => c.Rider).ToList();
 
     private static int FirstAfter(List<TeamCrossing> crossings, DateTime time)
     {
@@ -193,11 +258,46 @@ public static class TeamLine
         return possible.MinBy(m => Math.Abs(m / seconds - speed));
     }
 
-    /// <summary>The riders who were in the line more than in passing, those most in it first.</summary>
+    /// <summary>In the line at this many loops, a rider was in it and not only passed.</summary>
+    private static int Least(int passes) => passes < 6 ? 2 : 3;
+
+    /// <summary>The riders who were in the line more than in passing, those most in it first. Every pass has at least one of them.</summary>
     internal static IReadOnlyList<Guid> Regulars(IReadOnlyList<TeamPass> passes)
     {
-        var least = Math.Max(passes.Count < 6 ? 2 : 3, passes.Count * 0.1);
-        return passes.SelectMany(p => p.Line).GroupBy(c => c.Rider).Where(g => g.Count() >= least).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => g.Key).ToList();
+        var least = Math.Max(Least(passes.Count), Math.Min(passes.Count * 0.1, 6));
+        var counts = passes.SelectMany(p => p.Line).GroupBy(c => c.Rider).ToDictionary(g => g.Key, g => g.Count());
+        var regulars = counts.Where(c => c.Value >= least).Select(c => c.Key).ToHashSet();
+        foreach (var pass in passes)
+            if (!pass.Line.Any(c => regulars.Contains(c.Rider))) regulars.UnionWith(pass.Line.Select(c => c.Rider));
+        return regulars.OrderByDescending(r => counts[r]).ThenBy(r => r).ToList();
+    }
+
+    /// <summary>
+    /// The passes from <paramref name="from"/> to <paramref name="to"/> with only the riders of the piece from <paramref name="first"/>
+    /// to <paramref name="last"/>, so that nobody else is its front. Those who left the line earlier are back for the finish.
+    /// </summary>
+    private static (IReadOnlyList<Guid> Riders, IReadOnlyList<TeamPass> Passes, int First, int Last) Piece(TeamStretch stretch, int first, int last, int from, int to)
+    {
+        var riders = Regulars(stretch, first, last);
+        var (passes, begin, end) = (new List<TeamPass>(), 0, 0);
+        for (var i = from; i <= to; i++)
+        {
+            var pass = stretch.Passes[i];
+            var line = pass.Line.Where(c => riders.Contains(c.Rider)).ToList();
+            if (line.Count == 0) continue;
+            var behind = pass.Behind.Where(c => riders.Contains(c.Rider)).ToList();
+            var gone = pass.Gone.Where(c => riders.Contains(c.Rider)).ToList();
+            if (i == first) begin = passes.Count;
+            if (i == last)
+            {
+                end = passes.Count;
+                var front = line[0].Time;
+                line = Ordered(line.Concat(gone.Where(c => c.Time < front)));
+                behind = Ordered(behind.Concat(gone.Where(c => c.Time >= front)));
+            }
+            passes.Add(pass with { Line = line, Behind = behind, Gone = gone });
+        }
+        return (riders, passes, begin, end);
     }
 
     /// <summary>
@@ -213,9 +313,19 @@ public static class TeamLine
     private static bool HasOpposite(TeamTrack track, Guid loop) =>
         track.Positions.Keys.Any(other => Math.Abs(track.Ahead(loop, other) - track.LapMetres / 2) <= MetresTolerance);
 
-    /// <summary>Every piece of <paramref name="metres"/> in the stretch, by where it starts.</summary>
+    /// <summary>The distance itself when two loops lie that far apart, and the nearest whole laps on other tracks.</summary>
+    private static double Possible(TeamTrack track, double metres) =>
+        track.Positions.Keys.Any(a => track.Positions.Keys.Any(b => Math.Abs((metres - track.Ahead(a, b)) / track.LapMetres
+            - Math.Round((metres - track.Ahead(a, b)) / track.LapMetres)) * track.LapMetres <= MetresTolerance))
+            ? metres : Math.Max(1, Math.Round(metres / track.LapMetres)) * track.LapMetres;
+
+    /// <summary>
+    /// Every piece of <paramref name="metres"/> in the stretch, by where it starts. On a track whose loops never lie that far apart it
+    /// is the nearest whole number of laps.
+    /// </summary>
     public static IReadOnlyList<TeamWindow> Windows(TeamTrack track, TeamStretch stretch, double metres)
     {
+        metres = Possible(track, metres);
         var (passes, windows, last) = (stretch.Passes, new List<TeamWindow>(), 0);
         for (var first = 0; first < passes.Count; first++)
         {
@@ -235,14 +345,15 @@ public static class TeamLine
 
     private static TeamWindow Window(TeamTrack track, TeamStretch stretch, int first, int last)
     {
-        var passes = stretch.Passes;
-        var metres = passes[last].Metres - passes[first].Metres;
-        var riders = Regulars(stretch, first, last);
+        var metres = stretch.Passes[last].Metres - stretch.Passes[first].Metres;
+        var until = last;
+        while (until + 1 < stretch.Passes.Count && stretch.Passes[until + 1].Metres - stretch.Passes[last].Metres <= track.LapMetres) until++;
+        var (riders, passes, begin, end) = Piece(stretch, first, last, Math.Max(0, first - 1), until);
         // The rules time the third rider; when only two are left at the finish it is the second.
-        var left = passes[last].All.Concat(last > first ? passes[last - 1].All : []).Select(c => c.Rider).Where(riders.Contains).Distinct().Count();
+        var left = passes[end].All.Concat(end > begin ? passes[end - 1].All : []).Select(c => c.Rider).Distinct().Count();
         var timed = Math.Clamp(left, 2, 3);
-        double? seconds = riders.Count > 1 && last > first && !LeaderMissed(track, passes, first) && Finish(passes, riders, last, timed) is { } finish
-            ? (finish - passes[first].Time).TotalSeconds : null;
+        double? seconds = riders.Count > 1 && end > begin && !LeaderMissed(track, passes, begin) && Finish(passes, end, timed) is { } finish
+            ? (finish - passes[begin].Time).TotalSeconds : null;
         return new(first, last, metres, timed, seconds);
     }
 
@@ -258,38 +369,59 @@ public static class TeamLine
         return Ahead(at - 1).Concat(Ahead(at + 1)).Any(r => !read.Contains(r) && StillThere(r));
 
         IEnumerable<Guid> Ahead(int other) => other < 0 || other >= passes.Count || passes[other].Line.All(c => c.Rider != first)
-            ? [] : passes[other].Line.TakeWhile(c => c.Rider != first).Select(c => c.Rider);
+            ? [] : passes[other].Line.TakeWhile(c => c.Rider != first).Select(c => c.Rider).Where(x => passes[other].Gone.All(c => c.Rider != x));
         // Somebody who swung off the track is not missed.
         bool StillThere(Guid rider) => at == passes.Count - 1
             || passes.Skip(at + 1).TakeWhile(p => p.Metres - pass.Metres <= track.LapMetres).Any(p => p.All.Any(c => c.Rider == rider));
     }
 
     /// <summary>When the timed rider finished: null when the loop missed somebody who may have been ahead of them.</summary>
-    private static DateTime? Finish(IReadOnlyList<TeamPass> passes, IReadOnlyList<Guid> riders, int last, int timed)
+    private static DateTime? Finish(IReadOnlyList<TeamPass> passes, int last, int timed)
     {
-        var finishers = passes[last].All.Where(c => riders.Contains(c.Rider)).ToList();
-        var ahead = passes[last - 1].All.Where(c => riders.Contains(c.Rider)).Take(timed);
-        return finishers.Count >= timed && ahead.All(a => finishers.Any(f => f.Rider == a.Rider)) ? finishers[timed - 1].Time : null;
+        var finishers = passes[last].All.ToList();
+        if (finishers.Count < timed) return null;
+        var rider = finishers[timed - 1].Rider;
+        var before = passes[last - 1].All.Select(c => c.Rider).ToList();
+        var missed = before.Where(b => finishers.All(f => f.Rider != b)).ToList();
+        if (missed.Count == 0) return finishers[timed - 1].Time;
+        // They were behind the timed rider before, and nobody changed places since.
+        var places = finishers.Select(f => before.IndexOf(f.Rider)).Where(i => i >= 0).ToList();
+        var behind = before.Contains(rider) && missed.All(m => before.IndexOf(m) > before.IndexOf(rider)) && places.SequenceEqual(places.Order());
+        if (behind && last + 1 < passes.Count)
+        {
+            var after = passes[last + 1].All.Select(c => c.Rider).ToList();
+            behind = !missed.Any(m => after.Contains(m) && after.IndexOf(m) < after.IndexOf(rider));
+        }
+        return behind ? finishers[timed - 1].Time : null;
     }
 
     /// <summary>Works out one piece of a stretch: pace, turns, and each rider's place at every loop.</summary>
     public static TeamEffort Analyse(TeamTrack track, TeamStretch stretch, TeamWindow window)
     {
-        var (passes, first, last) = (stretch.Passes, window.First, window.Last);
-        var riders = Regulars(stretch, first, last);
+        var (riders, passes, first, last) = Piece(stretch, window.First, window.Last, 0, stretch.Passes.Count - 1);
         var (start, zero) = (passes[first].Time, passes[first].Metres);
         double? Seconds(int at) => LeaderMissed(track, passes, at) ? null : (passes[at].Time - start).TotalSeconds;
 
         var lines = Enumerable.Range(first, last - first + 1)
             .Select(at => new TeamLinePass(passes[at].Loop, passes[at].Metres - zero, Seconds(at),
-                LeaderMissed(track, passes, at) ? null : passes[at].Line[0].Rider, Places(track, passes, riders, at))).ToList();
+                LeaderMissed(track, passes, at) ? null : passes[at].Line[0].Rider, Places(track, passes, riders, at)) { NewFront = at > first && NewFront(at) }).ToList();
         var (marks, half) = Marks(track, lines);
         var laps = marks.Where(m => m.LapSeconds is not null).ToList();
         var standing = laps.Count > 2 && laps[0].Metres <= track.LapMetres + MetresTolerance
             && laps[0].LapSeconds > StandingRatio * laps.Skip(1).Select(m => m.LapSeconds!.Value).Order().ElementAt((laps.Count - 1) / 2);
-        var turns = Turns(track, passes, window, lines, half ? marks : [], standing);
+        var turns = Turns(track, passes, first, last, lines, half ? marks : [], standing);
         return new(window, start, passes[last].Time, standing, half, marks, turns,
             riders.Select(r => Rider(track, r, window, turns, lines)).OrderByDescending(r => r.FrontShare).ThenBy(r => r.Rider).ToList(), lines);
+
+        bool NewFront(int at)
+        {
+            if (LeaderMissed(track, passes, at)) return false;
+            var before = at - 1;
+            while (before > first && LeaderMissed(track, passes, before)) before--;
+            return Left(passes[before], passes[at]) || Left(passes[at], passes[before]);
+        }
+        static bool Left(TeamPass one, TeamPass other) => one.Line.Count > 1 && (one.Line[1].Time - one.Time).TotalSeconds > GapSeconds
+            && other.All.All(c => c.Rider != one.Line[0].Rider);
     }
 
     private static IReadOnlyList<TeamPlace> Places(TeamTrack track, IReadOnlyList<TeamPass> passes, IReadOnlyList<Guid> riders, int at)
@@ -332,38 +464,41 @@ public static class TeamLine
             times[number] = line.Seconds;
             half |= number % 2 == 1;
         }
-        double? Since(int number, int back) => number >= back ? times[number] - times[number - back] : null;
+        double? Since(int number, int back) => number >= back && !AnyNewFront(lines, (number - back) * step, number * step) ? times[number] - times[number - back] : null;
         return (Enumerable.Range(0, times.Length).Where(n => half || n % 2 == 0)
             .Select(n => new TeamMark(n * step, times[n], Since(n, 2), half ? Since(n, 1) : null)).ToList(), half);
     }
 
-    private static List<TeamTurn> Turns(TeamTrack track, IReadOnlyList<TeamPass> passes, TeamWindow window, IReadOnlyList<TeamLinePass> lines,
+    private static bool AnyNewFront(IReadOnlyList<TeamLinePass> lines, double after, double until) =>
+        lines.Any(l => l.NewFront && l.Metres > after + MetresTolerance && l.Metres <= until + MetresTolerance);
+
+    private static List<TeamTurn> Turns(TeamTrack track, IReadOnlyList<TeamPass> passes, int first, int last, IReadOnlyList<TeamLinePass> lines,
         IReadOnlyList<TeamMark> halves, bool standing)
     {
         // From the start of the stretch, so that a missed reading where the piece starts does not give it the wrong leader.
         var starts = new List<(Guid Rider, int At)> { (passes[LeaderMissed(track, passes, 0) ? 1 : 0].Line[0].Rider, 0) };
-        for (var at = 1; at <= window.Last; at++)
+        for (var at = 1; at <= last; at++)
         {
             var (leader, front) = (starts[^1].Rider, passes[at].Line[0].Rider);
             // Where the leader may have been missed, the next loop tells.
             if (front != leader && !LeaderMissed(track, passes, at) && StillAhead(track, passes, at, front, leader)) starts.Add((front, at));
         }
-        var opening = starts.FindLastIndex(s => s.At <= window.First);
+        var opening = starts.FindLastIndex(s => s.At <= first);
         starts.RemoveRange(0, opening);
-        starts[0] = (starts[0].Rider, window.First);
+        starts[0] = (starts[0].Rider, first);
 
         var turns = new List<TeamTurn>();
         for (var i = 0; i < starts.Count; i++)
         {
             var (rider, from) = starts[i];
-            var to = i + 1 < starts.Count ? starts[i + 1].At : window.Last;
-            var (begin, end) = (lines[from - window.First], lines[to - window.First]);
+            var to = i + 1 < starts.Count ? starts[i + 1].At : last;
+            var (begin, end) = (lines[from - first], lines[to - first]);
             var metres = end.Metres - begin.Metres;
             // The last loop decided by a change at the finish line itself has no length.
             if (metres <= 0) continue;
-            var lap = (end.Seconds - begin.Seconds) / metres * track.LapMetres;
+            var lap = AnyNewFront(lines, begin.Metres, end.Metres) ? null : (end.Seconds - begin.Seconds) / metres * track.LapMetres;
             turns.Add(new(rider, begin.Metres, metres, lap, i == 0 ? null : lap - turns[^1].LapSeconds,
-                i == 0 ? null : ChangeCost(halves, begin.Metres, standing), i + 1 < starts.Count ? BackOn(passes, window, rider, to) : null));
+                i == 0 ? null : ChangeCost(halves, begin.Metres, standing), i + 1 < starts.Count ? BackOn(passes, first, last, rider, to) : null));
         }
         return turns;
     }
@@ -395,11 +530,11 @@ public static class TeamLine
     }
 
     /// <summary>Seconds from the rider's last time in front, before <paramref name="change"/>, until they are last in the line.</summary>
-    private static double? BackOn(IReadOnlyList<TeamPass> passes, TeamWindow window, Guid rider, int change)
+    private static double? BackOn(IReadOnlyList<TeamPass> passes, int first, int last, Guid rider, int change)
     {
         var led = change - 1;
-        while (led > window.First && passes[led].Line[0].Rider != rider) led--;
-        for (var at = change; at <= window.Last && passes[at].Line[0].Rider != rider; at++)
+        while (led > first && passes[led].Line[0].Rider != rider) led--;
+        for (var at = change; at <= last && passes[at].Line[0].Rider != rider; at++)
             if (passes[at].Line[^1].Rider == rider) return (passes[at].Line[^1].Time - passes[led].Time).TotalSeconds;
         return null;
     }

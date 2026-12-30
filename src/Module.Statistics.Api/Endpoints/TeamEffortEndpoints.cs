@@ -19,6 +19,8 @@ internal static class TeamEffortEndpoints
 {
     /// <summary>A rider's sessions belong to one ride of the team when they are at most this far apart.</summary>
     private static readonly TimeSpan SessionReach = TimeSpan.FromMinutes(1);
+    /// <summary>A ride that crosses the edge of the period is read whole, so that it looks the same whatever period is asked for.</summary>
+    private static readonly TimeSpan RideReach = TimeSpan.FromHours(12);
     /// <summary>Somebody else counts as riding in the line when they were in it at this many loops; once or twice is overtaking.</summary>
     private const int OthersLoops = 3;
 
@@ -64,7 +66,7 @@ internal static class TeamEffortEndpoints
             if (!scope.Allows(ride.FacilityId) || await LineAsync(storage, ride, cancellationToken) is not { Track: { } track } line) continue;
             foreach (var stretch in line.Stretches)
             {
-                var window = TeamEffortLimits.Distances.Where(d => d <= stretch.Metres + 1).Select(d => TeamLine.Fastest(track, stretch, d)).FirstOrDefault(w => w is not null);
+                var window = TeamEffortLimits.Distances.Select(d => TeamLine.Fastest(track, stretch, d)).FirstOrDefault(w => w is not null);
                 if (window is null) continue;
                 var at = stretch.Passes[window.First].Time;
                 if (at < start || at >= end) continue;
@@ -92,10 +94,10 @@ internal static class TeamEffortEndpoints
 
         var at = start.UtcDateTime;
         var found = new List<(Ride Ride, TeamTrack Track, IReadOnlyList<Row> Rows, TeamStretch Stretch, TeamWindow Window)>();
-        foreach (var ride in await RidesAsync(storage, gate, team, at.AddSeconds(-1), at.AddSeconds(1), cancellationToken))
+        foreach (var ride in await RidesAsync(storage, gate, team, Moved(at, -1), Moved(at, 1), cancellationToken))
         {
             if (await LineAsync(storage, ride, cancellationToken) is not { Track: { } track } line) continue;
-            foreach (var stretch in line.Stretches.Where(s => s.Start <= at.AddSeconds(1) && s.End >= at))
+            foreach (var stretch in line.Stretches.Where(s => s.Start <= Moved(at, 1) && s.End >= at))
                 if ((metres is { } distance
                         ? TeamLine.Windows(track, stretch, distance).MinBy(w => Math.Abs((stretch.Passes[w.First].Time - at).Ticks))
                         : TeamLine.Whole(track, stretch)) is { } window)
@@ -121,6 +123,10 @@ internal static class TeamEffortEndpoints
         }
     }
 
+    /// <summary>Stops at the first and last date there is.</summary>
+    private static DateTime Moved(DateTime time, double seconds) =>
+        new(Math.Clamp(time.Ticks + (long)(seconds * TimeSpan.TicksPerSecond), DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks), DateTimeKind.Utc);
+
     /// <summary>Sessions of at least two of the team's riders that overlap at one facility.</summary>
     private sealed record Ride(Guid FacilityId, IReadOnlyList<Part> Parts);
 
@@ -136,9 +142,10 @@ internal static class TeamEffortEndpoints
     {
         var riders = team.People.Where(p => p.Role == RidingTeamRoles.Rider).ToDictionary(p => p.UserId);
         var ids = riders.Keys.ToList();
+        var (earliest, latest) = (Moved(from, -RideReach.TotalSeconds), Moved(to, RideReach.TotalSeconds));
         var sessions = await storage.Set<RidingSession>().AsNoTracking()
             .Where(s => s.StatsProfileUserId != null && ids.Contains(s.StatsProfileUserId.Value) && s.SportType == SportType.TrackCycling
-                && s.TimeStart <= to && s.TimeEnd >= from)
+                && s.TimeStart <= latest && s.TimeEnd >= earliest)
             .ToListAsync(cancellationToken);
         var rides = new List<Ride>();
         foreach (var facility in sessions.GroupBy(s => s.FacilityId))
@@ -158,7 +165,7 @@ internal static class TeamEffortEndpoints
 
             void Close()
             {
-                if (open.Select(p => p.Rider).Distinct().Count() > 1) rides.Add(new(facility.Key, open.ToList()));
+                if (open.Select(p => p.Rider).Distinct().Count() > 1 && open[0].Session.TimeStart <= to && until >= from) rides.Add(new(facility.Key, open.ToList()));
                 open.Clear();
             }
         }

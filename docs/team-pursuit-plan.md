@@ -123,7 +123,7 @@ On phones the turns come first and the pace table is collapsed.
 | Turn | The time a rider is first at consecutive loops, counted in half laps |
 | Change cost | Team pace in the half lap of the change, against the mean of the half laps before and after |
 | Back on | Time from last being first to being last in the line and within 1 s of the rider ahead |
-| Off the line | More than 1 s behind the rider ahead until the end of the effort. Dropping the fourth rider can be planned, so it is a fact, not a fault |
+| Off the line | More than 1 s behind the rider ahead until the end of the effort. Dropping the fourth rider can be planned, so it is a fact, not a fault. Others see them for one more lap |
 
 Half laps need two loops half a lap apart. Sola has Red and Green. Tracks without such a pair show whole laps only.
 

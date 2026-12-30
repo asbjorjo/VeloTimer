@@ -140,6 +140,19 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rider_whose_session_starts_during_the_effort_counts_in_the_list_and_in_the_detail()
+    {
+        await RideAsync([anna, ben]);
+        await RideAsync([cleo], start: Start.AddSeconds(8 * Lap + 2 * Gap));
+        using var client = factory.CreateClient();
+        var listed = Assert.Single(await EffortsAsync(client));
+        var detail = await DetailAsync(client, listed.Start);
+        Assert.Contains(cleo, detail.Riders.Select(r => r.Rider));
+        Assert.Equal((listed.Seconds, listed.TimedRider, 3), (detail.Seconds, detail.TimedRider, detail.Riders.Count));
+        Assert.False(detail.OthersInLine);
+    }
+
+    [Fact]
     public async Task What_a_rider_rode_apart_from_the_team_is_not_shown()
     {
         await RideAsync([anna, ben]);
@@ -191,6 +204,8 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Detail(Utc(Start), 1234))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(List(days: 40))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Detail(Utc(Start.AddDays(-1)), 4000))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Detail(DateTimeOffset.MinValue, 4000))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Detail(DateTimeOffset.MaxValue, 4000))).StatusCode);
     }
 
     private static DateTimeOffset Utc(DateTime time) => new(DateTime.SpecifyKind(time, DateTimeKind.Utc));
