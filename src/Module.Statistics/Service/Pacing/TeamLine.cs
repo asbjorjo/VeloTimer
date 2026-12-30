@@ -181,8 +181,8 @@ public static class TeamLine
             void Close()
             {
                 var inLine = spell.Where(i => near[i][rider].Offset == 0).ToList();
-                // Overtaking a teammate slowly takes a lap or two. Whoever was there from the start had not been caught.
-                if (inLine.Count >= Least(passes.Count) && (Near(0, inLine[0]) || passes[inLine[^1]].Metres - passes[inLine[0]].Metres >= JoinMetres - MetresTolerance))
+                // Overtaking a teammate slowly takes a lap or two. Whoever was in the line from the start had not been caught.
+                if (inLine.Count >= Least(passes.Count) && (Near(0, spell[0]) && near[spell[0]][rider].Offset == 0 || passes[inLine[^1]].Metres - passes[inLine[0]].Metres >= JoinMetres - MetresTolerance))
                     foreach (var i in spell)
                     {
                         var (crossing, offset) = near[i][rider];

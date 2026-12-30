@@ -191,6 +191,17 @@ public sealed class TeamLineTests
     }
 
     [Fact]
+    public void A_slower_teammate_who_is_caught_in_the_first_lap_does_not_start_the_clock()
+    {
+        // E rides 20 s laps and is 5 s ahead at the start.
+        var effort = Analyse([.. Ride(Passes, _ => [A, B, C, D]), .. Other(E, pass => Metres(pass) / 250 * 4 - 5)]);
+        Assert.Equal([A, B, C, D], effort.Riders.Select(r => r.Rider).Order());
+        Assert.Equal(256.3, effort.Window.Seconds!.Value, 3);
+        Assert.Equal(A, Assert.Single(effort.Turns).Rider);
+        Assert.All(effort.Marks.Skip(1), m => Assert.Equal(8, m.HalfLapSeconds!.Value, 3));
+    }
+
+    [Fact]
     public void A_dropped_rider_who_is_lapped_does_not_finish_first()
     {
         // D leaves at 3000 m (pass 36), is half a lap behind six passes later, and 0.6 s ahead of A at the finish.
