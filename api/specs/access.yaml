@@ -1082,7 +1082,7 @@ components:
           type: boolean
     RidingTeamPersonDTO:
       type: object
-      required: [userId, name, role, manages, joinedAt]
+      required: [userId, name, role, manages, joinedAt, isMe]
       properties:
         userId:
           type: string
@@ -1096,6 +1096,8 @@ components:
         joinedAt:
           type: string
           format: date-time
+        isMe:
+          type: boolean
     SetRidingTeamManagerRequest:
       type: object
       required: [manages]

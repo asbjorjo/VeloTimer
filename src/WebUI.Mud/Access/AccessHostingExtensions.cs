@@ -28,5 +28,6 @@ public static class AccessHostingExtensions
         builder.Services.AddScoped<IAccessSnapshotSource, WebUiAccessSnapshotSource>();
         builder.Services.AddTransient<IClaimsTransformation, AccessClaimsTransformation>();
         builder.Services.AddScoped<IAccessAdministrationService, ServerAccessAdministrationService>();
+        builder.Services.AddScoped<IRidingTeamsService, ServerRidingTeamsService>();
     }
 }

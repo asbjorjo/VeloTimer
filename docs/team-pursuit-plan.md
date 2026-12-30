@@ -1,7 +1,7 @@
 # Team pursuit pacing
 
-Status: plan, not built. Requested by the owner on 2026-12-30. The owner has confirmed what members
-share; the other [decisions](#decisions) are recommendations until confirmed. Surveyed `develop` at 2.18.7.
+Status: phase 1 (teams) built, phase 2 (pacing) next. Requested by the owner on 2026-12-30, who confirmed the
+[decisions](#decisions) the same day. Surveyed `develop` at 2.18.7.
 
 ## Ask
 
@@ -175,7 +175,8 @@ so it can follow when that sport is live.
 | 4. Live | Lap, difference from target and turns for a coach trackside, on the existing squad stream | Medium |
 | 5. Power | Watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
 
-Phases 1 and 2 are released together, because a team without the pacing page gives riders nothing.
+Phases 1 and 2 are released together, because a team without the pacing page gives riders nothing. Until phase 2 the team pages
+(`/me/teams`) are not in the menu or in What's new.
 
 Deploy order: Access migration and API, Statistics API, then WebUI. All changes are additive.
 

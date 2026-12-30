@@ -18,8 +18,9 @@ public static class RidingTeamLimits
     public const int TeamsPerPerson = 20;
 }
 
-/// <summary>Someone in a team. What a rider rode before <paramref name="JoinedAt"/> is not shared with the team.</summary>
-public sealed record RidingTeamPersonDTO(Guid UserId, string? Name, string Role, bool Manages, DateTimeOffset JoinedAt);
+/// <summary>Someone in a team. What a rider rode before <paramref name="JoinedAt"/> is not shared with the team.
+/// <paramref name="IsMe"/> marks the caller.</summary>
+public sealed record RidingTeamPersonDTO(Guid UserId, string? Name, string Role, bool Manages, DateTimeOffset JoinedAt, bool IsMe);
 
 /// <summary>
 /// A team as one of its people sees it: <paramref name="Role"/> and <paramref name="Manages"/> are the caller's own.

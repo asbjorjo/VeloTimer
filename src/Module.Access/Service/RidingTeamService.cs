@@ -205,7 +205,7 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
         var me = people.SingleOrDefault(p => p.UserId == caller) ?? throw NotFound();
         return new(team.Id, team.Name, Utc(team.CreatedAt), me.Role, me.Manages,
             people.OrderByDescending(p => p.Role, StringComparer.Ordinal).ThenBy(p => p.JoinedAt).ThenBy(p => p.Id)
-                .Select(p => new RidingTeamPersonDTO(p.UserId, p.Name, p.Role, p.Manages, Utc(p.JoinedAt))).ToList(),
+                .Select(p => new RidingTeamPersonDTO(p.UserId, p.Name, p.Role, p.Manages, Utc(p.JoinedAt), p.UserId == caller)).ToList(),
             me.Manages ? team.RiderLink : null, me.Manages ? team.CoachLink : null);
     }
 

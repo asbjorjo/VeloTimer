@@ -74,7 +74,9 @@ public sealed class RidingTeamTests(PostgresFixture database) : IAsyncLifetime
         Assert.Equal(RidingTeamRoles.Rider, (await Preview(ben, team.RiderLink)).CurrentRole);
         Assert.Equal(team.Id, Assert.Single((await As(ben).GetFromJsonAsync<List<RidingTeamDTO>>(AccessRoutes.Teams))!).Id);
         // Joining again changes nothing.
-        Assert.Equal(coached.People, (await Read<RidingTeamDTO>(await Accept(ben, team.RiderLink))).People);
+        var again = await Read<RidingTeamDTO>(await Accept(ben, team.RiderLink));
+        Assert.Equal(joined.People.Single(p => p.IsMe), again.People.Single(p => p.IsMe));
+        Assert.Equal(3, again.People.Count);
     }
 
     [PostgresFact]
