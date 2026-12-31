@@ -96,7 +96,7 @@ internal static class RiderConditionsEndpoints
                 cancellationToken, limit, from, to)
             : TypedResults.Forbid();
 
-    private static async Task<Results<Ok<RiderSessionConditionsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> SessionOf(
+    internal static async Task<Results<Ok<RiderSessionConditionsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> SessionOf(
         Guid rider, FacilityScope scope, Guid id, HttpContext http, StatisticsDbContext storage, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";

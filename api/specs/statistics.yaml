@@ -2064,6 +2064,42 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/statistics/export/riders/{riderId}/riding-sessions/{id}/conditions:
+    get:
+      operationId: GetRidingSessionConditionsForExport
+      tags: [RiderSessions]
+      summary: Get the atmospheric conditions during one of a rider's sessions, for export (Export service account
+        only)
+      security:
+        - Bearer: []
+      parameters:
+        - name: riderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiderSessionConditionsDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequiredProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/statistics/me/sessions/{id}/device-recordings:
     post:
       operationId: UploadOwnDeviceRecording

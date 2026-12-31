@@ -56,6 +56,29 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
     }
 
     [Fact]
+    public async Task The_export_service_account_reads_the_session_conditions_and_riders_do_not()
+    {
+        var (thin, _, bare) = await SeedAsync();
+        using var client = RiderClient();
+        var root = $"/api/statistics/export/riders/{rider}/riding-sessions";
+        using var service = factory.CreateClient();
+        service.DefaultRequestHeaders.Add("X-Test-Subject", Guid.NewGuid().ToString());
+        service.DefaultRequestHeaders.Add("X-Test-Username", "service-account-velotime.export.api");
+        service.DefaultRequestHeaders.Add("X-Test-Role", "export-api");
+
+        var response = await service.GetAsync($"{root}/{thin.Id}/conditions");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(await client.GetStringAsync($"/api/statistics/me/sessions/{thin.Id}/conditions"), await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await service.GetAsync($"{root}/{bare.Id}/conditions")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await service.GetAsync($"/api/statistics/export/riders/{Guid.NewGuid()}/riding-sessions/{thin.Id}/conditions")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{root}/{thin.Id}/conditions")).StatusCode);
+        factory.Visibility.Hide(Facility);
+        Assert.Equal(HttpStatusCode.PaymentRequired, (await service.GetAsync($"{root}/{thin.Id}/conditions")).StatusCode);
+    }
+
+    [Fact]
     public async Task Analysis_lists_best_results_with_density_and_adjusted_times()
     {
         var (thin, dense, bare) = await SeedAsync();

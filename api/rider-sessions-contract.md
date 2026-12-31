@@ -236,8 +236,9 @@ rider's connected service without the rider present, so it reads the session wit
 | --- | --- | --- |
 | `GET /export/riders/{riderId}/riding-sessions/{id}` | `GetRidingSessionForExport` | `GetOwnRidingSession` for `riderId` |
 | `GET /export/riders/{riderId}/riding-sessions/{id}/samples` | `ListRidingSessionSamplesForExport` | `ListOwnRidingSessionSamples` for `riderId` |
+| `GET /export/riders/{riderId}/riding-sessions/{id}/conditions` | `GetRidingSessionConditionsForExport` | `GetOwnRidingSessionConditions` for `riderId` |
 
-Both need the `Statistics.Sessions.Export` policy (`statistics.sessions.export`) and a service account token, so a
+All need the `Statistics.Sessions.Export` policy (`statistics.sessions.export`) and a service account token, so a
 platform admin's own token gets 403. The facility gate applies as for any non-admin caller (402 for a hidden facility).
 
 ## Session change events
