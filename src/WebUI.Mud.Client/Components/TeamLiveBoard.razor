@@ -7,7 +7,7 @@
               Tone="@(_against is not { } off ? StatusTone.Neutral : off > 0.005 ? StatusTone.Warning : StatusTone.Success)" Class="vt-team-live-big" TestId="team-live-against" />
     @if (Effort.Finished)
     {
-        <StatTile Label="@L["TeamEffortTime"]" Value="@(Effort.Seconds is { } total ? TeamEffortText.Time(Display, total) : "–")" Tone="StatusTone.Info" Class="vt-team-live-big" TestId="team-live-time"
+        <StatTile Label="@L["TeamEffortTime"]" Value="@(Effort.Seconds is { } total ? TeamEffortText.Time(Display, total) : "–")" Tone="StatusTone.Info" Class="vt-team-live-big vt-team-live-time" TestId="team-live-time"
                   Caption="@L[Effort.Seconds is null ? Settled ? "TeamEffortNoTime" : "TeamLiveTimeComing" : Effort.TimedRider == 3 ? "TeamEffortThird" : "TeamEffortSecond"]" />
     }
     else

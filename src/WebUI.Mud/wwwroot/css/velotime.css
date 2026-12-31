@@ -844,6 +844,7 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-team-live-controls button.vt-choice { cursor: pointer; font-family: inherit; }
 .vt-team-live-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vt-team-live-tiles .vt-team-live-big .vt-stat-value { font-size: clamp(2.5rem, 13vw, 6rem); line-height: 1.05; white-space: nowrap; }
+.vt-team-live-tiles .vt-team-live-time .vt-stat-value { font-size: clamp(1.75rem, 10.5vw, 6rem); }
 .vt-team-live-order { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .vt-team-live-order li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--vt-line); border-radius: 999px; font-size: 1.125rem; }
 .vt-team-live-order li:first-child { border-color: var(--vt-text); font-weight: 600; }
