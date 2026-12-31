@@ -13,13 +13,13 @@ public static class BugReportEndpoints
     {
         app.MapGroup("").WithTags("BugReports").AddEndpointFilter(NotificationEndpoints.Problems).RequireAuthorization()
             .MapPost(BugReportRoutes.Create, Create).WithName("CreateBugReport")
-            .ProducesValidationProblem().ProducesProblem(401).ProducesProblem(429);
+            .ProducesValidationProblem().ProducesProblem(401).ProducesProblem(409).ProducesProblem(429);
 
         var admin = app.MapGroup("").WithTags("BugReportsAdministration").AddEndpointFilter(NotificationEndpoints.Problems)
             .RequireAuthorization(AccessPolicies.BugReports).ProducesProblem(401).ProducesProblem(403);
         admin.MapGet(BugReportRoutes.Administration, List).WithName("ListBugReports");
-        admin.MapPut(BugReportRoutes.Handled, SetHandled).WithName("SetBugReportHandled").ProducesProblem(404);
-        admin.MapDelete(BugReportRoutes.AdministrationItem, Delete).WithName("DeleteBugReport");
+        admin.MapPut(BugReportRoutes.Handled, SetHandled).WithName("SetBugReportHandled").ProducesProblem(404).ProducesProblem(409);
+        admin.MapDelete(BugReportRoutes.AdministrationItem, Delete).WithName("DeleteBugReport").ProducesProblem(409);
     }
 
     private static async Task<Results<Created, UnauthorizedHttpResult>> Create(CreateBugReportRequest request, BugReportService service,
@@ -29,8 +29,8 @@ public static class BugReportEndpoints
             return TypedResults.Unauthorized();
         var name = new[] { user.FindFirst("name")?.Value, user.FindFirst("preferred_username")?.Value }
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        var id = await service.CreateAsync(issuer, subject, name, request, ct);
-        return TypedResults.Created($"{BugReportRoutes.Administration}/{id}");
+        await service.CreateAsync(issuer, subject, name, request, ct);
+        return TypedResults.Created($"{BugReportRoutes.Administration}/{request.Id}");
     }
 
     private static async Task<Ok<IReadOnlyList<BugReportDTO>>> List(BugReportService service, CancellationToken ct, bool handled = false) =>

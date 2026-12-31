@@ -50,7 +50,8 @@ public sealed class BetaFeatureTests
     [Fact]
     public void IssueUrl_FillsInTheForm_WithoutTheReporter()
     {
-        var url = new Uri(BugReportLinks.IssueUrl(FakeBugReportService.Sample));
+        var url = new Uri(BugReportLinks.IssueUrl(FakeBugReportService.Sample, out var textLeftOut));
+        Assert.False(textLeftOut);
         Assert.Equal("https://github.com/asbjorjo/VeloTimer/issues/new", url.GetLeftPart(UriPartial.Path));
         var query = QueryHelpers.ParseQuery(url.Query);
         Assert.Equal("Team pursuit", query["feature"]);
@@ -68,7 +69,8 @@ public sealed class BetaFeatureTests
     [Fact]
     public void IssueUrl_LeavesOutTextThatIsTooLongForAnAddress()
     {
-        var url = BugReportLinks.IssueUrl(FakeBugReportService.Sample with { WhatHappened = new('ø', 2_000) });
+        var url = BugReportLinks.IssueUrl(FakeBugReportService.Sample with { WhatHappened = new('ø', 2_000) }, out var textLeftOut);
+        Assert.True(textLeftOut);
         Assert.DoesNotContain("what-happened=", url);
         Assert.Contains("feature=Team%20pursuit", url);
     }

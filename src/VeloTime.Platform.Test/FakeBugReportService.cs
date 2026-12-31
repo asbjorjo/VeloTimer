@@ -14,7 +14,7 @@ public sealed class FakeBugReportService : IBugReportService
     public List<BugReportDTO> Reports { get; } = [Sample];
     public NotificationUiException? Failure { get; set; }
 
-    public Task SendAsync(CreateBugReportRequest request, CancellationToken ct = default) => Run(() => Reports.Add(new(Guid.NewGuid(), DateTimeOffset.UtcNow,
+    public Task SendAsync(CreateBugReportRequest request, CancellationToken ct = default) => Run(() => Reports.Add(new(request.Id, DateTimeOffset.UtcNow,
         "Harness Rider", request.Feature, request.Page, request.Version, request.Language, request.Browser, request.WhatHappened, request.Steps, null)));
 
     public Task<IReadOnlyList<BugReportDTO>> ListAsync(bool handled, CancellationToken ct = default) => Failure is { } failure

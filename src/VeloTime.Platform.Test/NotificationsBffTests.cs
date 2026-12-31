@@ -90,7 +90,7 @@ public sealed class NotificationsBffTests
             _ => throw new InvalidOperationException(method.Name)
         });
         await using var app = await App(api, new StubHandler(() => List()));
-        var report = new CreateBugReportRequest("Team pursuit", "https://veloti.me/me/teams", "1", "en", "Wrong");
+        var report = new CreateBugReportRequest(Guid.NewGuid(), "Team pursuit", "https://veloti.me/me/teams", "1", "en", "Wrong");
 
         var rider = new Browser(app.GetTestClient());
         using (var anonymous = await rider.Send(HttpMethod.Post, "/api/bug-reports", report)) Assert.NotEqual(HttpStatusCode.NoContent, anonymous.StatusCode);
@@ -103,6 +103,21 @@ public sealed class NotificationsBffTests
         await admin.SignIn(admin: true);
         using var list = await admin.Send(HttpMethod.Get, "/api/admin/bug-reports?handled=false");
         Assert.Equal(FakeBugReportService.Sample, Assert.Single((await list.Content.ReadFromJsonAsync<List<BugReportDTO>>(Json))!));
+    }
+
+    [Fact]
+    public async Task TooManyBugReports_IsNotTriedAgain()
+    {
+        var api = new TooManyRequestsHandler();
+        var services = new ServiceCollection();
+        services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        services.AddHttpClient("notifications").TakeTooManyRequestsAsAnswer().ConfigurePrimaryHttpMessageHandler(() => api);
+        await using var provider = services.BuildServiceProvider();
+
+        using var response = await provider.GetRequiredService<IHttpClientFactory>().CreateClient("notifications").PostAsync("https://api.invalid/", null);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal(1, api.Calls);
     }
 
     [Fact]
@@ -258,6 +273,16 @@ public sealed class NotificationsBffTests
             Assert.Null(request.Headers.Authorization);
             Assert.EndsWith(NotificationRoutes.Active, request.RequestUri!.AbsolutePath);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(list(), options: Json) });
+        }
+    }
+
+    private sealed class TooManyRequestsHandler : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
         }
     }
 

@@ -35,6 +35,7 @@ public static class BugReportRules
     public static IReadOnlyDictionary<string, string[]> Validate(CreateBugReportRequest request)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (request.Id == Guid.Empty) errors["id"] = [NotificationRules.Required];
         Field("whatHappened", request.WhatHappened, BugReportLimits.MaximumWhatHappenedLength, required: true);
         Field("steps", request.Steps, BugReportLimits.MaximumStepsLength);
         Field("feature", request.Feature, BugReportLimits.MaximumFeatureLength, required: true);

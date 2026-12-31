@@ -311,6 +311,8 @@ paths:
           $ref: '#/components/responses/BadRequestValidationProblem'
         '401':
           $ref: '#/components/responses/UnauthorizedProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
         '429':
           description: Too Many Requests
           content:
@@ -362,6 +364,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedProblem'
         '403':
           $ref: '#/components/responses/ForbiddenProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
   /api/admin/bug-reports/{id}/handled:
     put:
       operationId: SetBugReportHandled
@@ -390,6 +394,8 @@ paths:
           $ref: '#/components/responses/ForbiddenProblem'
         '404':
           $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
 components:
   securitySchemes:
     Bearer:
@@ -474,8 +480,12 @@ components:
           format: date-time
     CreateBugReportRequest:
       type: object
-      required: [feature, page, version, language, whatHappened]
+      required: [id, feature, page, version, language, whatHappened]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Made by the sender. Sending the same id again does not store the report twice.
         feature:
           type: string
         page:

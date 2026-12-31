@@ -33,6 +33,8 @@
 
     private string? _what, _steps, _error;
     private bool _sending;
+    // Sending the same text again after a failure must not store it twice; changed text is a new report.
+    private (Guid Id, string? What, string? Steps) _report;
 
     private async Task Send()
     {
@@ -40,7 +42,8 @@
         (_sending, _error) = (true, null);
         try
         {
-            await Reports.SendAsync(new(Feature.Name, BugReportLinks.PrivatePage(Navigation.Uri), AppVersion.Current,
+            if (_report.Id == Guid.Empty || (_report.What, _report.Steps) != (_what, _steps)) _report = (Guid.CreateVersion7(), _what, _steps);
+            await Reports.SendAsync(new(_report.Id, Feature.Name, BugReportLinks.PrivatePage(Navigation.Uri), AppVersion.Current,
                 System.Globalization.CultureInfo.CurrentUICulture.Name, _what, _steps, await BrowserAsync()));
             Snackbar.Add(L["BugReportSent"], Severity.Success);
             Dialog.Close(DialogResult.Ok(true));
@@ -59,7 +62,7 @@
             var browser = await module.InvokeAsync<string>("browser");
             return browser.Length > BugReportLimits.MaximumBrowserLength ? browser[..BugReportLimits.MaximumBrowserLength] : browser;
         }
-        catch (JSException) { return null; }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { return null; }
     }
 
     // A click outside would lose what was written.

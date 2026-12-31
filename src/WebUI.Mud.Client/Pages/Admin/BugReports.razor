@@ -24,6 +24,7 @@
         }
         @foreach (var report in _reports ?? [])
         {
+            var issue = BugReportLinks.IssueUrl(report, out var textLeftOut);
             <PageSection @key="report.Id" Title="@report.Feature" Subtitle="@($"{report.ReporterName ?? L["BugReportsUnnamed"].Value} · {Display.Timestamp(report.CreatedAtUtc)}")" TestId="bug-report">
                 <p class="vt-bug-report-text">@report.WhatHappened</p>
                 @if (report.Steps is { } steps)
@@ -43,12 +44,16 @@
                     }
                 </dl>
                 <div class="d-flex flex-wrap gap-2 mt-3">
-                    <MudButton Href="@BugReportLinks.IssueUrl(report)" Target="_blank" rel="noopener noreferrer" Variant="Variant.Outlined" Color="Color.Primary"
+                    <MudButton Href="@issue" Target="_blank" rel="noopener noreferrer" Variant="Variant.Outlined" Color="Color.Primary"
                                StartIcon="@Icons.Material.Filled.OpenInNew" data-testid="bug-report-issue">@L["BugReportsCreateIssue"]</MudButton>
                     <MudButton OnClick="@(() => Act(() => Service.SetHandledAsync(report.Id, !_handled, _lifetime.Token)))" Disabled="_acting" Variant="Variant.Outlined"
                                StartIcon="@(_handled ? Icons.Material.Filled.Undo : Icons.Material.Filled.Check)" data-testid="bug-report-handled">@L[_handled ? "BugReportsReopen" : "BugReportsMarkHandled"]</MudButton>
                     <MudButton OnClick="() => Delete(report)" Disabled="_acting" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" data-testid="bug-report-delete">@L["Delete"]</MudButton>
                 </div>
+                @if (textLeftOut)
+                {
+                    <MudText Typo="Typo.body2" Class="vt-muted mt-2" data-testid="bug-report-text-left-out">@L["BugReportsTextLeftOut"]</MudText>
+                }
             </PageSection>
         }
     </LoadState>

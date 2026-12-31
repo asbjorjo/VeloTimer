@@ -3702,6 +3702,7 @@
   <data name="BugReportsVersion" xml:space="preserve"><value>Version</value></data>
   <data name="BugReportsBrowser" xml:space="preserve"><value>Browser</value></data>
   <data name="BugReportsCreateIssue" xml:space="preserve"><value>Create GitHub issue</value></data>
+  <data name="BugReportsTextLeftOut" xml:space="preserve"><value>This report is too long for a GitHub link. Copy the text above into the issue yourself.</value></data>
   <data name="BugReportsMarkHandled" xml:space="preserve"><value>Mark as handled</value></data>
   <data name="BugReportsReopen" xml:space="preserve"><value>Move back</value></data>
   <data name="BugReportsDeleteTitle" xml:space="preserve"><value>Delete the report?</value></data>

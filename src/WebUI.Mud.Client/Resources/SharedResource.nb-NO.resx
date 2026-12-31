@@ -3702,6 +3702,7 @@
   <data name="BugReportsVersion" xml:space="preserve"><value>Versjon</value></data>
   <data name="BugReportsBrowser" xml:space="preserve"><value>Nettleser</value></data>
   <data name="BugReportsCreateIssue" xml:space="preserve"><value>Lag sak på GitHub</value></data>
+  <data name="BugReportsTextLeftOut" xml:space="preserve"><value>Meldingen er for lang for en lenke til GitHub. Kopier teksten over inn i saken selv.</value></data>
   <data name="BugReportsMarkHandled" xml:space="preserve"><value>Merk som behandlet</value></data>
   <data name="BugReportsReopen" xml:space="preserve"><value>Flytt tilbake</value></data>
   <data name="BugReportsDeleteTitle" xml:space="preserve"><value>Slette meldingen?</value></data>

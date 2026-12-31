@@ -19,7 +19,10 @@ public static partial class BugReportLinks
     /// The GitHub issue form (.github/ISSUE_TEMPLATE/bug-report.yml) filled in from a report, without the reporter's name.
     /// The reporter's text is left out when it is too long for an address; the administrator then pastes it.
     /// </summary>
-    public static string IssueUrl(BugReportDTO report)
+    public static string IssueUrl(BugReportDTO report) => IssueUrl(report, out _);
+
+    /// <param name="textLeftOut">Whether the administrator has to paste the reporter's text.</param>
+    public static string IssueUrl(BugReportDTO report, out bool textLeftOut)
     {
         (string Id, string? Value)[] known =
         [
@@ -31,7 +34,8 @@ public static partial class BugReportLinks
             ("browser", report.Browser),
         ];
         var full = Url([.. known, ("what-happened", report.WhatHappened), ("steps", report.Steps)]);
-        return full.Length <= MaxLength ? full : Url(known);
+        textLeftOut = full.Length > MaxLength;
+        return textLeftOut ? Url(known) : full;
     }
 
     private static string Url(IEnumerable<(string Id, string? Value)> fields) =>
