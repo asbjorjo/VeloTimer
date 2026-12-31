@@ -57,6 +57,21 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
 - `derny`: a derny was on the track, read by the loops or entered by an admin.
 - `choices`, `earlier` and `later`: what to ask for to see another distance or a start one lap away.
 
+## Power
+
+`power` in `GetTeamEffort` and `watts` on its `turns`, from the riders' own [device recordings](device-recording-contract.md)
+
+- Only riders who turned on `sharesPower` for this team ([riding teams](access-contract.md#riding-teams)), and always the caller's own.
+  `shared` is false for the caller's own power that the team does not see. Turning it off or leaving closes it at once, as it is read with
+  the team. It covers every effort the rider shares, also earlier ones.
+- Whole-watt averages over the effort only: `watts` for the time in the line, `frontWatts`, `lineWatts` (behind somebody), `places` (2 is right
+  behind the leader) and `watts` for each turn. No heart rate, cadence, second-by-second values, weight or drag area.
+- A piece is what the rider rode from one loop to the next, on their own times. It counts for a place only when they had it at both loops,
+  so the piece in which they took the front or left it counts for `watts` alone. A move between two places behind the leader still counts for `lineWatts`. Under 5 s, or with power for less than 90 % of a piece, there is no figure.
+- The recording is lined up with the loops as on the session page. `clockMatched` is false when it has no usable speed: then the device's own clock
+  is used, and the watts can be a few seconds out of place.
+- The list of efforts, the comparison and the CSV do not carry power.
+
 ## Names and notes
 
 `PUT /api/statistics/teams/{teamId}/efforts/note?start&metres` (`SaveTeamEffortNote`), with `start` and `metres` as for one effort

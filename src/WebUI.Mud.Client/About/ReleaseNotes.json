@@ -35,6 +35,11 @@
         },
         {
           "audience": "riders",
+          "en": "See the watts it takes to lead and to sit behind. Turn on sharing of power on the team's page, and the pacing page shows your average in front, behind the others and in each turn, from the device files you upload. It stays off until you choose it.",
+          "nb": "Se hvor mange watt det koster å ligge foran og å ligge bak. Slå på deling av watt på lagets side, så viser fartssiden snittet ditt foran, bak de andre og i hver føring, fra enhetsfilene du laster opp. Det er av til du velger det."
+        },
+        {
+          "audience": "riders",
           "en": "Sessions sent to Strava now carry the temperature at the track, and the description says what the air was like: temperature, humidity, air pressure and air density. FIT downloads have the temperature too. If the track has no measured temperature, the one from your bike computer or watch is used. For a recording you uploaded earlier, upload the same file again to add it.",
           "nb": "Økter som sendes til Strava, har nå med temperaturen på banen, og beskrivelsen forteller hvordan lufta var: temperatur, luftfuktighet, lufttrykk og lufttetthet. FIT-filer du laster ned, har også med temperaturen. Har ikke banen en målt temperatur, brukes den fra sykkelcomputeren eller klokka di. For et opptak du har lastet opp før, laster du opp den samme fila på nytt for å få den med."
         },

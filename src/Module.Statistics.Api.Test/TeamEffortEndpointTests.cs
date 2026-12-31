@@ -6,6 +6,7 @@ using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Statistics.Api.Endpoints;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
+using VeloTime.Module.Statistics.Service.DeviceData;
 using VeloTime.Module.Statistics.Storage;
 
 namespace VeloTime.Module.Statistics.Api.Test;
@@ -40,9 +41,11 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
     private sealed class Teams : IRidingTeamReader
     {
         public List<RidingTeamPersonDTO> People { get; set; } = [];
+        public Guid? Caller { get; set; }
         public Exception? Failure { get; set; }
         public Task<RidingTeamDTO?> GetAsync(Guid teamId, CancellationToken cancellationToken) => Failure is { } failure
-            ? throw failure : Task.FromResult<RidingTeamDTO?>(new(teamId, "Team", LongAgo, RidingTeamRoles.Rider, false, People, null, null));
+            ? throw failure : Task.FromResult<RidingTeamDTO?>(new(teamId, "Team", LongAgo, RidingTeamRoles.Rider, false,
+                [.. People.Select(p => p with { IsMe = p.UserId == Caller })], null, null));
     }
 
     private static RidingTeamPersonDTO Person(Guid id) => new(id, "Name", RidingTeamRoles.Rider, false, LongAgo, null, false);
@@ -238,6 +241,64 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
         using var client = factory.CreateClient();
         Assert.Equal(3000, Assert.Single((await client.GetFromJsonAsync<TeamEffortsDTO>(List() + "&metres=3000"))!.Efforts).DistanceMetres);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(List() + "&metres=1234")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Power_is_shown_to_the_team_only_by_those_who_share_it_and_always_to_oneself()
+    {
+        // An uneven pace, which tells how far the device's clock is off.
+        Guid[] first = [anna, ben, cleo], then = [ben, cleo, anna];
+        double Offset(Guid rider, int pass) => Gap * Array.IndexOf(pass < 8 ? first : then, rider) + 1.5 * Math.Sin(pass * 1.3);
+        await RideAsync(first, behind: Offset);
+        // Anna leads for 56 s and is last from 63 s. Her device measures speed, and its clock is 20 s ahead; Ben's measures power only.
+        await RecordAsync(anna, t => t <= 57 ? 450 : t <= 63 ? 700 : 300, ahead: 20, pass => pass * Lap / 2 + Offset(anna, pass));
+        await RecordAsync(ben, _ => 350, ahead: 0, null);
+        // An earlier upload without speed, which hers replaced.
+        await RecordAsync(anna, _ => 100, ahead: 0, null, uploaded: 0);
+        using var client = Client(anna);
+        using var other = Client(cleo);
+
+        teams.Caller = anna;
+        var mine = Assert.Single((await DetailAsync(client, Utc(Start))).Power!);
+        Assert.Equal((anna, 450, 300, true, false), (mine.Rider, mine.FrontWatts, mine.LineWatts, mine.ClockMatched, mine.Shared));
+        Assert.Equal([new(3, 300)], mine.Places);
+        Assert.InRange(mine.Watts, 320, 360);
+
+        teams.Caller = cleo;
+        var before = await DetailAsync(other, Utc(Start));
+        Assert.Empty(before.Power!);
+        Assert.All(before.Turns, t => Assert.Null(t.Watts));
+
+        Set(anna, p => p with { SharesPower = true });
+        Set(ben, p => p with { SharesPower = true });
+        var shared = await DetailAsync(other, Utc(Start));
+        Assert.Equal([(anna, true, true), (ben, false, true)], shared.Power!.OrderBy(p => p.Rider != anna).Select(p => (p.Rider, p.ClockMatched, p.Shared)));
+        Assert.Equal([450, 350], shared.Turns.Select(t => t.Watts));
+
+        // A coach keeps nothing that was shared as a rider.
+        Set(anna, p => p with { Role = RidingTeamRoles.Coach });
+        Assert.DoesNotContain((await DetailAsync(other, Utc(Start.AddSeconds(Gap)))).Power!, p => p.Rider == anna);
+    }
+
+    private async Task RecordAsync(Guid rider, Func<int, int> watts, int ahead, Func<int, double>? passes, int uploaded = 1)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+        var (id, from) = (Guid.NewGuid(), Start.AddSeconds(ahead - 30));
+        storage.Add(new DeviceRecording
+        {
+            Id = id, UserId = rider, TimeStart = from, TimeEnd = from.AddSeconds(420), UploadedAt = Start.AddDays(uploaded), ContentHash = $"{id:N}{id:N}",
+            Data = DeviceRecordingData.From(id, Enumerable.Range(0, 421).Select(i => new DeviceRecord(from.AddSeconds(i), Metres(i - 30), null, null, watts(i - 30), null)).ToList())
+        });
+        await storage.SaveChangesAsync();
+
+        // Even from loop to loop.
+        double? Metres(int second)
+        {
+            if (passes is null) return null;
+            var pass = Enumerable.Range(0, 40).LastOrDefault(i => passes(i) <= second);
+            return 125 * (pass + Math.Clamp((second - passes(pass)) / (passes(pass + 1) - passes(pass)), 0, 1));
+        }
     }
 
     [Fact]

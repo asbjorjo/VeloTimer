@@ -21,6 +21,8 @@ public sealed class RidingTeamsHttpService(HttpClient http) : IRidingTeamsServic
         Request<RidingTeamDTO>(HttpMethod.Post, $"{Root}/{id}/links/{Uri.EscapeDataString(role)}", null, ct);
     public Task<RidingTeamDTO> SetManagerAsync(Guid id, Guid userId, bool manages, CancellationToken ct) =>
         Request<RidingTeamDTO>(HttpMethod.Put, $"{Root}/{id}/people/{userId}", new SetRidingTeamManagerRequest(manages), ct);
+    public Task<RidingTeamDTO> SharePowerAsync(Guid id, bool shares, CancellationToken ct) =>
+        Request<RidingTeamDTO>(HttpMethod.Put, $"{Root}/{id}/power", new ShareRidingTeamPowerRequest(shares), ct);
     public Task RemoveAsync(Guid id, Guid userId, CancellationToken ct) => Send(HttpMethod.Delete, $"{Root}/{id}/people/{userId}", null, ct);
     public Task<RidingTeamInviteDTO> PreviewAsync(string token, CancellationToken ct) =>
         Request<RidingTeamInviteDTO>(HttpMethod.Post, $"{Root}/invite/preview", new AccessInviteTokenRequest(token), ct);

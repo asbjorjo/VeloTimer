@@ -1269,7 +1269,7 @@
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Your settings, such as language, display preferences and home facility.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
   <data name="PrivacyStoredWeight" xml:space="preserve"><value>Your weight with bike and kit, if you enter it on a session page, to work out your CdA. Only you can see it. Coaches you have invited see a CdA worked out with your weight rounded to the nearest 10 kg. Remove it on the session page; it is also deleted with your statistics profile.</value></data>
-  <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence, temperature and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
+  <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence, temperature and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile. If you turn on sharing of power in a riding team, everyone in that team sees your average watts in the efforts you ride together.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone, with the name from your account unless you choose another. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
@@ -3304,7 +3304,7 @@
   <data name="MeNoChallenges" xml:space="preserve"><value>You are not in a challenge now.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Not in a challenge now.</value></data>
   <data name="PrivacyStoredChallenges" xml:space="preserve"><value>The challenges you join, your results in them and your trophies. In challenges for everyone who rides, this is stored only while your profile is public, or if you had a result when the challenge ended. Your name and result show in the ranking to everyone signed in, unless your profile is private. In a team, your result also counts for the team, and the others on it see your name and result unless your profile is private. Coaches you have invited see your progress and your trophies.</value></data>
-  <data name="PrivacyStoredTeams" xml:space="preserve"><value>The teams you are in, whether you ride or coach, when you joined and the name from your account at that time. Everyone in the team sees this, and the efforts the riders ride together from the day they join. When you leave or the team is deleted, they no longer see it, but we keep it, together with when you left and who ended it. Everyone in the team also sees the names and notes you write on the efforts. We keep who last saved them. They stay when you leave the team, and are deleted with the statistics profile of the person who last saved them.</value></data>
+  <data name="PrivacyStoredTeams" xml:space="preserve"><value>The teams you are in, whether you ride or coach, when you joined and the name from your account at that time. Everyone in the team sees this, and the efforts the riders ride together from the day they join. When you leave or the team is deleted, they no longer see it, but we keep it, together with when you left and who ended it. If you turn on sharing of power, we keep since when, and everyone in the team sees your average watts in those efforts until you turn it off or leave. Everyone in the team also sees the names and notes you write on the efforts. We keep who last saved them. They stay when you leave the team, and are deleted with the statistics profile of the person who last saved them.</value></data>
   <data name="ScreenChallenge" xml:space="preserve"><value>Challenge</value></data>
   <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} taking part</value></data>
   <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starts {0}</value></data>
@@ -3481,13 +3481,13 @@
   <data name="RidingTeamDeleteHelp" xml:space="preserve"><value>The team disappears for everyone, and nobody shares with it any more. This can't be undone.</value></data>
   <data name="RidingTeamDeleted" xml:space="preserve"><value>The team is deleted.</value></data>
   <data name="RidingTeamBack" xml:space="preserve"><value>All teams</value></data>
-  <data name="RidingTeamSharing" xml:space="preserve"><value>Riders share the efforts they ride together, from the day they join: loop times, order, gaps and pace. The rest of a rider's sessions, personal bests and power stay private.</value></data>
+  <data name="RidingTeamSharing" xml:space="preserve"><value>Riders share the efforts they ride together, from the day they join: loop times, order, gaps and pace. The rest of a rider's sessions and personal bests stay private, and power is shared only by those who turn it on.</value></data>
   <data name="RidingTeamJoinTitle" xml:space="preserve"><value>Join a team</value></data>
   <data name="RidingTeamJoinOffer_rider" xml:space="preserve"><value>You are invited to ride in this team.</value></data>
   <data name="RidingTeamJoinOffer_coach" xml:space="preserve"><value>You are invited to coach this team.</value></data>
   <data name="RidingTeamJoinSoFar" xml:space="preserve"><value>The team has {0} so far.</value></data>
   <data name="RidingTeamJoinShares_rider" xml:space="preserve"><value>From today, everyone in the team, coaches included, sees the efforts you ride together: your loop times, place in the line, gaps and pace. They also see the name from your account.</value></data>
-  <data name="RidingTeamJoinPrivate_rider" xml:space="preserve"><value>The rest of your sessions, your personal bests and your power stay private. You can leave at any time, and then the sharing stops, also for earlier efforts.</value></data>
+  <data name="RidingTeamJoinPrivate_rider" xml:space="preserve"><value>The rest of your sessions, your personal bests and your power stay private, unless you choose to share your power later. You can leave at any time, and then the sharing stops, also for earlier efforts.</value></data>
   <data name="RidingTeamJoinShares_coach" xml:space="preserve"><value>You see the efforts the riders ride together. You share nothing of your own riding, and the team sees the name from your account.</value></data>
   <data name="RidingTeamJoinChange_rider" xml:space="preserve"><value>You are a coach in this team now. If you join as a rider, you start sharing.</value></data>
   <data name="RidingTeamJoinChange_coach" xml:space="preserve"><value>You are a rider in this team now. If you become a coach, you stop sharing, also efforts you have already ridden.</value></data>
@@ -3632,4 +3632,19 @@
   <data name="TeamTrendFurther" xml:space="preserve"><value>Look further back</value></data>
   <data name="SessionTeamHelp" xml:space="preserve"><value>What you rode with your teams in this session.</value></data>
   <data name="SessionTeamWith" xml:space="preserve"><value>with {0}</value></data>
+  <data name="RidingTeamSharePower" xml:space="preserve"><value>Share my power with the team</value></data>
+  <data name="RidingTeamSharePowerHelp" xml:space="preserve"><value>Off until you turn it on. Everyone in the team, coaches included, then sees your average watts in the efforts you ride together, earlier ones too: in front, behind the others and in all. The rest of your power, your heart rate and your weight stay private. Turn it off and they no longer see it.</value></data>
+  <data name="RidingTeamPowerShared" xml:space="preserve"><value>Shares power</value></data>
+  <data name="RidingTeamPowerOn" xml:space="preserve"><value>The team now sees your power in the efforts you ride together.</value></data>
+  <data name="RidingTeamPowerOff" xml:space="preserve"><value>The team no longer sees your power.</value></data>
+  <data name="TeamEffortPower" xml:space="preserve"><value>Power</value></data>
+  <data name="TeamEffortPowerHelp" xml:space="preserve"><value>From the device files of those who share their power with the team.</value></data>
+  <data name="TeamEffortPowerFront" xml:space="preserve"><value>In front</value></data>
+  <data name="TeamEffortPowerBehind" xml:space="preserve"><value>Behind others</value></data>
+  <data name="TeamEffortPowerPlace" xml:space="preserve"><value>Place {0}</value></data>
+  <data name="TeamEffortPowerAll" xml:space="preserve"><value>Whole effort</value></data>
+  <data name="TeamEffortPowerNote" xml:space="preserve"><value>Averages while the rider was in the line. The percentage is against their own power in front. The stretch where a rider takes the front or leaves it counts only in the whole effort.</value></data>
+  <data name="TeamEffortPowerOnlyYou" xml:space="preserve"><value>Only you see this</value></data>
+  <data name="TeamEffortPowerClock" xml:space="preserve"><value>Uses the device's own clock, which can be a few seconds off</value></data>
+  <data name="TeamEffortPowerShare" xml:space="preserve"><value>Share your power with the team</value></data>
 </root>

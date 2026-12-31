@@ -7977,6 +7977,10 @@ components:
           type: ['null', string]
         note:
           type: ['null', string]
+        power:
+          type: ['null', array]
+          items:
+            $ref: '#/components/schemas/TeamEffortPowerDTO'
     TeamEffortNoteDTO:
       type: object
       required:
@@ -8067,6 +8071,37 @@ components:
         gap:
           type: ['null', number]
           format: double
+    TeamEffortPowerDTO:
+      type: object
+      required:
+        - rider
+        - watts
+        - frontWatts
+        - lineWatts
+        - places
+        - clockMatched
+        - shared
+      properties:
+        rider:
+          type: string
+          format: uuid
+        watts:
+          type: number
+          format: double
+        frontWatts:
+          type: ['null', number]
+          format: double
+        lineWatts:
+          type: ['null', number]
+          format: double
+        places:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamPlacePowerDTO'
+        clockMatched:
+          type: boolean
+        shared:
+          type: boolean
     TeamEffortRiderDTO:
       type: object
       required:
@@ -8167,6 +8202,9 @@ components:
         backOnSeconds:
           type: ['null', number]
           format: double
+        watts:
+          type: ['null', number]
+          format: double
     TeamEffortsDTO:
       type: object
       required:
@@ -8179,6 +8217,16 @@ components:
             $ref: '#/components/schemas/TeamEffortSummaryDTO'
         more:
           type: boolean
+    TeamPlacePowerDTO:
+      type: object
+      required: [place, watts]
+      properties:
+        place:
+          type: integer
+          format: int32
+        watts:
+          type: number
+          format: double
     UnavailablePublicStatisticsConfigurationDTO:
       type: object
       required: [configuration, reason]
