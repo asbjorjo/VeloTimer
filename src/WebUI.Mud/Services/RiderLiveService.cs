@@ -17,6 +17,9 @@ public sealed class RiderLiveService(IHttpClientFactory clients) : IRiderLiveSer
     public Task<IAsyncEnumerable<RiderLiveMessage>> OpenSquadAsync(IReadOnlyList<Guid> riderIds, CancellationToken cancellationToken) =>
         OpenAsync(RiderLiveRoutes.SquadPath(riderIds), cancellationToken);
 
+    public Task<IAsyncEnumerable<RiderLiveMessage>> OpenTeamAsync(Guid teamId, int metres, DateTimeOffset? start, CancellationToken cancellationToken) =>
+        OpenAsync(TeamLiveRoutes.Path(teamId, metres, start), cancellationToken);
+
     private Task<IAsyncEnumerable<RiderLiveMessage>> OpenAsync(string path, CancellationToken cancellationToken) =>
         RiderLiveSse.OpenAsync(clients.CreateClient(HttpClientName), RiderLiveSse.Request("api/statistics/" + path), cancellationToken);
 }

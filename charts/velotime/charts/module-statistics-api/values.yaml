@@ -71,6 +71,9 @@ httpRoute:
         value: /api/statistics/riders
     - path:
         type: PathPrefix
+        value: /api/statistics/teams
+    - path:
+        type: PathPrefix
         value: /api/statistics/public/facilities
     filters: *outside
     timeouts:

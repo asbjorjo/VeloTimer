@@ -23,6 +23,10 @@ public interface IRiderLiveService
     /// <summary>Opens one stream over up to <see cref="RiderLiveRoutes.MaxSquadRiders"/> coached riders; every event
     /// carries its rider's id. Throws like <see cref="OpenAsync"/>.</summary>
     Task<IAsyncEnumerable<RiderLiveMessage>> OpenSquadAsync(IReadOnlyList<Guid> riderIds, CancellationToken cancellationToken);
+
+    /// <summary>Opens the stream of a riding team's effort over <paramref name="metres"/> (<c>TeamLiveEvents</c>), counted from the loop nearest
+    /// <paramref name="start"/> or from where the riders got into a line. Throws like <see cref="OpenAsync"/>, and with 404 for a team the user is not in.</summary>
+    Task<IAsyncEnumerable<RiderLiveMessage>> OpenTeamAsync(Guid teamId, int metres, DateTimeOffset? start, CancellationToken cancellationToken);
 }
 
 /// <summary>

@@ -1,6 +1,6 @@
 # Team pursuit pacing
 
-Status: phases 1 (teams), 2 (pacing), 3 (targets and comparison) and 5 (power) built. The pacing is checked on two real rides by a team of four. Requested by the owner on 2026-12-30, who confirmed the
+Status: phases 1 (teams), 2 (pacing), 3 (targets and comparison), 4 (live) and 5 (power) built. The live view is not tried at a track yet. The pacing is checked on two real rides by a team of four. Requested by the owner on 2026-12-30, who confirmed the
 [decisions](#decisions) the same day. Surveyed `develop` at 2.18.7.
 
 ## Ask
@@ -176,6 +176,21 @@ weeks at a time, half a year at first and up to two years back. Tracks of odd le
 An effort downloads as CSV with a row for each rider at each loop. A rider's own session page lists what they rode with their teams then,
 with links to the pacing.
 
+### Live
+
+For the coach trackside, from the button "Live" on the team's page. A phone shows the difference from the target and the last lap in large
+figures, then distance, time, the line now, the laps and the turns, newest first. The screen stays on.
+
+- **An effort appears by itself** once two riders of the team have ridden 500 m in a line (the pacing page asks for 1000 m), and stays for 30
+  minutes. It counts from where the line began, which is right for a standing start.
+- **For a flying start** the coach presses "Start now" as the riders cross the line. The nearest loop counts, and buttons move it one loop
+  earlier or later. The start is in the address, so a reload goes on with the same effort.
+- The team time comes when the rider who decides it is read. Then a button opens the pacing page of the effort.
+- Riders in two lines at the same time are two groups; the coach picks one, and the page follows its riders.
+- A change of leader shows one loop late, because only the next loop tells it from a rider who swings up. A rider whose reading is on
+  its way shows as "not timed" for a moment.
+- Not included: spoken lap times, watts, and other riders in the line. The pacing page tells the last two afterwards.
+
 ## Design
 
 ### Access: teams and who may see them
@@ -205,6 +220,15 @@ teams:** they end with the challenge and share a score, not a ride.
 - The line analysis is a pure class, `TeamLine`, fed with (rider, loop, time). It gets unit tests without a database.
 - Targets are kept by team and distance. Names and notes are kept by team, time and riders, so they survive a recompute.
 
+### Live stream
+
+`GET /teams/{teamId}/live?metres&start` sends the state of the effort when it changed: [Live](../api/team-efforts-contract.md#live).
+
+- **A stream of its own, not the squad stream.** The squad stream needs coach access to each rider and opens all they ride. A coach in a
+  team has no such access and sees only what the team rides together.
+- It listens for the same hints as the rider streams, reads again and works the effort out with `TeamLine`, as the pacing page does. Nothing is stored.
+- Access is asked again every 30 seconds, so leaving the team closes the stream.
+
 ### WebUI
 
 "Teams" under My riding, the join page, and the pacing page. Later, the session page links to a team effort when the set was one. New
@@ -220,7 +244,7 @@ so it can follow when that sport is live.
 | 1. Teams | Access model, contract, invite link, join, leave, coach, `/me/teams` | Medium |
 | 2. Pacing | `TeamLine`, effort list and pacing page | Large |
 | 3. Targets and comparison | Built: saved target, two efforts side by side, names and notes, trend, CSV, link from the session page | Medium |
-| 4. Live | Lap, difference from target and turns for a coach trackside, on the existing squad stream | Medium |
+| 4. Live | Built: lap, difference from target, the line and turns for a coach trackside, on a stream of its own | Medium |
 | 5. Power | Built: watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
 
 Phases 1 and 2 are released together, because a team without the pacing page gives riders nothing. The menu entry and
@@ -246,6 +270,7 @@ Deploy order: Access migration and API, Statistics API, then WebUI. All changes 
 - An unknown rider in the line is never named.
 - The team time equals the third member's finish minus the first member's start.
 - A transponder that changed owner mid-session counts for each owner's part only.
+- A live effort never shows a turn that the finished effort does not have, after any reading.
 - A recompute keeps targets and notes on the right effort.
 
 ## Decisions

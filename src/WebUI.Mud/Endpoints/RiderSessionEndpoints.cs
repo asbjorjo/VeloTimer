@@ -19,6 +19,9 @@ internal static class RiderSessionEndpoints
         MapRacePace(me);
         MapTeamEfforts(endpoints.MapGroup("/teams/{teamId:guid}/efforts").RequireAuthorization());
         MapTeamTargets(endpoints.MapGroup("/teams/{teamId:guid}/targets").RequireAuthorization());
+        endpoints.MapGet("/teams/{teamId:guid}/live", (Guid teamId, HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken,
+            int metres = 4000, DateTimeOffset? start = null) => RelayAsync(http, live.OpenTeamAsync(teamId, metres, start, cancellationToken), cancellationToken))
+            .RequireAuthorization();
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
         // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
         me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,

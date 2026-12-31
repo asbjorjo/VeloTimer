@@ -589,7 +589,7 @@ public sealed class RidingTeamPagesTests
             services => services.AddSingleton<IRidingTeamsService>(new FakeRidingTeams()));
         var browser = new DisplayAdministrationTests.Browser(app.GetTestClient());
         var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.RoutePattern.RawText!.Contains("/teams/")).ToList();
-        Assert.Equal(7, routes.Count);
+        Assert.Equal(8, routes.Count);
         Assert.All(routes, route => Assert.NotNull(route.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>()));
         await browser.SignIn("none");
         var service = new TeamEffortsHttpService(new HttpClient(new ChallengeAdministrationTests.ThroughBrowser(browser)) { BaseAddress = new("https://ui.invalid/") });
