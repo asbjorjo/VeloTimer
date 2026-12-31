@@ -95,7 +95,7 @@
 
     private string AgainstCaption => Target is null ? L["TeamLiveNoTarget"]
         : _schedule is { } schedule ? L[schedule.Flying ? "TeamTargetFlying" : "TeamTargetCaption", TeamEffortText.Time(Display, schedule.Seconds), TeamEffortText.Lap(Display, schedule.LapSeconds)]
-        : L["TeamLiveOpeningAhead"];
+        : L[TeamLivePace.IsStartUnknown(Effort) ? "TeamTargetStartUnknown" : "TeamLiveOpeningAhead"];
 
     private string? LapCaption
     {

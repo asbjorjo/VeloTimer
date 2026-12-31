@@ -89,6 +89,18 @@ public sealed class TeamLivePageTests
     }
 
     [Fact]
+    public async Task AMissedOpeningLapSaysThatTheStartIsUnknown()
+    {
+        var effort = FakeTeamLive.At(6, Start);
+        effort = effort with { Marks = effort.Marks.Select(m => m.DistanceMetres <= 250 ? m with { LapSeconds = null } : m).ToList() };
+        Assert.True(TeamLivePace.IsStartUnknown(effort));
+        Assert.False(TeamLivePace.IsStartUnknown(FakeTeamLive.At(1, Start)));
+        Assert.False(TeamLivePace.IsStartUnknown(FakeTeamLive.At(6, Start)));
+        await using var test = Board(effort, Standing);
+        await test.Run(() => { Assert.Contains("does not tell whether this was a standing start", test.Html); return Task.CompletedTask; });
+    }
+
+    [Fact]
     public void TheCoachStaysWithTheGroupTheyFollow()
     {
         var (first, second) = (FakeTeamLive.At(4, Start), FakeTeamLive.At(6, Start));

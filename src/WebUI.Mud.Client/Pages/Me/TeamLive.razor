@@ -99,7 +99,7 @@
     private (Guid, int, DateTimeOffset?)? _shown;
     private DateTimeOffset? _start;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
-    private bool _started, _connected, _missing, _refused;
+    private bool _started, _connected, _missing, _refused, _disposed;
 
     private int Metres => MetresQuery is { } asked && TeamEffortLimits.Distances.Contains(asked) ? asked : TeamEffortLimits.Distances[0];
     private string Title => _team is { } team ? L["TeamLiveTitle", team.Name] : L["TeamLive"];
@@ -126,6 +126,12 @@
         try
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", Live.ModulePath);
+            // Closed meanwhile: nobody would let the screen sleep again.
+            if (_disposed)
+            {
+                await _module.DisposeAsync();
+                return;
+            }
             await _module.InvokeVoidAsync("keepAwake");
         }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
@@ -160,7 +166,8 @@
                     var live = JsonSerializer.Deserialize<TeamLiveDTO>(message.Data, JsonSerializerOptions.Web);
                     (_live, _now) = (live, DateTimeOffset.UtcNow);
                     // The coach goes on with this group when riders come and go.
-                    if (Effort is { } effort && (_followed.Count > 0 || live!.Efforts.Count == 1)) _followed = effort.Line.Select(p => p.Rider).ToList();
+                    // Another group is shown while theirs is gone, not followed.
+                    if (Effort is { } effort && (_followed.Count == 0 ? live!.Efforts.Count == 1 : effort.Line.Any(p => _followed.Contains(p.Rider)))) _followed = effort.Line.Select(p => p.Rider).ToList();
                     await InvokeAsync(StateHasChanged);
                 }
                 // The server ends it now and then, to check who may watch. Not a fault to wait for.
@@ -247,6 +254,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         _lifetime.Cancel();
         _lifetime.Dispose();
         if (_module is null) return;

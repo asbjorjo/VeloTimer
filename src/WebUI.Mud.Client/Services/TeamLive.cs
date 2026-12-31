@@ -34,6 +34,10 @@ public static class TeamLivePace
         return standing ? new(target, effort.DistanceMetres, effort.LapMetres, standing: true) : flying;
     }
 
+    /// <summary>The opening lap is ridden and a loop missed it: this effort never tells which start it was.</summary>
+    public static bool IsStartUnknown(TeamLiveEffortDTO effort) =>
+        effort.RiddenMetres > effort.LapMetres + 2 && !(effort.Marks.FirstOrDefault(m => m.LapSeconds is not null)?.DistanceMetres <= effort.LapMetres + 2);
+
     /// <summary>
     /// How far behind (+) or ahead (−) of the target the front was where it was last timed; at the finish the team time counts. Null before
     /// there is anything to compare.
