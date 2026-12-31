@@ -19,7 +19,8 @@ public sealed class TeamLiveEndpointTests : IAsyncLifetime
     private static readonly DateTimeOffset LongAgo = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly Guid anna = Guid.NewGuid(), ben = Guid.NewGuid(), cleo = Guid.NewGuid(), coach = Guid.NewGuid(), team = Guid.NewGuid(), facility = Guid.NewGuid();
     private readonly Guid[] points = [Guid.NewGuid(), Guid.NewGuid()];
-    private readonly DateTime start = DateTime.UtcNow.AddMinutes(-6);
+    // Whole seconds: PostgreSQL keeps microseconds, not ticks.
+    private readonly DateTime start = new(DateTime.UtcNow.AddMinutes(-6).Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, DateTimeKind.Utc);
     private readonly Teams teams = new();
     private readonly StatisticsApiFactory factory;
 
