@@ -17,6 +17,7 @@
         <Actions>
             @if (_team is { } own && own.People.Any(p => p.Role == RidingTeamRoles.Rider))
             {
+                <MudButton Href="@TeamLiveRoutes.Page(TeamId)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Timer" data-testid="riding-team-live">@L["TeamLive"]</MudButton>
                 <MudButton Href="@TeamEffortRoutes.Trend(TeamId, 4000)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShowChart" data-testid="riding-team-trend">@L["TeamTrend"]</MudButton>
             }
             <MudButton Href="@RiderRoutes.Teams" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@L["RidingTeamBack"]</MudButton>

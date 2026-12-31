@@ -1,0 +1,129 @@
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@* One effort of a riding team while it is ridden (docs/team-pursuit-plan.md "Live"): what a coach calls out first, then the turns and laps. *@
+
+<div class="vt-tiles vt-team-live-tiles" data-testid="team-live-tiles" data-finished="@(Effort.Finished ? "true" : "false")">
+    <StatTile Label="@L["TeamTargetAgainst"]" Value="@(_against is { } against ? TeamEffortText.Change(Display, against) : "–")" Caption="@AgainstCaption"
+              Tone="@(_against is not { } off ? StatusTone.Neutral : off > 0.005 ? StatusTone.Warning : StatusTone.Success)" Class="vt-team-live-big" TestId="team-live-against" />
+    @if (Effort.Finished)
+    {
+        <StatTile Label="@L["TeamEffortTime"]" Value="@(Effort.Seconds is { } total ? TeamEffortText.Time(Display, total) : "–")" Tone="StatusTone.Info" Class="vt-team-live-big" TestId="team-live-time"
+                  Caption="@L[Effort.Seconds is null ? Settled ? "TeamEffortNoTime" : "TeamLiveTimeComing" : Effort.TimedRider == 3 ? "TeamEffortThird" : "TeamEffortSecond"]" />
+    }
+    else
+    {
+        <StatTile Label="@L["TeamLiveLastLap"]" Value="@(_lap?.LapSeconds is { } lap ? TeamEffortText.Lap(Display, lap) : "–")" Tone="StatusTone.Info" Class="vt-team-live-big" TestId="team-live-lap"
+                  Caption="@LapCaption" />
+    }
+    <StatTile Label="@L["TeamLiveRidden"]" Value="@TeamEffortText.Metres(Display, Effort.RiddenMetres)" Caption="@ToGo" TestId="team-live-ridden" />
+    <StatTile Label="@L["TeamLiveClock"]" Value="@(Effort.Marks.LastOrDefault(m => m.Seconds is not null) is { Seconds: { } front } ? TeamEffortText.Time(Display, front) : "–")" TestId="team-live-clock"
+              Caption="@(Effort.Finished ? L["TeamEffortFrontNote"] : TeamLivePace.HasStopped(Effort, Now) ? L["TeamLiveStopped"] : L["TeamLiveLastReading", Math.Max(0, (int)(Now - Effort.LastPass).TotalSeconds)])" />
+</div>
+
+<PageSection Title="@L["TeamLiveLine"]" TestId="team-live-line" Class="mb-4">
+    <ol class="vt-team-live-order">
+        @foreach (var place in Effort.Line)
+        {
+            <li @key="place.Rider" class="@(place.State == TeamPlaceStates.InLine ? null : "vt-muted")" data-state="@place.State">
+                <i class="vt-rider-dot" style="background: @Names.Color(place.Rider)" aria-hidden="true"></i>
+                <span>@Names.Short(place.Rider)</span>
+                @if (Place(place) is { Length: > 0 } text) { <span class="@(place.Gap > OpenGap ? "vt-gap vt-gap-open" : "vt-gap")">@text</span> }
+            </li>
+        }
+    </ol>
+</PageSection>
+
+<div class="vt-effort-sections vt-team-live-sections">
+    <PageSection Title="@L["TeamLiveLaps"]" Subtitle="@L["TeamLiveLapsHelp"]" TestId="team-live-laps">
+        <MudSimpleTable Dense="true" Hover="true">
+            <thead><tr><th class="vt-num">@L["TeamEffortDistance"]</th><th class="vt-num">@L["TeamEffortLap"]</th>@if (_schedule is not null) { <th class="vt-num">@L["TeamTargetAgainst"]</th> }</tr></thead>
+            <tbody>
+                @foreach (var mark in _laps)
+                {
+                    <tr @key="mark.DistanceMetres" data-testid="team-live-lap-row">
+                        <td class="vt-num">@TeamEffortText.Metres(Display, mark.DistanceMetres)</td>
+                        <td class="vt-num">@(mark.LapSeconds is { } seconds ? TeamEffortText.Lap(Display, seconds) : L["TeamEffortNotTimed"])</td>
+                        @if (_schedule is { } schedule) { <td class="vt-num">@(mark.Seconds - schedule.At(mark.DistanceMetres) is { } change ? TeamEffortText.Change(Display, change) : "–")</td> }
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </PageSection>
+    <PageSection Title="@L["TeamEffortTurns"]" Subtitle="@L["TeamLiveTurnsHelp"]" TestId="team-live-turns" Class="vt-effort-turns">
+        <MudSimpleTable Dense="true" Hover="true">
+            <thead><tr><th>@L["TeamEffortRider"]</th><th class="vt-num">@L["TeamEffortLaps"]</th><th class="vt-num">@L["TeamEffortAverageLap"]</th><th class="vt-num">@L["TeamEffortFromPrevious"]</th></tr></thead>
+            <tbody>
+                @foreach (var turn in Effort.Turns.Reverse())
+                {
+                    <tr @key="turn.StartMetres" data-testid="team-live-turn">
+                        <td><span class="vt-rider"><i class="vt-rider-dot" style="background: @Names.Color(turn.Rider)" aria-hidden="true"></i>@Names.Name(turn.Rider)</span></td>
+                        <td class="vt-num">@((turn.DistanceMetres / Effort.LapMetres).ToString("0.#", Display.NumberCulture))</td>
+                        <td class="vt-num">@(turn.LapSeconds is { } seconds ? TeamEffortText.Lap(Display, seconds) : "–")</td>
+                        <td class="vt-num">@(turn.LapChange is { } change ? TeamEffortText.Change(Display, change) : "–")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </PageSection>
+</div>
+
+@code {
+    /// <summary>A gap in seconds that is marked as opened.</summary>
+    private const double OpenGap = 0.5;
+
+    [Parameter, EditorRequired] public TeamLiveEffortDTO Effort { get; set; } = default!;
+    [Parameter, EditorRequired] public TeamRiderNames Names { get; set; } = default!;
+    [Parameter] public TeamTargetDTO? Target { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset Now { get; set; }
+
+    private TeamSchedule? _schedule;
+    private TeamEffortMarkDTO? _lap;
+    private double? _against;
+    private IReadOnlyList<TeamEffortMarkDTO> _laps = [];
+
+    /// <summary>The time of a rider the finish has read is here within seconds.</summary>
+    private bool Settled => (Now - Effort.LastPass).TotalSeconds > 15;
+
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        _schedule = TeamLivePace.Schedule(Effort, Target);
+        _against = TeamLivePace.Against(Effort, _schedule);
+        _lap = TeamLivePace.LastLap(Effort);
+        _laps = Effort.Marks.Where(m => m.DistanceMetres > 0 && Math.Abs(m.DistanceMetres / Effort.LapMetres - Math.Round(m.DistanceMetres / Effort.LapMetres)) < 0.01).Reverse().ToList();
+    }
+
+    private string AgainstCaption => Target is null ? L["TeamLiveNoTarget"]
+        : _schedule is { } schedule ? L[schedule.Flying ? "TeamTargetFlying" : "TeamTargetCaption", TeamEffortText.Time(Display, schedule.Seconds), TeamEffortText.Lap(Display, schedule.LapSeconds)]
+        : L["TeamLiveOpeningAhead"];
+
+    private string? LapCaption
+    {
+        get
+        {
+            var parts = new[]
+            {
+                _lap?.HalfLapSeconds is { } half ? L["TeamLiveHalfLap", TeamEffortText.Lap(Display, half)].Value : null,
+                _schedule is { } schedule ? L["TeamLiveTargetLap", TeamEffortText.Lap(Display, schedule.LapSeconds)].Value : null
+            }.Where(p => p is not null).ToList();
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
+    }
+
+    private string ToGo
+    {
+        get
+        {
+            if (Effort.Finished) return L["TeamLiveDone"];
+            var laps = Math.Round((Effort.DistanceMetres - Effort.RiddenMetres) / Effort.LapMetres, 1);
+            return laps == 1 ? L["TeamLiveToGoOne"] : L["TeamLiveToGo", laps.ToString("0.#", Display.NumberCulture)];
+        }
+    }
+
+    private string Place(TeamEffortPlaceDTO place) => place.State switch
+    {
+        TeamPlaceStates.NotTimed => L["TeamEffortNotTimed"],
+        TeamPlaceStates.Away => L["TeamEffortAway"],
+        _ => place.Gap is { } gap ? $"+{TeamEffortText.Lap(Display, gap)}" : place.State == TeamPlaceStates.Off ? L["TeamEffortOff"] : "",
+    };
+}

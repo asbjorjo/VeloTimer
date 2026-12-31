@@ -3496,6 +3496,37 @@
   <data name="TeamEffortsFailed" xml:space="preserve"><value>Dragene kunne ikke lastes.</value></data>
   <data name="TeamEffortsMore" xml:space="preserve"><value>Bare de {0} raskeste vises.</value></data>
   <data name="TeamEffortPacing" xml:space="preserve"><value>Fart som lag</value></data>
+  <data name="TeamLive" xml:space="preserve"><value>Direkte</value></data>
+  <data name="TeamLiveTitle" xml:space="preserve"><value>Direkte: {0}</value></data>
+  <data name="TeamLiveHelp" xml:space="preserve"><value>For treneren ved banen: runder, mål og føringer mens laget kjører.</value></data>
+  <data name="TeamLiveWaiting" xml:space="preserve"><value>Venter på laget</value></data>
+  <data name="TeamLiveWaitingHelp" xml:space="preserve"><value>Draget dukker opp av seg selv når minst to ryttere på laget har kjørt 500 m på rekke. La siden stå åpen.</value></data>
+  <data name="TeamLiveTimingOffHelp" xml:space="preserve"><value>Anlegget har slått av direktetider for nå. Draget finner du på lagets side etterpå.</value></data>
+  <data name="TeamLiveStart" xml:space="preserve"><value>Start nå</value></data>
+  <data name="TeamLiveStartHelp" xml:space="preserve"><value>Draget telles fra der rytterne kom på rekke. Med flygende start trykker du «Start nå» idet de krysser streken.</value></data>
+  <data name="TeamLiveStartedAt" xml:space="preserve"><value>Telles fra {0}.</value></data>
+  <data name="TeamLiveEarlier" xml:space="preserve"><value>En sløyfe tidligere</value></data>
+  <data name="TeamLiveLater" xml:space="preserve"><value>En sløyfe senere</value></data>
+  <data name="TeamLiveAutomatic" xml:space="preserve"><value>Fra de kom på rekke</value></data>
+  <data name="TeamLiveGroups" xml:space="preserve"><value>Grupper på banen</value></data>
+  <data name="TeamLiveLastLap" xml:space="preserve"><value>Siste runde</value></data>
+  <data name="TeamLiveTargetLap" xml:space="preserve"><value>Mål {0}</value></data>
+  <data name="TeamLiveHalfLap" xml:space="preserve"><value>Halv runde {0}</value></data>
+  <data name="TeamLiveRidden" xml:space="preserve"><value>Kjørt</value></data>
+  <data name="TeamLiveToGo" xml:space="preserve"><value>{0} runder igjen</value></data>
+  <data name="TeamLiveToGoOne" xml:space="preserve"><value>1 runde igjen</value></data>
+  <data name="TeamLiveDone" xml:space="preserve"><value>I mål</value></data>
+  <data name="TeamLiveClock" xml:space="preserve"><value>Tid</value></data>
+  <data name="TeamLiveLastReading" xml:space="preserve"><value>Siste passering for {0} s siden</value></data>
+  <data name="TeamLiveStopped" xml:space="preserve"><value>Ikke på rekke lenger</value></data>
+  <data name="TeamLiveOpeningAhead" xml:space="preserve"><value>Etter åpningsrunden</value></data>
+  <data name="TeamLiveNoTarget" xml:space="preserve"><value>Ikke noe mål satt</value></data>
+  <data name="TeamLiveTimeComing" xml:space="preserve"><value>Venter på rytteren som avgjør tiden</value></data>
+  <data name="TeamLiveLine" xml:space="preserve"><value>Rekken nå</value></data>
+  <data name="TeamLivePacing" xml:space="preserve"><value>Se farten</value></data>
+  <data name="TeamLiveTurnsHelp" xml:space="preserve"><value>Nyeste først. Et bytte vises når den nye føreren fortsatt ligger først ved neste sløyfe.</value></data>
+  <data name="TeamLiveLaps" xml:space="preserve"><value>Runder</value></data>
+  <data name="TeamLiveLapsHelp" xml:space="preserve"><value>Nyeste først, målt på den som ligger først, uansett hvem.</value></data>
   <data name="TeamEffortTitle" xml:space="preserve"><value>{0} sammen</value></data>
   <data name="TeamEffortFailed" xml:space="preserve"><value>Draget kunne ikke lastes.</value></data>
   <data name="TeamEffortMissing" xml:space="preserve"><value>Ingen drag her</value></data>

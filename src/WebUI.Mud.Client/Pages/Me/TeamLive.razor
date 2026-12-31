@@ -1,0 +1,260 @@
+@page "/me/teams/{TeamId:guid}/live"
+@attribute [Authorize]
+@using System.Globalization
+@using System.Net
+@using System.Text.Json
+@using VeloTime.Module.Access.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@inject IRiderLiveService LiveService
+@inject IRidingTeamsService Teams
+@inject ITeamEffortsService Efforts
+@inject IFacilityService Facilities
+@inject IDialogService Dialogs
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+@* A riding team's effort while it is ridden, for the coach trackside (docs/team-pursuit-plan.md "Live"). Distance and start are in the
+   address, so that a reload or a lost connection goes on with the same effort. *@
+
+<PageTitle>@Title</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@Title" Subtitle="@L["TeamLiveHelp"]">
+        <Actions>
+            <StatusChip Tone="@(_connected ? StatusTone.Live : StatusTone.Warning)" Text="@L[_connected ? "LiveConnected" : "LiveReconnecting"]"
+                        State="@(_connected ? "LiveConnected" : "LiveReconnecting")" Class="vt-live-connection" />
+            <MudButton Href="@RiderRoutes.Team(TeamId)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@(_team?.Name ?? L["RidingTeamsTitle"].Value)</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_missing) { <div data-testid="team-live-missing"><EmptyState Title="@L["RidingTeamNotFound"]" Icon="@Icons.Material.Outlined.Groups" /></div> }
+    else if (_refused) { <ErrorState Message="@L["LiveTooManyStreams"]" OnRetry="Restart" /> }
+    else
+    {
+        <div class="vt-team-live-controls">
+            <nav class="vt-team-live-distances" aria-label="@L["TeamEffortDistance"]">
+                @foreach (var distance in TeamEffortLimits.Distances)
+                {
+                    <a class="@($"vt-choice{(distance == Metres ? " active" : "")}")" aria-current="@(distance == Metres ? "true" : null)" href="@TeamLiveRoutes.Page(TeamId, distance, _start)">@TeamEffortText.Metres(Display, distance)</a>
+                }
+            </nav>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="() => Go(DateTimeOffset.UtcNow)" data-testid="team-live-start">@L["TeamLiveStart"]</MudButton>
+            @if (_targets is not null)
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Flag" OnClick="EditTarget" data-testid="team-live-target">@L[Target is null ? "TeamTargetSet" : "TeamTargetChange"]</MudButton>
+            }
+        </div>
+        @if (Effort is { } effort && _names is { } names && Display.IsReady)
+        {
+            @if (_live!.Efforts.Count > 1)
+            {
+                <nav class="vt-team-live-controls" aria-label="@L["TeamLiveGroups"]" data-testid="team-live-groups">
+                    @foreach (var group in _live.Efforts)
+                    {
+                        var current = group == effort;
+                        <button type="button" class="@($"vt-choice{(current ? " active" : "")}")" aria-pressed="@(current ? "true" : "false")" @onclick="() => Follow(group)">@string.Join(", ", group.Line.Select(p => names.Short(p.Rider)))</button>
+                    }
+                </nav>
+            }
+            <TeamLiveBoard Effort="effort" Names="names" Target="Target" Now="_now" />
+            <div class="d-flex flex-wrap align-center gap-2 mt-4" data-testid="team-live-start-point">
+                <MudText Typo="Typo.body2" Class="vt-muted">@L["TeamLiveStartedAt", RiderSessionFormat.Clock(Display, effort.Start)]</MudText>
+                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="effort.Earlier is null" OnClick="() => Go(effort.Earlier)" StartIcon="@Icons.Material.Filled.ChevronLeft">@L["TeamLiveEarlier"]</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="effort.Later is null" OnClick="() => Go(effort.Later)" EndIcon="@Icons.Material.Filled.ChevronRight">@L["TeamLiveLater"]</MudButton>
+                @if (_start is not null) { <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => Go(null)" data-testid="team-live-automatic">@L["TeamLiveAutomatic"]</MudButton> }
+                @if (effort.Finished)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Href="@TeamEffortRoutes.Page(TeamId, effort.Start, Metres)" data-testid="team-live-pacing">@L["TeamLivePacing"]</MudButton>
+                }
+            </div>
+        }
+        else if (_live is null || _names is null || !Display.IsReady) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" /> }
+        else if (_live.LiveTimingOffFacilityId is { } off)
+        {
+            <div data-testid="team-live-off">
+                <EmptyState Title="@L["LiveTimingOff", _facilities.FirstOrDefault(f => f.Id == off)?.Name ?? L["LiveTimingOffThisFacility"].Value]" Message="@L["TeamLiveTimingOffHelp"]" Icon="@Icons.Material.Outlined.TimerOff" />
+            </div>
+        }
+        else { <div data-testid="team-live-waiting"><EmptyState Title="@L["TeamLiveWaiting"]" Message="@L["TeamLiveWaitingHelp"]" Icon="@Icons.Material.Outlined.Timer" /></div> }
+        <MudText Typo="Typo.body2" Class="vt-muted mt-4">@L["TeamLiveStartHelp"]</MudText>
+    }
+</MudContainer>
+
+@code {
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
+
+    [Parameter] public Guid TeamId { get; set; }
+    [SupplyParameterFromQuery(Name = "metres")] public int? MetresQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "start")] public string? StartQuery { get; set; }
+
+    private CancellationTokenSource _lifetime = new();
+    private IJSObjectReference? _module;
+    private RidingTeamDTO? _team;
+    private TeamRiderNames? _names;
+    /// <summary>Null while unknown: the page works without them.</summary>
+    private IReadOnlyList<TeamTargetDTO>? _targets;
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private TeamLiveDTO? _live;
+    /// <summary>Who rides in the group the coach follows.</summary>
+    private IReadOnlyCollection<Guid> _followed = [];
+    private (Guid, int, DateTimeOffset?)? _shown;
+    private DateTimeOffset? _start;
+    private DateTimeOffset _now = DateTimeOffset.UtcNow;
+    private bool _started, _connected, _missing, _refused;
+
+    private int Metres => MetresQuery is { } asked && TeamEffortLimits.Distances.Contains(asked) ? asked : TeamEffortLimits.Distances[0];
+    private string Title => _team is { } team ? L["TeamLiveTitle", team.Name] : L["TeamLive"];
+    private TeamLiveEffortDTO? Effort => _live is { } live ? TeamLivePace.Pick(live.Efforts, _followed) : null;
+    private TeamTargetDTO? Target => _targets?.FirstOrDefault(t => t.DistanceMetres == Metres);
+
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        _start = DateTimeOffset.TryParse(StartQuery, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var start) ? start : null;
+        var key = (TeamId, Metres, _start);
+        if (_shown == key) return;
+        // Another team has nothing of this one's.
+        if (_shown?.Item1 != TeamId) (_team, _names, _targets, _live, _followed) = (null, null, null, null, []);
+        _shown = key;
+        if (_started) Restart();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive) return;
+        _started = true;
+        Restart();
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", Live.ModulePath);
+            await _module.InvokeVoidAsync("keepAwake");
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
+    }
+
+    private void Go(DateTimeOffset? start) => Navigation.NavigateTo(TeamLiveRoutes.Page(TeamId, Metres, start), new NavigationOptions { ReplaceHistoryEntry = true });
+
+    private void Follow(TeamLiveEffortDTO effort)
+    {
+        _followed = effort.Line.Select(p => p.Rider).ToList();
+        // A start belongs to the group it was given for.
+        if (_start is not null) Go(null);
+    }
+
+    /// <summary>Reads the stream until the page closes. What is on the page stays there while it reconnects.</summary>
+    private async Task RunAsync(Guid teamId, int metres, DateTimeOffset? start, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var again = RetryDelay;
+            try
+            {
+                // Who is in the team can be why the stream before it ended.
+                await LoadAsync(teamId, cancellationToken);
+                var messages = await LiveService.OpenTeamAsync(teamId, metres, start, cancellationToken);
+                _connected = true;
+                await InvokeAsync(StateHasChanged);
+                var opened = DateTimeOffset.UtcNow;
+                await foreach (var message in messages.WithCancellation(cancellationToken))
+                {
+                    if (message.EventType != TeamLiveEvents.Team) continue;
+                    var live = JsonSerializer.Deserialize<TeamLiveDTO>(message.Data, JsonSerializerOptions.Web);
+                    (_live, _now) = (live, DateTimeOffset.UtcNow);
+                    // The coach goes on with this group when riders come and go.
+                    if (Effort is { } effort && (_followed.Count > 0 || live!.Efforts.Count == 1)) _followed = effort.Line.Select(p => p.Rider).ToList();
+                    await InvokeAsync(StateHasChanged);
+                }
+                // The server ends it now and then, to check who may watch. Not a fault to wait for.
+                if (DateTimeOffset.UtcNow - opened > TimeSpan.FromSeconds(10)) again = TimeSpan.Zero;
+            }
+            catch (Exception) when (cancellationToken.IsCancellationRequested) { return; }
+            catch (Exception exception) when (exception is HttpRequestException { StatusCode: HttpStatusCode.NotFound } or AccessUiException { Status: 404 })
+            {
+                (_missing, _connected, _live) = (true, false, null);
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                (_refused, _connected) = (true, false);
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or AccessUiException or IOException or JsonException or TimeoutException or OperationCanceledException)
+            {
+                // Dropped connection, a timeout or a restart upstream: try again shortly.
+            }
+            if (again == TimeSpan.Zero) continue;
+            _connected = false;
+            await InvokeAsync(StateHasChanged);
+            try { await Task.Delay(again, cancellationToken); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task LoadAsync(Guid teamId, CancellationToken cancellationToken)
+    {
+        var team = await Teams.GetAsync(teamId, cancellationToken);
+        var targets = _targets;
+        try { targets = await Efforts.TargetsAsync(teamId, cancellationToken); }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested) { }
+        if (_facilities.Count == 0)
+        {
+            try { _facilities = (await Facilities.GetFacilitiesAsync(cancellationToken)).ToList(); }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested) { }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        (_team, _names, _targets) = (team, new(team, L["RidingTeamUnnamed"]), targets);
+    }
+
+    /// <summary>Redraws the time since the last reading once a second.</summary>
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        using var clock = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await clock.WaitForNextTickAsync(cancellationToken))
+            {
+                _now = DateTimeOffset.UtcNow;
+                if (Effort is not null) await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Restart()
+    {
+        (_refused, _missing) = (false, false);
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        _lifetime = new();
+        _ = RunAsync(TeamId, Metres, _start, _lifetime.Token);
+        _ = TickAsync(_lifetime.Token);
+    }
+
+    private async Task EditTarget()
+    {
+        var (team, metres) = (TeamId, Metres);
+        await TeamTargetDialog.ShowAsync(Dialogs, L["TeamTargetTitle", TeamEffortText.Metres(Display, metres)], metres, Effort?.LapMetres ?? 0, Target,
+            async target => Keep(await Efforts.SaveTargetAsync(team, metres, target)), async () => { await Efforts.DeleteTargetAsync(team, metres); Keep(null); });
+
+        void Keep(TeamTargetDTO? saved)
+        {
+            if (team != TeamId || _targets is null) return;
+            _targets = [.. _targets.Where(t => t.DistanceMetres != metres), .. saved is null ? Array.Empty<TeamTargetDTO>() : [saved]];
+            StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        if (_module is null) return;
+        try
+        {
+            await _module.InvokeVoidAsync("letSleep");
+            await _module.DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException) { }
+    }
+}

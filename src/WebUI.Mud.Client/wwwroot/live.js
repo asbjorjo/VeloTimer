@@ -23,3 +23,29 @@ export function loadSettings() {
 export function saveSettings(value) {
     try { window.localStorage.setItem(settingsKey, value); } catch { /* storage blocked: settings last for the visit */ }
 }
+
+// Keeps the screen on while the page is shown. The browser lets go of the lock when the page is hidden, so it is asked for again.
+let wakeLock = null;
+let awake = false;
+
+async function lockScreen() {
+    if (!awake || document.visibilityState !== "visible") return;
+    try {
+        const lock = await navigator.wakeLock.request("screen");
+        if (awake) wakeLock = lock; else await lock.release();
+    } catch { /* not supported, or refused on low battery */ }
+}
+
+export function keepAwake() {
+    if (awake || !("wakeLock" in navigator)) return;
+    awake = true;
+    document.addEventListener("visibilitychange", lockScreen);
+    lockScreen();
+}
+
+export function letSleep() {
+    awake = false;
+    document.removeEventListener("visibilitychange", lockScreen);
+    wakeLock?.release().catch(() => { });
+    wakeLock = null;
+}

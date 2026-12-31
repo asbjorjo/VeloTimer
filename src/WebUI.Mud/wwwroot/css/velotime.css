@@ -838,7 +838,17 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-choice.active { border-color: var(--vt-primary); box-shadow: inset 0 0 0 1px var(--vt-primary); font-weight: 600; }
 .vt-effort-tiles { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .vt-effort-sections .mud-simple-table td.vt-num { white-space: nowrap; }
+/* A team effort while it is ridden, read at arm's length trackside. */
+.vt-team-live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.vt-team-live-distances { display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-team-live-controls button.vt-choice { cursor: pointer; font-family: inherit; }
+.vt-team-live-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vt-team-live-tiles .vt-team-live-big .vt-stat-value { font-size: clamp(2.5rem, 13vw, 6rem); line-height: 1.05; white-space: nowrap; }
+.vt-team-live-order { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.vt-team-live-order li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--vt-line); border-radius: 999px; font-size: 1.125rem; }
+.vt-team-live-order li:first-child { border-color: var(--vt-text); font-weight: 600; }
 .vt-effort-sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 16px; align-items: start; }
+.vt-team-live-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vt-effort-pace, .vt-effort-line { grid-column: 1 / -1; }
 .vt-pace { --vt-combo-height: 240px; position: relative; }
 .vt-pace-plot { padding: 8px 8px 8px 48px; }

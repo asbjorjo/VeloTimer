@@ -3496,6 +3496,37 @@
   <data name="TeamEffortsFailed" xml:space="preserve"><value>The efforts could not be loaded.</value></data>
   <data name="TeamEffortsMore" xml:space="preserve"><value>Only the {0} fastest are shown.</value></data>
   <data name="TeamEffortPacing" xml:space="preserve"><value>Team pacing</value></data>
+  <data name="TeamLive" xml:space="preserve"><value>Live</value></data>
+  <data name="TeamLiveTitle" xml:space="preserve"><value>Live: {0}</value></data>
+  <data name="TeamLiveHelp" xml:space="preserve"><value>For the coach trackside: laps, target and turns while the team rides.</value></data>
+  <data name="TeamLiveWaiting" xml:space="preserve"><value>Waiting for the team</value></data>
+  <data name="TeamLiveWaitingHelp" xml:space="preserve"><value>The effort shows up by itself when at least two riders in the team have ridden 500 m in a line. Keep the page open.</value></data>
+  <data name="TeamLiveTimingOffHelp" xml:space="preserve"><value>The facility has switched off live times for now. You find the effort on the team's page afterwards.</value></data>
+  <data name="TeamLiveStart" xml:space="preserve"><value>Start now</value></data>
+  <data name="TeamLiveStartHelp" xml:space="preserve"><value>The effort counts from where the riders got into a line. For a flying start, press “Start now” as they cross the line.</value></data>
+  <data name="TeamLiveStartedAt" xml:space="preserve"><value>Counted from {0}.</value></data>
+  <data name="TeamLiveEarlier" xml:space="preserve"><value>A loop earlier</value></data>
+  <data name="TeamLiveLater" xml:space="preserve"><value>A loop later</value></data>
+  <data name="TeamLiveAutomatic" xml:space="preserve"><value>From the line-up</value></data>
+  <data name="TeamLiveGroups" xml:space="preserve"><value>Groups on the track</value></data>
+  <data name="TeamLiveLastLap" xml:space="preserve"><value>Last lap</value></data>
+  <data name="TeamLiveTargetLap" xml:space="preserve"><value>Target {0}</value></data>
+  <data name="TeamLiveHalfLap" xml:space="preserve"><value>Half lap {0}</value></data>
+  <data name="TeamLiveRidden" xml:space="preserve"><value>Ridden</value></data>
+  <data name="TeamLiveToGo" xml:space="preserve"><value>{0} laps to go</value></data>
+  <data name="TeamLiveToGoOne" xml:space="preserve"><value>1 lap to go</value></data>
+  <data name="TeamLiveDone" xml:space="preserve"><value>Finished</value></data>
+  <data name="TeamLiveClock" xml:space="preserve"><value>Time</value></data>
+  <data name="TeamLiveLastReading" xml:space="preserve"><value>Last reading {0} s ago</value></data>
+  <data name="TeamLiveStopped" xml:space="preserve"><value>Not in a line any more</value></data>
+  <data name="TeamLiveOpeningAhead" xml:space="preserve"><value>After the opening lap</value></data>
+  <data name="TeamLiveNoTarget" xml:space="preserve"><value>No target set</value></data>
+  <data name="TeamLiveTimeComing" xml:space="preserve"><value>Waiting for the rider who decides the time</value></data>
+  <data name="TeamLiveLine" xml:space="preserve"><value>The line now</value></data>
+  <data name="TeamLivePacing" xml:space="preserve"><value>See the pacing</value></data>
+  <data name="TeamLiveTurnsHelp" xml:space="preserve"><value>Newest first. A change shows when the new leader is still ahead at the next loop.</value></data>
+  <data name="TeamLiveLaps" xml:space="preserve"><value>Laps</value></data>
+  <data name="TeamLiveLapsHelp" xml:space="preserve"><value>Newest first, timed on the front rider whoever leads.</value></data>
   <data name="TeamEffortTitle" xml:space="preserve"><value>{0} together</value></data>
   <data name="TeamEffortFailed" xml:space="preserve"><value>The effort could not be loaded.</value></data>
   <data name="TeamEffortMissing" xml:space="preserve"><value>No effort here</value></data>
