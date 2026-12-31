@@ -8,7 +8,7 @@ the session page (`/me/sessions/{id}`) sends the session and shows the upload st
 skating activities: the FIT file carries the facility's sport, and Strava picks the activity type from it. The BFF builds the FIT file from the rider's own session and the
 Export API's worker uploads it within Strava's rate limits.
 
-The FIT file carries the temperature at the track and the description a line with the conditions, when they are known
+The FIT file carries the temperature at the track (else the one the rider's device recorded) and the description a line with the conditions, when they are known
 ([api/export-contract.md](../../api/export-contract.md#conditions)). Strava works out its own weather from GPS and has no fields for the rest.
 
 Strava is offered only when `Export:Strava:ClientId`, `ClientSecret` and `RedirectUri` are set on the Export API

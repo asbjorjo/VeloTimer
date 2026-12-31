@@ -30,7 +30,7 @@ public sealed class StatisticsExportSessionSourceTests
     private static readonly Contracts.SessionDeviceDataDTO Device = new(
         [new Contracts.DeviceRecordingDTO(Guid.Parse("de000000-0000-4000-8000-000000000003"), "upload", "Garmin Fenix 8", Start.AddMinutes(-1),
             Start.AddMinutes(1), Start.AddHours(2), true)],
-        [new Contracts.DeviceSampleDTO(Start.AddSeconds(10.25), 131.5, 13.2, 151, 320, 96), new Contracts.DeviceSampleDTO(Start.AddSeconds(11.25), null, null, 152, null, null)],
+        [new Contracts.DeviceSampleDTO(Start.AddSeconds(10.25), 131.5, 13.2, 151, 320, 96, 297.15), new Contracts.DeviceSampleDTO(Start.AddSeconds(11.25), null, null, 152, null, null)],
         [new Contracts.DeviceSetDTO(Start, Start.AddSeconds(36), 0.012)]);
 
     private static readonly Contracts.RiderSessionConditionsDTO Conditions = new(SessionId, Guid.NewGuid(), "Indoor", 1, 1.184, 1.183, 1.185,

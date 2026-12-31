@@ -14,8 +14,8 @@ public class DeviceRecordingDataTests
         List<DeviceRecord> records =
         [
             new(Start, null, null, null, null, null),
-            new(Start.AddSeconds(1), 28591.81, 15.441, 150, 990, 122),
-            new(Start.AddSeconds(2), null, null, null, 0, 0),
+            new(Start.AddSeconds(1), 28591.81, 15.441, 150, 990, 122, 297.15),
+            new(Start.AddSeconds(2), null, null, null, 0, 0, 270.15),
             // The device's distance starts again: a negative change.
             new(Start.AddHours(3), 0.07, 0, 151, null, null),
             new(Start.AddHours(3).AddSeconds(1), 12.5, 12.43, null, 65534, null),
@@ -38,6 +38,7 @@ public class DeviceRecordingDataTests
         Assert.Null(data.Speed);
         Assert.Null(data.Power);
         Assert.Null(data.Cadence);
+        Assert.Null(data.Temperature);
         Assert.Equal([(short)140, null], data.HeartRate);
     }
 
@@ -69,6 +70,18 @@ public class DeviceRecordingDataTests
         Assert.Equal(Start.AddSeconds(-5), data.TimeStart);
         Assert.Equal(200, Assert.Single(data.Records()).Power);
         Assert.Null(data.HeartRate);
+    }
+
+    [Fact]
+    public void Temperatures_that_no_longer_line_up_with_the_records_are_left_out()
+    {
+        // The release before the column widened the recording and left its temperatures as they were.
+        var data = DeviceRecordingData.From(Guid.NewGuid(), [new(Start, null, null, 140, null, null, 297.15)]);
+        var longer = DeviceRecordingData.From(Guid.NewGuid(), [new(Start, null, null, 140, null, null), new(Start.AddSeconds(1), null, null, 141, null, null)]);
+        typeof(DeviceRecordingData).GetProperty(nameof(DeviceRecordingData.Temperature))!.SetValue(longer, data.Temperature);
+
+        Assert.Equal([null, null], longer.Records().Select(r => r.Temperature));
+        Assert.Equal([140, 141], longer.Records().Select(r => r.HeartRate));
     }
 
     [Fact]

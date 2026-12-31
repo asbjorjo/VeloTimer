@@ -40,8 +40,8 @@
         },
         {
           "audience": "riders",
-          "en": "Sessions sent to Strava now carry the temperature at the track, and the description says what the air was like: temperature, humidity, air pressure and air density. FIT downloads have the temperature too.",
-          "nb": "Økter som sendes til Strava, har nå med temperaturen på banen, og beskrivelsen forteller hvordan lufta var: temperatur, luftfuktighet, lufttrykk og lufttetthet. FIT-filer du laster ned, har også med temperaturen."
+          "en": "Sessions sent to Strava now carry the temperature at the track, and the description says what the air was like: temperature, humidity, air pressure and air density. FIT downloads have the temperature too. If the track has no measured temperature, the one from your bike computer or watch is used. For a recording you uploaded earlier, upload the same file again to add it.",
+          "nb": "Økter som sendes til Strava, har nå med temperaturen på banen, og beskrivelsen forteller hvordan lufta var: temperatur, luftfuktighet, lufttrykk og lufttetthet. FIT-filer du laster ned, har også med temperaturen. Har ikke banen en målt temperatur, brukes den fra sykkelcomputeren eller klokka di. For et opptak du har lastet opp før, laster du opp den samme fila på nytt for å få den med."
         },
         {
           "audience": "everyone",

@@ -28,6 +28,10 @@ namespace VeloTime.Module.Export;
 /// covers (within half a second) are left out, and each passing takes the values of the nearest device second within
 /// <see cref="DeviceMatch"/>.
 /// </para>
+/// <para>
+/// The temperature is the track's when it was measured there; else the device's own, per device second (api/export-contract.md
+/// "Conditions").
+/// </para>
 /// </summary>
 public static class ExportActivityBuilder
 {
@@ -170,10 +174,11 @@ public static class ExportActivityBuilder
         var end = ordered.Count > 0 ? ordered[^1].TimeEnd.ToUniversalTime() : session.TimeEnd.ToUniversalTime();
         CloseLap(end);
         ExportDeviceTotals? totals = null;
+        var temperature = MeasuredTemperature(conditions);
         if (device is { Recordings.Count: > 0, Samples.Count: > 0 } && ordered.Count > 0
             && Merge(records, ordered, device.Samples, start, end, placed ? course : null) is { } merged)
         {
-            records = merged;
+            records = temperature is null ? merged : merged.Select(record => record with { Temperature = null }).ToList();
             laps = laps.Select(lap => lap with
             {
                 Device = ExportDeviceTotals.Of(records.Where(record => record.Time >= lap.Start && record.Time <= lap.End))
@@ -181,12 +186,15 @@ public static class ExportActivityBuilder
             totals = ExportDeviceTotals.Of(records);
         }
         return new ExportActivity(session.Id, start, end, timer, distance, maxSpeed, records, laps, pauses, samples.Truncated, session.Sport, totals,
-            MeasuredTemperature(conditions));
+            temperature);
     }
 
-    /// <summary>The session's temperature, but not a hall's typical value, which says nothing about the day.</summary>
+    /// <summary>The temperature at the track: a sensor's, or outdoors the weather data's. Not a hall's typical value, which
+    /// says nothing about the day, and never the weather outside a hall.</summary>
     private static double? MeasuredTemperature(RiderSessionConditionsDTO? conditions) =>
-        conditions is { Temperature: { } kelvin, TemperatureSource: not (null or ExportActivityText.TypicalTemperature) } && double.IsFinite(kelvin)
+        conditions is { Temperature: { } kelvin, TemperatureSource: { } source } && double.IsFinite(kelvin)
+        && (source == ExportActivityText.SensorTemperature
+            || source != ExportActivityText.TypicalTemperature && conditions.Environment == ExportActivityText.OutdoorEnvironment)
             ? kelvin : null;
 
     /// <summary>
@@ -228,7 +236,7 @@ public static class ExportActivityBuilder
             else if (gap <= DeviceMatch)
             {
                 var second = seconds[nearest];
-                merged.Add(record with { HeartRate = second.HeartRate, Power = second.Power, Cadence = second.Cadence });
+                merged.Add(record with { HeartRate = second.HeartRate, Power = second.Power, Cadence = second.Cadence, Temperature = second.Temperature });
             }
             else merged.Add(record);
         }
@@ -257,7 +265,7 @@ public static class ExportActivityBuilder
                     position = course.Locate(layout, sample.TimeStart, point, along * Direction(sample, course));
             }
             merged.Add(new ExportRecord(second.Time, at, speed, position, second.HeartRate, second.Power, second.Cadence,
-                ExportRecordSource.Device));
+                ExportRecordSource.Device, second.Temperature));
         }
         return merged.OrderBy(record => record.Time).ThenBy(record => record.Source == ExportRecordSource.Passing ? 0 : 1).ToList();
     }

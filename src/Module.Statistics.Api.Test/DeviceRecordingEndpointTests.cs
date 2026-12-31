@@ -144,6 +144,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
         // The device clock runs 2.3 s behind: the samples sit 0.3 s past whole seconds of the session clock.
         Assert.All(data.Samples, s => Assert.Equal(300, s.Time.UtcDateTime.Millisecond, 20d));
         Assert.All(data.Samples, s => Assert.Equal((150, 300, 95), (s.HeartRate, s.Power, s.Cadence)));
+        Assert.All(data.Samples, s => Assert.Equal(297.15, s.Temperature!.Value, 6));
         var total = laps[^1].Distance;
         Assert.All(data.Samples, s => Assert.InRange(s.DistanceMetres!.Value, 0, total));
         Assert.All(data.Samples.Skip(1).SkipLast(1), s => Assert.InRange(s.Speed!.Value, 10, 18));
@@ -529,6 +530,36 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
     }
 
     [Fact]
+    public async Task The_same_file_again_adds_the_temperatures_a_recording_was_stored_without()
+    {
+        var (session, laps) = await SeedAsync(rider);
+        using var client = Client(rider.ToString());
+        var fit = Fit(Start.AddMinutes(-2), Start.AddSeconds(laps[^1].Time + 60), laps);
+        var upload = $"/api/statistics/me/sessions/{session.Id}/device-recordings";
+        var recording = (await (await client.PostAsync(upload, Form(fit))).Content.ReadFromJsonAsync<DeviceRecordingDTO>())!;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            // As stored before temperatures were kept.
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var data = await storage.Set<DeviceRecordingData>().SingleAsync(d => d.RecordingId == recording.Id);
+            data.Set(data.Records().Select(r => r with { Temperature = null }).ToList());
+            await storage.SaveChangesAsync();
+        }
+        var route = $"/api/statistics/me/sessions/{session.Id}/device-data";
+        var before = (await client.GetFromJsonAsync<SessionDeviceDataDTO>(route))!.Samples;
+        Assert.All(before, s => Assert.Null(s.Temperature));
+        factory.Events.Clear();
+
+        var again = await client.PostAsync(upload, Form(fit));
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        var after = (await client.GetFromJsonAsync<SessionDeviceDataDTO>(route))!.Samples;
+        Assert.All(after, s => Assert.Equal(297.15, s.Temperature!.Value, 6));
+        Assert.Equal(before, after.Select(s => s with { Temperature = null }));
+        Assert.DoesNotContain(factory.Events.Events, e => e.RiderId == rider);
+    }
+
+    [Fact]
     public async Task A_session_takes_at_most_ten_recordings()
     {
         var (session, laps) = await SeedAsync(rider);
@@ -869,6 +900,7 @@ public sealed class DeviceRecordingEndpointTests(StatisticsApiFactory factory) :
             record.SetHeartRate(heartRate);
             record.SetPower(300);
             record.SetCadence(95);
+            record.SetTemperature(24);
             encoder.Write(record);
         }
         encoder.Close();

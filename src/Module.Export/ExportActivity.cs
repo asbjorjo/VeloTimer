@@ -19,7 +19,7 @@ namespace VeloTime.Module.Export;
 /// <param name="Sport">The session's sport (a Facilities <c>SportType</c> name); see <see cref="ExportSport"/>.</param>
 /// <param name="Device">Heart rate, power and cadence over the activity's device seconds, or null without device data.</param>
 /// <param name="Temperature">Mean temperature during the session in kelvin, or null when it is unknown or only the hall's
-/// typical value (api/export-contract.md "Conditions").</param>
+/// typical value; the records and totals then carry the device's own (api/export-contract.md "Conditions").</param>
 public sealed record ExportActivity(
     Guid SessionId,
     DateTimeOffset Start,
@@ -54,10 +54,11 @@ public sealed record ExportActivity(
 
 /// <summary>A passing, a point between passings when the activity has positions, or a device second: cumulative distance
 /// from the start, the speed (null at the start, after a pause and in pauses) and, when the layout is on the map, where on
-/// the track. Heart rate (beats per minute), power (watts) and cadence (revolutions per minute) come from the device: a
+/// the track. Heart rate (beats per minute), power (watts), cadence (revolutions per minute) and temperature (kelvin) come from the device: a
 /// device second's own, and on a passing the nearest device second's within <see cref="ExportActivityBuilder.DeviceMatch"/>.</summary>
 public sealed record ExportRecord(DateTimeOffset Time, double DistanceMetres, double? Speed, ExportPosition? Position = null,
-    int? HeartRate = null, int? Power = null, int? Cadence = null, ExportRecordSource Source = ExportRecordSource.Passing);
+    int? HeartRate = null, int? Power = null, int? Cadence = null, ExportRecordSource Source = ExportRecordSource.Passing,
+    double? Temperature = null);
 
 /// <summary>Where an <see cref="ExportRecord"/> comes from: file writers keep a passing over the others on a shared second.</summary>
 public enum ExportRecordSource
@@ -70,9 +71,10 @@ public enum ExportRecordSource
     Device,
 }
 
-/// <summary>Average and maximum heart rate and power and average cadence over device seconds with a value; each null when
+/// <summary>Average and maximum heart rate and power and average cadence and temperature (kelvin) over device seconds with a value; each null when
 /// no second has one.</summary>
-public sealed record ExportDeviceTotals(double? AverageHeartRate, int? MaxHeartRate, double? AveragePower, int? MaxPower, double? AverageCadence)
+public sealed record ExportDeviceTotals(double? AverageHeartRate, int? MaxHeartRate, double? AveragePower, int? MaxPower, double? AverageCadence,
+    double? AverageTemperature = null)
 {
     /// <summary>The totals of the <see cref="ExportRecordSource.Device"/> records among <paramref name="records"/>, or null
     /// when none has a value.</summary>
@@ -82,10 +84,11 @@ public sealed record ExportDeviceTotals(double? AverageHeartRate, int? MaxHeartR
         var heart = device.Where(r => r.HeartRate is not null).Select(r => r.HeartRate!.Value).ToList();
         var power = device.Where(r => r.Power is not null).Select(r => r.Power!.Value).ToList();
         var cadence = device.Where(r => r.Cadence is not null).Select(r => r.Cadence!.Value).ToList();
-        if (heart.Count == 0 && power.Count == 0 && cadence.Count == 0) return null;
+        var temperature = device.Where(r => r.Temperature is not null).Select(r => r.Temperature!.Value).ToList();
+        if (heart.Count == 0 && power.Count == 0 && cadence.Count == 0 && temperature.Count == 0) return null;
         return new(heart.Count > 0 ? heart.Average() : null, heart.Count > 0 ? heart.Max() : null,
             power.Count > 0 ? power.Average() : null, power.Count > 0 ? power.Max() : null,
-            cadence.Count > 0 ? cadence.Average() : null);
+            cadence.Count > 0 ? cadence.Average() : null, temperature.Count > 0 ? temperature.Average() : null);
     }
 }
 

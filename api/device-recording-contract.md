@@ -4,7 +4,7 @@ A rider's own device recording (a FIT file from a head unit or watch) lined up w
 (plan: [docs/garmin-connect-plan.md](../docs/garmin-connect-plan.md), phase 1; method:
 [docs/sensor-speed-calibration-plan.md](../docs/sensor-speed-calibration-plan.md)). Owner: Module.Statistics.
 Times are UTC with offsets, distances metres, speeds metres per second, power watts, heart rate beats per minute,
-cadence revolutions per minute. Responses are `no-store`.
+cadence revolutions per minute, temperature kelvin. Responses are `no-store`.
 
 ## Model
 
@@ -22,7 +22,8 @@ file, and the file itself, are discarded after parsing.
   FK with cascade delete), read and written whole. An array per quantity with one element per record in time order:
   `time_start` (UTC, whole seconds) and `time_deltas` (seconds since the previous record, 0 for the first),
   `distance_deltas` (the device's cumulative wheel distance as the change in centimetres since the previous record that
-  has one), `speed` (millimetres per second), `heart_rate`, `power`, `cadence`. An element is null where the record has
+  has one), `speed` (millimetres per second), `heart_rate`, `power`, `cadence`,
+  `temperature` (hundredths of a kelvin; null for recordings stored before it was kept). An element is null where the record has
   no value, and the whole array where no record has one. The integers hold FIT's own resolution; they are an encoding
   inside the table, and everything read from it is in SI units. `revision` goes up with every write, so two uploads
   adding to the same recording never overwrite each other. PostgreSQL compresses the arrays to about 7 bytes a record
@@ -101,7 +102,8 @@ device platform downloads as a ZIP). A ZIP is recognised by its magic bytes, not
   one of the rider's sessions that are not stored yet (a session added since by late passings or a recompute) are added
   and the recording's `time_start`/`time_end` widened; it returns 200 with the recording, also when nothing was added.
   A concurrent upload of the same file storing its records first is answered the same way, with what is still missing
-  added; any other storage failure is an error, not a 200.
+  added; any other storage failure is an error, not a 200. Stored records without a temperature also take the file's, so
+  uploading a file from before temperatures were kept once more adds them; that alone announces no session change.
 - At most 10 recordings per session: an upload that would make an 11th recording with stored records inside any of
   the rider's sessions gets 422 problem `device-recording.too-many` (delete one first); a recording only spanning a
   session does not count on it. Reads calibrate the latest 10 with records inside the session.

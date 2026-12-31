@@ -49,6 +49,8 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         await InsertSamplesAsync(pulseId, pulse);
 
         await migrator.MigrateAsync(BeforeDrop);
+        // Today's model also reads the temperature, a column of a later migration: here only while this one is looked at.
+        await ExecuteAsync(connectionString, "ALTER TABLE statistics.device_recording_data ADD COLUMN temperature integer[]");
 
         foreach (var (id, records) in new[] { (rideId, ride), (pulseId, pulse) })
         {
@@ -81,6 +83,7 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
             ComputedAt = added[^1].Time.AddHours(1), Durations = [], Watts = [], Starts = []
         });
         await storage.SaveChangesAsync();
+        await ExecuteAsync(connectionString, "ALTER TABLE statistics.device_recording_data DROP COLUMN temperature");
         await migrator.MigrateAsync();
         Assert.False(await SampleTableExistsAsync(storage));
         Assert.Equal(pulse, (await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync(d => d.RecordingId == lateId)).Records());
@@ -104,7 +107,7 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         await using var storage = CreateStorage();
         await storage.Database.MigrateAsync();
         var id = Guid.NewGuid();
-        DeviceRecord At(int second, int watts) => new(Start.AddSeconds(second), null, null, null, watts, null);
+        DeviceRecord At(int second, int watts) => new(Start.AddSeconds(second), null, null, null, watts, null, 297.15);
         storage.Add(new DeviceRecording
         {
             Id = id, UserId = Guid.NewGuid(), TimeStart = Start, TimeEnd = Start.AddSeconds(1), UploadedAt = Start, ContentHash = "a",
@@ -121,7 +124,9 @@ public sealed class DeviceRecordingDataPostgreSqlTests : IAsyncLifetime
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => storage.SaveChangesAsync());
 
         storage.ChangeTracker.Clear();
-        Assert.Equal(Start.AddSeconds(2), (await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync()).Times()[^1]);
+        var stored = await storage.Set<DeviceRecordingData>().AsNoTracking().SingleAsync();
+        Assert.Equal(Start.AddSeconds(2), stored.Times()[^1]);
+        Assert.All(stored.Records(), r => Assert.Equal(297.15, r.Temperature));
         await storage.Set<DeviceRecording>().ExecuteDeleteAsync();
         Assert.False(await storage.Set<DeviceRecordingData>().AnyAsync());
     }
