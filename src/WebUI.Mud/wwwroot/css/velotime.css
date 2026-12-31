@@ -25,6 +25,16 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-banner-icon { color: var(--vt-tone); flex: none; }
 .vt-banner-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-banner-text strong { margin-right: 8px; }
+/* Features in testing (BetaFeatures.cs): the text wraps, so a phone shows all of it. */
+.vt-beta .vt-banner-text { white-space: normal; font-size: 0.875rem; }
+.vt-beta-tag { flex: none; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--vt-tone); font-size: 0.75rem; font-weight: 700; }
+.vt-beta-report { flex: none; padding: 6px 12px 6px 4px; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--vt-primary); background: none; border: none; cursor: pointer; }
+.vt-beta-report:hover { text-decoration: underline; }
+.vt-bug-report-facts { margin: 0; font-size: 0.875rem; }
+.vt-bug-report-facts dt { color: var(--vt-text-muted); }
+.vt-bug-report-facts dd { margin: 0 0 6px; }
+.vt-bug-report-text { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vt-beta-section { margin-bottom: 12px; padding-left: 12px; border-bottom: none; border-radius: 4px; }
 /* Facility notices (issue #213) name their facility before the title. */
 .vt-banner-facility { margin-right: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--vt-text-muted); }
 .vt-banner-facility::after { content: " ·"; }

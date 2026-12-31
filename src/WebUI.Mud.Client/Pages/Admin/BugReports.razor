@@ -1,0 +1,120 @@
+@page "/admin/bug-reports"
+@inherits PresentationComponentBase
+@attribute [Authorize(Policy = AdministrationPolicies.BugReports)]
+@using VeloTime.Module.Notifications.Interface.Data
+@inject IBugReportService Service
+@inject IDialogService Dialogs
+@implements IDisposable
+
+@* What users reported from the beta banner. A report is private; the GitHub button opens a public issue filled in from it. *@
+<PageTitle>@L["BugReportsTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <PageHeader Title="@L["BugReportsTitle"]" Subtitle="@L["BugReportsHelp"]">
+        <Actions>
+            <MudButton OnClick="Load" Disabled="@(_loading || _acting)" StartIcon="@Icons.Material.Filled.Refresh">@L["Refresh"]</MudButton>
+        </Actions>
+    </PageHeader>
+    <MudSwitch T="bool" Value="_handled" ValueChanged="ShowHandled" Disabled="_acting" Color="Color.Primary" Label="@L["BugReportsShowHandled"]" Class="mb-3" data-testid="bug-reports-handled" />
+
+    @if (_error is not null) { <ErrorState Message="@_error" OnRetry="Load" Retrying="_loading" /> }
+    <LoadState Loading="_loading" HasContent="@(_reports is not null)" Kind="LoadState.LoadKind.Tiles" Rows="3">
+        @if (_reports is { Count: 0 })
+        {
+            <EmptyState Title="@L[_handled ? "BugReportsNoneHandled" : "BugReportsNone"]" Icon="@Icons.Material.Outlined.BugReport" />
+        }
+        @foreach (var report in _reports ?? [])
+        {
+            var issue = BugReportLinks.IssueUrl(report, out var textLeftOut);
+            <PageSection @key="report.Id" Title="@report.Feature" Subtitle="@($"{report.ReporterName ?? L["BugReportsUnnamed"].Value} · {Display.Timestamp(report.CreatedAtUtc)}")" TestId="bug-report">
+                <p class="vt-bug-report-text">@report.WhatHappened</p>
+                @if (report.Steps is { } steps)
+                {
+                    <MudText Typo="Typo.subtitle2" HtmlTag="h3">@L["BugReportSteps"]</MudText>
+                    <p class="vt-bug-report-text">@steps</p>
+                }
+                <dl class="vt-bug-report-facts">
+                    <dt>@L["BugReportsPage"]</dt>
+                    <dd class="vt-wrap">@report.Page</dd>
+                    <dt>@L["BugReportsVersion"]</dt>
+                    <dd class="vt-wrap">@report.Version (@report.Language)</dd>
+                    @if (report.Browser is { } browser)
+                    {
+                        <dt>@L["BugReportsBrowser"]</dt>
+                        <dd class="vt-wrap">@browser</dd>
+                    }
+                </dl>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <MudButton Href="@issue" Target="_blank" rel="noopener noreferrer" Variant="Variant.Outlined" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.OpenInNew" data-testid="bug-report-issue">@L["BugReportsCreateIssue"]</MudButton>
+                    <MudButton OnClick="@(() => Act(() => Service.SetHandledAsync(report.Id, !_handled, _lifetime.Token)))" Disabled="_acting" Variant="Variant.Outlined"
+                               StartIcon="@(_handled ? Icons.Material.Filled.Undo : Icons.Material.Filled.Check)" data-testid="bug-report-handled">@L[_handled ? "BugReportsReopen" : "BugReportsMarkHandled"]</MudButton>
+                    <MudButton OnClick="() => Delete(report)" Disabled="_acting" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete" data-testid="bug-report-delete">@L["Delete"]</MudButton>
+                </div>
+                @if (textLeftOut)
+                {
+                    <MudText Typo="Typo.body2" Class="vt-muted mt-2" data-testid="bug-report-text-left-out">@L["BugReportsTextLeftOut"]</MudText>
+                }
+            </PageSection>
+        }
+    </LoadState>
+</MudContainer>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<BugReportDTO>? _reports;
+    private bool _handled, _loading, _acting;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private Task ShowHandled(bool handled)
+    {
+        (_handled, _reports) = (handled, null);
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        var handled = _handled;
+        _loading = true;
+        try
+        {
+            var reports = await Service.ListAsync(handled, _lifetime.Token);
+            // The switch was turned meanwhile; its own load fills the list.
+            if (handled != _handled) return;
+            (_reports, _error) = (reports, null);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) { if (handled == _handled) _error = Failure(exception); }
+        finally { if (handled == _handled) _loading = false; }
+    }
+
+    private async Task Delete(BugReportDTO report)
+    {
+        if (await Dialogs.ShowMessageBoxAsync(L["BugReportsDeleteTitle"], L["BugReportsDeleteText"].Value, L["Delete"], cancelText: L["Cancel"]) == true)
+            await Act(() => Service.DeleteAsync(report.Id, _lifetime.Token));
+    }
+
+    private async Task Act(Func<Task> action)
+    {
+        if (_acting) return;
+        _acting = true;
+        try
+        {
+            await action();
+            await Load();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception exception) { _error = Failure(exception); }
+        finally { _acting = false; }
+    }
+
+    private string Failure(Exception exception) =>
+        L[exception is NotificationUiException { Status: 401 or 403 } known ? known.ResourceKey : "BugReportsFailed"];
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

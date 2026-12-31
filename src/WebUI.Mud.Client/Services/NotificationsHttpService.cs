@@ -9,7 +9,7 @@ using VeloTime.Module.Notifications.Interface.Data;
 namespace VeloTime.WebUI.Mud.Client.Services;
 
 /// <summary>WebAssembly access to the BFF notification routes on the shared HttpClient.</summary>
-public sealed class NotificationsHttpService(HttpClient http) : INotificationsService
+public sealed class NotificationsHttpService(HttpClient http) : INotificationsService, IBugReportService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -48,6 +48,18 @@ public sealed class NotificationsHttpService(HttpClient http) : INotificationsSe
 
     public Task<NotificationAdministrationDTO> EndAsync(Guid id, long version, CancellationToken ct) =>
         Request<NotificationAdministrationDTO>(HttpMethod.Post, $"api/admin/notifications/{id}/end", new EndNotificationRequest(version), ct);
+
+    Task IBugReportService.SendAsync(CreateBugReportRequest request, CancellationToken ct) =>
+        Send(HttpMethod.Post, "api/bug-reports", request, ct);
+
+    async Task<IReadOnlyList<BugReportDTO>> IBugReportService.ListAsync(bool handled, CancellationToken ct) =>
+        await Request<List<BugReportDTO>>(HttpMethod.Get, $"api/admin/bug-reports?handled={(handled ? "true" : "false")}", null, ct);
+
+    Task IBugReportService.SetHandledAsync(Guid id, bool handled, CancellationToken ct) =>
+        Send(HttpMethod.Put, $"api/admin/bug-reports/{id}/handled", new SetBugReportHandledRequest(handled), ct);
+
+    Task IBugReportService.DeleteAsync(Guid id, CancellationToken ct) =>
+        Send(HttpMethod.Delete, $"api/admin/bug-reports/{id}", null, ct);
 
     private async Task Send(HttpMethod method, string path, object? body, CancellationToken ct)
     {

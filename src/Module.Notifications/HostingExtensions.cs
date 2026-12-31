@@ -12,6 +12,7 @@ public static class HostingExtensions
         builder.AddModuleStorage<NotificationsDbContext>(connectionName: "velotimedb");
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddScoped<NotificationService>();
+        builder.Services.AddScoped<BugReportService>();
         return builder;
     }
 }

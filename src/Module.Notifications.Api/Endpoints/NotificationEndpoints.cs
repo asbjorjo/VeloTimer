@@ -100,7 +100,7 @@ public static class NotificationEndpoints
         TypedResults.Ok(await service.EndAsync(id, request, ct, await user.ManagerAsync(access, ct)));
 
     /// <summary>Maps domain failures to ProblemDetails with a stable <c>code</c>, and validation to a ValidationProblem.</summary>
-    private static async ValueTask<object?> Problems(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> Problems(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         try
         {

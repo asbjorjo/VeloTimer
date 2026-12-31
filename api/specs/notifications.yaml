@@ -3,7 +3,7 @@
 openapi: 3.1.1
 info:
   title: VeloTime Notifications API
-  description: Notices for riders and visitors, and their administration.
+  description: Notices for riders and visitors, bug reports from them, and the administration of both.
   version: 1.0.0
 tags:
   - name: Notifications
@@ -14,6 +14,10 @@ tags:
     description: Notices sent by other services.
   - name: NotificationsReferences
     description: Usage lookups from other services.
+  - name: BugReports
+    description: Bug reports from signed-in users.
+  - name: BugReportsAdministration
+    description: Bug reports, for platform administrators.
 paths:
   /api/notifications/active:
     get:
@@ -288,6 +292,110 @@ paths:
           $ref: '#/components/responses/UnauthorizedProblem'
         '403':
           $ref: '#/components/responses/ForbiddenProblem'
+  /api/bug-reports:
+    post:
+      operationId: CreateBugReport
+      tags: [BugReports]
+      security:
+        - Bearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBugReportRequest'
+        required: true
+      responses:
+        '201':
+          description: Created
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+        '429':
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/admin/bug-reports:
+    get:
+      operationId: ListBugReports
+      tags: [BugReportsAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: handled
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BugReportDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+  /api/admin/bug-reports/{id}:
+    delete:
+      operationId: DeleteBugReport
+      tags: [BugReportsAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
+  /api/admin/bug-reports/{id}/handled:
+    put:
+      operationId: SetBugReportHandled
+      tags: [BugReportsAdministration]
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetBugReportHandledRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
+        '409':
+          $ref: '#/components/responses/ConflictProblem'
 components:
   securitySchemes:
     Bearer:
@@ -341,6 +449,57 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotificationDTO'
+    BugReportDTO:
+      type: object
+      required: [id, createdAtUtc, reporterName, feature, page, version, language, browser, whatHappened, steps, handledAtUtc]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAtUtc:
+          type: string
+          format: date-time
+        reporterName:
+          type: ['null', string]
+        feature:
+          type: string
+        page:
+          type: string
+        version:
+          type: string
+        language:
+          type: string
+        browser:
+          type: ['null', string]
+        whatHappened:
+          type: string
+        steps:
+          type: ['null', string]
+        handledAtUtc:
+          type: ['null', string]
+          format: date-time
+    CreateBugReportRequest:
+      type: object
+      required: [id, feature, page, version, language, whatHappened]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Made by the sender. Sending the same id again does not store the report twice.
+        feature:
+          type: string
+        page:
+          type: string
+        version:
+          type: string
+        language:
+          type: string
+        whatHappened:
+          type: string
+        steps:
+          type: ['null', string]
+        browser:
+          type: ['null', string]
     CreateNotificationRequest:
       type: object
       required: [content, severity, audience, startsAtUtc]
@@ -554,6 +713,12 @@ components:
         endsAtUtc:
           type: ['null', string]
           format: date-time
+    SetBugReportHandledRequest:
+      type: object
+      required: [handled]
+      properties:
+        handled:
+          type: boolean
     UpdateNotificationRequest:
       type: object
       required: [expectedVersion, content, severity, audience, startsAtUtc]

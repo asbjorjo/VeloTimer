@@ -1,0 +1,14 @@
+@* The beta banner of the feature the current page belongs to, if it is in testing. *@
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@if (BetaFeatures.ForPath(Navigation.ToBaseRelativePath(Navigation.Uri)) is { } feature)
+{
+    <BetaBanner Feature="feature" />
+}
+
+@code {
+    protected override void OnInitialized() => Navigation.LocationChanged += LocationChanged;
+    private void LocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Navigation.LocationChanged -= LocationChanged;
+}

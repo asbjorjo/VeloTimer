@@ -437,6 +437,7 @@ public sealed class DisplaySettingsBrowserHostTests
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
         builder.Services.AddSingleton<IDeadLetterService, FakeDeadLetterService>();
+        builder.Services.AddSingleton<IBugReportService, FakeBugReportService>();
         builder.Services.AddSingleton<IAdminFacilityService, FakeAdminFacilityService>();
         builder.Services.AddScoped<AdminFacilityChoice>();
         builder.Services.AddSingleton<IFacilityActivityService, FakeFacilityActivityService>();

@@ -50,6 +50,11 @@
         },
         {
           "audience": "everyone",
+          "en": "Features we are still testing now have a Beta banner: CdA analysis, team pursuit and the coaching pages. Found something wrong? Choose Report a bug on the banner and tell us what happened. We fill in the rest, and only those who run VeloTime can read it.",
+          "nb": "Funksjoner vi fortsatt tester, har nå et Beta-banner: CdA-analyse, lagforfølgelse og trenersidene. Fant du noe som er feil? Velg Meld feil på banneret og fortell hva som skjedde. Vi fyller ut resten, og bare de som driver VeloTime, kan lese det."
+        },
+        {
+          "audience": "everyone",
           "en": "The Terms page now says who runs VeloTime and what you can expect: no payment from you, no guarantees, and we do not sell your data.",
           "nb": "Siden Vilkår forteller nå hvem som driver VeloTime og hva du kan forvente: ingen betaling fra deg, ingen garantier, og vi selger ikke opplysningene dine."
         }

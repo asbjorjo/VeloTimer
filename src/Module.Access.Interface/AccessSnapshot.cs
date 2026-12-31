@@ -139,6 +139,7 @@ public static class AccessPolicies
     public const string SessionsExport = "Statistics.Sessions.Export";
     public const string Messaging = "Messaging.Admin";
     public const string Challenges = "Challenges.Admin";
+    public const string BugReports = "BugReports.Admin";
     public const string ScoresRead = "Statistics.Scores.Read";
 
     /// <summary>
@@ -174,6 +175,8 @@ public static class AccessPolicies
         new(Challenges, AccessPolicyScope.Anywhere, [AccessPermissions.ChallengesManage]),
         // Dead-lettered messages carry every service's data, so reviewing them is platform-wide.
         new(Messaging, AccessPolicyScope.Platform, [AccessPermissions.MessagingManage]),
+        // Bug reports name riders and sessions of every facility, so only notification managers on the platform read them.
+        new(BugReports, AccessPolicyScope.Platform, [AccessPermissions.NotificationsManage]),
         // The admin Overview (docs/facility-admin-overview-plan.md) opens for any facility-shaped permission; each card
         // checks its own permission on the chosen facility.
         new(FacilityOverview, AccessPolicyScope.Anywhere, AccessPermissions.FacilityScoped),

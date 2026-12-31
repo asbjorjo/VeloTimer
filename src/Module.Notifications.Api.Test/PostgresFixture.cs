@@ -65,7 +65,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "TRUNCATE notifications.notice CASCADE;";
+        command.CommandText = "TRUNCATE notifications.notice, notifications.bug_report CASCADE;";
         await command.ExecuteNonQueryAsync();
     }
 

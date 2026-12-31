@@ -45,6 +45,37 @@ internal static class NotificationBffEndpoints
             client.EndNotificationAsync(id, body, ct));
     }
 
+    /// <summary>The form behind the beta banner's "Report a bug", and the reports for platform admins.</summary>
+    internal static void MapBugReportBffEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGroup("/api/bug-reports")
+            .RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme })
+            .AddEndpointFilter(Guard)
+            .MapPost("", async (CreateBugReportRequest body, INotificationsClient client, CancellationToken ct) =>
+            {
+                await client.CreateBugReportAsync(body, ct);
+                return Results.NoContent();
+            });
+
+        var admin = endpoints.MapGroup("/api/admin/bug-reports").RequireAuthorization(new AuthorizeAttribute
+        {
+            AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
+            Policy = VeloTime.Module.Access.Interface.AccessPolicies.BugReports
+        });
+        admin.AddEndpointFilter(Guard);
+        admin.MapGet("", (INotificationsClient client, CancellationToken ct, bool handled = false) => client.ListBugReportsAsync(handled, ct));
+        admin.MapPut("/{id:guid}/handled", async (Guid id, SetBugReportHandledRequest body, INotificationsClient client, CancellationToken ct) =>
+        {
+            await client.SetBugReportHandledAsync(id, body, ct);
+            return Results.NoContent();
+        });
+        admin.MapDelete("/{id:guid}", async (Guid id, INotificationsClient client, CancellationToken ct) =>
+        {
+            await client.DeleteBugReportAsync(id, ct);
+            return Results.NoContent();
+        });
+    }
+
     /// <summary>Global notices plus the page facility's (query <c>facilityId</c>) and the rider's home facility's.</summary>
     private static async Task<IResult> Active(HttpContext http, NotificationListReader reader, CancellationToken ct)
     {

@@ -1,0 +1,16 @@
+@* Says that a feature is still being tested and opens the bug report form (docs/guides/webui.md "Features in testing"). *@
+@inject IDialogService Dialogs
+
+<div class="vt-banner vt-beta @(InSection ? "vt-beta-section" : null)" role="note" data-testid="beta-banner" data-beta="@Feature.Name">
+    <span class="vt-beta-tag">@L["BetaTag"]</span>
+    <div class="vt-banner-text">@L["BetaNotice", L[Feature.NameKey].Value]</div>
+    <button type="button" class="vt-beta-report" @onclick="Report" data-testid="beta-report">@L["BetaReport"]</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BetaFeature Feature { get; set; } = default!;
+    /// <summary>Inside a card, rather than across the page under the navigation.</summary>
+    [Parameter] public bool InSection { get; set; }
+
+    private Task Report() => BugReportDialog.ShowAsync(Dialogs, L["BetaReport"], Feature);
+}
