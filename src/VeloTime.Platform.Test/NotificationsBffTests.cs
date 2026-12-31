@@ -81,6 +81,31 @@ public sealed class NotificationsBffTests
     }
 
     [Fact]
+    public async Task BugReports_AreSentWhenSignedIn_AndReadByPlatformAdminsOnly()
+    {
+        var api = PlatformServiceTests.TestProxy.Create<INotificationsClient>((method, _) => method.Name switch
+        {
+            nameof(INotificationsClient.CreateBugReportAsync) => (object?)null,
+            nameof(INotificationsClient.ListBugReportsAsync) => new List<BugReportDTO> { FakeBugReportService.Sample },
+            _ => throw new InvalidOperationException(method.Name)
+        });
+        await using var app = await App(api, new StubHandler(() => List()));
+        var report = new CreateBugReportRequest("Team pursuit", "https://veloti.me/me/teams", "1", "en", "Wrong");
+
+        var rider = new Browser(app.GetTestClient());
+        using (var anonymous = await rider.Send(HttpMethod.Post, "/api/bug-reports", report)) Assert.NotEqual(HttpStatusCode.NoContent, anonymous.StatusCode);
+        await rider.SignIn(admin: false);
+        await rider.Antiforgery();
+        using (var sent = await rider.Send(HttpMethod.Post, "/api/bug-reports", report)) Assert.Equal(HttpStatusCode.NoContent, sent.StatusCode);
+        using (var refused = await rider.Send(HttpMethod.Get, "/api/admin/bug-reports")) Assert.NotEqual(HttpStatusCode.OK, refused.StatusCode);
+
+        var admin = new Browser(app.GetTestClient());
+        await admin.SignIn(admin: true);
+        using var list = await admin.Send(HttpMethod.Get, "/api/admin/bug-reports?handled=false");
+        Assert.Equal(FakeBugReportService.Sample, Assert.Single((await list.Content.ReadFromJsonAsync<List<BugReportDTO>>(Json))!));
+    }
+
+    [Fact]
     public async Task AnExpiredSignInSilentlyReadsTheAnonymousList()
     {
         var anonymous = new StubHandler(() => List(Notice(First)));
@@ -311,6 +336,7 @@ public sealed class NotificationsBffTests
         });
         app.MapGet("/csrf", (HttpContext http, IAntiforgery csrf) => Results.Ok(csrf.GetAndStoreTokens(http).RequestToken));
         app.MapNotificationBffEndpoints();
+        app.MapBugReportBffEndpoints();
         await app.StartAsync();
         return app;
     }

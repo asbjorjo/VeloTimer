@@ -50,8 +50,8 @@
         },
         {
           "audience": "everyone",
-          "en": "Features we are still testing now have a Beta banner: CdA analysis, team pursuit and the coaching pages. Found something wrong? Choose Report a bug on the banner, and most of the form on GitHub is filled in for you.",
-          "nb": "Funksjoner vi fortsatt tester, har nå et Beta-banner: CdA-analyse, lagforfølgelse og trenersidene. Fant du noe som er feil? Velg Meld feil på banneret, så er det meste av skjemaet på GitHub fylt ut for deg."
+          "en": "Features we are still testing now have a Beta banner: CdA analysis, team pursuit and the coaching pages. Found something wrong? Choose Report a bug on the banner and tell us what happened. We fill in the rest, and only those who run VeloTime can read it.",
+          "nb": "Funksjoner vi fortsatt tester, har nå et Beta-banner: CdA-analyse, lagforfølgelse og trenersidene. Fant du noe som er feil? Velg Meld feil på banneret og fortell hva som skjedde. Vi fyller ut resten, og bare de som driver VeloTime, kan lese det."
         },
         {
           "audience": "everyone",

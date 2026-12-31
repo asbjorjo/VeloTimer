@@ -21,6 +21,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();
 app.MapNotificationEndpoints();
+app.MapBugReportEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

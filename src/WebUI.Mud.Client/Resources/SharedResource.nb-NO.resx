@@ -3681,8 +3681,31 @@
   <data name="BetaTag" xml:space="preserve"><value>Beta</value></data>
   <data name="BetaNotice" xml:space="preserve"><value>{0} er fortsatt under testing. Noe kan mangle eller være feil.</value></data>
   <data name="BetaReport" xml:space="preserve"><value>Meld feil</value></data>
-  <data name="BetaReportHint" xml:space="preserve"><value>Åpner et skjema på GitHub i en ny fane. Du trenger en GitHub-konto, og alle kan lese meldingen.</value></data>
   <data name="BetaDragArea" xml:space="preserve"><value>CdA-analyse</value></data>
   <data name="BetaTeamPursuit" xml:space="preserve"><value>Lagforfølgelse</value></data>
   <data name="BetaCoaching" xml:space="preserve"><value>Trenervisningen</value></data>
+  <data name="BugReportWhat" xml:space="preserve"><value>Hva skjedde?</value></data>
+  <data name="BugReportWhatHelp" xml:space="preserve"><value>Fortell også hva du ventet å se.</value></data>
+  <data name="BugReportSteps" xml:space="preserve"><value>Hva gjorde du rett før?</value></data>
+  <data name="BugReportIncluded" xml:space="preserve"><value>Vi får også navnet ditt, funksjonen ({0}), adressen til denne siden, VeloTime-versjonen, og språket, nettleseren og vindusstørrelsen din. Bare de som driver VeloTime, kan lese meldingen. Hvis vi lager en offentlig feilmelding av den, tar vi ikke med navnet ditt.</value></data>
+  <data name="BugReportSend" xml:space="preserve"><value>Send</value></data>
+  <data name="BugReportSent" xml:space="preserve"><value>Takk! Meldingen er sendt.</value></data>
+  <data name="BugReportTooMany" xml:space="preserve"><value>Du har sendt mange meldinger i dag. Prøv igjen i morgen.</value></data>
+  <data name="BugReportFailed" xml:space="preserve"><value>Meldingen ble ikke sendt. Prøv igjen.</value></data>
+  <data name="BugReportsTitle" xml:space="preserve"><value>Feilmeldinger</value></data>
+  <data name="BugReportsHelp" xml:space="preserve"><value>Det brukerne har meldt fra Beta-banneret. Saker på GitHub er offentlige: fjern personlige opplysninger før du sender inn en.</value></data>
+  <data name="BugReportsShowHandled" xml:space="preserve"><value>Vis behandlede meldinger</value></data>
+  <data name="BugReportsNone" xml:space="preserve"><value>Ingen meldinger venter</value></data>
+  <data name="BugReportsNoneHandled" xml:space="preserve"><value>Ingen behandlede meldinger</value></data>
+  <data name="BugReportsUnnamed" xml:space="preserve"><value>Uten navn</value></data>
+  <data name="BugReportsPage" xml:space="preserve"><value>Side</value></data>
+  <data name="BugReportsVersion" xml:space="preserve"><value>Versjon</value></data>
+  <data name="BugReportsBrowser" xml:space="preserve"><value>Nettleser</value></data>
+  <data name="BugReportsCreateIssue" xml:space="preserve"><value>Lag sak på GitHub</value></data>
+  <data name="BugReportsMarkHandled" xml:space="preserve"><value>Merk som behandlet</value></data>
+  <data name="BugReportsReopen" xml:space="preserve"><value>Flytt tilbake</value></data>
+  <data name="BugReportsDeleteTitle" xml:space="preserve"><value>Slette meldingen?</value></data>
+  <data name="BugReportsDeleteText" xml:space="preserve"><value>Meldingen blir borte for godt.</value></data>
+  <data name="BugReportsFailed" xml:space="preserve"><value>Feilmeldingene kunne ikke leses eller endres. Prøv igjen.</value></data>
+  <data name="PrivacyStoredBugReports" xml:space="preserve"><value>Feilmeldinger du sender: det du skriver, navnet ditt, adressen til siden du var på, VeloTime-versjonen, og språket, nettleseren og vindusstørrelsen din. Bare de som driver VeloTime, kan lese dem. Hvis vi lager en offentlig feilmelding på GitHub av en, tar vi ikke med navnet ditt eller andre personlige opplysninger. Vi beholder meldingen til vi sletter den, eller til du ber oss om det.</value></data>
 </root>

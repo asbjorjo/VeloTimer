@@ -337,6 +337,7 @@ app.MapGroup("/authentication").MapLoginAndLogout();
 app.MapBffEndpoints();
 app.MapExportRedirectEndpoints();
 app.MapNotificationBffEndpoints();
+app.MapBugReportBffEndpoints();
 app.MapDisplayScreenEndpoints();
 app.MapFacilityLiveEndpoints();
 app.MapDisplayAdministrationBffEndpoints();

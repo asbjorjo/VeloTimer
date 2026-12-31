@@ -1,0 +1,69 @@
+@using VeloTime.Module.Notifications.Interface
+@using VeloTime.Module.Notifications.Interface.Data
+@inject IBugReportService Reports
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+@* The user says what went wrong; where it happened is filled in. Stays open with the text when sending fails. *@
+<MudDialog>
+    <DialogContent>
+        <MudTextField T="string" @bind-Value="_what" Immediate="true" AutoFocus="true" Lines="4" AutoGrow="true" MaxLines="10" Variant="Variant.Outlined"
+                      Label="@L["BugReportWhat"]" HelperText="@L["BugReportWhatHelp"]" MaxLength="BugReportLimits.MaximumWhatHappenedLength"
+                      Counter="BugReportLimits.MaximumWhatHappenedLength" Class="mb-3" data-testid="bug-report-what" />
+        <MudTextField T="string" @bind-Value="_steps" Immediate="true" Lines="2" AutoGrow="true" MaxLines="8" Variant="Variant.Outlined"
+                      Label="@L["BugReportSteps"]" MaxLength="BugReportLimits.MaximumStepsLength" Counter="BugReportLimits.MaximumStepsLength"
+                      data-testid="bug-report-steps" />
+        <MudText Typo="Typo.body2" Class="vt-muted mt-3">@L["BugReportIncluded", L[Feature.NameKey].Value]</MudText>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3" role="alert">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="_sending">@L["Cancel"]</MudButton>
+        <MudButton OnClick="Send" Disabled="@(_sending || string.IsNullOrWhiteSpace(_what))" Color="Color.Primary" Variant="Variant.Filled"
+                   data-testid="bug-report-send">@L["BugReportSend"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public BetaFeature Feature { get; set; } = default!;
+
+    private string? _what, _steps, _error;
+    private bool _sending;
+
+    private async Task Send()
+    {
+        if (_sending || string.IsNullOrWhiteSpace(_what)) return;
+        (_sending, _error) = (true, null);
+        try
+        {
+            await Reports.SendAsync(new(Feature.Name, BugReportLinks.PrivatePage(Navigation.Uri), AppVersion.Current,
+                System.Globalization.CultureInfo.CurrentUICulture.Name, _what, _steps, await BrowserAsync()));
+            Snackbar.Add(L["BugReportSent"], Severity.Success);
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (NotificationUiException e) { _error = L[e.Status switch { 401 => "SignInRequired", 429 => "BugReportTooMany", _ => "BugReportFailed" }]; }
+        catch (Exception) { _error = L["BugReportFailed"]; }
+        finally { _sending = false; }
+    }
+
+    /// <summary>The browser's name and window size; a report without them is still worth sending.</summary>
+    private async Task<string?> BrowserAsync()
+    {
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./bug-report.js");
+            var browser = await module.InvokeAsync<string>("browser");
+            return browser.Length > BugReportLimits.MaximumBrowserLength ? browser[..BugReportLimits.MaximumBrowserLength] : browser;
+        }
+        catch (JSException) { return null; }
+    }
+
+    // A click outside would lose what was written.
+    public static Task ShowAsync(IDialogService dialogs, string title, BetaFeature feature) =>
+        dialogs.ShowAsync<BugReportDialog>(title, new DialogParameters<BugReportDialog> { { d => d.Feature, feature } },
+            new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Small, BackdropClick = false });
+}

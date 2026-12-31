@@ -240,7 +240,7 @@ public sealed class PlatformServiceTests
         AccessPolicies.Displays + "," + AccessPolicies.TimingLink + "," + AccessPolicies.References + "," + AccessPolicies.OwnershipRead + "," +
         AccessPolicies.TransponderStatus + "," + AccessPolicies.Notifications + "," + AccessPolicies.Access + "," +
         AccessPolicies.Installations + "," + AccessPolicies.TimingView + "," + AccessPolicies.TranspondersSeen + "," + AccessPolicies.EntriesModerate + "," + AccessPolicies.FacilitySubscriptions + "," + AccessPolicies.NotificationsSend + "," + AccessPolicies.FacilityOverview + "," + AccessPolicies.SessionsExport + "," + AccessPolicies.Messaging + "," +
-        AccessPolicies.Challenges + "," + AccessPolicies.ScoresRead;
+        AccessPolicies.Challenges + "," + AccessPolicies.ScoresRead + "," + AccessPolicies.BugReports;
 
     [Theory]
     [InlineData("velotime-admin", true, "", AllPolicies)]

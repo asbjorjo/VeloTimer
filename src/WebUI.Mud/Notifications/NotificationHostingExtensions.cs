@@ -17,6 +17,7 @@ public static class NotificationHostingExtensions
         builder.Services.AddScoped<NotificationListReader>();
         builder.Services.AddScoped<RecentFacilities>();
         builder.Services.AddScoped<INotificationsService, ServerNotificationsService>();
+        builder.Services.AddScoped<IBugReportService, ServerBugReportService>();
         builder.Services.AddScoped<NotificationsState>();
     }
 }

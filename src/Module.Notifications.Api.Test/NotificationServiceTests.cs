@@ -263,6 +263,6 @@ public sealed class NotificationServiceTests(PostgresFixture database) : IClassF
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
             "SELECT string_agg(table_name, ',' ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'notifications'", connection);
-        Assert.Equal("notice,notice_hide", await command.ExecuteScalarAsync());
+        Assert.Equal("bug_report,notice,notice_hide", await command.ExecuteScalarAsync());
     }
 }

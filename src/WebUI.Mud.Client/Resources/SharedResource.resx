@@ -3681,8 +3681,31 @@
   <data name="BetaTag" xml:space="preserve"><value>Beta</value></data>
   <data name="BetaNotice" xml:space="preserve"><value>{0} is still being tested. Something may be missing or wrong.</value></data>
   <data name="BetaReport" xml:space="preserve"><value>Report a bug</value></data>
-  <data name="BetaReportHint" xml:space="preserve"><value>Opens a form on GitHub in a new tab. You need a GitHub account, and everyone can read the report.</value></data>
   <data name="BetaDragArea" xml:space="preserve"><value>CdA analysis</value></data>
   <data name="BetaTeamPursuit" xml:space="preserve"><value>Team pursuit</value></data>
   <data name="BetaCoaching" xml:space="preserve"><value>Coaching</value></data>
+  <data name="BugReportWhat" xml:space="preserve"><value>What happened?</value></data>
+  <data name="BugReportWhatHelp" xml:space="preserve"><value>Also say what you expected to see.</value></data>
+  <data name="BugReportSteps" xml:space="preserve"><value>What did you do just before?</value></data>
+  <data name="BugReportIncluded" xml:space="preserve"><value>We also get your name, the feature ({0}), the address of this page, the VeloTime version, and your language, browser and window size. Only those who run VeloTime can read the report. If we make a public bug report from it, we leave out your name.</value></data>
+  <data name="BugReportSend" xml:space="preserve"><value>Send</value></data>
+  <data name="BugReportSent" xml:space="preserve"><value>Thank you! The report is sent.</value></data>
+  <data name="BugReportTooMany" xml:space="preserve"><value>You have sent many reports today. Try again tomorrow.</value></data>
+  <data name="BugReportFailed" xml:space="preserve"><value>The report could not be sent. Try again.</value></data>
+  <data name="BugReportsTitle" xml:space="preserve"><value>Bug reports</value></data>
+  <data name="BugReportsHelp" xml:space="preserve"><value>What users have reported from the Beta banner. GitHub issues are public: remove personal details before you submit one.</value></data>
+  <data name="BugReportsShowHandled" xml:space="preserve"><value>Show handled reports</value></data>
+  <data name="BugReportsNone" xml:space="preserve"><value>No reports waiting</value></data>
+  <data name="BugReportsNoneHandled" xml:space="preserve"><value>No handled reports</value></data>
+  <data name="BugReportsUnnamed" xml:space="preserve"><value>No name</value></data>
+  <data name="BugReportsPage" xml:space="preserve"><value>Page</value></data>
+  <data name="BugReportsVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="BugReportsBrowser" xml:space="preserve"><value>Browser</value></data>
+  <data name="BugReportsCreateIssue" xml:space="preserve"><value>Create GitHub issue</value></data>
+  <data name="BugReportsMarkHandled" xml:space="preserve"><value>Mark as handled</value></data>
+  <data name="BugReportsReopen" xml:space="preserve"><value>Move back</value></data>
+  <data name="BugReportsDeleteTitle" xml:space="preserve"><value>Delete the report?</value></data>
+  <data name="BugReportsDeleteText" xml:space="preserve"><value>The report is gone for good.</value></data>
+  <data name="BugReportsFailed" xml:space="preserve"><value>The bug reports could not be read or changed. Try again.</value></data>
+  <data name="PrivacyStoredBugReports" xml:space="preserve"><value>Bug reports you send: what you write, your name, the address of the page you were on, the VeloTime version, and your language, browser and window size. Only those who run VeloTime can read them. If we make a public bug report on GitHub from one, we leave out your name and other personal details. We keep the report until we delete it, or until you ask us to.</value></data>
 </root>

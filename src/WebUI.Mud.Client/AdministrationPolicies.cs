@@ -26,6 +26,7 @@ public static class AdministrationPolicies
     public const string FacilityOverview = AccessPolicies.FacilityOverview;
     public const string Messaging = AccessPolicies.Messaging;
     public const string Challenges = AccessPolicies.Challenges;
+    public const string BugReports = AccessPolicies.BugReports;
 
     public static void Configure(AuthorizationOptions options)
     {

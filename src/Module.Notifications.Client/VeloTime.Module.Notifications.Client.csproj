@@ -16,7 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <OpenApiReference Include="..\..\api\specs\notifications.yaml" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Notifications.Client" ClassName="NotificationsClient">
-      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Notifications.Interface,VeloTime.Module.Notifications.Interface.Data /ExcludedTypeNames:ActiveNotificationsDTO,CreateNotificationRequest,EndNotificationRequest,HideNotificationRequest,NotificationAdministrationDTO,NotificationAudienceDTO,NotificationAudienceKind,NotificationContentDTO,NotificationDTO,NotificationHideDTO,NotificationHideOption,NotificationSeverity,NotificationTextDTO,SendUserNotificationRequest,UpdateNotificationRequest</Options>
+      <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /JsonLibrary:SystemTextJson /DateTimeType:System.DateTimeOffset /GenerateNullableReferenceTypes:true /AdditionalNamespaceUsages:VeloTime.Module.Notifications.Interface,VeloTime.Module.Notifications.Interface.Data /ExcludedTypeNames:ActiveNotificationsDTO,BugReportDTO,CreateBugReportRequest,SetBugReportHandledRequest,CreateNotificationRequest,EndNotificationRequest,HideNotificationRequest,NotificationAdministrationDTO,NotificationAudienceDTO,NotificationAudienceKind,NotificationContentDTO,NotificationDTO,NotificationHideDTO,NotificationHideOption,NotificationSeverity,NotificationTextDTO,SendUserNotificationRequest,UpdateNotificationRequest</Options>
     </OpenApiReference>
   </ItemGroup>
 </Project>
