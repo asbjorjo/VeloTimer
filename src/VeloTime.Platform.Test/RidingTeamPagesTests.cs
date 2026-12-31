@@ -264,6 +264,30 @@ public sealed class RidingTeamPagesTests
     }
 
     [Fact]
+    public async Task ARefusedChoiceLeavesTheSwitchAsItIsSaved()
+    {
+        var (api, created) = (new FakeRidingTeams(), new Created());
+        await api.SharePowerAsync(FakeRidingTeams.ManagedId, true, default);
+        await using var test = Page<Team>(api, new() { [nameof(Team.TeamId)] = FakeRidingTeams.ManagedId }, activator: created);
+        await test.Run(async () =>
+        {
+            Assert.True(await SwitchAsync(true));
+            api.Refuse = new(503, "unavailable");
+            Assert.True(await SwitchAsync(false)); // Refused: the team still sees the power.
+            Assert.False(await SwitchAsync(false));
+        });
+
+        async Task<bool> SwitchAsync(bool on)
+        {
+            var shown = created.All.OfType<MudSwitch<bool>>().Last();
+            await (Task)typeof(MudSwitch<bool>).GetMethod("OnChange", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(shown, [new ChangeEventArgs { Value = on }])!;
+            await test.Invoke("StateHasChanged");
+            return System.Text.RegularExpressions.Regex.IsMatch(test.Html, "riding-team-power\"[^>]*aria-checked=\"true\"");
+        }
+    }
+
+    [Fact]
     public async Task AStandingLapStaysOutOfTheAverageAndLongLoopsSayNothingAboutChanges()
     {
         await using var flying = Effort(new());
@@ -615,11 +639,18 @@ public sealed class RidingTeamPagesTests
         protected override void NavigateToCore(string uri, NavigationOptions options) => Uri = ToAbsoluteUri(uri).ToString();
     }
 
-    private static DisplayAdministrationTests.PageHarness<T> Page<T>(FakeRidingTeams api, Dictionary<string, object?>? parameters = null, FakeTeamEfforts? efforts = null, string path = "") where T : IComponent =>
+    private static DisplayAdministrationTests.PageHarness<T> Page<T>(FakeRidingTeams api, Dictionary<string, object?>? parameters = null, FakeTeamEfforts? efforts = null, string path = "", IComponentActivator? activator = null) where T : IComponent =>
         new(new FakeDisplaysAdministration(), parameters, null, services => services.AddSingleton<IRidingTeamsService>(api).AddSingleton<ITeamEffortsService>(efforts ?? new FakeTeamEfforts())
-            .AddSingleton<NavigationManager>(new At(path)).AddSupplyValueFromQueryProvider()
+            .AddSingleton(activator ?? new Created()).AddSingleton<NavigationManager>(new At(path)).AddSupplyValueFromQueryProvider()
             .AddSingleton(PlatformServiceTests.TestProxy.Create<IDialogService>((method, _) =>
                 method.Name == nameof(IDialogService.ShowMessageBoxAsync) ? (bool?)true : throw new NotSupportedException(method.Name))));
+
+    /// <summary>Keeps the components of a page, to act on them as a browser would.</summary>
+    private sealed class Created : IComponentActivator
+    {
+        public List<IComponent> All { get; } = [];
+        public IComponent CreateInstance(Type type) { var made = (IComponent)Activator.CreateInstance(type)!; All.Add(made); return made; }
+    }
 
     private static DisplayAdministrationTests.PageHarness<Team> TeamPage(FakeRidingTeams api, Guid id) => Page<Team>(api, new() { [nameof(Team.TeamId)] = id });
     private static DisplayAdministrationTests.PageHarness<JoinTeam> Join(FakeRidingTeams api, string token) => Page<JoinTeam>(api, new() { [nameof(JoinTeam.Token)] = token });

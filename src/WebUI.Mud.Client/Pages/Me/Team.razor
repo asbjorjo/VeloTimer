@@ -35,7 +35,7 @@
             <MudText Typo="Typo.body2" Class="vt-muted">@L["RidingTeamSharing"]</MudText>
             @if (riders.SingleOrDefault(p => p.IsMe) is { } me)
             {
-                <MudSwitch T="bool" Value="me.SharesPower" ValueChanged="SharePower" Color="Color.Primary" Disabled="_busy" Label="@L["RidingTeamSharePower"]" Class="mt-3" data-testid="riding-team-power" />
+                <MudSwitch @key="_powerSwitch" T="bool" Value="me.SharesPower" ValueChanged="SharePower" Color="Color.Primary" Disabled="_busy" Label="@L["RidingTeamSharePower"]" Class="mt-3" data-testid="riding-team-power" />
                 <MudText Typo="Typo.body2" Class="vt-muted">@L["RidingTeamSharePowerHelp"]</MudText>
             }
         </PageSection>
@@ -72,6 +72,8 @@
     private Guid? _loadedFor;
     private string? _error;
     private bool _busy;
+    /// <summary>Counts refused choices: the switch keeps the value it was set to, so a new one shows what is saved.</summary>
+    private int _powerSwitch;
 
     private RenderFragment People(IReadOnlyList<RidingTeamPersonDTO> people) => @<ul class="vt-team-members">
         @foreach (var person in people)
@@ -135,12 +137,16 @@
     private Task SetManager(RidingTeamPersonDTO person) =>
         Change(async () => _team = await Api.SetManagerAsync(TeamId, person.UserId, !person.Manages, _lifetime.Token), null);
 
-    private Task SharePower(bool shares) => Change(async () =>
+    private async Task SharePower(bool shares)
     {
-        var id = TeamId;
-        var team = await Api.SharePowerAsync(id, shares, _lifetime.Token);
-        if (id == TeamId) _team = team;
-    }, L[shares ? "RidingTeamPowerOn" : "RidingTeamPowerOff"]);
+        await Change(async () =>
+        {
+            var id = TeamId;
+            var team = await Api.SharePowerAsync(id, shares, _lifetime.Token);
+            if (id == TeamId) _team = team;
+        }, L[shares ? "RidingTeamPowerOn" : "RidingTeamPowerOff"]);
+        if (_team?.People.SingleOrDefault(p => p.IsMe)?.SharesPower != shares) _powerSwitch++;
+    }
 
     private async Task Remove(RidingTeamPersonDTO person)
     {

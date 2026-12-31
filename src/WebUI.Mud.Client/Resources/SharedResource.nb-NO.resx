@@ -1269,7 +1269,7 @@
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Innstillingene dine, som språk, visningsvalg og hjemmeanlegg.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Transponderne dine, passeringene de registrerer på banen, og rundetidene, øktene og statistikken som beregnes fra dem.</value></data>
   <data name="PrivacyStoredWeight" xml:space="preserve"><value>Vekten din med sykkel og utstyr, hvis du legger den inn på en øktside, for å regne ut CdA. Bare du kan se den. Trenere du har invitert, ser en CdA regnet ut med vekten din avrundet til nærmeste 10 kg. Fjern den på øktsiden; den slettes også sammen med statistikkprofilen din.</value></data>
-  <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slår du på deling av watt i et lag, ser alle på laget snittwattene dine i dragene dere kjører sammen. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din.</value></data>
+  <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din. Slår du på deling av watt i et lag, ser alle på laget snittwattene dine i dragene dere kjører sammen.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle, med navnet fra kontoen din hvis du ikke velger et annet. Resultater fra private profiler vises bare for deg.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Informasjonskapsler</value></data>
@@ -3643,7 +3643,7 @@
   <data name="TeamEffortPowerBehind" xml:space="preserve"><value>Bak andre</value></data>
   <data name="TeamEffortPowerPlace" xml:space="preserve"><value>Plass {0}</value></data>
   <data name="TeamEffortPowerAll" xml:space="preserve"><value>Hele draget</value></data>
-  <data name="TeamEffortPowerNote" xml:space="preserve"><value>Snitt mens rytteren var i rekka. Prosenten er mot rytterens egne watt foran. Strekket der en rytter bytter plass, teller bare i hele draget.</value></data>
+  <data name="TeamEffortPowerNote" xml:space="preserve"><value>Snitt mens rytteren var i rekka. Prosenten er mot rytterens egne watt foran. Strekket der en rytter tar over eller går av føringen, teller bare i hele draget.</value></data>
   <data name="TeamEffortPowerOnlyYou" xml:space="preserve"><value>Bare du ser dette</value></data>
   <data name="TeamEffortPowerClock" xml:space="preserve"><value>Bruker enhetens egen klokke, som kan være noen sekunder feil</value></data>
   <data name="TeamEffortPowerShare" xml:space="preserve"><value>Del watt med laget</value></data>
