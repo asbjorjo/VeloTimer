@@ -201,8 +201,9 @@ Offline prototype on two of the owner's Sola sessions (fēnix 8, Garmin speed se
   pace between passings. The one rider-facing figure is **distance over the measuring line**: the local scale of
   each effort compared with the session's rolling laps, so the tyre-size error cancels (sprint session: efforts about
   1.3 % further than rolling). Shown on the session page in phase 1.
-- Heart rate, power, cadence and wheel distance were present for 98 to 100 % of recorded seconds. Watch temperature
-  is wrist temperature and is not used.
+- Heart rate, power, cadence and wheel distance were present for 98 to 100 % of recorded seconds. Device
+  temperature is stored and used in FIT exports only when the track has no measured temperature (owner, 2026-12-31:
+  track first, device as fallback). A watch reads warm from the wrist.
 
 ## Decisions
 

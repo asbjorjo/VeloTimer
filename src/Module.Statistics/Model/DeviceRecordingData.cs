@@ -28,6 +28,9 @@ public class DeviceRecordingData
     public int?[]? Power { get; private set; }
     /// <summary>Revolutions per minute.</summary>
     public short?[]? Cadence { get; private set; }
+    /// <summary>The device's own temperature in hundredths of a kelvin. Added later than the others: null for recordings
+    /// stored before, until the same file is uploaded again.</summary>
+    public int?[]? Temperature { get; private set; }
 
     /// <summary>The data of recording <paramref name="recordingId"/>; see <see cref="Set"/>.</summary>
     public static DeviceRecordingData From(Guid recordingId, IReadOnlyList<DeviceRecord> records)
@@ -64,6 +67,7 @@ public class DeviceRecordingData
         HeartRate = Column(records, r => (short?)r.HeartRate);
         Power = Column(records, r => r.Power);
         Cadence = Column(records, r => (short?)r.Cadence);
+        Temperature = Column(records, r => Scaled(r.Temperature, 100));
         Revision++;
     }
 
@@ -85,12 +89,15 @@ public class DeviceRecordingData
         var records = new List<DeviceRecord>(TimeDeltas.Length);
         var time = DateTime.SpecifyKind(TimeStart, DateTimeKind.Utc);
         var centimetres = 0;
+        // A pod of the release before the column adds records without it, which leaves the array too short to line up.
+        var temperature = Temperature?.Length == TimeDeltas.Length ? Temperature : null;
         for (var i = 0; i < TimeDeltas.Length; i++)
         {
             time = time.AddSeconds(TimeDeltas[i]);
             var delta = DistanceDeltas?[i];
             centimetres += delta ?? 0;
-            records.Add(new DeviceRecord(time, delta is null ? null : centimetres / 100.0, Speed?[i] / 1000.0, HeartRate?[i], Power?[i], Cadence?[i]));
+            records.Add(new DeviceRecord(time, delta is null ? null : centimetres / 100.0, Speed?[i] / 1000.0, HeartRate?[i], Power?[i], Cadence?[i],
+                temperature?[i] / 100.0));
         }
         return records;
     }

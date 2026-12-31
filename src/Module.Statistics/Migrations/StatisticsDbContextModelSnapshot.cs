@@ -163,6 +163,10 @@ namespace VeloTime.Module.Statistics.Migrations
                         .HasColumnType("integer[]")
                         .HasColumnName("speed");
 
+                    b.PrimitiveCollection<int?[]>("Temperature")
+                        .HasColumnType("integer[]")
+                        .HasColumnName("temperature");
+
                     b.PrimitiveCollection<int[]>("TimeDeltas")
                         .IsRequired()
                         .HasColumnType("integer[]")

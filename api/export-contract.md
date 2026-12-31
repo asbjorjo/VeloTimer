@@ -152,15 +152,21 @@ VeloTime writes (FIT and TCX downloads, manual Strava send, automatic Strava upl
 The conditions during the session (`RiderSessionConditionsDTO`, [rider-sessions-contract.md](rider-sessions-contract.md#conditions))
 go into what VeloTime sends:
 
-- **FIT** (downloads, manual and automatic Strava uploads): `temperature` on every record and `avg_temperature` on laps
-  and the session, the mean over the session in whole degrees Celsius (all FIT holds). Left out when the temperature is
-  the hall's typical value, for the session or any hour of it. TCX has no field for it.
+- **FIT** (downloads, manual and automatic Strava uploads): `temperature` on records and `avg_temperature` on laps and
+  the session, in whole degrees Celsius (all FIT holds). TCX has no field for it. The first of these that is known:
+  1. the track's: the mean over the session from a sensor at the track, or from the weather data at an outdoor facility.
+     The same value on every record. Neither a hall's typical value (for the session or any hour of it) nor the weather
+     outside a hall counts;
+  2. the device's own (`DeviceSampleDTO.Temperature`), as its heart rate: on each device second and on a passing within
+     2 s of one, with the average over the device seconds on laps and the session.
 - **Description**: one line, e.g. "Conditions: 21.4 °C, humidity 45 %, 1,013 hPa, air density 1.184 kg/m³. Weather data:
   MET Norway (CC BY 4.0)" (localized; only the values that are known). Typical temperatures say "(typical)" and densities
   resting on assumed values "(estimated)"; an assumed humidity is left out. Strava has no fields for these. After a recompute the line follows the session like the
   timing text.
-- **Fingerprint**: unchanged. Restated conditions never flag an export out of date.
-- **Reading them**: the session page and BFF make the text and file without conditions when they can't be read.
+- **Fingerprint**: unchanged. Restated conditions never flag an export out of date, nor do device temperatures added to
+  a recording stored without them.
+- **Reading them**: the session page and BFF make the text and file without conditions when they can't be read
+  (the file then has the device's temperature, if any).
   Auto-export retries a failed read like a session read failure, but on its last attempt sends the session without
   conditions; for a session already sent it then leaves the text as it is. 404 means there are none.
 

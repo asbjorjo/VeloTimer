@@ -226,6 +226,8 @@ internal static class DeviceRecordingEndpoints
     /// <summary>
     /// The same file again: adds the records now near one of the rider's sessions that are not stored yet (a session that
     /// was not there at the first upload, after late passings or a recompute) and widens the recording; 200 either way.
+    /// Stored records without a temperature take the file's: recordings from before temperatures were kept have none. That
+    /// alone announces nothing, as the conditions never put an export out of date (api/export-contract.md "Conditions").
     /// When another request changed the recording meanwhile, what is missing is worked out again from what it stored.
     /// </summary>
     private static async Task<Results<Created<DeviceRecordingDTO>, Ok<DeviceRecordingDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> AddMissingAsync(
@@ -241,11 +243,15 @@ internal static class DeviceRecordingEndpoints
             var stored = recording.Data?.Records() ?? [];
             var times = stored.Select(r => r.Time).ToHashSet();
             var missing = kept.Where(r => !times.Contains(r.Time)).ToList();
-            if (missing.Count == 0) return TypedResults.Ok(await DtoAsync(storage, recording, session, cancellationToken));
+            var measured = kept.Where(r => r.Temperature is not null).ToDictionary(r => r.Time, r => r.Temperature);
+            var warmed = stored.Any(r => r.Temperature is null && measured.ContainsKey(r.Time));
+            if (missing.Count == 0 && !warmed) return TypedResults.Ok(await DtoAsync(storage, recording, session, cancellationToken));
             if (await TooManyAsync(storage, rider, recording.Id, missing, windows, cancellationToken))
                 return TooMany();
 
-            var records = stored.Concat(missing).OrderBy(r => r.Time).ToList();
+            var records = stored
+                .Select(r => r.Temperature is null && measured.TryGetValue(r.Time, out var kelvin) ? r with { Temperature = kelvin } : r)
+                .Concat(missing).OrderBy(r => r.Time).ToList();
             if (recording.Data is { } data) data.Set(records);
             else recording.Data = DeviceRecordingData.From(recording.Id, records);
             recording.TimeStart = records[0].Time;
@@ -393,7 +399,7 @@ internal static class DeviceRecordingEndpoints
             foreach (var sample in result.Samples)
                 bySecond[sample.Time.Ticks / TimeSpan.TicksPerSecond] = sample;
         var samples = bySecond.Values
-            .Select(s => new DeviceSampleDTO(RiderSessionEndpoints.Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence))
+            .Select(s => new DeviceSampleDTO(RiderSessionEndpoints.Utc(s.Time), s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence, s.Temperature))
             .ToList();
         var setDtos = sets.Select((set, index) => new DeviceSetDTO(RiderSessionEndpoints.Utc(set.Start), RiderSessionEndpoints.Utc(set.End),
                 calibrated.Select(c => c.Result.ExtraDistanceRatios[index]).LastOrDefault(r => r is not null),

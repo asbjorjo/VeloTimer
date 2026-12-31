@@ -29,7 +29,7 @@ public sealed class DeviceRecordingService(IStatisticsClient statistics, TimePro
             return new Contracts.SessionDeviceDataDTO(
                 data.Recordings.Select(Map).ToList(),
                 data.Samples.Select(sample => new Contracts.DeviceSampleDTO(sample.Time, sample.DistanceMetres, sample.Speed,
-                    sample.HeartRate, sample.Power, sample.Cadence)).ToList(),
+                    sample.HeartRate, sample.Power, sample.Cadence, sample.Temperature)).ToList(),
                 data.Sets.Select(set => new Contracts.DeviceSetDTO(set.Start, set.End, set.ExtraDistanceRatio,
                     set.DevelopmentMetres)).ToList(),
                 data.PowerBests is null ? [] : Map(data.PowerBests));

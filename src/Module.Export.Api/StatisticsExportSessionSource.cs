@@ -91,7 +91,7 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
     private static Contracts.SessionDeviceDataDTO Map(SessionDeviceDataDTO device) => new(
         device.Recordings.Select(r => new Contracts.DeviceRecordingDTO(r.Id, r.Source, r.DeviceName, r.TimeStart, r.TimeEnd, r.UploadedAt,
             r.SpeedAvailable)).ToList(),
-        device.Samples.Select(s => new Contracts.DeviceSampleDTO(s.Time, s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence)).ToList(),
+        device.Samples.Select(s => new Contracts.DeviceSampleDTO(s.Time, s.DistanceMetres, s.Speed, s.HeartRate, s.Power, s.Cadence, s.Temperature)).ToList(),
         device.Sets.Select(s => new Contracts.DeviceSetDTO(s.Start, s.End, s.ExtraDistanceRatio)).ToList());
 
     private static Contracts.RiderSessionConditionsDTO Map(RiderSessionConditionsDTO c) => new(c.SessionId, c.FacilityId, c.Environment,
