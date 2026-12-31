@@ -852,6 +852,15 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-pace-distances { position: relative; height: 20px; margin: 4px 8px 0 48px; font-size: 0.75rem; color: var(--vt-text-muted); }
 .vt-pace-distances span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .vt-pace-distances .is-end { transform: translateX(-100%); }
+.vt-compare-line { fill: none; stroke: var(--vt-primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.vt-compare-line.is-other { stroke: var(--vt-text-muted); stroke-width: 2; stroke-dasharray: 6 4; }
+.vt-compare-key { display: inline-block; width: 18px; border-top: 3px solid var(--vt-primary); vertical-align: middle; }
+.vt-compare-key.is-other { border-top: 2px dashed var(--vt-text-muted); }
+.vt-compare th .vt-compare-key { display: block; margin-top: 4px; }
+.vt-compare td.vt-num { white-space: nowrap; }
+.vt-compare tbody th { font-weight: 400; text-align: left; }
+.vt-compare-turns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; align-items: start; }
+.vt-compare-turns .vt-pace-leaders { margin: 6px 0; }
 .vt-line-scroll { overflow-x: auto; }
 .vt-line-table { border-collapse: collapse; font-size: 0.875rem; white-space: nowrap; }
 .vt-line-table th, .vt-line-table td { padding: 6px 12px 6px 0; text-align: left; border-bottom: 1px solid var(--vt-line); }
@@ -862,6 +871,7 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 @media (max-width: 959.95px) {
     .vt-effort-sections { grid-template-columns: minmax(0, 1fr); }
     .vt-effort-turns { order: -1; }
+    .vt-compare-turns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 599.98px) {
     .vt-pace-plot { padding-left: 40px; padding-right: 8px; }
@@ -869,5 +879,6 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
     .vt-effort-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
     :is(.vt-effort-sections, .vt-effort-list) .mud-simple-table table * tr > :is(th, td) { padding-inline: 6px; }
     .vt-pace-leaders, .vt-pace-distances { margin-left: 40px; }
+    .vt-compare .mud-simple-table table :is(th, td) { padding-left: 4px; padding-right: 4px; font-size: 0.8125rem; }
     .vt-effort-wide, .vt-effort-riders { display: none !important; }
 }

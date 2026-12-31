@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using VeloTime.Module.Access.Interface.Data;
+using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.WebUI.Mud.Client.Layout;
 using VeloTime.WebUI.Mud.Client.Pages.Me;
 using VeloTime.WebUI.Mud.Client.Services;
@@ -230,10 +231,125 @@ public sealed class RidingTeamPagesTests
             Assert.Contains("15.82–16.35", WebUtility.HtmlDecode(standing.Html));
             Assert.Contains("in the team, or doesn", standing.Html);
             Assert.Contains("what a change cost", WebUtility.HtmlDecode(standing.Html));
-            Assert.DoesNotContain("Plus is time lost", standing.Html);
+            Assert.DoesNotContain("Plus is speed lost", standing.Html);
             return Task.CompletedTask;
         });
         await flying.Run(() => { Assert.Contains("15.82–16.35", WebUtility.HtmlDecode(flying.Html)); return Task.CompletedTask; });
+    }
+
+    [Fact]
+    public async Task ATargetReplacesTheEvenPace()
+    {
+        await using var test = Effort(new() { Targets = [new(4000, 256, null), new(3000, 190, null)] });
+        await test.Run(() =>
+        {
+            Assert.Contains("+2.26", WebUtility.HtmlDecode(test.Html));
+            Assert.Contains("Target 4:16.00, laps of 16.00", test.Html);
+            Assert.Contains("Target 8.00", test.Html);
+            Assert.Contains("Change target", test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task ThePacingPageWorksWithoutTheTargets()
+    {
+        await using var test = Effort(new() { RefuseTargets = HttpStatusCode.ServiceUnavailable });
+        await using var whole = Effort(new(), metres: null);
+        await test.Run(() =>
+        {
+            Assert.Contains("4:18.26", test.Html);
+            Assert.DoesNotContain("team-effort-target", test.Html);
+            Assert.Contains("team-effort-compare", test.Html);
+            return Task.CompletedTask;
+        });
+        // A target and a comparison are for a distance, not for everything ridden.
+        await whole.Run(() =>
+        {
+            Assert.DoesNotContain("team-effort-target", whole.Html);
+            Assert.DoesNotContain("team-effort-compare", whole.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void AScheduleHoldsTheOpeningLapOnlyFromAStandingStart()
+    {
+        var target = new TeamTargetDTO(4000, 262, 22);
+        var standing = new TeamSchedule(target, 4000, 250, true);
+        Assert.Equal((16, 262, false), (standing.LapSeconds, standing.Seconds, standing.Flying));
+        Assert.Null(standing.At(125));
+        Assert.Equal((22, 54, 262), (standing.At(250), standing.At(750), standing.At(4000)));
+        var flying = new TeamSchedule(target, 4000, 250, false);
+        Assert.Equal((16, 256, true), (flying.LapSeconds, flying.Seconds, flying.Flying));
+        Assert.Equal(8, flying.At(125));
+        // Ten laps of 390 m are short of 4000 m, and the target is scaled to them.
+        var odd = new TeamSchedule(new(4000, 400, null), 3900, 390, true);
+        Assert.Equal((39, 390), (Math.Round(odd.LapSeconds, 6), Math.Round(odd.Seconds, 6)));
+    }
+
+    [Theory]
+    [InlineData(4000, 260, null, true)]
+    [InlineData(4000, 260, 22d, true)]
+    [InlineData(4000, 100, null, false)]
+    [InlineData(4000, 900, null, false)]
+    [InlineData(4000, 260, 2d, false)]
+    [InlineData(4000, 260, 140d, false)]
+    [InlineData(5000, 330, null, false)]
+    [InlineData(4000, 0, null, false)]
+    public void ATargetIsSomethingATeamCanRide(int metres, double seconds, double? opening, bool possible) =>
+        Assert.Equal(possible, TeamEffortLimits.IsTarget(metres, seconds, opening));
+
+    [Fact]
+    public async Task ComparingAsksForTheOtherEffortFirst()
+    {
+        await using var test = Compare(new());
+        await test.Run(() =>
+        {
+            // Not the effort itself, nor the one that is too short.
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(test.Html, "data-testid=\"team-effort\""));
+            Assert.Contains(WebUtility.HtmlEncode(TeamEffortRoutes.Compare(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000, FakeTeamEfforts.Start.AddDays(-7))), test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task TwoEffortsAreComparedLapByLap()
+    {
+        await using var test = Compare(new(), FakeTeamEfforts.Start.AddDays(-7));
+        await test.Run(() =>
+        {
+            Assert.Contains("4:24.28", test.Html);
+            // 32 half laps, each 0.25 s slower at first and 0.126 s at the end.
+            Assert.Contains("−6.02", WebUtility.HtmlDecode(test.Html));
+            Assert.Contains("−0.017", WebUtility.HtmlDecode(test.Html));
+            Assert.Contains("team-comparison-chart", test.Html);
+            var laps = test.Html[test.Html.IndexOf("team-compare-laps", StringComparison.Ordinal)..];
+            Assert.Equal(16, laps[..laps.IndexOf("</table>", StringComparison.Ordinal)].Split("<tr").Length - 2);
+            Assert.DoesNotContain("team-compare-note", test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task LapsOfAnotherLengthAreNotCompared()
+    {
+        await using var test = Compare(new() { OtherLap = 200, Standing = true }, FakeTeamEfforts.Start.AddDays(-7));
+        await test.Run(() =>
+        {
+            Assert.Contains("The laps are not the same length", test.Html);
+            Assert.Contains("looks like a standing start and the other does not", test.Html);
+            Assert.DoesNotContain("team-compare-pace", test.Html);
+            Assert.Contains("team-compare-turns", test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task AComparisonWithNothingSaysSo()
+    {
+        await using var test = Compare(new(), FakeTeamEfforts.Start.AddDays(-30));
+        await test.Run(() => { Assert.Contains("No effort here", test.Html); return Task.CompletedTask; });
     }
 
     [Theory]
@@ -261,8 +377,8 @@ public sealed class RidingTeamPagesTests
         var api = new FakeTeamEfforts();
         await using var app = await DisplayAdministrationTests.Bff<ITeamEffortsService>(api, a => a.MapGroup("/api").MapRiderSessionEndpoints());
         var browser = new DisplayAdministrationTests.Browser(app.GetTestClient());
-        var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.RoutePattern.RawText!.Contains("/efforts")).ToList();
-        Assert.Equal(2, routes.Count);
+        var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.RoutePattern.RawText!.Contains("/teams/")).ToList();
+        Assert.Equal(5, routes.Count);
         Assert.All(routes, route => Assert.NotNull(route.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>()));
         await browser.SignIn("none");
         var service = new TeamEffortsHttpService(new HttpClient(new ChallengeAdministrationTests.ThroughBrowser(browser)) { BaseAddress = new("https://ui.invalid/") });
@@ -272,11 +388,21 @@ public sealed class RidingTeamPagesTests
         Assert.Equal(5250, (await service.GetAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, null)).DistanceMetres);
         using (var detail = await browser.Send(HttpMethod.Get, TeamEffortRoutes.Url(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000)))
             Assert.Equal("no-store", detail.Headers.CacheControl?.ToString());
+        using (var targets = await browser.Send(HttpMethod.Get, TeamEffortRoutes.TargetsUrl(FakeRidingTeams.ManagedId)))
+            Assert.Equal("no-store", targets.Headers.CacheControl?.ToString());
+        Assert.Equal(new(4000, 260, 21.5), await service.SaveTargetAsync(FakeRidingTeams.ManagedId, 4000, new(260, 21.5)));
+        Assert.Equal([new(4000, 260, 21.5)], await service.TargetsAsync(FakeRidingTeams.ManagedId));
+        await service.DeleteTargetAsync(FakeRidingTeams.ManagedId, 4000);
+        Assert.Empty(api.Targets);
     }
 
     private static DisplayAdministrationTests.PageHarness<TeamEffort> Effort(FakeTeamEfforts efforts, string? start = null, int? metres = 4000) =>
         Page<TeamEffort>(new(), new() { [nameof(TeamEffort.TeamId)] = FakeRidingTeams.ManagedId }, efforts,
             $"me/teams/{FakeRidingTeams.ManagedId}/efforts?start={Uri.EscapeDataString(start ?? FakeTeamEfforts.Start.ToString("O"))}{(metres is { } m ? $"&metres={m}" : "")}");
+
+    private static DisplayAdministrationTests.PageHarness<TeamEffortCompare> Compare(FakeTeamEfforts efforts, DateTimeOffset? other = null) =>
+        Page<TeamEffortCompare>(new(), new() { [nameof(TeamEffortCompare.TeamId)] = FakeRidingTeams.ManagedId }, efforts,
+            TeamEffortRoutes.Compare(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000, other));
 
     private sealed class At : NavigationManager
     {

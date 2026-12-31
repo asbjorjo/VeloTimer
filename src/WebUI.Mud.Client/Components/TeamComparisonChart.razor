@@ -1,0 +1,92 @@
+@using System.Globalization
+@inherits PresentationComponentBase
+@* The front of the team lap by lap in two efforts: a solid line and a dashed one. The table under it has the same numbers, so the
+   drawing is hidden from screen readers. *@
+@if (_shown.Count > 1)
+{
+    <div class="vt-pace" data-testid="team-comparison-chart" aria-hidden="true">
+        <div class="vt-combo-legend mb-1">
+            <span><i class="vt-compare-key"></i>@First</span><span><i class="vt-compare-key is-other"></i>@Second</span>
+        </div>
+        <div class="vt-combo-plot vt-pace-plot">
+            <div class="vt-combo-axis vt-combo-axis-left">
+                @foreach (var tick in _ticks) { <span style="@($"top: {Num(Y(tick))}%")">@tick.ToString("0.0#", Display.NumberCulture)</span> }
+            </div>
+            <div class="vt-combo-area">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+                    @foreach (var tick in _ticks) { <line class="vt-combo-grid" x1="0" x2="100" y1="@Num(Y(tick))" y2="@Num(Y(tick))" vector-effect="non-scaling-stroke" /> }
+                    @foreach (var line in Lines(l => l.Second)) { <polyline class="vt-compare-line is-other" points="@line" vector-effect="non-scaling-stroke" /> }
+                    @foreach (var line in Lines(l => l.First)) { <polyline class="vt-compare-line" points="@line" vector-effect="non-scaling-stroke" /> }
+                </svg>
+                <div class="vt-combo-hits" @onmouseleave="() => _hover = null">
+                    @for (var i = 0; i < _shown.Count; i++)
+                    {
+                        var index = i;
+                        <div class="vt-combo-hit" @onmouseenter="() => _hover = index" @onclick="() => _hover = index"></div>
+                    }
+                </div>
+                @if (_hover is { } hovered && hovered < _shown.Count)
+                {
+                    var lap = _shown[hovered];
+                    var left = X(hovered);
+                    <div class="@($"vt-combo-tip{(left > 55 ? " is-left" : "")}")" style="@($"left: {Num(left)}%")">
+                        <strong>@TeamEffortText.Metres(Display, lap.DistanceMetres - LapMetres)–@TeamEffortText.Metres(Display, lap.DistanceMetres)</strong>
+                        <span><i class="vt-compare-key"></i> @First: @Text(lap.First)</span>
+                        <span><i class="vt-compare-key is-other"></i> @Second: @Text(lap.Second)</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="vt-pace-distances">
+            @foreach (var (metres, index) in TeamEffortPace.Distances(_from, _to).Select((m, i) => (m, i)))
+            {
+                var at = (metres - _from) / (_to - _from) * 100;
+                <span class="@(at > 97 ? "is-end" : index % 2 == 1 ? "is-minor" : null)" style="@($"left: {Num(at)}%")">@TeamEffortText.Metres(Display, metres)</span>
+            }
+        </div>
+        @if (SkipOpening) { <MudText Typo="Typo.caption" Class="d-block vt-muted">@L["TeamEffortChartOpening"]</MudText> }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TeamLapPair> Laps { get; set; } = [];
+    [Parameter, EditorRequired] public double LapMetres { get; set; }
+    /// <summary>A standing lap is so slow that the rest would be a flat line.</summary>
+    [Parameter] public bool SkipOpening { get; set; }
+    [Parameter, EditorRequired] public string First { get; set; } = "";
+    [Parameter, EditorRequired] public string Second { get; set; } = "";
+
+    private IReadOnlyList<TeamLapPair> _shown = [];
+    private IReadOnlyList<double> _ticks = [];
+    private double _min, _max, _from, _to;
+    private int? _hover;
+
+    protected override void OnParametersSet()
+    {
+        _hover = null;
+        _shown = Laps.Skip(SkipOpening ? 1 : 0).ToList();
+        var times = _shown.SelectMany(l => new[] { l.First, l.Second }).Where(t => t is not null).Select(t => t!.Value).ToList();
+        if (times.Count < 2) { _shown = []; return; }
+        (_from, _to) = (_shown[0].DistanceMetres - LapMetres, _shown[^1].DistanceMetres);
+        (_min, _max, _ticks) = TeamEffortPace.Scale(times);
+    }
+
+    private double X(int index) => (index + 0.5) / _shown.Count * 100;
+    private double Y(double seconds) => (_max - seconds) / (_max - _min) * 100;
+    private string Text(double? seconds) => seconds is { } value ? TeamEffortText.Lap(Display, value) : L["TeamEffortNotTimed"];
+
+    /// <summary>The line, broken where a time is missing.</summary>
+    private IEnumerable<string> Lines(Func<TeamLapPair, double?> time)
+    {
+        var line = new List<string>();
+        for (var i = 0; i < _shown.Count; i++)
+        {
+            if (time(_shown[i]) is { } seconds) { line.Add($"{Num(X(i))},{Num(Y(seconds))}"); continue; }
+            if (line.Count > 1) yield return string.Join(' ', line);
+            line.Clear();
+        }
+        if (line.Count > 1) yield return string.Join(' ', line);
+    }
+
+    private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

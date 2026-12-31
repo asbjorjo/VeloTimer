@@ -1,6 +1,6 @@
 # Team pursuit pacing
 
-Status: phases 1 (teams) and 2 (pacing) built, and checked on two real rides by a team of four. Requested by the owner on 2026-12-30, who confirmed the
+Status: phases 1 (teams) and 2 (pacing) built, and checked on two real rides by a team of four. Of phase 3, targets and comparison are built. Requested by the owner on 2026-12-30, who confirmed the
 [decisions](#decisions) the same day. Surveyed `develop` at 2.18.7.
 
 ## Ask
@@ -114,8 +114,8 @@ minimum distance are starting values to tune on real rides.
 
 `/me/teams/{team}/efforts?start&metres`, from top to bottom:
 
-1. **Result**: team time, average lap, fastest and slowest lap, air density. The difference from a target comes in phase 3.
-2. **Pace**: a chart of half-lap times with their average (later the target) and one colour per leading rider, so a surge or a fade is seen
+1. **Result**: team time, average lap, fastest and slowest lap, air density. With a target also the difference from it.
+2. **Pace**: a chart of half-lap times with their average, or the target when there is one, and one colour per leading rider, so a surge or a fade is seen
    together with who made it. Table underneath, with laps and the running difference.
 3. **Turns**: one row per turn: rider, laps led, average lap, change from the previous turn, and time to get back on.
 4. **Line**: the order at every loop with the gap to the rider ahead. Opened gaps are marked.
@@ -138,8 +138,16 @@ Half laps need two loops half a lap apart. Sola has Red and Green. Tracks withou
 
 ### Target
 
-The team enters a target time or lap time, with a slower opening lap. `RacePace.Schedule` already spreads a time over laps and can be
-reused. Without a target, the effort is compared with its own average after the opening lap.
+The team has one target time for each of 1000, 2000, 3000 and 4000 m, with an optional opening lap from a standing start. It counts for
+all efforts over the distance, earlier ones too, and everyone in the team can change it, coaches included. `TeamSchedule` in the WebUI
+spreads it over the laps: the opening lap first, then every lap the same. After a flying start the first lap is like the others. Without
+a target, the effort is compared with its own average after the opening lap.
+
+### Comparing efforts
+
+From the pacing page a rider picks another effort over at least the same distance. The page puts them side by side: team time, laps,
+turns, changes, gaps and air density with the differences, a chart with both lap by lap, and the turns. On tracks with different lap
+lengths the laps are not compared.
 
 ## Design
 
@@ -184,7 +192,7 @@ so it can follow when that sport is live.
 | --- | --- | --- |
 | 1. Teams | Access model, contract, invite link, join, leave, coach, `/me/teams` | Medium |
 | 2. Pacing | `TeamLine`, effort list and pacing page | Large |
-| 3. Targets and comparison | Saved target, names and notes, two efforts side by side, trend, CSV, link from the session page | Medium |
+| 3. Targets and comparison | Built: saved target, two efforts side by side. Left: names and notes, trend, CSV, link from the session page | Medium |
 | 4. Live | Lap, difference from target and turns for a coach trackside, on the existing squad stream | Medium |
 | 5. Power | Watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
 

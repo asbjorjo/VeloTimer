@@ -1,0 +1,262 @@
+@page "/me/teams/{TeamId:guid}/efforts/compare"
+@attribute [Authorize]
+@using System.Globalization
+@using System.Net
+@using VeloTime.Module.Access.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Conditions
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inherits PresentationComponentBase
+@inject IRidingTeamsService Teams
+@inject ITeamEffortsService Efforts
+@inject IFacilityService Facilities
+@implements IDisposable
+@* Two efforts of a riding team over the same distance, side by side (docs/team-pursuit-plan.md "Comparing efforts"). *@
+
+<PageTitle>@L["TeamCompareTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@L["TeamCompareTitle"]" Subtitle="@Subtitle">
+        <Actions>
+            @if (_first is { } from && Metres is { } distance)
+            {
+                @if (_second is not null)
+                {
+                    <MudButton Href="@TeamEffortRoutes.Compare(TeamId, from.Start, distance)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.SwapHoriz" data-testid="team-compare-other">@L["TeamCompareOther"]</MudButton>
+                }
+                <MudButton Href="@TeamEffortRoutes.Page(TeamId, from.Start, distance)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@L["TeamEffortPacing"]</MudButton>
+            }
+        </Actions>
+    </PageHeader>
+    @if (_missing)
+    {
+        <div data-testid="team-compare-missing">
+            <EmptyState Title="@L["TeamEffortMissing"]" Message="@L["TeamEffortMissingHelp"]" Icon="@Icons.Material.Outlined.Groups" />
+            <MudButton Href="@RiderRoutes.Team(TeamId)" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">@L["TeamCompareToTeam"]</MudButton>
+        </div>
+    }
+    else if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
+    else if (_first is not { } first || _team is not { } team || _names is not { } names || !Display.IsReady) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="4" /> }
+    else if (_second is not { } second)
+    {
+        <TeamEffortList Team="team" Names="names" Title="@L["TeamComparePick"]" Help="@L["TeamComparePickHelp", TeamEffortText.Metres(Display, Metres!.Value)]" EmptyHelp="@L["TeamCompareEmpty"]"
+                        Show="Comparable" Link="effort => TeamEffortRoutes.Compare(TeamId, first.Start, Metres!.Value, effort.Start)" />
+    }
+    else
+    {
+        @foreach (var note in Notes(first, second))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" data-testid="team-compare-note">@note</MudAlert>
+        }
+        <PageSection Title="@L["TeamCompareResult"]" Subtitle="@L["TeamCompareResultHelp"]" TestId="team-compare-result" Class="mb-4 vt-compare">
+            <MudSimpleTable Dense="true" Hover="true">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th class="vt-num"><MudLink Href="@TeamEffortRoutes.Page(TeamId, first.Start, Metres)">@Name(first)</MudLink><i class="vt-compare-key" aria-hidden="true"></i></th>
+                        <th class="vt-num"><MudLink Href="@TeamEffortRoutes.Page(TeamId, second.Start, Metres)">@Name(second)</MudLink><i class="vt-compare-key is-other" aria-hidden="true"></i></th>
+                        <th class="vt-num">@L["TeamCompareDifference"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Rows(first, second))
+                    {
+                        <tr data-testid="team-compare-row"><th scope="row">@row.Label</th><td class="vt-num">@row.First</td><td class="vt-num">@row.Second</td><td class="vt-num">@row.Difference</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </PageSection>
+
+        @if (SameLaps)
+        {
+            <PageSection Title="@L["TeamEffortPace"]" Subtitle="@L["TeamComparePaceHelp"]" TestId="team-compare-pace" Class="mb-4">
+                <TeamComparisonChart Laps="_laps" LapMetres="first.LapMetres" SkipOpening="@(first.Standing || second.Standing)" First="@Name(first)" Second="@Name(second)" />
+                <div class="vt-compare mt-4">
+                    <MudSimpleTable Dense="true" Hover="true" data-testid="team-compare-laps">
+                        <thead><tr><th class="vt-num">@L["TeamEffortDistance"]</th><th class="vt-num">@Name(first)</th><th class="vt-num">@Name(second)</th><th class="vt-num">@L["TeamCompareSoFar"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var lap in _laps)
+                            {
+                                <tr>
+                                    <td class="vt-num">@TeamEffortText.Metres(Display, lap.DistanceMetres)</td>
+                                    <td class="vt-num">@Lap(lap.First)</td>
+                                    <td class="vt-num">@Lap(lap.Second)</td>
+                                    <td class="vt-num">@(lap.SoFar is { } far ? TeamEffortText.Change(Display, far) : "–")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </div>
+                <MudText Typo="Typo.caption" Class="d-block vt-muted mt-2">@L["TeamCompareSoFarHelp"]</MudText>
+            </PageSection>
+        }
+
+        <PageSection Title="@L["TeamEffortTurns"]" Subtitle="@L["TeamCompareTurnsHelp"]" TestId="team-compare-turns" Class="mb-4">
+            <div class="vt-compare-turns">
+                @foreach (var effort in new[] { first, second })
+                {
+                    <div>
+                        <h3 class="vt-overline">@Name(effort)</h3>
+                        <div class="vt-pace-leaders" aria-hidden="true">
+                            @foreach (var turn in effort.Turns)
+                            {
+                                var width = turn.DistanceMetres / effort.DistanceMetres * 100;
+                                <span style="@($"width: {width.ToString("0.##", CultureInfo.InvariantCulture)}%")"><i style="background: @names.Color(turn.Rider)"></i>@(width >= 9 ? names.Initials(turn.Rider) : "")</span>
+                            }
+                        </div>
+                        <MudSimpleTable Dense="true" Hover="true">
+                            <thead><tr><th>@L["TeamEffortRider"]</th><th class="vt-num">@L["TeamEffortLaps"]</th><th class="vt-num">@L["TeamEffortAverageLap"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var turn in effort.Turns)
+                                {
+                                    <tr>
+                                        <td><span class="vt-rider"><i class="vt-rider-dot" style="background: @names.Color(turn.Rider)" aria-hidden="true"></i>@names.Name(turn.Rider)</span></td>
+                                        <td class="vt-num">@((turn.DistanceMetres / effort.LapMetres).ToString("0.#", Display.NumberCulture))</td>
+                                        <td class="vt-num">@Lap(turn.LapSeconds)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </div>
+                }
+            </div>
+        </PageSection>
+        @if (first.AirDensity is not null || second.AirDensity is not null)
+        {
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                @L["ConditionsCreditPrefix"] <MudLink Href="https://www.met.no/en" Target="_blank" rel="noopener" Typo="Typo.caption">MET Norway</MudLink>
+                (<MudLink Href="https://creativecommons.org/licenses/by/4.0/" Target="_blank" rel="noopener" Typo="Typo.caption">CC BY 4.0</MudLink>)
+            </MudText>
+        }
+    }
+</MudContainer>
+
+@code {
+    private sealed record Row(string Label, string First, string Second, string Difference);
+
+    [Parameter] public Guid TeamId { get; set; }
+    [SupplyParameterFromQuery(Name = "start")] public string? StartQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "metres")] public int? Metres { get; set; }
+    /// <summary>The start of the effort to compare with; the page asks for it when left out.</summary>
+    [SupplyParameterFromQuery(Name = "other")] public string? OtherQuery { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private (Guid, string?, int?, string?)? _loadedFor;
+    private RidingTeamDTO? _team;
+    private TeamRiderNames? _names;
+    private TeamEffortDTO? _first, _second;
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private IReadOnlyList<TeamLapPair> _laps = [];
+    private string? _error;
+    private bool _missing;
+
+    private bool SameLaps => _first is { } first && _second is { } second && Math.Abs(first.LapMetres - second.LapMetres) < 1;
+    private string? Subtitle => !Display.IsReady || Metres is not { } metres || _missing ? null
+        : string.Join(" · ", new[] { TeamEffortText.Metres(Display, metres), _team?.Name }.Where(s => s is not null));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (TeamId, StartQuery, Metres, OtherQuery);
+        if (_loadedFor == key) return;
+        _loadedFor = key;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var key = _loadedFor;
+        (_error, _missing, _first, _second) = (null, false, null, null);
+        DateTimeOffset other = default;
+        if (!TryTime(StartQuery, out var start) || Metres is not { } metres || !TeamEffortLimits.Distances.Contains(metres) || OtherQuery is not null && !TryTime(OtherQuery, out other))
+        {
+            _missing = true;
+            return;
+        }
+        try
+        {
+            if (_team?.Id != TeamId)
+            {
+                var team = await Teams.GetAsync(TeamId, _lifetime.Token);
+                if (key != _loadedFor) return;
+                (_team, _names) = (team, new(team, L["RidingTeamUnnamed"]));
+            }
+            if (_facilities.Count == 0) _facilities = await Tracks();
+            var reads = new[] { start }.Concat(OtherQuery is null ? [] : [other]).Select(at => Efforts.GetAsync(TeamId, at, metres, _lifetime.Token)).ToList();
+            var efforts = await Task.WhenAll(reads);
+            if (key != _loadedFor) return;
+            (_first, _second) = (efforts[0], efforts.ElementAtOrDefault(1));
+            _laps = _second is { } second ? TeamEffortPace.Pair(_first, second) : [];
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (AccessUiException e) when (key == _loadedFor) { _error = e.ResourceKey; }
+        catch (HttpRequestException e) when (key == _loadedFor && e.StatusCode == HttpStatusCode.NotFound) { _missing = true; }
+        catch (Exception) when (key == _loadedFor) { _error = "TeamEffortFailed"; }
+        catch (Exception) { }
+    }
+
+    private static bool TryTime(string? text, out DateTimeOffset time) =>
+        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out time);
+
+    /// <summary>Track names are extra: the page works without them.</summary>
+    private async Task<IReadOnlyList<FacilityView>> Tracks()
+    {
+        try { return (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToList(); }
+        catch (Exception) when (!_lifetime.IsCancellationRequested) { return []; }
+    }
+
+    /// <summary>At least as long as this one, and not the same ride.</summary>
+    private bool Comparable(TeamEffortSummaryDTO effort) => _first is { } first && TeamEffortPace.Kilometres(effort.DistanceMetres) >= Metres
+        && (effort.Start >= first.End || effort.Start.AddSeconds(effort.Seconds) <= first.Start);
+
+    private string Name(TeamEffortDTO effort) => Display.ShortTimestamp(effort.Start);
+
+    private IEnumerable<string> Notes(TeamEffortDTO first, TeamEffortDTO second)
+    {
+        if (first.FacilityId != second.FacilityId && Track(first) is { } here && Track(second) is { } there) yield return L["TeamCompareTracks", Name(first), here, Name(second), there];
+        if (!SameLaps) yield return L["TeamCompareLapLengths"];
+        if (first.Standing != second.Standing) yield return L["TeamCompareStanding", Name(first.Standing ? first : second)];
+        foreach (var effort in new[] { first, second })
+        {
+            if (effort.OthersInLine) yield return $"{Name(effort)}: {L["TeamEffortOthers"]}";
+            if (effort.Derny) yield return $"{Name(effort)}: {L["TeamEffortDerny"]}";
+        }
+    }
+
+    private string? Track(TeamEffortDTO effort) => _facilities.FirstOrDefault(f => f.Id == effort.FacilityId)?.Name;
+
+    private IEnumerable<Row> Rows(TeamEffortDTO first, TeamEffortDTO second)
+    {
+        yield return Seconds(L["TeamEffortTime"], first.Seconds, second.Seconds, s => TeamEffortText.Time(Display, s));
+        var (one, two) = (TeamEffortPace.Laps(first), TeamEffortPace.Laps(second));
+        if (one.Count > 0 && two.Count > 0)
+        {
+            yield return Seconds(L["TeamEffortAverageLap"], one.Average(), two.Average(), Text, SameLaps);
+            yield return Seconds(L["TeamCompareFastest"], one.Min(), two.Min(), Text, SameLaps);
+            yield return Seconds(L["TeamCompareSlowest"], one.Max(), two.Max(), Text, SameLaps);
+        }
+        yield return new(L["TeamCompareTurns"], first.Turns.Count.ToString(Display.NumberCulture), second.Turns.Count.ToString(Display.NumberCulture),
+            (first.Turns.Count - second.Turns.Count).ToString("+0;−0;0", Display.NumberCulture));
+        if (first.HalfLaps && second.HalfLaps)
+        {
+            yield return Seconds(L["TeamCompareChange"], Mean(first.Turns.Select(t => t.ChangeSeconds)), Mean(second.Turns.Select(t => t.ChangeSeconds)), s => TeamEffortText.Change(Display, s));
+        }
+        yield return Seconds(L["TeamCompareGap"], Mean(first.Riders.Select(r => r.AverageGap)), Mean(second.Riders.Select(r => r.AverageGap)), Text);
+        if (first.AirDensity is not null || second.AirDensity is not null)
+        {
+            yield return new($"{L["TeamEffortAir"]} (kg/m³)", Air(first.AirDensity), Air(second.AirDensity),
+                first.AirDensity - second.AirDensity is { } air ? air.ToString("+0.000;−0.000;0.000", Display.NumberCulture) : "–");
+        }
+
+        string Text(double seconds) => TeamEffortText.Lap(Display, seconds);
+        string Air(double? density) => density is { } d ? ConditionsFormat.Density(d, Display.NumberCulture) : "–";
+    }
+
+    /// <summary>The difference is of the times as shown, so that it adds up.</summary>
+    private Row Seconds(string label, double? first, double? second, Func<double, string> text, bool comparable = true) =>
+        new(label, first is { } a ? text(a) : "–", second is { } b ? text(b) : "–", comparable && Hundredths(first) - Hundredths(second) is { } difference ? TeamEffortText.Change(Display, difference) : "–");
+
+    private static double? Hundredths(double? seconds) => seconds is { } value ? Math.Round(value, 2) : null;
+    private static double? Mean(IEnumerable<double?> values) => values.Average();
+    private string Lap(double? seconds) => seconds is { } value ? TeamEffortText.Lap(Display, value) : L["TeamEffortNotTimed"];
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

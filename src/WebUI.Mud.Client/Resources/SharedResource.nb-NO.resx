@@ -3538,4 +3538,40 @@
   <data name="TeamEffortLineHelp" xml:space="preserve"><value>Hvem som kom i hvilken rekkefølge, og sekundene til rytteren foran. Luker over et halvt sekund er merket.</value></data>
   <data name="TeamEffortAway" xml:space="preserve"><value>ikke med</value></data>
   <data name="TeamEffortOff" xml:space="preserve"><value>ute av rekken</value></data>
+  <data name="TeamTargetSet" xml:space="preserve"><value>Sett mål</value></data>
+  <data name="TeamTargetChange" xml:space="preserve"><value>Endre mål</value></data>
+  <data name="TeamTargetTitle" xml:space="preserve"><value>Mål for {0}</value></data>
+  <data name="TeamTargetHelp" xml:space="preserve"><value>Lagtiden dere sikter mot. Den gjelder for alle drag laget kjører over denne distansen, og alle på laget kan endre den.</value></data>
+  <data name="TeamTargetOpening" xml:space="preserve"><value>Åpningsrunde fra stående start (valgfritt)</value></data>
+  <data name="TeamTargetOpeningHelp" xml:space="preserve"><value>Sekunder. La feltet stå tomt når alle runder skal være like.</value></data>
+  <data name="TeamTargetLap" xml:space="preserve"><value>{0} s per runde på denne banen</value></data>
+  <data name="TeamTargetInvalid" xml:space="preserve"><value>Skriv en tid et lag kan kjøre, for eksempel 4:20.0. Åpningsrunden kan være høyst halvparten av den.</value></data>
+  <data name="TeamTargetFailed" xml:space="preserve"><value>Målet kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="TeamTargetAgainst" xml:space="preserve"><value>Mot målet</value></data>
+  <data name="TeamTargetCaption" xml:space="preserve"><value>Mål {0}, runder på {1}</value></data>
+  <data name="TeamTargetFlying" xml:space="preserve"><value>{0} med flygende start, runder på {1}</value></data>
+  <data name="TeamEffortTargetLine" xml:space="preserve"><value>Mål {0}</value></data>
+  <data name="TeamTargetRunningHelp" xml:space="preserve"><value>Mot målet: sekunder den som ligger først var bak (+) eller foran (−) målfarten. Lagtiden tas på en rytter lenger bak, så den ender litt mer bak.</value></data>
+  <data name="TeamCompare" xml:space="preserve"><value>Sammenlign</value></data>
+  <data name="TeamCompareTitle" xml:space="preserve"><value>To drag side om side</value></data>
+  <data name="TeamCompareOther" xml:space="preserve"><value>Sammenlign med et annet</value></data>
+  <data name="TeamCompareToTeam" xml:space="preserve"><value>Til laget</value></data>
+  <data name="TeamComparePick" xml:space="preserve"><value>Sammenlign med</value></data>
+  <data name="TeamComparePickHelp" xml:space="preserve"><value>Velg et annet drag på minst {0}. Et lengre drag sammenlignes over de første {0}.</value></data>
+  <data name="TeamCompareEmpty" xml:space="preserve"><value>Det er ingen andre drag over samme distanse i denne perioden. Prøv en tidligere.</value></data>
+  <data name="TeamCompareResult" xml:space="preserve"><value>Resultat</value></data>
+  <data name="TeamCompareResultHelp" xml:space="preserve"><value>Forskjellen er det første draget mot det andre: minus er raskere, eller mindre.</value></data>
+  <data name="TeamCompareDifference" xml:space="preserve"><value>Forskjell</value></data>
+  <data name="TeamCompareFastest" xml:space="preserve"><value>Raskeste runde</value></data>
+  <data name="TeamCompareSlowest" xml:space="preserve"><value>Tregeste runde</value></data>
+  <data name="TeamCompareTurns" xml:space="preserve"><value>Føringer</value></data>
+  <data name="TeamCompareChange" xml:space="preserve"><value>Tapt i et bytte, i snitt</value></data>
+  <data name="TeamCompareGap" xml:space="preserve"><value>Luke fram, i snitt</value></data>
+  <data name="TeamComparePaceHelp" xml:space="preserve"><value>Sekunder for hver runde helt foran.</value></data>
+  <data name="TeamCompareSoFar" xml:space="preserve"><value>Så langt</value></data>
+  <data name="TeamCompareSoFarHelp" xml:space="preserve"><value>Så langt: hvor mange sekunder det første draget lå bak (+) eller foran (−) det andre etter samme distanse.</value></data>
+  <data name="TeamCompareTurnsHelp" xml:space="preserve"><value>Hvem som lå først, hvor lenge og hvor fort.</value></data>
+  <data name="TeamCompareTracks" xml:space="preserve"><value>{0} var på {1}, {2} på {3}.</value></data>
+  <data name="TeamCompareLapLengths" xml:space="preserve"><value>Rundene er ikke like lange, så rundene sammenlignes ikke.</value></data>
+  <data name="TeamCompareStanding" xml:space="preserve"><value>{0} ser ut som en stående start og det andre ikke, så åpningsrunden står for mye av forskjellen.</value></data>
 </root>
