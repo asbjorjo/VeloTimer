@@ -105,6 +105,8 @@ public static class AccessRoutes
     public const string Teams = "/api/access/teams";
     public const string Team = "/api/access/teams/{id:guid}";
     public const string TeamLink = "/api/access/teams/{id:guid}/links/{role}";
+    /// <summary>The caller's own choice, so no user id.</summary>
+    public const string TeamPower = "/api/access/teams/{id:guid}/power";
     public const string TeamPerson = "/api/access/teams/{id:guid}/people/{userId:guid}";
     public const string TeamInvitePreview = "/api/access/teams/invite/preview";
     public const string TeamInviteAccept = "/api/access/teams/invite/accept";

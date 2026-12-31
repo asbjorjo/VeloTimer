@@ -68,6 +68,9 @@ public sealed class FakeRidingTeams : IRidingTeamsService
     public Task<RidingTeamDTO> SetManagerAsync(Guid id, Guid userId, bool manages, CancellationToken ct) => Task.FromResult(Change(id, $"manager {userId} {manages}",
         t => t with { People = [.. t.People.Select(p => p.UserId == userId ? p with { Manages = manages } : p)] }));
 
+    public Task<RidingTeamDTO> SharePowerAsync(Guid id, bool shares, CancellationToken ct) => Task.FromResult(Change(id, $"power {shares}",
+        t => t with { People = [.. t.People.Select(p => p.IsMe ? p with { SharesPower = shares } : p)] }));
+
     public Task RemoveAsync(Guid id, Guid userId, CancellationToken ct)
     {
         Change(id, $"remove {userId}", t => t with { People = [.. t.People.Where(p => p.UserId != userId)] });

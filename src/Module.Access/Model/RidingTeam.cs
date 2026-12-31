@@ -36,6 +36,8 @@ public class RidingTeamPerson
     /// <summary>When the person last stopped being one of the team's riders. Sharing counts from the day they joined, so
     /// without this a rider who comes back the same day would share again what they had stopped sharing.</summary>
     public DateTime? SharesAfter { get; init; }
+    /// <summary>When the rider agreed to show the team their power on the efforts ridden together; null while they don't. A new stay starts without.</summary>
+    public DateTime? PowerSharedAt { get; set; }
     public DateTime? LeftAt { get; set; }
     /// <summary>Who ended the stay: the person, or a manager.</summary>
     public Guid? EndedBy { get; set; }

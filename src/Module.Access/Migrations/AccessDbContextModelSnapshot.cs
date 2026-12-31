@@ -309,6 +309,10 @@ namespace VeloTime.Module.Access.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<DateTime?>("PowerSharedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("power_shared_at");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(16)

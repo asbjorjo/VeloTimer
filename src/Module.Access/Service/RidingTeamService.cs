@@ -75,6 +75,18 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
             person.Manages = manages;
         }, ct);
 
+    /// <summary>The caller's own choice: nobody can make it for them.</summary>
+    public async Task<RidingTeamDTO> SharePowerAsync(Guid caller, Guid id, bool shares, CancellationToken ct)
+    {
+        var (team, people) = await ChangeAsync(id, (_, people) =>
+        {
+            var me = people.SingleOrDefault(p => p.UserId == caller) ?? throw NotFound();
+            if (me.Role != RidingTeamRoles.Rider) throw new AccessException(AccessProblemCodes.Forbidden, 403, "Only the team's riders have power to share.");
+            me.PowerSharedAt = shares ? me.PowerSharedAt ?? Now : null;
+        }, ct);
+        return ToDto(team, people, caller);
+    }
+
     /// <summary>
     /// Takes someone out: the caller themself, or anyone for a manager. The last one out deletes the team. When a manager takes
     /// someone out the links are replaced, or that person could walk straight back in.
@@ -216,7 +228,7 @@ public sealed class RidingTeamService(AccessDbContext db, TimeProvider time)
         return new(team.Id, team.Name, Utc(team.CreatedAt), me.Role, me.Manages,
             people.OrderByDescending(p => p.Role, StringComparer.Ordinal).ThenBy(p => p.JoinedAt).ThenBy(p => p.Id)
                 .Select(p => new RidingTeamPersonDTO(p.UserId, p.Name, p.Role, p.Manages, Utc(p.JoinedAt),
-                    p.SharesAfter is { } after ? Utc(after) : null, p.UserId == caller)).ToList(),
+                    p.SharesAfter is { } after ? Utc(after) : null, p.UserId == caller, p.PowerSharedAt is not null)).ToList(),
             me.Manages ? team.RiderLink : null, me.Manages ? team.CoachLink : null);
     }
 

@@ -16,6 +16,8 @@ public interface IRidingTeamsService
     /// <summary>Replaces the link for one of <see cref="RidingTeamRoles"/>.</summary>
     Task<RidingTeamDTO> ReplaceLinkAsync(Guid id, string role, CancellationToken ct);
     Task<RidingTeamDTO> SetManagerAsync(Guid id, Guid userId, bool manages, CancellationToken ct);
+    /// <summary>Whether the user shows the team their power on the efforts they share.</summary>
+    Task<RidingTeamDTO> SharePowerAsync(Guid id, bool shares, CancellationToken ct);
     /// <summary>Takes someone out, or the user themself.</summary>
     Task RemoveAsync(Guid id, Guid userId, CancellationToken ct);
     Task<RidingTeamInviteDTO> PreviewAsync(string token, CancellationToken ct);
