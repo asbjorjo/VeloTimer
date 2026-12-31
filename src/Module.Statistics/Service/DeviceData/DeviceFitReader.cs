@@ -10,7 +10,7 @@ public sealed record DeviceFile(string? DeviceName, IReadOnlyList<DeviceRecord> 
 
 /// <summary>
 /// Reads a FIT activity (Garmin FIT SDK) for the device recording: record messages (timestamp, distance, enhanced speed
-/// or speed, heart rate, power, cadence) and the device name from <c>file_id</c> or the creator's <c>device_info</c>.
+/// or speed, heart rate, power, cadence, temperature) and the device name from <c>file_id</c> or the creator's <c>device_info</c>.
 /// </summary>
 public static class DeviceFitReader
 {
@@ -94,7 +94,9 @@ public static class DeviceFitReader
                         Finite(record.GetEnhancedSpeed()) ?? Finite(record.GetSpeed()),
                         record.GetHeartRate() is { } heartRate and > 0 ? heartRate : null,
                         record.GetPower() is { } power ? power : null,
-                        record.GetCadence() is { } cadence ? cadence : null);
+                        record.GetCadence() is { } cadence ? cadence : null,
+                        // 127 is the format's "no value", which the SDK hands on when the message carries the field.
+                        record.GetTemperature() is { } celsius and not sbyte.MaxValue ? celsius + 273.15 : null);
                     return;
                 case MesgNum.FileId when FileId is null:
                     FileId = new FileIdMesg(e.mesg);

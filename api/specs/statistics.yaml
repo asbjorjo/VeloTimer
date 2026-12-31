@@ -5140,6 +5140,9 @@ components:
         cadence:
           type: ['null', integer]
           format: int32
+        temperature:
+          type: ['null', number]
+          format: double
     DeviceSetDTO:
       type: object
       required: [start, end, extraDistanceRatio]

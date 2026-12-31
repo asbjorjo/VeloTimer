@@ -31,6 +31,7 @@ public sealed class DeviceFitReaderTests
             record.SetHeartRate((byte)(140 + i % 10));
             record.SetPower((ushort)300);
             record.SetCadence((byte)100);
+            if (i % 2 == 0) record.SetTemperature((sbyte)-3);
             encoder.Write(record);
         }
         encoder.Close();
@@ -51,6 +52,8 @@ public sealed class DeviceFitReaderTests
         Assert.Equal(125, record.DistanceMetres!.Value, 3);
         Assert.Equal(12.5, record.Speed!.Value, 3);
         Assert.Equal((140, 300, 100), (record.HeartRate, record.Power, record.Cadence));
+        Assert.Equal(270.15, record.Temperature!.Value, 6);
+        Assert.Null(file.Records[11].Temperature);
     }
 
     [Fact]

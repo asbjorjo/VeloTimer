@@ -60,7 +60,7 @@ public sealed record SessionDeviceDataDTO(
 /// <summary>
 /// One device sample on the session's timeline: the device's whole second shifted by the clock offset found against the
 /// passings (so not a whole second of UTC). Distance and speed are pinned to the passings and null in pauses or when the
-/// recording's speed was not accepted; heart rate, power and cadence are the device's.
+/// recording's speed was not accepted; heart rate, power, cadence and temperature are the device's.
 /// </summary>
 /// <param name="Time">The sample time on the session's clock.</param>
 /// <param name="DistanceMetres">Session distance from its first passing, in metres.</param>
@@ -68,13 +68,15 @@ public sealed record SessionDeviceDataDTO(
 /// <param name="HeartRate">Beats per minute.</param>
 /// <param name="Power">Watts.</param>
 /// <param name="Cadence">Revolutions per minute.</param>
+/// <param name="Temperature">The temperature the device measured, in kelvin.</param>
 public sealed record DeviceSampleDTO(
     DateTimeOffset Time,
     double? DistanceMetres,
     double? Speed,
     int? HeartRate,
     int? Power,
-    int? Cadence);
+    int? Cadence,
+    double? Temperature = null);
 
 /// <summary>
 /// One set of the session (riding between track exits, as <c>/sets</c>) with the distance ridden over the measuring line.
