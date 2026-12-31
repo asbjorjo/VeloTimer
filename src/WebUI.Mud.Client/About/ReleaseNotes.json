@@ -40,8 +40,8 @@
         },
         {
           "audience": "everyone",
-          "en": "The Terms page now says who runs VeloTime and what you can expect: no payment, no guarantees, and we do not sell your data.",
-          "nb": "Siden Vilkår forteller nå hvem som driver VeloTime og hva du kan forvente: ingen betaling, ingen garantier, og vi selger ikke opplysningene dine."
+          "en": "The Terms page now says who runs VeloTime and what you can expect: no payment from you, no guarantees, and we do not sell your data.",
+          "nb": "Siden Vilkår forteller nå hvem som driver VeloTime og hva du kan forvente: ingen betaling fra deg, ingen garantier, og vi selger ikke opplysningene dine."
         }
       ]
     },

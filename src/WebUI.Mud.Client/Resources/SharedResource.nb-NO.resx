@@ -1295,8 +1295,8 @@
   <data name="TermsOperatorBody" xml:space="preserve"><value>VeloTime drives av {0}. Når det står «vi» i disse vilkårene, mener vi dette selskapet.</value></data>
   <data name="TermsOrganisationNumber" xml:space="preserve"><value>Organisasjonsnummer</value></data>
   <data name="TermsContact" xml:space="preserve"><value>Kontakt</value></data>
-  <data name="TermsPaymentTitle" xml:space="preserve"><value>Ingen betaling</value></data>
-  <data name="TermsPaymentBody" xml:space="preserve"><value>Vi tar ikke betalt av deg for å bruke VeloTime.</value></data>
+  <data name="TermsPaymentTitle" xml:space="preserve"><value>Betaling</value></data>
+  <data name="TermsPaymentBody" xml:space="preserve"><value>Vi tar ikke betalt av deg for å bruke VeloTime. Anleggene betaler en vedlikeholdsavgift.</value></data>
   <data name="TermsGuaranteeTitle" xml:space="preserve"><value>Ingen garantier</value></data>
   <data name="TermsGuaranteeIntro" xml:space="preserve"><value>Vi gjør så godt vi kan, men VeloTime leveres som den er, uten garantier:</value></data>
   <data name="TermsGuaranteeAvailability" xml:space="preserve"><value>VeloTime kan være utilgjengelig, og vi kan endre eller legge ned hele eller deler av tjenesten.</value></data>

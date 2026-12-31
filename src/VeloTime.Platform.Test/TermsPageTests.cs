@@ -15,8 +15,8 @@ namespace VeloTime.Platform.Test;
 public sealed class TermsPageTests
 {
     [Theory]
-    [InlineData("en", "We take no payment from you", "without guarantees", "We do not sell your data")]
-    [InlineData("nb-NO", "Vi tar ikke betalt av deg", "uten garantier", "Vi selger ikke opplysningene dine")]
+    [InlineData("en", "The facilities pay a maintenance fee", "without guarantees", "We do not sell your data")]
+    [InlineData("nb-NO", "Anleggene betaler en vedlikeholdsavgift", "uten garantier", "Vi selger ikke opplysningene dine")]
     public async Task TermsPage_NamesTheOperatorAndStatesTheTerms(string culture, string payment, string guarantee, string data)
     {
         var html = await Render(culture);
