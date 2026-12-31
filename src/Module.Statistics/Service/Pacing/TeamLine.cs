@@ -93,6 +93,9 @@ public sealed record TeamRider(Guid Rider, double FrontShare, double? FrontLapSe
 public sealed record TeamEffort(TeamWindow Window, DateTime Start, DateTime End, bool Standing, bool HalfLaps, IReadOnlyList<TeamMark> Marks,
     IReadOnlyList<TeamTurn> Turns, IReadOnlyList<TeamRider> Riders, IReadOnlyList<TeamLinePass> Passes);
 
+/// <summary>An effort over <paramref name="Metres"/> as far as it has come; its window has the time once it is finished.</summary>
+public sealed record TeamProgress(double Metres, bool Finished, TeamEffort Effort);
+
 /// <summary>
 /// Works out how a team rode together from when each rider crossed each loop (docs/team-pursuit-plan.md). It knows nothing of
 /// names or storage. The team's pace is always the front of the line, so the old leader's way to the back does not show as a slow lap.
@@ -103,7 +106,7 @@ public static class TeamLine
     public const double GapSeconds = 1;
     public const double MinMetres = 1000;
     /// <summary>How far a rider who joins later has to stay in the line to be in it. Someone being overtaken is in it for less.</summary>
-    private const double JoinMetres = MinMetres / 2;
+    public const double JoinMetres = MinMetres / 2;
     /// <summary>How far a distance between loops may be off the one asked for.</summary>
     internal const double MetresTolerance = 2;
     /// <summary>Slower or faster between two loops means that the riders stopped, or that the passes don't belong together.</summary>
@@ -111,8 +114,8 @@ public static class TeamLine
     /// <summary>An opening lap this much slower than the usual one is from a standing start.</summary>
     private const double StandingRatio = 1.15;
 
-    /// <summary>The stretches of <see cref="MinMetres"/> and more where at least two riders were in a line, in time order.</summary>
-    public static IReadOnlyList<TeamStretch> Find(TeamTrack track, IEnumerable<TeamCrossing> crossings)
+    /// <summary>The stretches of <paramref name="minMetres"/> and more where at least two riders were in a line, in time order.</summary>
+    public static IReadOnlyList<TeamStretch> Find(TeamTrack track, IEnumerable<TeamCrossing> crossings, double minMetres = MinMetres)
     {
         var byLoop = crossings.Where(c => track.Positions.ContainsKey(c.Loop)).ToLookup(c => c.Loop);
         var chains = byLoop.SelectMany(Chains).Where(c => c.Count > 1)
@@ -133,8 +136,8 @@ public static class TeamLine
             done.AddRange(gone);
             open.RemoveAll(gone.Contains);
         }
-        var stretches = done.Concat(open).Where(l => l[^1].Metres >= MinMetres).Select(l => Followed(track, byLoop, l))
-            .Where(l => l.Count > 0 && l[^1].Metres >= MinMetres).Select(l => new TeamStretch(l)).Where(s => s.Riders.Count > 1).ToList();
+        var stretches = done.Concat(open).Where(l => l[^1].Metres >= minMetres - MetresTolerance).Select(l => Followed(track, byLoop, l))
+            .Where(l => l.Count > 0 && l[^1].Metres >= minMetres - MetresTolerance).Select(l => new TeamStretch(l)).Where(s => s.Riders.Count > 1).ToList();
         // The back of a line that has split is a line of its own; it is already shown as the riders who left the front one.
         return stretches.Where(s => !stretches.Any(o => o != s && o.Riders.Count > s.Riders.Count && s.Riders.All(o.Riders.Contains) && o.Start <= s.Start && o.End >= s.End))
             .OrderBy(s => s.Start).ToList();
@@ -338,6 +341,22 @@ public static class TeamLine
             if (passes[last].Metres - passes[first].Metres <= metres + MetresTolerance) windows.Add(Window(track, stretch, first, last));
         }
         return windows;
+    }
+
+    /// <summary>
+    /// What has been ridden of <paramref name="metres"/> from one pass on, while the riders are still at it. The latest pass can lack riders whose
+    /// time is still on its way: the front has no time then, and nobody is a new leader before the next loop agrees.
+    /// </summary>
+    public static TeamProgress Running(TeamTrack track, TeamStretch stretch, int first, double metres)
+    {
+        metres = Possible(track, metres);
+        var (passes, last) = (stretch.Passes, first);
+        while (last < passes.Count - 1 && passes[last].Metres - passes[first].Metres < metres - MetresTolerance) last++;
+        var window = Window(track, stretch, first, last);
+        var finished = window.Metres >= metres - MetresTolerance;
+        // Without the finish loop's reading the distance is another one, and so is the time.
+        if (!finished || window.Metres > metres + MetresTolerance) window = window with { Seconds = null };
+        return new(metres, finished, Analyse(track, stretch, window));
     }
 
     public static TeamWindow Whole(TeamTrack track, TeamStretch stretch) => Window(track, stretch, 0, stretch.Passes.Count - 1);
@@ -576,7 +595,7 @@ public static class TeamLine
         var last = places.FindLastIndex(p => p.Place.State is TeamRiderState.InLine or TeamRiderState.NotTimed);
         // Riders spread out for the finish line, which is not leaving the line.
         double? left = last < places.Count - 1 && window.Metres - places[last + 1].Metres >= track.LapMetres / 2 - MetresTolerance ? places[last + 1].Metres : null;
-        return new(rider, own.Sum(t => t.Metres) / window.Metres, timed.Count == 0 ? null : timed.Sum(t => t.LapSeconds!.Value * t.Metres) / timed.Sum(t => t.Metres),
+        return new(rider, window.Metres > 0 ? own.Sum(t => t.Metres) / window.Metres : 0, timed.Count == 0 ? null : timed.Sum(t => t.LapSeconds!.Value * t.Metres) / timed.Sum(t => t.Metres),
             gaps.Count == 0 ? null : gaps.Average(), left, places.Count(p => p.Place.State == TeamRiderState.NotTimed));
     }
 }

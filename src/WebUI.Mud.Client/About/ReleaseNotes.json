@@ -9,6 +9,11 @@
       },
       "items": [
         {
+          "audience": "coaches",
+          "en": "Follow a team effort live from trackside: the last lap, how far ahead or behind the target the team is, who leads and the turns so far. Open it with Live on the team's page.",
+          "nb": "Følg et lagdrag direkte fra banekanten: siste runde, hvor langt foran eller bak målet laget ligger, hvem som fører og føringene så langt. Åpne det med Direkte på lagets side."
+        },
+        {
           "audience": "riders",
           "en": "Set a target time for the team over 1000, 2000, 3000 or 4000 m, with an opening lap if you start from a standstill. The pacing page then shows how far ahead or behind you were, lap by lap.",
           "nb": "Sett en måltid for laget over 1000, 2000, 3000 eller 4000 m, med en åpningsrunde hvis dere starter stående. Fartssiden viser da hvor langt foran eller bak dere lå, runde for runde."

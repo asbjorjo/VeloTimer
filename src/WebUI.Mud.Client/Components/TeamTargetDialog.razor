@@ -10,7 +10,7 @@
         <MudTextField T="string" @bind-Value="_time" Immediate="true" AutoFocus="true" Label="@L["TeamEffortTime"]" Placeholder="4:20.0" Variant="Variant.Outlined" OnKeyDown="Enter" data-testid="team-target-time" />
         <MudTextField T="string" @bind-Value="_opening" Immediate="true" Label="@L["TeamTargetOpening"]" HelperText="@L["TeamTargetOpeningHelp"]" Variant="Variant.Outlined" Class="mt-3" OnKeyDown="Enter" data-testid="team-target-opening" />
         <MudText Typo="Typo.body1" Class="mt-3" aria-live="polite" data-testid="team-target-lap">
-            @if (Request is { } request) { @L["TeamTargetLap", TeamEffortText.Lap(Display, TeamSchedule.Lap(Metres, LapMetres, request.Seconds, request.OpeningLapSeconds))] }
+            @if (Request is { } request) { @if (LapMetres > 0) { @L["TeamTargetLap", TeamEffortText.Lap(Display, TeamSchedule.Lap(Metres, LapMetres, request.Seconds, request.OpeningLapSeconds))] } }
             else if (!string.IsNullOrWhiteSpace(_time)) { @L["TeamTargetInvalid"] }
         </MudText>
         @if (_failed) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@L["TeamTargetFailed"]</MudAlert> }
@@ -25,7 +25,7 @@
 @code {
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
     [Parameter, EditorRequired] public int Metres { get; set; }
-    /// <summary>Of the track the effort was on, to show the lap time.</summary>
+    /// <summary>Of the track the effort was on, to show the lap time; 0 when the track is not known yet.</summary>
     [Parameter, EditorRequired] public double LapMetres { get; set; }
     [Parameter] public TeamTargetDTO? Target { get; set; }
     [Parameter, EditorRequired] public Func<SaveTeamTargetRequest, Task> OnSave { get; set; } = default!;
