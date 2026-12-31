@@ -119,6 +119,22 @@ Browser libraries that WebUI serves (today MapLibre GL JS for the track maps) ar
 builds WebUI, CI and release runners included, needs Node.js and npm. Dependabot opens weekly `build(deps)` PRs for
 them; to update by hand, run `npm install maplibre-gl@<version>` in that folder and commit both files.
 
+## Features in testing
+
+A feature that is live but not finished gets a **Beta** banner with a **Report a bug** link. Features are marked in code,
+in [BetaFeatures.cs](../../src/WebUI.Mud.Client/Beta/BetaFeatures.cs):
+
+- **Whole pages:** give the feature its paths. The layout shows the banner on those pages and every page below them.
+- **Part of a page:** leave the paths out and put `<BetaBanner Feature="BetaFeatures.X" InSection="true" />` in that part.
+
+Add the name shown on the banner to both resource files. When the feature is finished, remove its entry and any
+`<BetaBanner>` that uses it. Either change reaches users with the next release.
+
+The link opens the [bug report form](../../.github/ISSUE_TEMPLATE/bug-report.yml) on GitHub with the feature, page,
+version, language, browser and window size filled in ([BugReport.cs](../../src/WebUI.Mud.Client/Beta/BugReport.cs)).
+Issues are public, so the page address leaves out ids, invite tokens and the query string, and nothing about the user is
+added. GitHub reads the form from `master`: a change to it works from the next stable release.
+
 ## Design tokens
 
 Colours, fonts and the theme switcher live in the framework-free `VeloTime.Ui.Tokens` library

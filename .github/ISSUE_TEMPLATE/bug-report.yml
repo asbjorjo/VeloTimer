@@ -1,0 +1,47 @@
+# The "Report a bug" link on the beta banner fills in this form by field id (WebUI.Mud.Client/Beta/BugReport.cs).
+# GitHub reads the form from the default branch (master). Keep the file name and the ids in step with that class;
+# BetaFeatureTests checks them.
+name: Bug report / Feilmelding
+description: Something in VeloTime is wrong or missing. / Noe i VeloTime er feil eller mangler.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping! Write in English or Norwegian.
+        **Everyone can read this report**, so leave out personal details, and check that pictures don't show any.
+
+        Takk for hjelpen! Skriv på norsk eller engelsk.
+        **Alle kan lese denne meldingen**, så ikke ta med personlige opplysninger, og sjekk at bilder ikke viser noen.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened? / Hva skjedde?
+      description: Also say what you expected to see. Pictures can be pasted here. / Fortell også hva du ventet å se. Du kan lime inn bilder her.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do just before? / Hva gjorde du rett før?
+      placeholder: |
+        1. Opened ... / Åpnet ...
+        2. Chose ... / Valgte ...
+  - type: input
+    id: feature
+    attributes:
+      label: Feature / Funksjon
+      description: The link in VeloTime fills in this and the fields below. / Lenken i VeloTime fyller ut dette og feltene under.
+  - type: input
+    id: page
+    attributes:
+      label: Page / Side
+  - type: input
+    id: version
+    attributes:
+      label: VeloTime version / VeloTime-versjon
+      description: Shown at the bottom of every page. / Står nederst på alle sider.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and screen / Nettleser og skjerm

@@ -1,0 +1,43 @@
+@* Says that a feature is still being tested and links to a bug report with the known details filled in
+   (docs/guides/webui.md "Features in testing"). *@
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="vt-banner vt-beta @(InSection ? "vt-beta-section" : null)" role="note" data-testid="beta-banner" data-beta="@Feature.Name">
+    <span class="vt-beta-tag">@L["BetaTag"]</span>
+    <div class="vt-banner-text">@L["BetaNotice", L[Feature.NameKey].Value]</div>
+    <a class="vt-beta-report" href="@ReportUrl" target="_blank" rel="noopener noreferrer" title="@L["BetaReportHint"]" data-testid="beta-report">@L["BetaReport"]</a>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BetaFeature Feature { get; set; } = default!;
+    /// <summary>Inside a card, rather than across the page under the navigation.</summary>
+    [Parameter] public bool InSection { get; set; }
+
+    private string? _browser;
+
+    private string ReportUrl => BugReport.Url(Feature, Navigation.Uri, AppVersion.Current, System.Globalization.CultureInfo.CurrentUICulture.Name, _browser);
+
+    protected override void OnInitialized() => Navigation.LocationChanged += LocationChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        // The link works without this; the report then has no browser line.
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./bug-report.js");
+            _browser = await module.InvokeAsync<string>("browser");
+            StateHasChanged();
+        }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+    }
+
+    // The same banner stays while the user moves between the feature's pages.
+    private void LocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= LocationChanged;
+}

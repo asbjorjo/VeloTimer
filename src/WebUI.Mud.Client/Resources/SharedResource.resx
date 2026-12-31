@@ -3647,4 +3647,11 @@
   <data name="TeamEffortPowerOnlyYou" xml:space="preserve"><value>Only you see this</value></data>
   <data name="TeamEffortPowerClock" xml:space="preserve"><value>Uses the device's own clock, which can be a few seconds off</value></data>
   <data name="TeamEffortPowerShare" xml:space="preserve"><value>Share your power with the team</value></data>
+  <data name="BetaTag" xml:space="preserve"><value>Beta</value></data>
+  <data name="BetaNotice" xml:space="preserve"><value>{0} is still being tested. Something may be missing or wrong.</value></data>
+  <data name="BetaReport" xml:space="preserve"><value>Report a bug</value></data>
+  <data name="BetaReportHint" xml:space="preserve"><value>Opens a form on GitHub in a new tab. You need a GitHub account, and everyone can read the report.</value></data>
+  <data name="BetaDragArea" xml:space="preserve"><value>CdA analysis</value></data>
+  <data name="BetaTeamPursuit" xml:space="preserve"><value>Team pursuit</value></data>
+  <data name="BetaCoaching" xml:space="preserve"><value>Coaching</value></data>
 </root>

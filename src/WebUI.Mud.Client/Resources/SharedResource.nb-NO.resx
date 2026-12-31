@@ -3647,4 +3647,11 @@
   <data name="TeamEffortPowerOnlyYou" xml:space="preserve"><value>Bare du ser dette</value></data>
   <data name="TeamEffortPowerClock" xml:space="preserve"><value>Bruker enhetens egen klokke, som kan være noen sekunder feil</value></data>
   <data name="TeamEffortPowerShare" xml:space="preserve"><value>Del watt med laget</value></data>
+  <data name="BetaTag" xml:space="preserve"><value>Beta</value></data>
+  <data name="BetaNotice" xml:space="preserve"><value>{0} er fortsatt under testing. Noe kan mangle eller være feil.</value></data>
+  <data name="BetaReport" xml:space="preserve"><value>Meld feil</value></data>
+  <data name="BetaReportHint" xml:space="preserve"><value>Åpner et skjema på GitHub i en ny fane. Du trenger en GitHub-konto, og alle kan lese meldingen.</value></data>
+  <data name="BetaDragArea" xml:space="preserve"><value>CdA-analyse</value></data>
+  <data name="BetaTeamPursuit" xml:space="preserve"><value>Lagforfølgelse</value></data>
+  <data name="BetaCoaching" xml:space="preserve"><value>Trenervisningen</value></data>
 </root>
