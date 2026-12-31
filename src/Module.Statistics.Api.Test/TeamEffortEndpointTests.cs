@@ -253,6 +253,8 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
         // Anna leads for 56 s and is last from 63 s. Her device measures speed, and its clock is 20 s ahead; Ben's measures power only.
         await RecordAsync(anna, t => t <= 57 ? 450 : t <= 63 ? 700 : 300, ahead: 20, pass => pass * Lap / 2 + Offset(anna, pass));
         await RecordAsync(ben, _ => 350, ahead: 0, null);
+        // An earlier upload without speed, which hers replaced.
+        await RecordAsync(anna, _ => 100, ahead: 0, null, uploaded: 0);
         using var client = Client(anna);
         using var other = Client(cleo);
 
@@ -278,14 +280,14 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
         Assert.DoesNotContain((await DetailAsync(other, Utc(Start.AddSeconds(Gap)))).Power!, p => p.Rider == anna);
     }
 
-    private async Task RecordAsync(Guid rider, Func<int, int> watts, int ahead, Func<int, double>? passes)
+    private async Task RecordAsync(Guid rider, Func<int, int> watts, int ahead, Func<int, double>? passes, int uploaded = 1)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
         var (id, from) = (Guid.NewGuid(), Start.AddSeconds(ahead - 30));
         storage.Add(new DeviceRecording
         {
-            Id = id, UserId = rider, TimeStart = from, TimeEnd = from.AddSeconds(420), UploadedAt = Start.AddDays(1), ContentHash = $"{id:N}{id:N}",
+            Id = id, UserId = rider, TimeStart = from, TimeEnd = from.AddSeconds(420), UploadedAt = Start.AddDays(uploaded), ContentHash = $"{id:N}{id:N}",
             Data = DeviceRecordingData.From(id, Enumerable.Range(0, 421).Select(i => new DeviceRecord(from.AddSeconds(i), Metres(i - 30), null, null, watts(i - 30), null)).ToList())
         });
         await storage.SaveChangesAsync();

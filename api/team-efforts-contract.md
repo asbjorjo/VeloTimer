@@ -67,7 +67,7 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
 - Whole-watt averages over the effort only: `watts` for the time in the line, `frontWatts`, `lineWatts` (behind somebody), `places` (2 is right
   behind the leader) and `watts` for each turn. No heart rate, cadence, second-by-second values, weight or drag area.
 - A piece is what the rider rode from one loop to the next, on their own times. It counts for a place only when they had it at both loops,
-  so the piece with a change counts for `watts` alone. Under 5 s, or with power for less than 90 % of a piece, there is no figure.
+  so the piece in which they took the front or left it counts for `watts` alone. A move between two places behind the leader still counts for `lineWatts`. Under 5 s, or with power for less than 90 % of a piece, there is no figure.
 - The recording is lined up with the loops as on the session page. `clockMatched` is false when it has no usable speed: then the device's own clock
   is used, and the watts can be a few seconds out of place.
 - The list of efforts, the comparison and the CSV do not carry power.

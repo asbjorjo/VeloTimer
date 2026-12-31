@@ -20,8 +20,7 @@ internal static class TeamEffortPower
         foreach (var rider in sessions.Where(s => shown.Contains(s.Rider) && effort.Riders.Any(r => r.Rider == s.Rider)
                      && s.Session.TimeStart <= end && s.Session.TimeEnd >= effort.Start).GroupBy(s => s.Rider))
         {
-            var bySecond = new SortedDictionary<long, (DateTime Time, int Watts)>();
-            var matched = true;
+            var bySecond = new SortedDictionary<long, (DateTime Time, int Watts, bool Matched)>();
             foreach (var (_, session) in rider)
             {
                 var recordings = (await DeviceRecordingEndpoints.OverlappingAsync(storage, rider.Key, session, cancellationToken))
@@ -32,11 +31,11 @@ internal static class TeamEffortPower
                 {
                     var during = result.Samples.Where(s => s.Power is not null && s.Time >= effort.Start.AddSeconds(-TeamPower.MaxGapSeconds)
                         && s.Time <= end.AddSeconds(TeamPower.MaxGapSeconds)).ToList();
-                    matched &= during.Count == 0 || result.SpeedAvailable;
-                    foreach (var sample in during) bySecond[sample.Time.Ticks / TimeSpan.TicksPerSecond] = (sample.Time, sample.Power!.Value);
+                    foreach (var sample in during) bySecond[sample.Time.Ticks / TimeSpan.TicksPerSecond] = (sample.Time, sample.Power!.Value, result.SpeedAvailable);
                 }
             }
-            if (TeamPower.Of(effort, rider.Key, bySecond.Values.ToList()) is { } power) found.Add((rider.Key, power, matched));
+            if (TeamPower.Of(effort, rider.Key, bySecond.Values.Select(s => (s.Time, s.Watts)).ToList()) is { } power)
+                found.Add((rider.Key, power, bySecond.Values.All(s => s.Matched)));
         }
         return found;
     }
