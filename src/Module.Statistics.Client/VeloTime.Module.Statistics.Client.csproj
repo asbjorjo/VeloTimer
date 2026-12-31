@@ -20,7 +20,7 @@
   </ItemGroup>
   <ItemGroup>
 	<OpenApiReference Include="..\..\api\specs\statistics.yaml" CodeGenerator="NSwagCSharp" Namespace="VeloTime.Module.Statistics.Client" ClassName="StatisticsClient">
-	  <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /ParameterDateTimeFormat:o /AdditionalNamespaceUsages:VeloTime.Module.Statistics.Interface.Data /ExcludedTypeNames:SaveTeamTargetRequest,TeamTargetDTO,TeamEffortNoteDTO,TeamEffortChoiceDTO,TeamEffortDTO,TeamEffortMarkDTO,TeamEffortPassDTO,TeamEffortPlaceDTO,TeamEffortRiderDTO,TeamEffortSummaryDTO,TeamEffortTurnDTO,TeamEffortsDTO</Options>
+	  <Options>/UseBaseUrl:false /GenerateClientInterfaces:true /ParameterDateTimeFormat:o /AdditionalNamespaceUsages:VeloTime.Module.Statistics.Interface.Data /ExcludedTypeNames:SaveTeamTargetRequest,TeamTargetDTO,TeamEffortNoteDTO,TeamEffortChoiceDTO,TeamEffortDTO,TeamEffortMarkDTO,TeamEffortPassDTO,TeamEffortPlaceDTO,TeamEffortRiderDTO,TeamEffortSummaryDTO,TeamEffortTurnDTO,TeamEffortPowerDTO,TeamPlacePowerDTO,TeamEffortsDTO</Options>
 	</OpenApiReference>
   </ItemGroup>
 </Project>
