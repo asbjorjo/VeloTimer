@@ -149,7 +149,7 @@ public static class ExportActivityText
             var value = (celsius < 0 ? "−" : "") + Math.Abs(celsius).ToString("N1", culture);
             parts.Add(string.Format(culture, conditions.TemperatureSource == TypicalTemperature ? strings.TypicalTemperature : "{0} °C", value));
             // Indoors an unmeasured humidity is assumed, which shows only as an estimated density (or none to tell by).
-            if (conditions.RelativeHumidity is { } humidity 
+            if (conditions.RelativeHumidity is { } humidity
                 && conditions is { Environment: "Outdoor" } or { AirDensity: not null, AirDensityEstimated: false })
                 parts.Add(string.Format(culture, strings.Humidity, (humidity * 100).ToString("N0", culture)));
         }
