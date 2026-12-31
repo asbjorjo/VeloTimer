@@ -4,10 +4,25 @@
     {
       "date": "2026-12-30",
       "title": {
-        "en": "Clearer messages when a transponder can't be registered",
-        "nb": "Tydeligere meldinger når en transponder ikke kan registreres"
+        "en": "Team pacing: see how you rode together",
+        "nb": "Fart som lag: se hvordan dere kjørte sammen"
       },
       "items": [
+        {
+          "audience": "riders",
+          "en": "Create a team on the Teams page and send the link to those you ride with. Riding you do in a line, such as a team pursuit, then shows up by itself with the team time, the pace of every lap, who was in front, and the gaps between you.",
+          "nb": "Opprett et lag på siden Lag og send lenken til dem du kjører med. Det dere kjører i rekke, for eksempel lagforfølgelse, dukker da opp av seg selv med lagtiden, farten på hver runde, hvem som lå først og lukene mellom dere."
+        },
+        {
+          "audience": "riders",
+          "en": "The team only sees what you ride together, from the day you join. The rest of your sessions stay yours.",
+          "nb": "Laget ser bare det dere kjører sammen, fra den dagen du blir med. Resten av øktene dine er fortsatt dine egne."
+        },
+        {
+          "audience": "coaches",
+          "en": "Coaches join with a link of their own and see the same pacing as the riders.",
+          "nb": "Trenere blir med via en egen lenke og ser det samme som rytterne."
+        },
         {
           "audience": "riders",
           "en": "If a transponder is registered to someone else, or its code isn't valid, the registration form now says so and tells you what to do.",

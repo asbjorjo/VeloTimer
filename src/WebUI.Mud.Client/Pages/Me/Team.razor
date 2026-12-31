@@ -9,10 +9,10 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @implements IDisposable
-@* One riding team: who is in it and, for its managers, the links, names and people. *@
+@* One riding team: what they rode together, who is in it and, for its managers, the links, names and people. *@
 
 <PageTitle>@(_team?.Name ?? L["RidingTeamsTitle"].Value)</PageTitle>
-<MudContainer MaxWidth="MaxWidth.Medium" Class="py-6 vt-min-0">
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
     <PageHeader Title="@(_team?.Name ?? L["RidingTeamsTitle"].Value)">
         <Actions>
             <MudButton Href="@RiderRoutes.Teams" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@L["RidingTeamBack"]</MudButton>
@@ -24,6 +24,7 @@
     {
         var riders = team.People.Where(p => p.Role == RidingTeamRoles.Rider).ToList();
         var coaches = team.People.Where(p => p.Role == RidingTeamRoles.Coach).ToList();
+        @if (riders.Count > 0) { <TeamEffortList Team="team" Names="@(new TeamRiderNames(team, L["RidingTeamUnnamed"]))" /> }
         <PageSection Title="@L["RidingTeamRidersTitle"]" Subtitle="@L["RidingTeamPlaces", riders.Count, RidingTeamLimits.Riders]" TestId="riding-team-riders">
             @if (riders.Count == 0) { <p class="vt-muted">@L["RidingTeamNoRiders"]</p> }
             else { @People(riders) }

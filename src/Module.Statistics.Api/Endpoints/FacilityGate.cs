@@ -129,6 +129,9 @@ internal sealed class FacilityGate(IFacilityVisibility visibility, IAccessSnapsh
     private static bool IsMidnight(DateTimeOffset instant, TimeZoneInfo zone) =>
         RiderActivityEndpoints.Instant(TimeZoneInfo.ConvertTime(instant, zone).Date, zone) == instant;
 
+    /// <summary>The zone days at <paramref name="facilityId"/> are counted in.</summary>
+    public async Task<TimeZoneInfo> ZoneAsync(Guid facilityId, CancellationToken cancellationToken) => (await DayZonesAsync(facilityId, cancellationToken))[0];
+
     /// <summary>The zones days are counted in: the facility's own, or those of every visible facility.</summary>
     private async Task<IReadOnlyList<TimeZoneInfo>> DayZonesAsync(Guid? facilityId, CancellationToken cancellationToken)
     {

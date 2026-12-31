@@ -827,3 +827,47 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-scatter-x { left: 0; right: 0; bottom: 0; height: 18px; }
 .vt-scatter-x span { position: absolute; transform: translateX(-50%); }
 .vt-scatter-axis-title { margin-top: 2px; text-align: center; font-size: 0.75rem; color: var(--vt-text-muted); }
+
+/* Team pacing (/me/teams/{id}/efforts, docs/team-pursuit-plan.md) */
+.vt-rider { display: inline-flex; align-items: center; gap: 8px; }
+.vt-rider-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.vt-effort-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+.vt-effort-pick nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-choice { padding: 6px 14px; border: 1px solid var(--vt-line); border-radius: 999px; background: var(--vt-surface); color: var(--vt-text); font-size: 0.875rem; text-decoration: none; }
+.vt-choice:hover { border-color: var(--vt-primary); }
+.vt-choice.active { border-color: var(--vt-primary); box-shadow: inset 0 0 0 1px var(--vt-primary); font-weight: 600; }
+.vt-effort-tiles { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.vt-effort-sections .mud-simple-table td.vt-num { white-space: nowrap; }
+.vt-effort-sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 16px; align-items: start; }
+.vt-effort-pace, .vt-effort-line { grid-column: 1 / -1; }
+.vt-pace { --vt-combo-height: 240px; position: relative; }
+.vt-pace-plot { padding: 8px 8px 8px 48px; }
+.vt-pace-plot .vt-combo-axis { bottom: 8px; }
+.vt-pace-line { fill: none; stroke: var(--vt-text-muted); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vt-pace-average { stroke: var(--vt-text-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.vt-pace-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--vt-surface); }
+.vt-pace-leaders { display: flex; margin: 0 8px 0 48px; }
+.vt-pace-leaders span { overflow: hidden; font-size: 0.75rem; text-align: center; color: var(--vt-text); }
+.vt-pace-leaders i { display: block; height: 8px; margin-right: 2px; border-radius: 4px; }
+.vt-pace-distances { position: relative; height: 20px; margin: 4px 8px 0 48px; font-size: 0.75rem; color: var(--vt-text-muted); }
+.vt-pace-distances span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.vt-pace-distances .is-end { transform: translateX(-100%); }
+.vt-line-scroll { overflow-x: auto; }
+.vt-line-table { border-collapse: collapse; font-size: 0.875rem; white-space: nowrap; }
+.vt-line-table th, .vt-line-table td { padding: 6px 12px 6px 0; text-align: left; border-bottom: 1px solid var(--vt-line); }
+.vt-line-table th { font-weight: 500; color: var(--vt-text-muted); }
+.vt-line-table .vt-num { text-align: right; padding-right: 20px; }
+.vt-gap { color: var(--vt-text-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.vt-gap-open { padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--vt-tone-warning) 20%, transparent); color: var(--vt-text); font-weight: 600; }
+@media (max-width: 959.95px) {
+    .vt-effort-sections { grid-template-columns: minmax(0, 1fr); }
+    .vt-effort-turns { order: -1; }
+}
+@media (max-width: 599.98px) {
+    .vt-pace-plot { padding-left: 40px; padding-right: 8px; }
+    .vt-pace-distances .is-minor { display: none; }
+    .vt-effort-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+    :is(.vt-effort-sections, .vt-effort-list) .mud-simple-table table * tr > :is(th, td) { padding-inline: 6px; }
+    .vt-pace-leaders, .vt-pace-distances { margin-left: 40px; }
+    .vt-effort-wide, .vt-effort-riders { display: none !important; }
+}

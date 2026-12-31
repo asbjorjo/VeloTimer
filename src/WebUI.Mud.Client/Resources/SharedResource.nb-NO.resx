@@ -3472,4 +3472,70 @@
   <data name="RidingTeamFull" xml:space="preserve"><value>Laget er fullt.</value></data>
   <data name="RidingTeamLimit" xml:space="preserve"><value>Du er med på 20 lag, og det er det høyeste antallet. Forlat ett først.</value></data>
   <data name="RidingTeamLastManager" xml:space="preserve"><value>Laget må ha en lagleder. Gjør noen andre til lagleder først, eller slett laget.</value></data>
+  <data name="TeamEffortsTitle" xml:space="preserve"><value>Kjørt sammen</value></data>
+  <data name="TeamEffortsHelp" xml:space="preserve"><value>Den raskeste delen av hver gang minst to av dere kjørte i rekke, over opptil 4000 m.</value></data>
+  <data name="TeamEffortsEarlier" xml:space="preserve"><value>Tidligere</value></data>
+  <data name="TeamEffortsLater" xml:space="preserve"><value>Senere</value></data>
+  <data name="TeamEffortsEmpty" xml:space="preserve"><value>Ingenting kjørt sammen i denne perioden</value></data>
+  <data name="TeamEffortsEmptyHelp" xml:space="preserve"><value>Drag dukker opp her av seg selv når minst to ryttere på laget kjører 1000 m eller mer i rekke, med høyst ett sekund mellom seg.</value></data>
+  <data name="TeamEffortsFailed" xml:space="preserve"><value>Dragene kunne ikke lastes.</value></data>
+  <data name="TeamEffortsMore" xml:space="preserve"><value>Bare de {0} raskeste vises.</value></data>
+  <data name="TeamEffortPacing" xml:space="preserve"><value>Fart som lag</value></data>
+  <data name="TeamEffortTitle" xml:space="preserve"><value>{0} sammen</value></data>
+  <data name="TeamEffortFailed" xml:space="preserve"><value>Draget kunne ikke lastes.</value></data>
+  <data name="TeamEffortMissing" xml:space="preserve"><value>Ingen drag her</value></data>
+  <data name="TeamEffortMissingHelp" xml:space="preserve"><value>Laget kjørte ikke noe sammen på dette tidspunktet, eller du er ikke med på laget.</value></data>
+  <data name="TeamEffortDistance" xml:space="preserve"><value>Distanse</value></data>
+  <data name="TeamEffortWhole" xml:space="preserve"><value>Alt ({0})</value></data>
+  <data name="TeamEffortEarlier" xml:space="preserve"><value>Start en runde tidligere</value></data>
+  <data name="TeamEffortLater" xml:space="preserve"><value>Start en runde senere</value></data>
+  <data name="TeamEffortTime" xml:space="preserve"><value>Lagtid</value></data>
+  <data name="TeamEffortThird" xml:space="preserve"><value>Fra første rytter over start til tredje over mål</value></data>
+  <data name="TeamEffortSecond" xml:space="preserve"><value>Fra første rytter over start til andre over mål</value></data>
+  <data name="TeamEffortNoTime" xml:space="preserve"><value>En sløyfe gikk glipp av en rytter som avgjør tiden</value></data>
+  <data name="TeamEffortAverageLap" xml:space="preserve"><value>Snittrunde</value></data>
+  <data name="TeamEffortFrontNote" xml:space="preserve"><value>For den som ligger først, uansett hvem</value></data>
+  <data name="TeamEffortAfterOpening" xml:space="preserve"><value>For den som ligger først, uten åpningsrunden</value></data>
+  <data name="TeamEffortFastestSlowest" xml:space="preserve"><value>Raskeste–tregeste runde</value></data>
+  <data name="TeamEffortSpread" xml:space="preserve"><value>{0} s mellom dem</value></data>
+  <data name="TeamEffortAir" xml:space="preserve"><value>Lufttetthet</value></data>
+  <data name="TeamEffortAirEstimated" xml:space="preserve"><value>Anslått for hallen</value></data>
+  <data name="TeamEffortStanding" xml:space="preserve"><value>Den første runden er så treg at dette ser ut som en stående start. Klokken starter ved den første sløyfen, så tiden før den er ikke med.</value></data>
+  <data name="TeamEffortOthers" xml:space="preserve"><value>Noen som ikke er med på laget, eller ikke deler denne turen, lå i rekken eller rett foran den. Det er ikke sikkert at det var en av dere som lå først hele veien.</value></data>
+  <data name="TeamEffortDerny" xml:space="preserve"><value>En derny var på banen under dette draget.</value></data>
+  <data name="TeamEffortPace" xml:space="preserve"><value>Fart</value></data>
+  <data name="TeamEffortPaceHalfHelp" xml:space="preserve"><value>Sekunder for hver halve runde helt foran. Prikkene viser hvem som lå først.</value></data>
+  <data name="TeamEffortPaceHelp" xml:space="preserve"><value>Sekunder for hver runde helt foran. Prikkene viser hvem som lå først.</value></data>
+  <data name="TeamEffortChartOpening" xml:space="preserve"><value>Åpningsrunden er ikke med i grafen.</value></data>
+  <data name="TeamEffortPaceTable" xml:space="preserve"><value>Alle tider</value></data>
+  <data name="TeamEffortHalfLap" xml:space="preserve"><value>Halv runde</value></data>
+  <data name="TeamEffortLap" xml:space="preserve"><value>Runde</value></data>
+  <data name="TeamEffortNotTimed" xml:space="preserve"><value>ikke tatt</value></data>
+  <data name="TeamEffortInFront" xml:space="preserve"><value>{0} først</value></data>
+  <data name="TeamEffortAverageLine" xml:space="preserve"><value>Snitt {0}</value></data>
+  <data name="TeamEffortRunning" xml:space="preserve"><value>Mot jevn fart</value></data>
+  <data name="TeamEffortRunningHelp" xml:space="preserve"><value>Mot jevn fart: sekunder bak (+) eller foran (−) det å kjøre hele draget i samme fart.</value></data>
+  <data name="TeamEffortRunningStandingHelp" xml:space="preserve"><value>Mot jevn fart: sekunder bak (+) eller foran (−) det å kjøre alt etter åpningsrunden i samme fart.</value></data>
+  <data name="TeamEffortTurns" xml:space="preserve"><value>Føringer</value></data>
+  <data name="TeamEffortTurnsHelp" xml:space="preserve"><value>Regnet fra sløyfe til sløyfe, så et bytte kan ha skjedd litt tidligere.</value></data>
+  <data name="TeamEffortTurnsLapHelp" xml:space="preserve"><value>Regnet fra sløyfe til sløyfe, så et bytte kan ha skjedd litt tidligere. Banen har ikke sløyfer en halv runde fra hverandre, så det går ikke å si hva et bytte kostet.</value></data>
+  <data name="TeamEffortRider" xml:space="preserve"><value>Rytter</value></data>
+  <data name="TeamEffortLaps" xml:space="preserve"><value>Runder</value></data>
+  <data name="TeamEffortFromPrevious" xml:space="preserve"><value>Fra forrige</value></data>
+  <data name="TeamEffortChangeCost" xml:space="preserve"><value>Bytte</value></data>
+  <data name="TeamEffortBackOn" xml:space="preserve"><value>Tilbake på hjul</value></data>
+  <data name="TeamEffortSeconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="TeamEffortChangeHelp" xml:space="preserve"><value>Bytte: den halve runden der rytteren overtok, mot de halve rundene før og etter. Pluss er tapt tid.</value></data>
+  <data name="TeamEffortBackOnHelp" xml:space="preserve"><value>Tilbake på hjul: fra den siste sløyfen helt foran til sist i rekken.</value></data>
+  <data name="TeamEffortFrontShare" xml:space="preserve"><value>Først</value></data>
+  <data name="TeamEffortFrontLap" xml:space="preserve"><value>Runde som først</value></data>
+  <data name="TeamEffortGap" xml:space="preserve"><value>Luke fram</value></data>
+  <data name="TeamEffortGapHelp" xml:space="preserve"><value>Luke fram: tiden i snitt til rytteren foran, så lenge rytteren er i rekken.</value></data>
+  <data name="TeamEffortLeft" xml:space="preserve"><value>Ute av rekken fra {0}</value></data>
+  <data name="TeamEffortMissedOne" xml:space="preserve"><value>Ikke lest av én sløyfe</value></data>
+  <data name="TeamEffortMissed" xml:space="preserve"><value>Ikke lest av {0} sløyfer</value></data>
+  <data name="TeamEffortLine" xml:space="preserve"><value>Rekken ved hver sløyfe</value></data>
+  <data name="TeamEffortLineHelp" xml:space="preserve"><value>Hvem som kom i hvilken rekkefølge, og sekundene til rytteren foran. Luker over et halvt sekund er merket.</value></data>
+  <data name="TeamEffortAway" xml:space="preserve"><value>ikke med</value></data>
+  <data name="TeamEffortOff" xml:space="preserve"><value>ute av rekken</value></data>
 </root>
