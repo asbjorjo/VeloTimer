@@ -17,6 +17,14 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
     public bool Standing { get; init; }
     public bool HalfLaps { get; init; } = true;
     public HttpStatusCode? Refuse { get; init; }
+    /// <summary>Lists that work before the next one fails.</summary>
+    public int? FailAfter { get; set; }
+    /// <summary>The most efforts over one distance in a list.</summary>
+    public int Most { get; init; } = 100;
+    public TeamEffortNoteDTO Written { get; set; } = new(null, null);
+    /// <summary>One distance over half a year, getting faster.</summary>
+    private static IEnumerable<TeamEffortSummaryDTO> Trend => Enumerable.Range(0, 14).Select(i => new TeamEffortSummaryDTO(Start.AddDays(-i * 12), 4000,
+        258.26 + i * 0.9 + i % 3 * 1.4, 3, 16.1, Guid.Empty, [Kari, Ida, Jonas], 5250, i == 3 ? "Before the championship" : null));
     public HttpStatusCode? RefuseTargets { get; set; }
     /// <summary>The lap of the track a week before.</summary>
     public double OtherLap { get; init; } = 250;
@@ -27,13 +35,19 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
 
     public FakeTeamEfforts(bool empty = false) => _empty = empty;
 
-    public Task<TeamEffortsDTO> ListAsync(Guid teamId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
+    public Task<TeamEffortsDTO> ListAsync(Guid teamId, DateTimeOffset from, DateTimeOffset to, int? metres = null, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"list {(to - from).TotalDays:0}");
+        Calls.Add($"list {(to - from).TotalDays:0}{(metres is { } m ? $" {m}" : "")}");
+        if (FailAfter is { } left && Calls.Count(c => c.StartsWith("list", StringComparison.Ordinal)) > left) throw new HttpRequestException("Refused.", null, HttpStatusCode.ServiceUnavailable);
         Fail();
+        if (metres is not null)
+        {
+            var all = Trend.Where(e => e.Start >= from && e.Start < to).ToList();
+            return Task.FromResult(new TeamEffortsDTO(all.Take(Most).ToList(), all.Count > Most));
+        }
         return Task.FromResult(new TeamEffortsDTO(_empty || Start < from || Start >= to ? [] :
         [
-            new(Start, 4000, 258.35, 3, 16.147, Guid.Empty, [Kari, Ida, Jonas, Unnamed], 5250),
+            new(Start, 4000, 258.35, 3, 16.147, Guid.Empty, [Kari, Ida, Jonas, Unnamed], 5250, Written.Name),
             new(Start.AddDays(-7), 4000, 263.91, 3, 16.494, Guid.Empty, [Kari, Ida, Jonas], 4000),
             new(Start.AddMinutes(-30), 2000, 152.4, 2, 19.05, Guid.Empty, [Kari, Ida], 2750)
         ], false));
@@ -60,7 +74,13 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
             turns.Select((t, i) => new TeamEffortTurnDTO(t.Rider, t.From * 125, (t.To - t.From) * 125, lap[i], i == 0 ? null : lap[i] - lap[i - 1],
                 i == 0 || !HalfLaps ? null : 0.12 - i * 0.03, i == turns.Length - 1 ? null : 5.2 + i * 0.4)).ToList(),
             [new(Kari, 0.34, 16.05, 0.14, null, 0), new(Ida, 0.31, 16.11, 0.15, null, 1), new(Jonas, 0.28, 16.2, 0.17, null, 0), new(Unnamed, 0.06, 16.2, 0.24, 2750, 0)],
-            Enumerable.Range(0, 33).Select(i => new TeamEffortPassDTO(i * 125, At(i), Line(turns.First(t => i < t.To || t.To == 32).Rider, i))).ToList()));
+            Enumerable.Range(0, 33).Select(i => new TeamEffortPassDTO(i * 125, At(i), Line(turns.First(t => i < t.To || t.To == 32).Rider, i))).ToList(), before == 0 ? Written.Name : null, before == 0 ? Written.Note : null));
+    }
+
+    public Task<TeamEffortNoteDTO> SaveNoteAsync(Guid teamId, DateTimeOffset start, int? metres, TeamEffortNoteDTO note, CancellationToken cancellationToken = default)
+    {
+        Calls.Add($"note {metres} {note.Name}|{note.Note}");
+        return Task.FromResult(Written = new(string.IsNullOrWhiteSpace(note.Name) ? null : note.Name, string.IsNullOrWhiteSpace(note.Note) ? null : note.Note));
     }
 
     public Task<IReadOnlyList<TeamTargetDTO>> TargetsAsync(Guid teamId, CancellationToken cancellationToken = default)

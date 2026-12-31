@@ -163,11 +163,11 @@ internal static class RiderSessionEndpoints
     /// <summary>What a riding team rode together (api/team-efforts-contract.md); the Statistics API asks Access who is in it.</summary>
     private static void MapTeamEfforts(RouteGroupBuilder group)
     {
-        group.MapGet("", async (Guid teamId, DateTimeOffset from, DateTimeOffset to, HttpContext http, [FromServices] ITeamEffortsService efforts,
+        group.MapGet("", async (Guid teamId, DateTimeOffset from, DateTimeOffset to, int? metres, HttpContext http, [FromServices] ITeamEffortsService efforts,
             CancellationToken cancellationToken) =>
         {
             http.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(await efforts.ListAsync(teamId, from, to, cancellationToken));
+            return Results.Ok(await efforts.ListAsync(teamId, from, to, metres, cancellationToken));
         });
         group.MapGet("/detail", async (Guid teamId, DateTimeOffset start, int? metres, HttpContext http, [FromServices] ITeamEffortsService efforts,
             CancellationToken cancellationToken) =>
@@ -175,6 +175,17 @@ internal static class RiderSessionEndpoints
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await efforts.GetAsync(teamId, start, metres, cancellationToken));
         });
+        group.MapGet("/detail.csv", async (Guid teamId, DateTimeOffset start, int? metres, HttpContext http, [FromServices] ITeamEffortsService efforts,
+            [FromServices] IRidingTeamsService teams, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var effort = await efforts.GetAsync(teamId, start, metres, cancellationToken);
+            var team = await teams.GetAsync(teamId, cancellationToken);
+            var name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"team-{effort.Start.UtcDateTime:yyyyMMdd-HHmm}-{effort.DistanceMetres:0}m.csv");
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(Services.TeamEffortCsv.Write(effort, team)), "text/csv; charset=utf-8", name);
+        });
+        group.MapPut("/note", async (Guid teamId, DateTimeOffset start, int? metres, TeamEffortNoteDTO note, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) => Results.Ok(await efforts.SaveNoteAsync(teamId, start, metres, note, cancellationToken)));
     }
 
     private static void MapTeamTargets(RouteGroupBuilder group)

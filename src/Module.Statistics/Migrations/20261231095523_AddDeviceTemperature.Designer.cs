@@ -1444,6 +1444,56 @@ namespace VeloTime.Module.Statistics.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.TeamEffortNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.PrimitiveCollection<List<Guid>>("Riders")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("riders");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<DateTime>("WrittenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("written_at");
+
+                    b.Property<Guid>("WrittenByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("written_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_team_effort_note");
+
+                    b.HasIndex("WrittenByUserId")
+                        .HasDatabaseName("ix_team_effort_note_written_by_user_id");
+
+                    b.HasIndex("TeamId", "At")
+                        .HasDatabaseName("ix_team_effort_note_team_id_at");
+
+                    b.ToTable("team_effort_note", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.TeamTarget", b =>
                 {
                     b.Property<Guid>("TeamId")

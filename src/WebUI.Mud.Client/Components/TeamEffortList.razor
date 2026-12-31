@@ -29,6 +29,7 @@
                         <tr @key="effort.Start" data-testid="team-effort">
                             <td>
                                 <MudLink Href="@(Link?.Invoke(effort) ?? TeamEffortRoutes.Page(Team.Id, effort.Start, TeamEffortPace.Kilometres(effort.DistanceMetres)))">@Display.ShortTimestamp(effort.Start)</MudLink>
+                                @if (effort.Name is { } name) { <div class="vt-wrap" data-testid="team-effort-name">@name</div> }
                                 @if (Facility(effort.FacilityId) is { } track) { <div class="vt-muted">@track</div> }
                             </td>
                             <td class="vt-num">@TeamEffortText.Metres(Display, effort.DistanceMetres)</td>
@@ -90,7 +91,7 @@
         try
         {
             if (_facilities.Count == 0) _facilities = await Tracks();
-            var efforts = await Efforts.ListAsync(Team.Id, Display.DayRange(_first).StartInclusive, Display.DayRange(_last).EndExclusive, _lifetime.Token);
+            var efforts = await Efforts.ListAsync(Team.Id, Display.DayRange(_first).StartInclusive, Display.DayRange(_last).EndExclusive, cancellationToken: _lifetime.Token);
             if (read == _reads) _efforts = efforts;
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
