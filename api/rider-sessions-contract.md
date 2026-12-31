@@ -120,7 +120,7 @@ Nothing here changes a result, and Hall of Fame and records stay on raw times. S
 
 The conditions during the session as `RiderSessionConditionsDTO`: the means over the hours from the one the session
 started in to the one it ended in (`Hours`), the lowest and highest hourly density, whether the density is estimated
-(typical hall values), and `AirDensityReference`, the facility's mean density over the 30 days before the session ended
+(typical hall values), `TemperatureSource` (`Typical` as soon as one hour's temperature is, else the last hour's), and `AirDensityReference`, the facility's mean density over the 30 days before the session ended
 (null with fewer than 24 hours). 404 for a session the rider does not own or one with no conditions hour; 402 for a
 hidden facility, as the session detail.
 

@@ -184,7 +184,7 @@ public static class ExportActivityBuilder
             MeasuredTemperature(conditions));
     }
 
-    /// <summary>The session's temperature, but not a hall's typical value: files hold readings, not assumptions.</summary>
+    /// <summary>The session's temperature, but not a hall's typical value, which says nothing about the day.</summary>
     private static double? MeasuredTemperature(RiderSessionConditionsDTO? conditions) =>
         conditions is { Temperature: { } kelvin, TemperatureSource: not (null or ExportActivityText.TypicalTemperature) } && double.IsFinite(kelvin)
             ? kelvin : null;

@@ -18,7 +18,9 @@ public static class ExportConditionsLine
         {
             var value = ConditionsFormat.Temperature(temperature, culture);
             parts.Add(conditions.TemperatureSource == "Typical" ? localizer["ExportConditionsTypicalTemperature", value] : $"{value} °C");
-            if (conditions.RelativeHumidity is { } humidity)
+            // Indoors an unmeasured humidity is assumed, which shows only as an estimated density (or none to tell by).
+            if (conditions.RelativeHumidity is { } humidity 
+                && conditions is { Environment: "Outdoor" } or { AirDensity: not null, AirDensityEstimated: false })
                 parts.Add(localizer["ExportConditionsHumidity", ConditionsFormat.Humidity(humidity, culture)]);
         }
         if (conditions.Pressure is { } pressure) parts.Add($"{ConditionsFormat.Pressure(pressure, culture)} hPa");

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using VeloTime.Module.Access.Interface;
 using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Common;
+using VeloTime.Module.Conditions.Interface;
 using VeloTime.Module.Statistics.Interface.Data;
 using VeloTime.Module.Statistics.Model;
 using VeloTime.Module.Statistics.Storage;
@@ -123,6 +124,9 @@ internal static class RiderConditionsEndpoints
 
         var densities = hours.Where(h => h.AirDensity is not null).Select(h => h.AirDensity!.Value).ToList();
         var last = hours[^1];
+        // The mean temperature is only as good as its weakest hour: one typical value makes it typical.
+        var sources = hours.Where(h => h.Temperature is not null).Select(h => h.TemperatureSource).ToList();
+        var source = sources.Contains(nameof(ConditionsSourceKind.Typical)) ? nameof(ConditionsSourceKind.Typical) : sources.LastOrDefault();
         return TypedResults.Ok(new RiderSessionConditionsDTO(session.Id, session.FacilityId, last.Environment, hours.Count,
             densities.Count > 0 ? densities.Average() : null,
             densities.Count > 0 ? densities.Min() : null,
@@ -130,7 +134,7 @@ internal static class RiderConditionsEndpoints
             hours.Any(h => h.AirDensity is not null && h.AirDensityEstimated),
             densities.Count > 0 && reference is { Count: >= ReferenceMinimumHours } ? reference.Mean : null,
             Mean(hours, h => h.Pressure), Mean(hours, h => h.Temperature), Mean(hours, h => h.RelativeHumidity),
-            last.TemperatureSource, Mean(hours, h => h.OutsideTemperature), Mean(hours, h => h.OutsideRelativeHumidity)));
+            source, Mean(hours, h => h.OutsideTemperature), Mean(hours, h => h.OutsideRelativeHumidity)));
     }
 
     private static async Task<Results<Ok<RiderConditionsAnalysisDTO>, ProblemHttpResult, ForbidHttpResult>> AnalysisOf(

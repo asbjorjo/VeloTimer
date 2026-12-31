@@ -56,6 +56,36 @@ public sealed class RiderConditionsEndpointTests(StatisticsApiFactory factory) :
     }
 
     [Fact]
+    public async Task One_typical_hour_makes_the_session_temperature_typical()
+    {
+        var (thin, _, _) = await SeedAsync();
+        using var client = RiderClient();
+        async Task<string?> SourceAsync(string? before, double? beforeTemperature, string? last, double? lastTemperature)
+        {
+            using var scope = factory.Services.CreateScope();
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            var hour = thin.TimeStart.Date.AddHours(thin.TimeStart.Hour);
+            await storage.Set<RidingSession>().Where(s => s.Id == thin.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.TimeEnd, hour.AddMinutes(90)));
+            foreach (var (start, source, temperature) in new[] { (hour, before, beforeTemperature), (hour.AddHours(1), last, lastTemperature) })
+            {
+                await storage.Set<FacilityConditionsHour>().Where(h => h.FacilityId == Facility && h.HourStart == start).ExecuteDeleteAsync();
+                var row = ConditionsHour(start, 1.18);
+                (row.TemperatureSource, row.Temperature) = (source, temperature);
+                storage.Add(row);
+            }
+            await storage.SaveChangesAsync();
+            var conditions = (await client.GetFromJsonAsync<RiderSessionConditionsDTO>($"/api/statistics/me/sessions/{thin.Id}/conditions"))!;
+            Assert.Equal(2, conditions.Hours);
+            return conditions.TemperatureSource;
+        }
+
+        Assert.Equal("Typical", await SourceAsync("Typical", 291.15, "FacilitySensor", 295.15));
+        Assert.Equal("Typical", await SourceAsync("Typical", 291.15, null, null));
+        Assert.Equal("FacilitySensor", await SourceAsync("FacilitySensor", 295.15, null, null));
+        Assert.Equal("FacilitySensor", await SourceAsync("MetForecast", 291.15, "FacilitySensor", 295.15));
+    }
+
+    [Fact]
     public async Task The_export_service_account_reads_the_session_conditions_and_riders_do_not()
     {
         var (thin, _, bare) = await SeedAsync();

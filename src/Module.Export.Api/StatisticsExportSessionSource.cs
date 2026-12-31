@@ -12,12 +12,13 @@ namespace VeloTime.Module.Export.Api;
 /// Reads a rider's session from Statistics with the Export service client (<c>velotime.export.api</c>, realm role
 /// <c>export-api</c>), and the facility's name and map from Facilities (docs/session-export-plan.md, phase 3). The
 /// session's device data comes along for the merged export (api/export-contract.md "Device data"): a 404 there means no
-/// device data (the session read decides whether the session is gone); any other failure throws, so the worker retries. The conditions during the session ("Conditions") are read the same way.
+/// device data (the session read decides whether the session is gone); any other failure throws, so the worker retries. The conditions during the session ("Conditions") are read the same way,
+/// but on the last attempt the session goes without them rather than not at all.
 /// </summary>
 internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics, IFacilitiesClient facilities,
     ILogger<StatisticsExportSessionSource> logger) : IExportSessionSource
 {
-    public async Task<ExportSessionData?> GetAsync(Guid riderId, Guid sessionId, CancellationToken cancellationToken)
+    public async Task<ExportSessionData?> GetAsync(Guid riderId, Guid sessionId, bool lastAttempt, CancellationToken cancellationToken)
     {
         Contracts.RiderSessionDetailDTO detail;
         Contracts.RiderSessionSamplesDTO samples;
@@ -42,6 +43,7 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
             device = null;
         }
         Contracts.RiderSessionConditionsDTO? conditions;
+        var conditionsUnread = false;
         try
         {
             conditions = Map(await statistics.GetRidingSessionConditionsForExportAsync(riderId, sessionId, cancellationToken));
@@ -50,6 +52,12 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
         catch (Statistics.Client.ApiException exception) when (exception.StatusCode is (int)HttpStatusCode.NotFound)
         {
             conditions = null;
+        }
+        catch (Exception exception) when (lastAttempt && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Could not read the conditions of session {SessionId}; exporting it without them", sessionId);
+            conditions = null;
+            conditionsUnread = true;
         }
         var facilityId = detail.Session.FacilityId;
         string? name = null;
@@ -62,7 +70,7 @@ internal sealed class StatisticsExportSessionSource(IStatisticsClient statistics
             // The title then leaves the facility out rather than the session waiting.
             logger.LogWarning(exception, "Could not read facility {FacilityId} for an automatic export title", facilityId);
         }
-        return new ExportSessionData(detail, samples, name, await CourseAsync(facilityId, cancellationToken), device, conditions);
+        return new ExportSessionData(detail, samples, name, await CourseAsync(facilityId, cancellationToken), device, conditions, conditionsUnread);
     }
 
     // The generated client's wire types to the contracts the activity builder reads (as the WebUI's RiderSessionService).

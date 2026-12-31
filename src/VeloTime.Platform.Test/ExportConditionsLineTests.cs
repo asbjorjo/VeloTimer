@@ -18,16 +18,20 @@ public sealed class ExportConditionsLineTests
     [InlineData("en-US", "FacilitySensor", 294.55, 0.452, 101_325.0, 1.1842, false,
         "Conditions: 21.4 °C, humidity 45 %, 1,013 hPa, air density 1.184 kg/m³. Weather data: MET Norway (CC BY 4.0)")]
     [InlineData("nb-NO", "Typical", 295.15, 0.5, 99_790.0, 1.172, true,
-        "Forhold: 22,0 °C (vanlig), luftfuktighet 50 %, 998 hPa, lufttetthet 1,172 kg/m³ (anslått). Værdata: MET Norway (CC BY 4.0)")]
+        "Forhold: 22,0 °C (vanlig), 998 hPa, lufttetthet 1,172 kg/m³ (anslått). Værdata: MET Norway (CC BY 4.0)")]
     [InlineData("en-US", "Typical", 295.15, null, null, 1.172, true,
         "Conditions: 22.0 °C (typical), air density 1.172 kg/m³ (estimated). Weather data: MET Norway (CC BY 4.0)")]
     [InlineData("nb-NO", "MetForecast", 266.4, 0.8, 100_400.0, 1.31, false,
         "Forhold: −6,8 °C, luftfuktighet 80 %, 1 004 hPa, lufttetthet 1,310 kg/m³. Værdata: MET Norway (CC BY 4.0)")]
+    [InlineData("en-US", "FacilitySensor", 295.15, 0.5, 99_790.0, 1.172, true, // the hall's humidity is assumed
+        "Conditions: 22.0 °C, 998 hPa, air density 1.172 kg/m³ (estimated). Weather data: MET Norway (CC BY 4.0)")]
+    [InlineData("en-US", "FacilitySensor", 295.15, 0.5, null, null, false, // no density to tell whether it is
+        "Conditions: 22.0 °C. Weather data: MET Norway (CC BY 4.0)")]
     [InlineData("en-US", null, null, 0.5, null, null, false, null)]
     public void TheSessionPageLineMatchesExportsOwn(string culture, string? source, double? temperature, double? humidity, double? pressure,
         double? density, bool estimated, string? expected)
     {
-        var conditions = new RiderSessionConditionsDTO(Guid.NewGuid(), Guid.NewGuid(), "Indoor", 1, density, density, density, estimated, null,
+        var conditions = new RiderSessionConditionsDTO(Guid.NewGuid(), Guid.NewGuid(), source == "MetForecast" ? "Outdoor" : "Indoor", 1, density, density, density, estimated, null,
             pressure, temperature, humidity, source, null, null);
         var settings = new ExportTextSettings(culture.StartsWith("nb") ? "nb" : "en", culture, "m", "km/h");
         var session = new RiderSessionSummaryDTO(Guid.NewGuid(), Guid.NewGuid(), Start, Start.AddSeconds(20), TimeSpan.FromSeconds(20),

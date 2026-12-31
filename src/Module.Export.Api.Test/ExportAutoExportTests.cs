@@ -452,6 +452,53 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
     }
 
     [PostgresFact]
+    public async Task Conditions_that_stay_unreadable_neither_stop_a_send_nor_strip_a_sent_line()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18);
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        factory.Sessions.ConditionsDown = true;
+
+        async Task RunToTheLastAttemptAsync()
+        {
+            for (var attempt = 1; attempt <= AutoExportWorker.MaximumAttempts; attempt++)
+            {
+                Assert.True(await factory.RunAutoExportAsync());
+                factory.Time.Advance(TimeSpan.FromMinutes(Math.Pow(2, attempt)));
+            }
+            Assert.False(await factory.RunAutoExportAsync());
+        }
+        await RunToTheLastAttemptAsync();
+
+        const string sent = "Conditions: 21.4 °C. Weather data: MET Norway (CC BY 4.0)";
+        await using (var db = factory.Db())
+        {
+            var job = await db.Jobs.SingleAsync();
+            Assert.Equal(ExportJobStatus.Queued, job.Status);
+            Assert.DoesNotContain("Conditions:", job.Description);
+            // As sent with conditions; then a recompute changes a sample.
+            (job.Status, job.RemoteActivityId, job.Description) = (ExportJobStatus.Done, "3030", sent);
+            await db.SaveChangesAsync();
+        }
+        factory.Sessions.Sessions[SessionId] = data with
+        {
+            Samples = new(data.Samples.Samples.Select(sample => sample with { DistanceMetres = 251 }).ToList(), false)
+        };
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        factory.Time.Advance(TimeSpan.FromMinutes(10));
+        await RunToTheLastAttemptAsync();
+
+        await using var after = factory.Db();
+        var kept = await after.Jobs.SingleAsync();
+        Assert.NotNull(kept.OutOfDateAt);
+        Assert.Equal(sent, kept.Description);
+        Assert.Null(kept.UpdateDueAt);
+    }
+
+    [PostgresFact]
     public async Task A_refused_grant_tells_an_auto_export_rider_to_reconnect_once()
     {
         using var client = factory.Rider(RiderId);

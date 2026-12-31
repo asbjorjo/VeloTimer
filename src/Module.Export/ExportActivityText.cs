@@ -148,7 +148,9 @@ public static class ExportActivityText
             var celsius = Math.Round(kelvin - 273.15, 1, MidpointRounding.AwayFromZero);
             var value = (celsius < 0 ? "−" : "") + Math.Abs(celsius).ToString("N1", culture);
             parts.Add(string.Format(culture, conditions.TemperatureSource == TypicalTemperature ? strings.TypicalTemperature : "{0} °C", value));
-            if (conditions.RelativeHumidity is { } humidity)
+            // Indoors an unmeasured humidity is assumed, which shows only as an estimated density (or none to tell by).
+            if (conditions.RelativeHumidity is { } humidity 
+                && conditions is { Environment: "Outdoor" } or { AirDensity: not null, AirDensityEstimated: false })
                 parts.Add(string.Format(culture, strings.Humidity, (humidity * 100).ToString("N0", culture)));
         }
         if (conditions.Pressure is { } pressure) parts.Add($"{(pressure / 100).ToString("N0", culture)} hPa");

@@ -154,14 +154,15 @@ go into what VeloTime sends:
 
 - **FIT** (downloads, manual and automatic Strava uploads): `temperature` on every record and `avg_temperature` on laps
   and the session, the mean over the session in whole degrees Celsius (all FIT holds). Left out when the temperature is
-  only the hall's typical value, since files hold readings. TCX has no field for it.
+  the hall's typical value, for the session or any hour of it. TCX has no field for it.
 - **Description**: one line, e.g. "Conditions: 21.4 °C, humidity 45 %, 1,013 hPa, air density 1.184 kg/m³. Weather data:
   MET Norway (CC BY 4.0)" (localized; only the values that are known). Typical temperatures say "(typical)" and densities
-  resting on them "(estimated)". Strava has no fields for these. After a recompute the line follows the session like the
+  resting on assumed values "(estimated)"; an assumed humidity is left out. Strava has no fields for these. After a recompute the line follows the session like the
   timing text.
 - **Fingerprint**: unchanged. Restated conditions never flag an export out of date.
 - **Reading them**: the session page and BFF make the text and file without conditions when they can't be read.
-  Auto-export retries a failed read like a session read failure; 404 means there are none.
+  Auto-export retries a failed read like a session read failure, but on its last attempt sends the session without
+  conditions; for a session already sent it then leaves the text as it is. 404 means there are none.
 
 ## Configuration
 

@@ -62,7 +62,7 @@ public sealed class StatisticsExportSessionSourceTests
     [Fact]
     public async Task The_device_data_comes_with_the_session()
     {
-        var data = await Source(() => Ok(Device)).GetAsync(RiderId, SessionId, CancellationToken.None);
+        var data = await Source(() => Ok(Device)).GetAsync(RiderId, SessionId, false, CancellationToken.None);
 
         Assert.NotNull(data);
         Assert.Equal(2, data.Samples.Samples.Count);
@@ -75,11 +75,11 @@ public sealed class StatisticsExportSessionSourceTests
     [Fact]
     public async Task No_device_data_for_the_session_reads_as_none()
     {
-        var data = await Source(() => new HttpResponseMessage(HttpStatusCode.NotFound)).GetAsync(RiderId, SessionId, CancellationToken.None);
+        var data = await Source(() => new HttpResponseMessage(HttpStatusCode.NotFound)).GetAsync(RiderId, SessionId, false, CancellationToken.None);
 
         Assert.NotNull(data);
         Assert.Null(data.Device);
-        Assert.Null(await Source(() => Ok(Device), sessionGone: true).GetAsync(RiderId, SessionId, CancellationToken.None));
+        Assert.Null(await Source(() => Ok(Device), sessionGone: true).GetAsync(RiderId, SessionId, false, CancellationToken.None));
     }
 
     [Theory]
@@ -90,7 +90,7 @@ public sealed class StatisticsExportSessionSourceTests
     {
         var source = Source(() => new HttpResponseMessage(status));
 
-        await Assert.ThrowsAsync<VeloTime.Module.Statistics.Client.ApiException>(() => source.GetAsync(RiderId, SessionId, CancellationToken.None));
+        await Assert.ThrowsAsync<VeloTime.Module.Statistics.Client.ApiException>(() => source.GetAsync(RiderId, SessionId, false, CancellationToken.None));
     }
 
     [Fact]
@@ -98,10 +98,22 @@ public sealed class StatisticsExportSessionSourceTests
     {
         var none = () => new HttpResponseMessage(HttpStatusCode.NotFound);
 
-        Assert.Equal(Conditions, (await Source(none, conditions: () => Ok(Conditions)).GetAsync(RiderId, SessionId, CancellationToken.None))!.Conditions);
-        Assert.Null((await Source(none).GetAsync(RiderId, SessionId, CancellationToken.None))!.Conditions);
+        Assert.Equal(Conditions, (await Source(none, conditions: () => Ok(Conditions)).GetAsync(RiderId, SessionId, false, CancellationToken.None))!.Conditions);
+        Assert.Null((await Source(none).GetAsync(RiderId, SessionId, false, CancellationToken.None))!.Conditions);
         await Assert.ThrowsAsync<VeloTime.Module.Statistics.Client.ApiException>(() =>
-            Source(none, conditions: () => new HttpResponseMessage(HttpStatusCode.InternalServerError)).GetAsync(RiderId, SessionId, CancellationToken.None));
+            Source(none, conditions: () => new HttpResponseMessage(HttpStatusCode.InternalServerError)).GetAsync(RiderId, SessionId, false, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task The_last_attempt_goes_without_conditions_that_cannot_be_read()
+    {
+        var data = await Source(() => Ok(Device), conditions: () => new HttpResponseMessage(HttpStatusCode.InternalServerError))
+            .GetAsync(RiderId, SessionId, true, CancellationToken.None);
+
+        Assert.True(data!.ConditionsUnread);
+        Assert.Null(data.Conditions);
+        await Assert.ThrowsAsync<VeloTime.Module.Statistics.Client.ApiException>(() =>
+            Source(() => new HttpResponseMessage(HttpStatusCode.InternalServerError)).GetAsync(RiderId, SessionId, true, CancellationToken.None));
     }
 
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
