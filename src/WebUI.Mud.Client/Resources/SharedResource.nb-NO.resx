@@ -3590,4 +3590,19 @@
   <data name="TeamCompareTracks" xml:space="preserve"><value>{0} var på {1}, {2} på {3}.</value></data>
   <data name="TeamCompareLapLengths" xml:space="preserve"><value>Rundene er ikke like lange, så rundene sammenlignes ikke.</value></data>
   <data name="TeamCompareStanding" xml:space="preserve"><value>{0} ser ut som en stående start og det andre ikke, så åpningsrunden står for mye av forskjellen.</value></data>
+  <data name="TermsSubtitle" xml:space="preserve"><value>Hvem som driver VeloTime, og hva du kan forvente av tjenesten.</value></data>
+  <data name="TermsOperatorTitle" xml:space="preserve"><value>Hvem som driver VeloTime</value></data>
+  <data name="TermsOperatorBody" xml:space="preserve"><value>VeloTime drives av {0}. Når det står «vi» i disse vilkårene, mener vi dette selskapet.</value></data>
+  <data name="TermsOrganisationNumber" xml:space="preserve"><value>Organisasjonsnummer</value></data>
+  <data name="TermsContact" xml:space="preserve"><value>Kontakt</value></data>
+  <data name="TermsPaymentTitle" xml:space="preserve"><value>Ingen betaling</value></data>
+  <data name="TermsPaymentBody" xml:space="preserve"><value>Vi tar ikke betalt av deg for å bruke VeloTime.</value></data>
+  <data name="TermsGuaranteeTitle" xml:space="preserve"><value>Ingen garantier</value></data>
+  <data name="TermsGuaranteeIntro" xml:space="preserve"><value>Vi gjør så godt vi kan, men VeloTime leveres som den er, uten garantier:</value></data>
+  <data name="TermsGuaranteeAvailability" xml:space="preserve"><value>VeloTime kan være utilgjengelig, og vi kan endre eller legge ned hele eller deler av tjenesten.</value></data>
+  <data name="TermsGuaranteeResults" xml:space="preserve"><value>Tider, resultater og statistikk kan være feil, forsinket eller mangle. De er ikke offisielle resultater.</value></data>
+  <data name="TermsGuaranteeData" xml:space="preserve"><value>Data kan gå tapt. Ta vare på en egen kopi av det du ikke kan være foruten.</value></data>
+  <data name="TermsLiability" xml:space="preserve"><value>Så langt loven tillater det, er vi ikke ansvarlige for tap som skyldes feil, nedetid eller tapte data. Rettighetene du har etter loven, gjelder fortsatt.</value></data>
+  <data name="TermsDataTitle" xml:space="preserve"><value>Opplysningene dine</value></data>
+  <data name="TermsDataBody" xml:space="preserve"><value>Vi selger ikke opplysningene dine. Hva vi lagrer, og hvem som kan se det, står under</value></data>
 </root>

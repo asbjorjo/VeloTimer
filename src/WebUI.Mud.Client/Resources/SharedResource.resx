@@ -3590,4 +3590,19 @@
   <data name="TeamCompareTracks" xml:space="preserve"><value>{0} was at {1}, {2} at {3}.</value></data>
   <data name="TeamCompareLapLengths" xml:space="preserve"><value>The laps are not the same length, so the laps are not compared.</value></data>
   <data name="TeamCompareStanding" xml:space="preserve"><value>{0} looks like a standing start and the other does not, so the opening lap makes much of the difference.</value></data>
+  <data name="TermsSubtitle" xml:space="preserve"><value>Who runs VeloTime, and what you can expect from it.</value></data>
+  <data name="TermsOperatorTitle" xml:space="preserve"><value>Who runs VeloTime</value></data>
+  <data name="TermsOperatorBody" xml:space="preserve"><value>VeloTime is run by {0}, a Norwegian limited company. When these terms say “we”, they mean this company.</value></data>
+  <data name="TermsOrganisationNumber" xml:space="preserve"><value>Organisation number</value></data>
+  <data name="TermsContact" xml:space="preserve"><value>Contact</value></data>
+  <data name="TermsPaymentTitle" xml:space="preserve"><value>No payment</value></data>
+  <data name="TermsPaymentBody" xml:space="preserve"><value>We take no payment from you for using VeloTime.</value></data>
+  <data name="TermsGuaranteeTitle" xml:space="preserve"><value>No guarantees</value></data>
+  <data name="TermsGuaranteeIntro" xml:space="preserve"><value>We do our best, but VeloTime is provided as it is, without guarantees:</value></data>
+  <data name="TermsGuaranteeAvailability" xml:space="preserve"><value>VeloTime can be unavailable, and we can change or close all or part of it.</value></data>
+  <data name="TermsGuaranteeResults" xml:space="preserve"><value>Times, results and statistics can be wrong, delayed or missing. They are not official results.</value></data>
+  <data name="TermsGuaranteeData" xml:space="preserve"><value>Data can be lost. Keep your own copy of anything you can't do without.</value></data>
+  <data name="TermsLiability" xml:space="preserve"><value>As far as the law allows, we are not liable for loss caused by errors, downtime or lost data. Rights you have by law still apply.</value></data>
+  <data name="TermsDataTitle" xml:space="preserve"><value>Your data</value></data>
+  <data name="TermsDataBody" xml:space="preserve"><value>We do not sell your data. What we store, and who can see it, is described under</value></data>
 </root>

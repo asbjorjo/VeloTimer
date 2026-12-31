@@ -22,6 +22,11 @@
           "audience": "riders",
           "en": "Sessions sent to Strava now carry the temperature at the track, and the description says what the air was like: temperature, humidity, air pressure and air density. FIT downloads have the temperature too.",
           "nb": "Økter som sendes til Strava, har nå med temperaturen på banen, og beskrivelsen forteller hvordan lufta var: temperatur, luftfuktighet, lufttrykk og lufttetthet. FIT-filer du laster ned, har også med temperaturen."
+        },
+        {
+          "audience": "everyone",
+          "en": "The Terms page now says who runs VeloTime and what you can expect: no payment, no guarantees, and we do not sell your data.",
+          "nb": "Siden Vilkår forteller nå hvem som driver VeloTime og hva du kan forvente: ingen betaling, ingen garantier, og vi selger ikke opplysningene dine."
         }
       ]
     },

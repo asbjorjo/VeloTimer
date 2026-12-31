@@ -1,7 +1,36 @@
-﻿@page "/about/terms"
+@page "/about/terms"
+@using global::VeloTime.WebUI.Mud.Client.About
+@using global::VeloTime.WebUI.Mud.Client.Privacy
 
 <PageTitle>@L["Terms"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <PageHeader Title="@L["Terms"]" Subtitle="@L["TermsSubtitle"]" />
 
-@code {
+    <PageSection Title="@L["TermsOperatorTitle"]" TestId="terms-operator">
+        <MudText Typo="Typo.body1" Class="mb-2">@L["TermsOperatorBody", PlatformOperator.Name]</MudText>
+        <MudText Typo="Typo.body1">
+            @L["TermsOrganisationNumber"]: <MudLink Href="@PlatformOperator.RegisterUrl" Target="_blank" rel="noopener">@PlatformOperator.OrganisationNumber</MudLink>
+        </MudText>
+        <MudText Typo="Typo.body1">
+            @L["TermsContact"]: <MudLink Href="@($"mailto:{PrivacyContact.Email}")">@PrivacyContact.Email</MudLink>
+        </MudText>
+    </PageSection>
 
-}
+    <PageSection Title="@L["TermsPaymentTitle"]" TestId="terms-payment">
+        <MudText Typo="Typo.body1">@L["TermsPaymentBody"]</MudText>
+    </PageSection>
+
+    <PageSection Title="@L["TermsGuaranteeTitle"]" TestId="terms-guarantee">
+        <MudText Typo="Typo.body1" Class="mb-2">@L["TermsGuaranteeIntro"]</MudText>
+        <ul class="vt-privacy-list">
+            <li>@L["TermsGuaranteeAvailability"]</li>
+            <li>@L["TermsGuaranteeResults"]</li>
+            <li>@L["TermsGuaranteeData"]</li>
+        </ul>
+        <MudText Typo="Typo.body1" Class="mt-2">@L["TermsLiability"]</MudText>
+    </PageSection>
+
+    <PageSection Title="@L["TermsDataTitle"]" TestId="terms-data">
+        <MudText Typo="Typo.body1">@L["TermsDataBody"] <MudLink Href="about/privacy">@L["Privacy"]</MudLink>.</MudText>
+    </PageSection>
+</MudContainer>
