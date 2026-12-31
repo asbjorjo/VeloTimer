@@ -120,6 +120,8 @@
             }
         </div>
 
+        @if (_rider is null) { <SessionTeamEfforts Start="session.TimeStart" End="session.TimeEnd" /> }
+
         <SessionConditionsSection RiderId="_rider" SessionId="session.Id" />
 
         var speed = SpeedSeries();

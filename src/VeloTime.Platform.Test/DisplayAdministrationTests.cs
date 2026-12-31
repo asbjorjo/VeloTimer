@@ -797,12 +797,13 @@ public sealed class DisplayAdministrationTests
     private static Task<WebApplication> Bff(IDisplaysAdministrationService api) => Bff(api, app => app.MapDisplayAdministrationBffEndpoints());
 
     /// <summary>A test server with <paramref name="api"/>, cookie sign-in at <c>/signin</c> and the routes under test.</summary>
-    internal static async Task<WebApplication> Bff<TService>(TService api, Action<WebApplication> map) where TService : class
+    internal static async Task<WebApplication> Bff<TService>(TService api, Action<WebApplication> map, Action<IServiceCollection>? configure = null) where TService : class
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Logging.SetMinimumLevel(LogLevel.Critical);
         builder.Services.AddSingleton(api);
+        configure?.Invoke(builder.Services);
         builder.Services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = CookieAuthenticationDefaults.AuthenticationScheme;

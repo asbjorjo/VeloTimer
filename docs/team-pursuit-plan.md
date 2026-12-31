@@ -1,6 +1,6 @@
 # Team pursuit pacing
 
-Status: phases 1 (teams) and 2 (pacing) built, and checked on two real rides by a team of four. Of phase 3, targets and comparison are built. Requested by the owner on 2026-12-30, who confirmed the
+Status: phases 1 (teams), 2 (pacing) and 3 (targets and comparison) built. The pacing is checked on two real rides by a team of four. Requested by the owner on 2026-12-30, who confirmed the
 [decisions](#decisions) the same day. Surveyed `develop` at 2.18.7.
 
 ## Ask
@@ -149,6 +149,21 @@ From the pacing page a rider picks another effort over at least the same distanc
 turns, changes, gaps and air density with the differences, a chart with both lap by lap, and the turns. On tracks with different lap
 lengths the laps are not compared.
 
+### Names and notes
+
+What was ridden together at one time has a name and a note, the same for every distance in it. Anyone in the team can change them. They are
+kept by time and riders, because the rides are worked out on every read. What somebody wrote goes with their statistics profile.
+
+### Trend
+
+One dot for each time the team rode a distance together, with the best of each day joined by a line, and the target. The page reads four
+weeks at a time, half a year at first and up to two years back. Tracks of odd length are moved to the distance at the same speed.
+
+### CSV and the session page
+
+An effort downloads as CSV with a row for each rider at each loop. A rider's own session page lists what they rode with their teams then,
+with links to the pacing.
+
 ## Design
 
 ### Access: teams and who may see them
@@ -176,7 +191,7 @@ teams:** they end with the challenge and share a score, not a ride.
 - Each member's rides count only from the date they joined.
 - **Worked out when read, nothing stored and no recompute.** At most 12 members and 31 days per list. Measure before adding a cache.
 - The line analysis is a pure class, `TeamLine`, fed with (rider, loop, time). It gets unit tests without a database.
-- Names, targets and notes on an effort are kept by team and time, as race marks are, so they survive a recompute.
+- Targets are kept by team and distance. Names and notes are kept by team, time and riders, so they survive a recompute.
 
 ### WebUI
 
@@ -192,7 +207,7 @@ so it can follow when that sport is live.
 | --- | --- | --- |
 | 1. Teams | Access model, contract, invite link, join, leave, coach, `/me/teams` | Medium |
 | 2. Pacing | `TeamLine`, effort list and pacing page | Large |
-| 3. Targets and comparison | Built: saved target, two efforts side by side. Left: names and notes, trend, CSV, link from the session page | Medium |
+| 3. Targets and comparison | Built: saved target, two efforts side by side, names and notes, trend, CSV, link from the session page | Medium |
 | 4. Live | Lap, difference from target and turns for a coach trackside, on the existing squad stream | Medium |
 | 5. Power | Watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
 

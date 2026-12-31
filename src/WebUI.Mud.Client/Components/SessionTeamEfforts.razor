@@ -1,0 +1,61 @@
+@using VeloTime.Module.Access.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@inject IRidingTeamsService Teams
+@inject ITeamEffortsService Efforts
+@implements IDisposable
+@* What the signed-in rider rode with their teams during a session, with links to the pacing. Shows nothing when there is none, or when it
+   could not be read: the session is complete without it. *@
+@if (_efforts.Count > 0 && Display.IsReady)
+{
+    <PageSection Title="@L["TeamEffortsTitle"]" Subtitle="@L["SessionTeamHelp"]" TestId="session-team-efforts" Class="mb-4">
+        <ul class="vt-session-team">
+            @foreach (var (team, effort) in _efforts)
+            {
+                <li @key="(team.Id, effort.Start)">
+                    <MudLink Href="@TeamEffortRoutes.Page(team.Id, effort.Start, TeamEffortPace.Kilometres(effort.DistanceMetres))">@(effort.Name ?? $"{TeamEffortText.Metres(Display, effort.DistanceMetres)} {L["SessionTeamWith", team.Name]}")</MudLink>
+                    <span class="vt-num">@TeamEffortText.Time(Display, effort.Seconds)</span>
+                    <span class="vt-muted">@(effort.Name is null ? "" : $"{TeamEffortText.Metres(Display, effort.DistanceMetres)} · {team.Name} · ")@RiderSessionFormat.Clock(Display, effort.Start)</span>
+                </li>
+            }
+        </ul>
+    </PageSection>
+}
+
+@code {
+    [Parameter, EditorRequired] public DateTimeOffset Start { get; set; }
+    [Parameter, EditorRequired] public DateTimeOffset End { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<(RidingTeamDTO Team, TeamEffortSummaryDTO Effort)> _efforts = [];
+    private (DateTimeOffset, DateTimeOffset)? _loadedFor;
+
+    // Not waited for by the page.
+    protected override void OnParametersSet()
+    {
+        if (_loadedFor == (Start, End)) return;
+        (_loadedFor, _efforts) = ((Start, End), []);
+        _ = Load(Start, End);
+    }
+
+    private async Task Load(DateTimeOffset start, DateTimeOffset end)
+    {
+        try
+        {
+            var found = new List<(RidingTeamDTO, TeamEffortSummaryDTO)>();
+            foreach (var team in await Teams.ListAsync(_lifetime.Token))
+            {
+                if (team.People.FirstOrDefault(p => p.IsMe) is not { Role: RidingTeamRoles.Rider } me || end <= me.JoinedAt.AddDays(-1)) continue;
+                // A teammate can be first over the line, just before the rider's own first passing.
+                var efforts = await Efforts.ListAsync(team.Id, start.AddMinutes(-1), end.AddMinutes(1), cancellationToken: _lifetime.Token);
+                found.AddRange(efforts.Efforts.Where(e => e.Riders.Contains(me.UserId)).Select(e => (team, e)));
+            }
+            if (_loadedFor != (start, end)) return;
+            _efforts = found.OrderBy(f => f.Item2.Start).ToList();
+            StateHasChanged();
+        }
+        catch (Exception) { }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

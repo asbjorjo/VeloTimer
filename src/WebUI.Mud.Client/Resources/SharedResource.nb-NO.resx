@@ -3575,4 +3575,31 @@
   <data name="TeamCompareTracks" xml:space="preserve"><value>{0} var på {1}, {2} på {3}.</value></data>
   <data name="TeamCompareLapLengths" xml:space="preserve"><value>Rundene er ikke like lange, så rundene sammenlignes ikke.</value></data>
   <data name="TeamCompareStanding" xml:space="preserve"><value>{0} ser ut som en stående start og det andre ikke, så åpningsrunden står for mye av forskjellen.</value></data>
+  <data name="TeamNote" xml:space="preserve"><value>Navn og notat</value></data>
+  <data name="TeamNoteHelp" xml:space="preserve"><value>For alt dere kjørte sammen den gangen. Alle på laget ser det og kan endre det. La begge stå tomme for å fjerne dem.</value></data>
+  <data name="TeamNoteName" xml:space="preserve"><value>Navn</value></data>
+  <data name="TeamNoteText" xml:space="preserve"><value>Notat</value></data>
+  <data name="TeamNoteFailed" xml:space="preserve"><value>Dette kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="TeamEffortCsv" xml:space="preserve"><value>CSV</value></data>
+  <data name="TeamTrend" xml:space="preserve"><value>Utvikling</value></data>
+  <data name="TeamTrendTitle" xml:space="preserve"><value>Lagtid over tid</value></data>
+  <data name="TeamTrendSince" xml:space="preserve"><value>Siden {0}</value></data>
+  <data name="TeamTrendLoading" xml:space="preserve"><value>Laster tilbake til {0} …</value></data>
+  <data name="TeamTrendPartial" xml:space="preserve"><value>Noe av perioden kunne ikke lastes.</value></data>
+  <data name="TeamTrendEmpty" xml:space="preserve"><value>Ingenting over {0} i denne perioden</value></data>
+  <data name="TeamTrendEmptyHelp" xml:space="preserve"><value>Prøv en kortere distanse, eller se lenger tilbake.</value></data>
+  <data name="TeamTrendBest" xml:space="preserve"><value>Beste</value></data>
+  <data name="TeamTrendLast" xml:space="preserve"><value>Siste dag</value></data>
+  <data name="TeamTrendOffBest" xml:space="preserve"><value>{0} s fra beste</value></data>
+  <data name="TeamTrendOffBestColumn" xml:space="preserve"><value>Fra beste</value></data>
+  <data name="TeamTrendTarget" xml:space="preserve"><value>Mål</value></data>
+  <data name="TeamTrendToTarget" xml:space="preserve"><value>Beste mot målet: {0} s</value></data>
+  <data name="TeamTrendChart" xml:space="preserve"><value>Hver gang</value></data>
+  <data name="TeamTrendHelp" xml:space="preserve"><value>Den raskeste lagtiden hver gang dere kjørte sammen. Lavere er raskere. Linjen følger den beste hver dag.</value></data>
+  <data name="TeamTrendRide" xml:space="preserve"><value>Én gang</value></data>
+  <data name="TeamTrendScaled" xml:space="preserve"><value>Noen baner går ikke opp i nøyaktig {0}. De tidene er regnet om til distansen i samme fart.</value></data>
+  <data name="TeamTrendRides" xml:space="preserve"><value>Alle ganger</value></data>
+  <data name="TeamTrendFurther" xml:space="preserve"><value>Se lenger tilbake</value></data>
+  <data name="SessionTeamHelp" xml:space="preserve"><value>Det du kjørte med lagene dine i denne økten.</value></data>
+  <data name="SessionTeamWith" xml:space="preserve"><value>med {0}</value></data>
 </root>

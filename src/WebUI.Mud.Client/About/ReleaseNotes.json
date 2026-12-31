@@ -4,8 +4,8 @@
     {
       "date": "2026-12-31",
       "title": {
-        "en": "Team pacing: targets and comparison",
-        "nb": "Fart som lag: mål og sammenligning"
+        "en": "Team pacing: targets, comparison and trend",
+        "nb": "Fart som lag: mål, sammenligning og utvikling"
       },
       "items": [
         {
@@ -17,6 +17,21 @@
           "audience": "riders",
           "en": "Compare two efforts over the same distance: team time, every lap, the turns in front, the gaps and the air.",
           "nb": "Sammenlign to drag over samme distanse: lagtid, hver runde, føringene, lukene og luften."
+        },
+        {
+          "audience": "riders",
+          "en": "See how the team's time over a distance has developed, under Trend on the team's page.",
+          "nb": "Se hvordan lagets tid over en distanse har utviklet seg, under Utvikling på lagets side."
+        },
+        {
+          "audience": "riders",
+          "en": "Give what you rode together a name and a note, and download every loop time as CSV.",
+          "nb": "Gi det dere kjørte sammen et navn og et notat, og last ned alle sløyfetidene som CSV."
+        },
+        {
+          "audience": "riders",
+          "en": "A session now shows what you rode with your teams, with a link to the pacing.",
+          "nb": "En økt viser nå det du kjørte med lagene dine, med lenke til farten."
         }
       ]
     },

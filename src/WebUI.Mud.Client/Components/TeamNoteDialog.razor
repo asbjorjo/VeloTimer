@@ -1,0 +1,50 @@
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+
+@* What the team calls a ride, and a note about it. Stays open with the reason when it is not saved. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-3">@L["TeamNoteHelp"]</MudText>
+        <MudTextField T="string" @bind-Value="_name" Immediate="true" AutoFocus="true" Label="@L["TeamNoteName"]" Variant="Variant.Outlined" MaxLength="TeamEffortLimits.MaxNameLength" data-testid="team-note-name" />
+        <MudTextField T="string" @bind-Value="_note" Immediate="true" Label="@L["TeamNoteText"]" Variant="Variant.Outlined" Lines="4" AutoGrow="true" MaxLines="12" MaxLength="TeamEffortLimits.MaxNoteLength"
+                      Counter="TeamEffortLimits.MaxNoteLength" Class="mt-3" data-testid="team-note-text" />
+        @if (_failed) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@L["TeamNoteFailed"]</MudAlert> }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="_busy">@L["Cancel"]</MudButton>
+        <MudButton OnClick="Save" Disabled="_busy" Color="Color.Primary" Variant="Variant.Filled" data-testid="team-note-save">@L["Save"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string? Note { get; set; }
+    [Parameter, EditorRequired] public Func<TeamEffortNoteDTO, Task> OnSave { get; set; } = default!;
+    private string? _name, _note;
+    private bool _busy, _failed;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        (_name, _note) = (Name, Note);
+    }
+
+    private async Task Save()
+    {
+        if (_busy) return;
+        (_busy, _failed) = (true, false);
+        try
+        {
+            await OnSave(new(_name, _note));
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception) { _failed = true; }
+        finally { _busy = false; }
+    }
+
+    /// <summary>The caller keeps what was saved: the dialog can be closed while it is on its way.</summary>
+    public static Task ShowAsync(IDialogService dialogs, string title, string? name, string? note, Func<TeamEffortNoteDTO, Task> save) =>
+        dialogs.ShowAsync<TeamNoteDialog>(title, new DialogParameters<TeamNoteDialog> { { d => d.Name, name }, { d => d.Note, note }, { d => d.OnSave, save } },
+            new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Small });
+}

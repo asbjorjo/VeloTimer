@@ -562,6 +562,7 @@ public sealed class RiderSessionRenderingTests
         services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService>(new FakeRiderConditionsService());
         services.AddSingleton<IDeviceRecordingService>(devices ?? new FakeDeviceRecordingService());
         var sets = TestSessionSets.From(samples.Samples, [new(500, TimeSpan.FromSeconds(40), 12.5), new(1000, TimeSpan.FromSeconds(80), 12.5)]) with { Truncated = true };
+        services.AddSingleton<IRidingTeamsService>(new FakeRidingTeams(empty: true)).AddSingleton<ITeamEffortsService>(new FakeTeamEfforts(empty: true));
         services.AddSingleton(PlatformServiceTests.TestProxy.Create<IRiderSessionService>((method, arguments) => Record(calls, method.Name) switch
         {
             nameof(IRiderSessionService.GetAsync) => detail,

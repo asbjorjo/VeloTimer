@@ -279,6 +279,7 @@ public sealed class CoachAccessRenderingTests
         services.AddSingleton<IJSRuntime, NoJavaScript>();
         services.AddSingleton<NavigationManager, TestNavigation>();
         services.AddSingleton(sessions);
+        services.AddSingleton<IRidingTeamsService>(new FakeRidingTeams(empty: true)).AddSingleton<ITeamEffortsService>(new FakeTeamEfforts(empty: true));
         services.AddSingleton<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService>(new FakeRiderConditionsService());
         services.AddSingleton<IDeviceRecordingService>(new FakeDeviceRecordingService());
         // Strava not set up: the session page shows no export controls.

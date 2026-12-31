@@ -3575,4 +3575,31 @@
   <data name="TeamCompareTracks" xml:space="preserve"><value>{0} was at {1}, {2} at {3}.</value></data>
   <data name="TeamCompareLapLengths" xml:space="preserve"><value>The laps are not the same length, so the laps are not compared.</value></data>
   <data name="TeamCompareStanding" xml:space="preserve"><value>{0} looks like a standing start and the other does not, so the opening lap makes much of the difference.</value></data>
+  <data name="TeamNote" xml:space="preserve"><value>Name and note</value></data>
+  <data name="TeamNoteHelp" xml:space="preserve"><value>For everything you rode together that time. Everyone in the team sees it and can change it. Leave both empty to remove them.</value></data>
+  <data name="TeamNoteName" xml:space="preserve"><value>Name</value></data>
+  <data name="TeamNoteText" xml:space="preserve"><value>Note</value></data>
+  <data name="TeamNoteFailed" xml:space="preserve"><value>This could not be saved. Try again.</value></data>
+  <data name="TeamEffortCsv" xml:space="preserve"><value>CSV</value></data>
+  <data name="TeamTrend" xml:space="preserve"><value>Trend</value></data>
+  <data name="TeamTrendTitle" xml:space="preserve"><value>Team time over time</value></data>
+  <data name="TeamTrendSince" xml:space="preserve"><value>Since {0}</value></data>
+  <data name="TeamTrendLoading" xml:space="preserve"><value>Loading back to {0} …</value></data>
+  <data name="TeamTrendPartial" xml:space="preserve"><value>Some of the period could not be loaded.</value></data>
+  <data name="TeamTrendEmpty" xml:space="preserve"><value>Nothing over {0} in this period</value></data>
+  <data name="TeamTrendEmptyHelp" xml:space="preserve"><value>Try a shorter distance, or look further back.</value></data>
+  <data name="TeamTrendBest" xml:space="preserve"><value>Best</value></data>
+  <data name="TeamTrendLast" xml:space="preserve"><value>Last day</value></data>
+  <data name="TeamTrendOffBest" xml:space="preserve"><value>{0} s from the best</value></data>
+  <data name="TeamTrendOffBestColumn" xml:space="preserve"><value>From best</value></data>
+  <data name="TeamTrendTarget" xml:space="preserve"><value>Target</value></data>
+  <data name="TeamTrendToTarget" xml:space="preserve"><value>Best against target: {0} s</value></data>
+  <data name="TeamTrendChart" xml:space="preserve"><value>Every ride</value></data>
+  <data name="TeamTrendHelp" xml:space="preserve"><value>The fastest team time each time you rode together. Lower is faster. The line follows the best of each day.</value></data>
+  <data name="TeamTrendRide" xml:space="preserve"><value>A ride</value></data>
+  <data name="TeamTrendScaled" xml:space="preserve"><value>Some tracks don't add up to exactly {0}. Those times are moved to it at the same speed.</value></data>
+  <data name="TeamTrendRides" xml:space="preserve"><value>All rides</value></data>
+  <data name="TeamTrendFurther" xml:space="preserve"><value>Look further back</value></data>
+  <data name="SessionTeamHelp" xml:space="preserve"><value>What you rode with your teams in this session.</value></data>
+  <data name="SessionTeamWith" xml:space="preserve"><value>with {0}</value></data>
 </root>
