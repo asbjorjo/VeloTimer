@@ -16,6 +16,7 @@ public sealed class ServerRidingTeamsService(IAccessClient access) : IRidingTeam
     public Task<RidingTeamDTO> ReplaceLinkAsync(Guid id, string role, CancellationToken ct) => Call(() => access.ReplaceRidingTeamLinkAsync(id, role, ct));
     public Task<RidingTeamDTO> SetManagerAsync(Guid id, Guid userId, bool manages, CancellationToken ct) =>
         Call(() => access.SetRidingTeamManagerAsync(id, userId, new(manages), ct));
+    public Task<RidingTeamDTO> SharePowerAsync(Guid id, bool shares, CancellationToken ct) => Call(() => access.ShareRidingTeamPowerAsync(id, new(shares), ct));
     public Task RemoveAsync(Guid id, Guid userId, CancellationToken ct) => Done(() => access.RemoveRidingTeamPersonAsync(id, userId, ct));
     public Task<RidingTeamInviteDTO> PreviewAsync(string token, CancellationToken ct) => Call(() => access.PreviewRidingTeamInviteAsync(new(token), ct));
     public Task<RidingTeamDTO> AcceptAsync(string token, CancellationToken ct) => Call(() => access.AcceptRidingTeamInviteAsync(new(token), ct));

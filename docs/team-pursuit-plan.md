@@ -1,6 +1,6 @@
 # Team pursuit pacing
 
-Status: phases 1 (teams), 2 (pacing), 3 (targets and comparison) and 4 (live) built. The live view is not tried at a track yet. The pacing is checked on two real rides by a team of four. Requested by the owner on 2026-12-30, who confirmed the
+Status: phases 1 (teams), 2 (pacing), 3 (targets and comparison), 4 (live) and 5 (power) built. The live view is not tried at a track yet. The pacing is checked on two real rides by a team of four. Requested by the owner on 2026-12-30, who confirmed the
 [decisions](#decisions) the same day. Surveyed `develop` at 2.18.7.
 
 ## Ask
@@ -92,10 +92,22 @@ to one challenge and lock at its start.
   The day is the one at the track. Someone who leaves stops sharing at once, and coming back does not share again what they rode
   before they left.
 - Members see only the stretch ridden together: loop times, order, gaps and pace of the members in the line. They do not see
-  the rest of each other's sessions, personal bests, weight or power.
+  the rest of each other's sessions, personal bests or weight, and power only from those who [share it](#power).
 - A team's coach sees the same as members. Seeing a rider's whole sessions still needs that rider's own coach invite.
 - Leaving stops the sharing at once, also for earlier efforts. The remaining members then see that a rider is missing.
 - A team has at most 12 members. A rider can be in several.
+
+### Power
+
+Riding behind takes about a third less power than riding in front, so watts tell what a turn and a place in the line cost.
+
+- **A separate choice, off until the rider turns it on**, for each team on the team's page. Only the rider can change it, and it covers every
+  effort they share, also earlier ones. A new stay in the team starts with it off. Coaches cannot turn it on.
+- The pacing page shows average watts in front, behind others, by place, for the whole effort and for each turn. A rider always sees
+  their own, marked "Only you see this" when it is not shared.
+- Averages only. Power second by second, heart rate and weight do not leave the rider's own pages, and watts per kilogram is left out for that reason.
+- A stretch between two loops counts for a place only when the rider had it at both, so a change does not blur the figures.
+- Not in the CSV or the comparison, which are easily passed on. See [the contract](../api/team-efforts-contract.md#power).
 
 ### Finding efforts
 
@@ -233,7 +245,7 @@ so it can follow when that sport is live.
 | 2. Pacing | `TeamLine`, effort list and pacing page | Large |
 | 3. Targets and comparison | Built: saved target, two efforts side by side, names and notes, trend, CSV, link from the session page | Medium |
 | 4. Live | Built: lap, difference from target, the line and turns for a coach trackside, on a stream of its own | Medium |
-| 5. Power | Watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
+| 5. Power | Built: watts in front and in the line for riders who upload recordings and separately agree to share them | Medium |
 
 Phases 1 and 2 are released together, because a team without the pacing page gives riders nothing. The menu entry and
 What's new come with phase 2.

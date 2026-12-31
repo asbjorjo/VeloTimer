@@ -171,8 +171,12 @@ internal static class TeamEffortEndpoints
         if (await FindAsync(storage, gate, team, start.UtcDateTime, metres, cancellationToken) is not { } effort) return TypedResults.NotFound();
         if (!(await gate.ScopeAsync(cancellationToken)).Allows(effort.Ride.FacilityId)) return FacilityInactive.Problem();
         var note = About(await NotesAsync(storage, teamId, effort.Stretch.Start, effort.Stretch.End, cancellationToken), effort.Stretch, effort.Stretches).FirstOrDefault();
-        return TypedResults.Ok((await DetailAsync(storage, effort.Ride, effort.Track, effort.Rows, effort.Stretch, effort.Window, metres, cancellationToken))
-            with { Name = note?.Name, Note = note?.Note });
+        var sharing = team.People.Where(p => p.SharesPower && p.Role == RidingTeamRoles.Rider).Select(p => p.UserId).ToHashSet();
+        var shown = team.People.Where(p => p.IsMe).Select(p => p.UserId).Concat(sharing).ToHashSet();
+        return TypedResults.Ok(((await DetailAsync(storage, effort.Ride, effort.Track, effort.Rows, effort.Stretch, effort.Window, metres, cancellationToken))
+            with { Name = note?.Name, Note = note?.Note }).With(
+                await TeamEffortPower.ReadAsync(storage, TeamLine.Analyse(effort.Track, effort.Stretch, effort.Window),
+                    effort.Ride.Parts.Select(p => (p.Rider, p.Session)), shown, cancellationToken), sharing));
     }
 
     /// <summary>The name and note are of the stretch, so every effort in it has the same.</summary>

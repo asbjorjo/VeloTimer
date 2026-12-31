@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.19.0-alpha.7"></a>
+## [2.19.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.7) (2026-12-31)
+
+### Features
+
+* **export:** use the device's temperature when the track has none ([#621](https://www.github.com/asbjorjo/VeloTimer/issues/621)) ([a7c103c](https://www.github.com/asbjorjo/VeloTimer/commit/a7c103c4c42044a0270a14d8d9cd0abb41242ece))
+
 <a name="2.19.0-alpha.6"></a>
 ## [2.19.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.6) (2026-12-31)
 

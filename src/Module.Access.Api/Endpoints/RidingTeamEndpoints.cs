@@ -31,6 +31,8 @@ public static class RidingTeamEndpoints
             .WithSummary("Makes a new link for riders or coaches (managers); the old one stops working").ProducesProblem(400).ProducesProblem(404);
         api.MapPut(AccessRoutes.TeamPerson, SetManager).WithName("SetRidingTeamManager")
             .WithSummary("Makes someone in the team a manager of it, or takes that away (managers)").ProducesProblem(404).ProducesProblem(409);
+        api.MapPut(AccessRoutes.TeamPower, SharePower).WithName("ShareRidingTeamPower")
+            .WithSummary("The caller, one of the team's riders, starts or stops showing the team their power on the efforts they share").ProducesProblem(404);
         api.MapDelete(AccessRoutes.TeamPerson, Remove).WithName("RemoveRidingTeamPerson")
             .WithSummary("Takes someone out of the team (managers), or the caller themself; their sharing stops at once")
             .ProducesProblem(404).ProducesProblem(409);
@@ -69,6 +71,9 @@ public static class RidingTeamEndpoints
     private static async Task<Ok<RidingTeamDTO>> SetManager(Guid id, Guid userId, SetRidingTeamManagerRequest request, ClaimsPrincipal user,
         RidingTeamService teams, CancellationToken ct) =>
         TypedResults.Ok(await teams.SetManagerAsync(AccessEndpoints.Owner(user), id, userId, request.Manages, ct));
+
+    private static async Task<Ok<RidingTeamDTO>> SharePower(Guid id, ShareRidingTeamPowerRequest request, ClaimsPrincipal user, RidingTeamService teams, CancellationToken ct) =>
+        TypedResults.Ok(await teams.SharePowerAsync(AccessEndpoints.Owner(user), id, request.Shares, ct));
 
     private static async Task<NoContent> Remove(Guid id, Guid userId, ClaimsPrincipal user, RidingTeamService teams, CancellationToken ct)
     {

@@ -850,7 +850,7 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-team-live-order li:first-child { border-color: var(--vt-text); font-weight: 600; }
 .vt-effort-sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 16px; align-items: start; }
 .vt-team-live-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.vt-effort-pace, .vt-effort-line { grid-column: 1 / -1; }
+.vt-effort-pace, .vt-effort-power, .vt-effort-line { grid-column: 1 / -1; }
 .vt-pace { --vt-combo-height: 240px; position: relative; }
 .vt-pace-plot { padding: 8px 8px 8px 48px; }
 .vt-pace-plot .vt-combo-axis { bottom: 8px; }

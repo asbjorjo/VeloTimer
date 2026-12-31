@@ -232,4 +232,31 @@ public sealed class RidingTeamTests(PostgresFixture database) : IAsyncLifetime
         foreach (var link in new[] { "", "nothing", new string('x', 65) })
             await AssertProblem(await Accept(anna, link), HttpStatusCode.NotFound, AccessProblemCodes.InviteNotFound);
     }
+
+    [PostgresFact]
+    public async Task A_rider_alone_decides_whether_the_team_sees_their_power()
+    {
+        var team = await Create(anna);
+        var joined = await Read<RidingTeamDTO>(await Accept(ben, team.RiderLink));
+        await Read<RidingTeamDTO>(await Accept(cleo, team.CoachLink));
+        Assert.All(joined.People, p => Assert.False(p.SharesPower));
+
+        Assert.True((await Share(ben, true)).People.Single(p => p.IsMe).SharesPower);
+        // Asking again changes nothing, and it is Ben's only.
+        await Share(ben, true);
+        var seen = await Read<RidingTeamDTO>(await As(anna).GetAsync(Url(team.Id)));
+        Assert.Equal([ben], seen.People.Where(p => p.SharesPower).Select(p => p.UserId));
+        Assert.False((await Share(ben, false)).People.Single(p => p.IsMe).SharesPower);
+
+        await AssertProblem(await Put(cleo, true), HttpStatusCode.Forbidden, AccessProblemCodes.Forbidden);
+        await AssertProblem(await Put(Guid.NewGuid(), true), HttpStatusCode.NotFound, AccessProblemCodes.TeamNotFound);
+
+        // Coming back starts without it.
+        await Share(ben, true);
+        Assert.Equal(HttpStatusCode.NoContent, (await As(ben).DeleteAsync(Url(team.Id, ben))).StatusCode);
+        Assert.False((await Read<RidingTeamDTO>(await Accept(ben, team.RiderLink))).People.Single(p => p.IsMe).SharesPower);
+
+        async Task<RidingTeamDTO> Share(Guid user, bool shares) => await Read<RidingTeamDTO>(await Put(user, shares));
+        Task<HttpResponseMessage> Put(Guid user, bool shares) => As(user).PutAsJsonAsync($"{Url(team.Id)}/power", new ShareRidingTeamPowerRequest(shares));
+    }
 }

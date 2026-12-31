@@ -31,6 +31,7 @@ internal static class RidingTeamBffEndpoints
             return Results.NoContent();
         });
         team.MapPost("/links/{role}", (Guid id, string role, IRidingTeamsService service, CancellationToken ct) => service.ReplaceLinkAsync(id, role, ct));
+        team.MapPut("/power", (Guid id, ShareRidingTeamPowerRequest body, IRidingTeamsService service, CancellationToken ct) => service.SharePowerAsync(id, body.Shares, ct));
         team.MapPut("/people/{userId:guid}", (Guid id, Guid userId, SetRidingTeamManagerRequest body, IRidingTeamsService service, CancellationToken ct) =>
             service.SetManagerAsync(id, userId, body.Manages, ct));
         team.MapDelete("/people/{userId:guid}", async (Guid id, Guid userId, IRidingTeamsService service, CancellationToken ct) =>

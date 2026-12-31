@@ -115,6 +115,7 @@ accounts get no access. Every route takes a Keycloak token; personal access toke
 | `DELETE /api/access/teams/{id}` | its managers | 204; everyone's stay ends |
 | `POST /api/access/teams/{id}/links/{role}` | its managers | a new `rider` or `coach` link; the old one stops working |
 | `PUT /api/access/teams/{id}/people/{userId}` | its managers | body `SetRidingTeamManagerRequest(manages)` |
+| `PUT /api/access/teams/{id}/power` | its riders, for themselves | body `ShareRidingTeamPowerRequest(shares)`; 403 for a coach |
 | `DELETE /api/access/teams/{id}/people/{userId}` | its managers, or the person themself | 204 |
 | `POST /api/access/teams/invite/preview` | any user with a link | `RidingTeamInviteDTO(teamId, name, role, riders, currentRole, full)`; body `AccessInviteTokenRequest(token)` |
 | `POST /api/access/teams/invite/accept` | any user with a link | joined; accepting again changes nothing |
@@ -125,6 +126,8 @@ accounts get no access. Every route takes a Keycloak token; personal access toke
   after a practice sees that practice. Nothing from before `people[].sharesAfter` is shared: when the person last stopped being
   one of the team's riders, null if they never did. Someone who leaves and comes back the same day does not share the
   morning again.
+- `people[].sharesPower`: the rider shows the team, coaches included, their power on the efforts they share, earlier ones too
+  ([power](team-efforts-contract.md#power)). Off until the rider turns it on, for each team; a new stay starts with it off. Nobody else can turn it on or off.
 - A link works for several people until it is replaced. Its token is stored as it is, so managers can copy it again. When
   a manager takes someone out, both links are replaced.
 - A team keeps at least one manager while anyone else is in it. The last person who leaves deletes it.

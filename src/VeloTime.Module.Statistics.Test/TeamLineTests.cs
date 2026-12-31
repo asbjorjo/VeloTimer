@@ -344,4 +344,42 @@ public sealed class TeamLineTests
         Assert.Equal((60, 125, 125, 250), (track.Ahead(Red, Finish), track.Ahead(Red, Green), track.Ahead(Green, Red), track.Ahead(Finish, Finish)));
         Assert.Null(TeamTrack.From([(Red, Finish, 60, null)]));
     }
+
+    /// <summary>Watts once a second on the loops' clock, for a rider who starts at <see cref="Start"/>.</summary>
+    private static List<(DateTime Time, int Watts)> Power(Func<double, int?> watts) => Enumerable.Range(-5, 280)
+        .Where(second => watts(second) is not null).Select(second => (Start.AddSeconds(second), watts(second)!.Value)).ToList();
+
+    [Fact]
+    public void Power_in_front_and_in_the_line_leaves_out_where_the_rider_changes_place()
+    {
+        var effort = Analyse(Ride(Passes, Rotation));
+        // A leads for 24 s, the last loop read in front after 19.8 s, and is fourth from 375 m, then third from 875 m.
+        var power = TeamPower.Of(effort, A, Power(t => t <= 20 ? 480 : t <= 24 ? 1000 : t <= 56 ? 300 : 320))!;
+        Assert.Equal(480, power.Front!.Value, 3);
+        Assert.Equal([480, null, null], power.Turns);
+        Assert.Equal([3, 4], power.Places.Select(p => p.Place));
+        Assert.Equal((320, 300), (Math.Round(power.Places[0].Watts), Math.Round(power.Places[1].Watts)));
+        Assert.InRange(power.Line!.Value, 315, 320);
+        // The change counts for the whole only.
+        Assert.InRange(power.Average, 340, 360);
+        // D never leads.
+        var last = TeamPower.Of(effort, D, Power(_ => 290))!;
+        Assert.Equal((290, null, 290), ((int)last.Average, last.Front, (int)last.Line!));
+    }
+
+    [Fact]
+    public void Power_with_holes_or_without_a_known_place_gives_no_figure_for_them()
+    {
+        var effort = Analyse(Ride(Passes, Rotation));
+        Assert.Null(TeamPower.Of(effort, A, []));
+        // Recorded only from 100 s on: nothing is known of the turn in front.
+        var late = TeamPower.Of(effort, A, Power(t => t >= 100 ? 300 : null))!;
+        Assert.Equal((null, 300), (late.Front, late.Line));
+        // D is missed for a while, where A seems a place further up: those pieces count for the line but for no place.
+        var crossings = Ride(Passes, Rotation);
+        var missed = Analyse(crossings.Where(c => !(c.Rider == D && c.Time > Start.AddSeconds(30) && c.Time < Start.AddSeconds(40))).ToList());
+        // Fourth at 300 W; the pieces where A only seems third have 400 W.
+        var places = TeamPower.Of(missed, A, Power(t => t is > 24 and <= 40 ? 400 : 300))!.Places;
+        Assert.Equal([(3, 300), (4, 300)], places.Select(p => (p.Place, Math.Round(p.Watts))));
+    }
 }

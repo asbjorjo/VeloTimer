@@ -34,6 +34,11 @@
             @if (riders.Count == 0) { <p class="vt-muted">@L["RidingTeamNoRiders"]</p> }
             else { @People(riders) }
             <MudText Typo="Typo.body2" Class="vt-muted">@L["RidingTeamSharing"]</MudText>
+            @if (riders.SingleOrDefault(p => p.IsMe) is { } me)
+            {
+                <MudSwitch @key="_powerSwitch" T="bool" Value="me.SharesPower" ValueChanged="SharePower" Color="Color.Primary" Disabled="_busy" Label="@L["RidingTeamSharePower"]" Class="mt-3" data-testid="riding-team-power" />
+                <MudText Typo="Typo.body2" Class="vt-muted">@L["RidingTeamSharePowerHelp"]</MudText>
+            }
         </PageSection>
         @if (coaches.Count > 0)
         {
@@ -68,6 +73,8 @@
     private Guid? _loadedFor;
     private string? _error;
     private bool _busy;
+    /// <summary>Counts refused choices: the switch keeps the value it was set to, so a new one shows what is saved.</summary>
+    private int _powerSwitch;
 
     private RenderFragment People(IReadOnlyList<RidingTeamPersonDTO> people) => @<ul class="vt-team-members">
         @foreach (var person in people)
@@ -75,6 +82,7 @@
             <li @key="person.UserId" data-testid="riding-team-person">
                 <span class="vt-wrap">@(person.IsMe ? person.Name is { } own ? L["RidingTeamYou", own] : L["RidingTeamYouAlone"] : Name(person))</span>
                 @if (person.Manages) { <StatusChip Tone="StatusTone.Info" Text="@L["RidingTeamManager"]" State="manager" /> }
+                @if (person.SharesPower) { <StatusChip Tone="StatusTone.Neutral" Text="@L["RidingTeamPowerShared"]" State="power" /> }
                 <span class="vt-team-score vt-muted">@L["RidingTeamJoinedOn", Display.CalendarDate(person.JoinedAt).ToString("d", Display.DateTimeCulture)]</span>
                 @if (_team!.Manages && !person.IsMe)
                 {
@@ -129,6 +137,17 @@
 
     private Task SetManager(RidingTeamPersonDTO person) =>
         Change(async () => _team = await Api.SetManagerAsync(TeamId, person.UserId, !person.Manages, _lifetime.Token), null);
+
+    private async Task SharePower(bool shares)
+    {
+        await Change(async () =>
+        {
+            var id = TeamId;
+            var team = await Api.SharePowerAsync(id, shares, _lifetime.Token);
+            if (id == TeamId) _team = team;
+        }, L[shares ? "RidingTeamPowerOn" : "RidingTeamPowerOff"]);
+        if (_team?.People.SingleOrDefault(p => p.IsMe)?.SharesPower != shares) _powerSwitch++;
+    }
 
     private async Task Remove(RidingTeamPersonDTO person)
     {

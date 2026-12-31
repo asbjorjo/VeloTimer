@@ -70,7 +70,11 @@ public enum TeamRiderState
 }
 
 /// <summary><paramref name="Gap"/> is in seconds to the rider ahead, null for the first one and without a time.</summary>
-public sealed record TeamPlace(Guid Rider, TeamRiderState State, double? Gap);
+public sealed record TeamPlace(Guid Rider, TeamRiderState State, double? Gap)
+{
+    /// <summary>When the rider crossed the loop; null when it did not read them.</summary>
+    public DateTime? Time { get; init; }
+}
 
 /// <summary>The line at one loop: riders in the order they crossed, then those without a time.</summary>
 public sealed record TeamLinePass(Guid Loop, double Metres, double? Seconds, Guid? Leader, IReadOnlyList<TeamPlace> Places)
@@ -449,7 +453,7 @@ public static class TeamLine
         var read = pass.All.ToList();
         var inLine = pass.Line.Count;
         var places = read.Select((c, i) => new TeamPlace(c.Rider, i < inLine ? TeamRiderState.InLine : TeamRiderState.Off,
-            i == 0 ? null : (c.Time - read[i - 1].Time).TotalSeconds)).Where(p => riders.Contains(p.Rider)).ToList();
+            i == 0 ? null : (c.Time - read[i - 1].Time).TotalSeconds) { Time = c.Time }).Where(p => riders.Contains(p.Rider)).ToList();
         places.AddRange(riders.Where(r => read.All(c => c.Rider != r)).Select(r => new TeamPlace(r, Unread(r), null)).OrderBy(p => p.State));
         return places;
 

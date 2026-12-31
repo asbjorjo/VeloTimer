@@ -15,6 +15,8 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
         8.08, 8.07, 8.1, 8.24, 8.01, 8.03, 8.06, 8.09, 8.21, 8.14, 8.12, 8.16, 8.1, 8.05];
     private readonly bool _empty;
     public bool Standing { get; init; }
+    /// <summary>Kari and Jonas have power, Jonas from a device whose clock is not lined up. Kari does not share theirs.</summary>
+    public bool Power { get; init; }
     public bool HalfLaps { get; init; } = true;
     public HttpStatusCode? Refuse { get; init; }
     /// <summary>Lists that work before the next one fails.</summary>
@@ -72,9 +74,11 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
                 new(Start.AddSeconds(96), 1000, 63.4, false), new(Start, 5250, null, true)],
             null, metres is null ? null : Start.AddSeconds(16), marks,
             turns.Select((t, i) => new TeamEffortTurnDTO(t.Rider, t.From * 125, (t.To - t.From) * 125, lap[i], i == 0 ? null : lap[i] - lap[i - 1],
-                i == 0 || !HalfLaps ? null : 0.12 - i * 0.03, i == turns.Length - 1 ? null : 5.2 + i * 0.4)).ToList(),
+                i == 0 || !HalfLaps ? null : 0.12 - i * 0.03, i == turns.Length - 1 ? null : 5.2 + i * 0.4,
+                Power && t.Rider == Kari ? 468 - i * 3 : Power && t.Rider == Jonas ? 441 + i : null)).ToList(),
             [new(Kari, 0.34, 16.05, 0.14, null, 0), new(Ida, 0.31, 16.11, 0.15, null, 1), new(Jonas, 0.28, 16.2, 0.17, null, 0), new(Unnamed, 0.06, 16.2, 0.24, 2750, 0)],
-            Enumerable.Range(0, 33).Select(i => new TeamEffortPassDTO(i * 125, At(i), Line(turns.First(t => i < t.To || t.To == 32).Rider, i))).ToList(), before == 0 ? Written.Name : null, before == 0 ? Written.Note : null));
+            Enumerable.Range(0, 33).Select(i => new TeamEffortPassDTO(i * 125, At(i), Line(turns.First(t => i < t.To || t.To == 32).Rider, i))).ToList(), before == 0 ? Written.Name : null, before == 0 ? Written.Note : null,
+            !Power ? null : [new(Kari, 371, 463, 318, [new(2, 334), new(3, 312), new(4, 305)], true, false), new(Jonas, 352, 444, null, [], false, true)]));
     }
 
     public Task<TeamEffortNoteDTO> SaveNoteAsync(Guid teamId, DateTimeOffset start, int? metres, TeamEffortNoteDTO note, CancellationToken cancellationToken = default)

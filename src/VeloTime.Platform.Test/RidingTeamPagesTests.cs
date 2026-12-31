@@ -171,6 +171,7 @@ public sealed class RidingTeamPagesTests
         Assert.Equal("Newer", (await service.RenameAsync(team.Id, "Newer", default)).Name);
         Assert.Equal("replaced-link", (await service.ReplaceLinkAsync(team.Id, RidingTeamRoles.Coach, default)).CoachLink);
         Assert.False((await service.SetManagerAsync(team.Id, FakeRidingTeams.Me, false, default)).People.Single().Manages);
+        Assert.True((await service.SharePowerAsync(team.Id, true, default)).People.Single().SharesPower);
         await service.DeleteAsync(team.Id, default);
         var gone = await Assert.ThrowsAsync<AccessUiException>(() => service.GetAsync(team.Id, default));
         Assert.Equal((404, "RidingTeamNotFound"), (gone.Status, gone.ResourceKey));
@@ -218,6 +219,72 @@ public sealed class RidingTeamPagesTests
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(test.Html, "aria-current=\"true\""));
             return Task.CompletedTask;
         });
+    }
+
+    [Fact]
+    public async Task PowerShowsInFrontAndBehindForThoseWhoHaveIt()
+    {
+        await using var test = Effort(new() { Power = true });
+        await test.Run(() =>
+        {
+            var text = WebUtility.HtmlDecode(test.Html);
+            Assert.Equal(2, text.Split("data-testid=\"team-effort-power-rider\"").Length - 1);
+            Assert.Contains("463 W", text);
+            Assert.Contains("318 W", text);
+            Assert.Contains("−31%", text);
+            Assert.Contains("Place 4", text);
+            Assert.Contains("456 W", text); // A turn.
+            // Kari's own, which the team does not see; and Jonas's on the device's clock.
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "Only you see this"));
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "own clock"));
+            Assert.Contains("team-effort-power-share", text);
+            return Task.CompletedTask;
+        });
+        await using var without = Effort(new());
+        await without.Run(() => { Assert.DoesNotContain("team-effort-power", without.Html); return Task.CompletedTask; });
+    }
+
+    [Fact]
+    public async Task OnlyRidersChooseToShareTheirPower()
+    {
+        var api = new FakeRidingTeams();
+        await using var test = TeamPage(api, FakeRidingTeams.ManagedId);
+        await test.Run(async () =>
+        {
+            Assert.Contains("Share my power with the team", test.Html);
+            Assert.DoesNotContain("data-state=\"power\"", test.Html);
+            await test.Invoke("SharePower", true);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(test.Html, "data-state=\"power\""));
+            await test.Invoke("SharePower", false);
+            Assert.DoesNotContain("data-state=\"power\"", test.Html);
+            Assert.Equal(["power True", "power False"], api.Calls);
+        });
+        await using var coach = TeamPage(new(), FakeRidingTeams.CoachedId);
+        await coach.Run(() => { Assert.DoesNotContain("Share my power", coach.Html); return Task.CompletedTask; });
+    }
+
+    [Fact]
+    public async Task ARefusedChoiceLeavesTheSwitchAsItIsSaved()
+    {
+        var (api, created) = (new FakeRidingTeams(), new Created());
+        await api.SharePowerAsync(FakeRidingTeams.ManagedId, true, default);
+        await using var test = Page<Team>(api, new() { [nameof(Team.TeamId)] = FakeRidingTeams.ManagedId }, activator: created);
+        await test.Run(async () =>
+        {
+            Assert.True(await SwitchAsync(true));
+            api.Refuse = new(503, "unavailable");
+            Assert.True(await SwitchAsync(false)); // Refused: the team still sees the power.
+            Assert.False(await SwitchAsync(false));
+        });
+
+        async Task<bool> SwitchAsync(bool on)
+        {
+            var shown = created.All.OfType<MudSwitch<bool>>().Last();
+            await (Task)typeof(MudSwitch<bool>).GetMethod("OnChange", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(shown, [new ChangeEventArgs { Value = on }])!;
+            await test.Invoke("StateHasChanged");
+            return System.Text.RegularExpressions.Regex.IsMatch(test.Html, "riding-team-power\"[^>]*aria-checked=\"true\"");
+        }
     }
 
     [Fact]
@@ -572,11 +639,18 @@ public sealed class RidingTeamPagesTests
         protected override void NavigateToCore(string uri, NavigationOptions options) => Uri = ToAbsoluteUri(uri).ToString();
     }
 
-    private static DisplayAdministrationTests.PageHarness<T> Page<T>(FakeRidingTeams api, Dictionary<string, object?>? parameters = null, FakeTeamEfforts? efforts = null, string path = "") where T : IComponent =>
+    private static DisplayAdministrationTests.PageHarness<T> Page<T>(FakeRidingTeams api, Dictionary<string, object?>? parameters = null, FakeTeamEfforts? efforts = null, string path = "", IComponentActivator? activator = null) where T : IComponent =>
         new(new FakeDisplaysAdministration(), parameters, null, services => services.AddSingleton<IRidingTeamsService>(api).AddSingleton<ITeamEffortsService>(efforts ?? new FakeTeamEfforts())
-            .AddSingleton<NavigationManager>(new At(path)).AddSupplyValueFromQueryProvider()
+            .AddSingleton(activator ?? new Created()).AddSingleton<NavigationManager>(new At(path)).AddSupplyValueFromQueryProvider()
             .AddSingleton(PlatformServiceTests.TestProxy.Create<IDialogService>((method, _) =>
                 method.Name == nameof(IDialogService.ShowMessageBoxAsync) ? (bool?)true : throw new NotSupportedException(method.Name))));
+
+    /// <summary>Keeps the components of a page, to act on them as a browser would.</summary>
+    private sealed class Created : IComponentActivator
+    {
+        public List<IComponent> All { get; } = [];
+        public IComponent CreateInstance(Type type) { var made = (IComponent)Activator.CreateInstance(type)!; All.Add(made); return made; }
+    }
 
     private static DisplayAdministrationTests.PageHarness<Team> TeamPage(FakeRidingTeams api, Guid id) => Page<Team>(api, new() { [nameof(Team.TeamId)] = id });
     private static DisplayAdministrationTests.PageHarness<JoinTeam> Join(FakeRidingTeams api, string token) => Page<JoinTeam>(api, new() { [nameof(JoinTeam.Token)] = token });

@@ -61,11 +61,24 @@ public sealed record TeamEffortSummaryDTO(DateTimeOffset Start, double DistanceM
 /// <param name="Passes">The line at every loop.</param>
 /// <param name="Name">What the team calls the stretch.</param>
 /// <param name="Note">What the team wrote about the stretch.</param>
+/// <param name="Power">The riders whose power the caller may see and who recorded it, in the order of <paramref name="Riders"/>.</param>
 public sealed record TeamEffortDTO(DateTimeOffset Start, DateTimeOffset End, Guid FacilityId, double DistanceMetres, double? Seconds, int TimedRider,
     double LapMetres, double? AirDensity, bool AirDensityEstimated, bool Standing, bool HalfLaps, bool OthersInLine, bool Derny,
     IReadOnlyList<TeamEffortChoiceDTO> Choices, DateTimeOffset? Earlier, DateTimeOffset? Later, IReadOnlyList<TeamEffortMarkDTO> Marks,
     IReadOnlyList<TeamEffortTurnDTO> Turns, IReadOnlyList<TeamEffortRiderDTO> Riders, IReadOnlyList<TeamEffortPassDTO> Passes,
-    string? Name = null, string? Note = null);
+    string? Name = null, string? Note = null, IReadOnlyList<TeamEffortPowerDTO>? Power = null);
+
+/// <summary>What a rider put out in the effort, in whole watts, from their own recording. It covers the time in the line only.</summary>
+/// <param name="FrontWatts">From loop to loop in front; null when they led too little.</param>
+/// <param name="LineWatts">From loop to loop behind somebody.</param>
+/// <param name="Places">Behind somebody, by place in the line.</param>
+/// <param name="ClockMatched">The recording's speed fits the loops, so its clock does too. Otherwise the watts can be a few seconds out of place.</param>
+/// <param name="Shared">The team sees it too; false for the caller's own power that they don't share.</param>
+public sealed record TeamEffortPowerDTO(Guid Rider, double Watts, double? FrontWatts, double? LineWatts, IReadOnlyList<TeamPlacePowerDTO> Places,
+    bool ClockMatched, bool Shared);
+
+/// <param name="Place">2 is right behind the leader.</param>
+public sealed record TeamPlacePowerDTO(int Place, double Watts);
 
 /// <param name="Whole">The whole stretch, which is asked for without a distance.</param>
 public sealed record TeamEffortChoiceDTO(DateTimeOffset Start, double DistanceMetres, double? Seconds, bool Whole);
@@ -82,8 +95,9 @@ public sealed record TeamEffortMarkDTO(double DistanceMetres, double? Seconds, d
 /// <param name="ChangeSeconds">The half lap in which the rider took over against the mean of the half laps on either side, without
 /// the gaps the new leaders had; positive is speed lost.</param>
 /// <param name="BackOnSeconds">From the rider's last loop in front until they are last in the line.</param>
+/// <param name="Watts">The rider's power in front in this turn, when the caller may see it.</param>
 public sealed record TeamEffortTurnDTO(Guid Rider, double StartMetres, double DistanceMetres, double? LapSeconds, double? LapChange,
-    double? ChangeSeconds, double? BackOnSeconds);
+    double? ChangeSeconds, double? BackOnSeconds, double? Watts = null);
 
 /// <param name="FrontShare">Of the distance, 0 to 1.</param>
 /// <param name="AverageGap">Seconds behind the rider ahead while in the line.</param>

@@ -21,9 +21,11 @@ public static class RidingTeamLimits
 /// <summary>
 /// Someone in a team. A rider shares from the start of the day of <paramref name="JoinedAt"/>, in the time zone of the track
 /// ridden on, but nothing from before <paramref name="SharesAfter"/>: when they last stopped sharing with this team, null if
-/// they never did. <paramref name="IsMe"/> marks the caller.
+/// they never did. <paramref name="IsMe"/> marks the caller. With <paramref name="SharesPower"/> the team also sees the rider's
+/// power on the efforts they share.
 /// </summary>
-public sealed record RidingTeamPersonDTO(Guid UserId, string? Name, string Role, bool Manages, DateTimeOffset JoinedAt, DateTimeOffset? SharesAfter, bool IsMe);
+public sealed record RidingTeamPersonDTO(Guid UserId, string? Name, string Role, bool Manages, DateTimeOffset JoinedAt, DateTimeOffset? SharesAfter, bool IsMe,
+    bool SharesPower = false);
 
 /// <summary>
 /// A team as one of its people sees it: <paramref name="Role"/> and <paramref name="Manages"/> are the caller's own.
@@ -39,6 +41,9 @@ public sealed record CreateRidingTeamRequest(string Name, bool Rides);
 public sealed record RenameRidingTeamRequest(string Name);
 
 public sealed record SetRidingTeamManagerRequest(bool Manages);
+
+/// <summary>Whether the caller shows the team their power on the efforts they ride with it.</summary>
+public sealed record ShareRidingTeamPowerRequest(bool Shares);
 
 /// <summary>
 /// What a team link offers. <paramref name="CurrentRole"/> is the caller's role when they are in the team already, and

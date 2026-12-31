@@ -1269,7 +1269,7 @@
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Innstillingene dine, som språk, visningsvalg og hjemmeanlegg.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Transponderne dine, passeringene de registrerer på banen, og rundetidene, øktene og statistikken som beregnes fra dem.</value></data>
   <data name="PrivacyStoredWeight" xml:space="preserve"><value>Vekten din med sykkel og utstyr, hvis du legger den inn på en øktside, for å regne ut CdA. Bare du kan se den. Trenere du har invitert, ser en CdA regnet ut med vekten din avrundet til nærmeste 10 kg. Fjern den på øktsiden; den slettes også sammen med statistikkprofilen din.</value></data>
-  <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens, temperatur og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din.</value></data>
+  <data name="PrivacyStoredDevice" xml:space="preserve"><value>Delene av en fil du laster opp fra enheten (sykkelcomputer eller klokke) som faller innenfor øktene dine, med 10 minutter før og etter: tid, distanse, fart, puls, effekt, tråkkfrekvens, temperatur og navnet på enheten. Selve fila lagres ikke. Trenere du har invitert, ser disse dataene. Slett dem fra øktsiden; de slettes også sammen med statistikkprofilen din. Slår du på deling av watt i et lag, ser alle på laget snittwattene dine i dragene dere kjører sammen.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Resultater fra offentlige profiler vises for alle, med navnet fra kontoen din hvis du ikke velger et annet. Resultater fra private profiler vises bare for deg.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>Hvis du bare ser på sidene uten å logge inn, lagrer VeloTime ikke noe om deg utover informasjonskapslene nedenfor.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Informasjonskapsler</value></data>
@@ -3304,7 +3304,7 @@
   <data name="MeNoChallenges" xml:space="preserve"><value>Du er ikke med i noen utfordring nå.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Ikke med i noen utfordring nå.</value></data>
   <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. På et lag teller resultatet ditt også for laget, og de andre på laget ser navnet og resultatet ditt med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
-  <data name="PrivacyStoredTeams" xml:space="preserve"><value>Lagene du er med på, om du kjører eller er trener, når du ble med og navnet fra kontoen din på det tidspunktet. Alle på laget ser dette, og dragene rytterne kjører sammen fra den dagen de blir med. Når du forlater laget eller det blir slettet, ser de det ikke lenger, men vi beholder det, sammen med når du sluttet og hvem som avsluttet det. Alle på laget ser også navnene og notatene dere skriver på dragene. Vi lagrer hvem som skrev dem sist. De blir stående når du forlater laget, og blir slettet med statistikkprofilen til den som skrev dem sist.</value></data>
+  <data name="PrivacyStoredTeams" xml:space="preserve"><value>Lagene du er med på, om du kjører eller er trener, når du ble med og navnet fra kontoen din på det tidspunktet. Alle på laget ser dette, og dragene rytterne kjører sammen fra den dagen de blir med. Når du forlater laget eller det blir slettet, ser de det ikke lenger, men vi beholder det, sammen med når du sluttet og hvem som avsluttet det. Slår du på deling av watt, lagrer vi siden når, og alle på laget ser snittwattene dine i de dragene til du slår det av eller forlater laget. Alle på laget ser også navnene og notatene dere skriver på dragene. Vi lagrer hvem som skrev dem sist. De blir stående når du forlater laget, og blir slettet med statistikkprofilen til den som skrev dem sist.</value></data>
   <data name="ScreenChallenge" xml:space="preserve"><value>Utfordring</value></data>
   <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} deltar</value></data>
   <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starter {0}</value></data>
@@ -3481,13 +3481,13 @@
   <data name="RidingTeamDeleteHelp" xml:space="preserve"><value>Laget blir borte for alle, og ingen deler med det lenger. Dette kan ikke angres.</value></data>
   <data name="RidingTeamDeleted" xml:space="preserve"><value>Laget er slettet.</value></data>
   <data name="RidingTeamBack" xml:space="preserve"><value>Alle lag</value></data>
-  <data name="RidingTeamSharing" xml:space="preserve"><value>Ryttere deler dragene de kjører sammen, fra den dagen de blir med: sløyfetider, rekkefølge, luker og fart. Resten av øktene, personlige rekorder og watt forblir private.</value></data>
+  <data name="RidingTeamSharing" xml:space="preserve"><value>Ryttere deler dragene de kjører sammen, fra den dagen de blir med: sløyfetider, rekkefølge, luker og fart. Resten av øktene og personlige rekorder forblir private, og watt deles bare av dem som slår det på.</value></data>
   <data name="RidingTeamJoinTitle" xml:space="preserve"><value>Bli med på et lag</value></data>
   <data name="RidingTeamJoinOffer_rider" xml:space="preserve"><value>Du er invitert til å kjøre på dette laget.</value></data>
   <data name="RidingTeamJoinOffer_coach" xml:space="preserve"><value>Du er invitert som trener for dette laget.</value></data>
   <data name="RidingTeamJoinSoFar" xml:space="preserve"><value>Laget har {0} så langt.</value></data>
   <data name="RidingTeamJoinShares_rider" xml:space="preserve"><value>Fra i dag ser alle på laget, også trenerne, dragene dere kjører sammen: sløyfetidene dine, plassen i rekken, luker og fart. De ser også navnet fra kontoen din.</value></data>
-  <data name="RidingTeamJoinPrivate_rider" xml:space="preserve"><value>Resten av øktene dine, personlige rekorder og watt forblir private. Du kan forlate laget når som helst, og da slutter delingen, også for tidligere drag.</value></data>
+  <data name="RidingTeamJoinPrivate_rider" xml:space="preserve"><value>Resten av øktene dine, personlige rekorder og watt forblir private, med mindre du velger å dele watt senere. Du kan forlate laget når som helst, og da slutter delingen, også for tidligere drag.</value></data>
   <data name="RidingTeamJoinShares_coach" xml:space="preserve"><value>Du ser dragene rytterne kjører sammen. Du deler ingenting fra din egen kjøring, og laget ser navnet fra kontoen din.</value></data>
   <data name="RidingTeamJoinChange_rider" xml:space="preserve"><value>Du er trener for dette laget nå. Blir du med som rytter, begynner du å dele.</value></data>
   <data name="RidingTeamJoinChange_coach" xml:space="preserve"><value>Du er rytter på dette laget nå. Blir du trener, slutter du å dele, også drag du allerede har kjørt.</value></data>
@@ -3663,4 +3663,19 @@
   <data name="TeamTrendFurther" xml:space="preserve"><value>Se lenger tilbake</value></data>
   <data name="SessionTeamHelp" xml:space="preserve"><value>Det du kjørte med lagene dine i denne økten.</value></data>
   <data name="SessionTeamWith" xml:space="preserve"><value>med {0}</value></data>
+  <data name="RidingTeamSharePower" xml:space="preserve"><value>Del watt med laget</value></data>
+  <data name="RidingTeamSharePowerHelp" xml:space="preserve"><value>Av til du slår det på. Da ser alle på laget, også trenerne, snittwattene dine i dragene dere kjører sammen, også de tidligere: foran, bak de andre og totalt. Resten av wattene, pulsen og vekten din forblir private. Slår du det av, ser de det ikke lenger.</value></data>
+  <data name="RidingTeamPowerShared" xml:space="preserve"><value>Deler watt</value></data>
+  <data name="RidingTeamPowerOn" xml:space="preserve"><value>Laget ser nå wattene dine i dragene dere kjører sammen.</value></data>
+  <data name="RidingTeamPowerOff" xml:space="preserve"><value>Laget ser ikke lenger wattene dine.</value></data>
+  <data name="TeamEffortPower" xml:space="preserve"><value>Watt</value></data>
+  <data name="TeamEffortPowerHelp" xml:space="preserve"><value>Fra enhetsfilene til de som deler watt med laget.</value></data>
+  <data name="TeamEffortPowerFront" xml:space="preserve"><value>Foran</value></data>
+  <data name="TeamEffortPowerBehind" xml:space="preserve"><value>Bak andre</value></data>
+  <data name="TeamEffortPowerPlace" xml:space="preserve"><value>Plass {0}</value></data>
+  <data name="TeamEffortPowerAll" xml:space="preserve"><value>Hele draget</value></data>
+  <data name="TeamEffortPowerNote" xml:space="preserve"><value>Snitt mens rytteren var i rekka. Prosenten er mot rytterens egne watt foran. Strekket der en rytter tar over eller går av føringen, teller bare i hele draget.</value></data>
+  <data name="TeamEffortPowerOnlyYou" xml:space="preserve"><value>Bare du ser dette</value></data>
+  <data name="TeamEffortPowerClock" xml:space="preserve"><value>Bruker enhetens egen klokke, som kan være noen sekunder feil</value></data>
+  <data name="TeamEffortPowerShare" xml:space="preserve"><value>Del watt med laget</value></data>
 </root>

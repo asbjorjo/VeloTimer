@@ -613,6 +613,39 @@ paths:
           $ref: '#/components/responses/ForbiddenProblem'
         '404':
           $ref: '#/components/responses/NotFoundProblem'
+  /api/access/teams/{id}/power:
+    put:
+      operationId: ShareRidingTeamPower
+      tags: [Access]
+      summary: The caller, one of the team's riders, starts or stops showing the team their power on the efforts they share
+      security:
+        - Bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareRidingTeamPowerRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RidingTeamDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedProblem'
+        '403':
+          $ref: '#/components/responses/ForbiddenProblem'
+        '404':
+          $ref: '#/components/responses/NotFoundProblem'
   /api/access/teams/{id}/people/{userId}:
     put:
       operationId: SetRidingTeamManager
@@ -1101,9 +1134,18 @@ components:
           format: date-time
         isMe:
           type: boolean
+        sharesPower:
+          type: boolean
+          default: false
     SetRidingTeamManagerRequest:
       type: object
       required: [manages]
       properties:
         manages:
+          type: boolean
+    ShareRidingTeamPowerRequest:
+      type: object
+      required: [shares]
+      properties:
+        shares:
           type: boolean
