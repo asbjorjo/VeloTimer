@@ -46,9 +46,13 @@
             foreach (var team in await Teams.ListAsync(_lifetime.Token))
             {
                 if (team.People.FirstOrDefault(p => p.IsMe) is not { Role: RidingTeamRoles.Rider } me || end <= me.JoinedAt.AddDays(-1)) continue;
-                // A teammate can be first over the line, just before the rider's own first passing.
-                var efforts = await Efforts.ListAsync(team.Id, start.AddMinutes(-1), end.AddMinutes(1), cancellationToken: _lifetime.Token);
-                found.AddRange(efforts.Efforts.Where(e => e.Riders.Contains(me.UserId)).Select(e => (team, e)));
+                try
+                {
+                    // The rider can join a line under way, so an effort can start well before their own first passing.
+                    var efforts = await Efforts.ListAsync(team.Id, start.AddMinutes(-15), end, cancellationToken: _lifetime.Token);
+                    found.AddRange(efforts.Efforts.Where(e => e.Riders.Contains(me.UserId) && e.Start.AddSeconds(e.Seconds) > start).Select(e => (team, e)));
+                }
+                catch (Exception) when (!_lifetime.IsCancellationRequested) { } // the other teams are still shown
             }
             if (_loadedFor != (start, end)) return;
             _efforts = found.OrderBy(f => f.Item2.Start).ToList();

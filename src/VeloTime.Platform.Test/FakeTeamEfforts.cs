@@ -19,6 +19,8 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
     public HttpStatusCode? Refuse { get; init; }
     /// <summary>Lists that work before the next one fails.</summary>
     public int? FailAfter { get; set; }
+    /// <summary>The most efforts over one distance in a list.</summary>
+    public int Most { get; init; } = 100;
     public TeamEffortNoteDTO Written { get; set; } = new(null, null);
     /// <summary>One distance over half a year, getting faster.</summary>
     private static IEnumerable<TeamEffortSummaryDTO> Trend => Enumerable.Range(0, 14).Select(i => new TeamEffortSummaryDTO(Start.AddDays(-i * 12), 4000,
@@ -38,7 +40,11 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
         Calls.Add($"list {(to - from).TotalDays:0}{(metres is { } m ? $" {m}" : "")}");
         if (FailAfter is { } left && Calls.Count(c => c.StartsWith("list", StringComparison.Ordinal)) > left) throw new HttpRequestException("Refused.", null, HttpStatusCode.ServiceUnavailable);
         Fail();
-        if (metres is not null) return Task.FromResult(new TeamEffortsDTO(Trend.Where(e => e.Start >= from && e.Start < to).ToList(), false));
+        if (metres is not null)
+        {
+            var all = Trend.Where(e => e.Start >= from && e.Start < to).ToList();
+            return Task.FromResult(new TeamEffortsDTO(all.Take(Most).ToList(), all.Count > Most));
+        }
         return Task.FromResult(new TeamEffortsDTO(_empty || Start < from || Start >= to ? [] :
         [
             new(Start, 4000, 258.35, 3, 16.147, Guid.Empty, [Kari, Ida, Jonas, Unnamed], 5250, Written.Name),

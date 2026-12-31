@@ -152,7 +152,7 @@ lengths the laps are not compared.
 ### Names and notes
 
 What was ridden together at one time has a name and a note, the same for every distance in it. Anyone in the team can change them. They are
-kept by time and riders, because the rides are worked out on every read. What somebody wrote goes with their statistics profile.
+kept by time and riders, because the rides are worked out on every read. They go with the statistics profile of the person who last saved them.
 
 ### Trend
 

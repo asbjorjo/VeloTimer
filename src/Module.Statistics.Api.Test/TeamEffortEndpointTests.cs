@@ -180,6 +180,32 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rider_who_changes_group_does_not_take_the_note_along()
+    {
+        var erik = Guid.NewGuid();
+        teams.People.Add(Person(erik));
+        // Cleo rides behind Ben for half of it, and then behind Erik in the group four seconds back.
+        await RideAsync([anna, ben, cleo, dina, erik], behind: (rider, pass) =>
+            rider == anna ? 0 : rider == ben ? Gap : rider == dina ? 4 : rider == erik ? 4 + Gap : pass <= 20 ? 2 * Gap : 4 + 2 * Gap);
+        using var client = Client(anna);
+        var (first, second) = (Utc(Start), Utc(Start.AddSeconds(4)));
+        Assert.All([await DetailAsync(client, first, null), await DetailAsync(client, second, null)], e => Assert.Contains(e.Riders, r => r.Rider == cleo));
+
+        await SaveAsync(first, "Front group");
+        Assert.Equal(("Front group", null), await NamesAsync());
+        await SaveAsync(second, null);
+        Assert.Equal(("Front group", null), await NamesAsync());
+        await SaveAsync(second, "Back group");
+        Assert.Equal(("Front group", "Back group"), await NamesAsync());
+        await SaveAsync(first, null);
+        Assert.Equal((null, "Back group"), await NamesAsync());
+
+        async Task SaveAsync(DateTimeOffset start, string? name) =>
+            (await client.PutAsJsonAsync(Note(start, null), new TeamEffortNoteDTO(name, null))).EnsureSuccessStatusCode();
+        async Task<(string?, string?)> NamesAsync() => ((await DetailAsync(client, first, null)).Name, (await DetailAsync(client, second, null)).Name);
+    }
+
+    [Fact]
     public async Task A_note_is_refused_where_there_is_nothing_to_write_about_and_by_others()
     {
         await RideAsync([anna, ben]);
@@ -219,10 +245,11 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
     {
         await RideAsync([anna, ben]);
         await RideAsync([anna, ben], Start.AddHours(1));
+        await RideAsync([cleo, dina], Start.AddHours(2));
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
-            storage.Add(new StatsProfile { UserId = anna, ProfileName = "Anna" });
+            storage.AddRange(new[] { anna, cleo, dina }.Select(id => new StatsProfile { UserId = id, ProfileName = $"Rider {id}" }));
             await storage.SaveChangesAsync();
         }
         using var one = Client(anna);
@@ -232,7 +259,11 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
         (await one.PutAsJsonAsync(Note(Utc(Start), 4000), new TeamEffortNoteDTO("Anna's", null))).EnsureSuccessStatusCode();
         (await other.PutAsJsonAsync(Note(Utc(Start.AddHours(1)), 4000), new TeamEffortNoteDTO("Ben's", null))).EnsureSuccessStatusCode();
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/statistics/profiles/{anna}")).StatusCode);
+        (await other.PutAsJsonAsync(Note(Utc(Start.AddHours(2)), 4000), new TeamEffortNoteDTO("Of two who leave", null))).EnsureSuccessStatusCode();
+
+        // The last one goes when nobody who rode it is left.
+        foreach (var id in new[] { anna, cleo, dina })
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/statistics/profiles/{id}")).StatusCode);
         await using var after = factory.Services.CreateAsyncScope();
         var left = await after.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<TeamEffortNote>().SingleAsync();
         Assert.Equal("Ben's", left.Name);
@@ -386,7 +417,7 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
     }
 
     /// <summary>Twenty laps in a line over two loops half a lap apart. The first rider leads four laps and then goes last.</summary>
-    private async Task<Dictionary<Guid, Guid>> RideAsync(Guid[] riders, DateTime? start = null, (Guid Rider, DateTime Until)? ownedUntil = null)
+    private async Task<Dictionary<Guid, Guid>> RideAsync(Guid[] riders, DateTime? start = null, (Guid Rider, DateTime Until)? ownedUntil = null, Func<Guid, int, double>? behind = null)
     {
         var begin = start ?? Start;
         const int passes = 41;
@@ -399,7 +430,7 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
             var passings = Enumerable.Range(0, passes).Select(i => new PassingFact
             {
                 PassingId = Guid.NewGuid(), TransponderId = transponders[rider], TimingPointId = loops[i % 2],
-                Time = begin.AddSeconds(i * Lap / 2 + Gap * (i < 8 ? place : (place + riders.Length - 1) % riders.Length))
+                Time = begin.AddSeconds(i * Lap / 2 + (behind?.Invoke(rider, i) ?? Gap * (i < 8 ? place : (place + riders.Length - 1) % riders.Length)))
             }).ToList();
             var session = new RidingSession
             {

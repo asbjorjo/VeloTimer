@@ -434,6 +434,32 @@ public sealed class RidingTeamPagesTests
     }
 
     [Fact]
+    public async Task ATrendWithTooManyRidesInFourWeeksReadsThemInHalves()
+    {
+        var efforts = new FakeTeamEfforts { Most = 1 };
+        await using var test = Trend(efforts);
+        await test.Run(() =>
+        {
+            Assert.Contains("list 14 4000", efforts.Calls);
+            Assert.Equal(14, test.Html.Split("data-testid=\"team-trend-ride\"").Length - 1);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void TheCsvPairsALoopALittleOffHalfwayWithItsPass()
+    {
+        var rider = Guid.NewGuid();
+        var effort = new FakeTeamEfforts().GetAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000).Result with
+        {
+            Marks = [new(0, 0, null, null), new(125, 8, null, 8)],
+            Passes = [new(126.8, 8, [new(rider, TeamPlaceStates.InLine, null)])]
+        };
+        Assert.Contains("\r\n126.8,", TeamEffortCsv.Write(effort, new(Guid.NewGuid(), "Team", FakeTeamEfforts.Start, RidingTeamRoles.Rider, true, [], null, null)));
+        Assert.Contains(",8,,8,1,", TeamEffortCsv.Write(effort, new(Guid.NewGuid(), "Team", FakeTeamEfforts.Start, RidingTeamRoles.Rider, true, [], null, null)));
+    }
+
+    [Fact]
     public async Task ATrendThatFailsHalfwayKeepsWhatItReadAndGoesOnFromThere()
     {
         var efforts = new FakeTeamEfforts { FailAfter = 2 };
@@ -519,7 +545,9 @@ public sealed class RidingTeamPagesTests
             // The third in the line is behind by both gaps.
             Assert.Matches(",3,Jonas Lie,InLine,0.16,0.3$", lines[3]);
             // A rider the loop missed has no times.
-            Assert.Matches("^1125,.*,Ida Berg,NotTimed,,$", Assert.Single(lines, l => l.Contains("NotTimed")));
+            Assert.Matches("^1125,,,,,,Ida Berg,NotTimed,,$", Assert.Single(lines, l => l.Contains("NotTimed")));
+            // Somebody was in front of the first the loop read, so nobody has a place there.
+            Assert.All(lines.Where(l => l.StartsWith("1125,")), l => Assert.Matches("^1125,,,,,,[^,]+,[A-Za-z]+,[^,]*,$", l));
         }
         Assert.Equal(new("Final", "Fast"), await service.SaveNoteAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000, new("Final", "Fast")));
         Assert.Equal("Final", (await service.GetAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000)).Name);

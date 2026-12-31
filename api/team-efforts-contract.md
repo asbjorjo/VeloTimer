@@ -65,8 +65,9 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
   come with `GetTeamEffort`, and the name with `ListTeamEfforts`. Both empty removes them.
 - Anyone in the team, coaches included, can change them. The last change counts.
 - They are kept by the time halfway through the stretch and who rode it, so they stay on the right ride after a recompute, and two groups riding at
-  the same time have their own.
-- They go when the person who wrote them deletes their statistics profile. They stay when the team is deleted, and nobody can read them then.
+  the same time have their own. When a rider goes from one group to another, they belong to the ride that shares most riders with them.
+- They go when the statistics profile of the person who last saved them is deleted, or the last one of those who rode. They stay for the rest of
+  the team when the writer or a rider leaves it. They stay when the team is deleted, and nobody can read them then.
 - 402, 404 and 503 as for one effort.
 
 ## Targets

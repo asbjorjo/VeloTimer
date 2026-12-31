@@ -7,7 +7,8 @@ namespace VeloTime.WebUI.Mud.Services;
 
 /// <summary>
 /// One effort of a riding team as CSV: a row for each rider at each loop, in the order they crossed it, with the front's lap on every row of
-/// the loop. Written as <see cref="RiderSessionCsv"/> is. A cell is empty where the loop did not read the rider.
+/// the loop. Written as <see cref="RiderSessionCsv"/> is. A cell is empty where the loop did not read the rider, and the place and the time
+/// behind the front also where it did not read the one in front.
 /// </summary>
 public static class TeamEffortCsv
 {
@@ -19,23 +20,24 @@ public static class TeamEffortCsv
         var csv = new StringBuilder(Header).Append("\r\n");
         foreach (var pass in effort.Passes)
         {
-            var mark = effort.Marks.FirstOrDefault(m => Math.Abs(m.DistanceMetres - pass.DistanceMetres) < 1);
-            double? behind = 0;
+            var mark = effort.Marks.FirstOrDefault(m => Math.Abs(m.DistanceMetres - pass.DistanceMetres) <= 2); // as far off as a loop can be
+            double? behind = pass.Seconds is null ? null : 0;
             foreach (var (place, index) in pass.Places.Select((place, index) => (place, index)))
             {
                 // Those with a time come first, in order, so the gaps add up until the first one without.
-                behind = index == 0 ? 0 : behind + place.Gap;
+                if (index > 0) behind += place.Gap;
+                var timed = pass.Seconds is not null && place.State is not (TeamPlaceStates.NotTimed or TeamPlaceStates.Away);
                 csv.AppendJoin(',',
                     Number(pass.DistanceMetres),
                     pass.Seconds is { } front ? Time(effort.Start.AddSeconds(front)) : "",
                     Value(pass.Seconds),
                     Value(mark?.LapSeconds),
                     Value(mark?.HalfLapSeconds),
-                    Number(index + 1),
+                    timed ? Number(index + 1) : "",
                     Field(Name(place.Rider)),
                     place.State,
                     Value(place.Gap),
-                    Value(place.State is TeamPlaceStates.NotTimed or TeamPlaceStates.Away ? null : behind)).Append("\r\n");
+                    Value(timed ? behind : null)).Append("\r\n");
             }
         }
         return csv.ToString();

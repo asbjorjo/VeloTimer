@@ -151,7 +151,7 @@ internal static class TeamEffortEndpoints
                 if (at < start || at >= end) continue;
                 efforts.Add(new(RiderSessionEndpoints.Utc(at), window.Metres, window.Seconds!.Value, window.TimedRider,
                     window.Seconds.Value / window.Metres * track.LapMetres, ride.FacilityId, TeamLine.Riders(stretch, window), stretch.Metres,
-                    About(notes, stretch).FirstOrDefault()?.Name));
+                    About(notes, stretch, line.Stretches).FirstOrDefault()?.Name));
             }
         }
         return TypedResults.Ok(new TeamEffortsDTO(efforts.OrderBy(e => e.Seconds / e.DistanceMetres).ThenBy(e => e.Start)
@@ -170,7 +170,7 @@ internal static class TeamEffortEndpoints
 
         if (await FindAsync(storage, gate, team, start.UtcDateTime, metres, cancellationToken) is not { } effort) return TypedResults.NotFound();
         if (!(await gate.ScopeAsync(cancellationToken)).Allows(effort.Ride.FacilityId)) return FacilityInactive.Problem();
-        var note = About(await NotesAsync(storage, teamId, effort.Stretch.Start, effort.Stretch.End, cancellationToken), effort.Stretch).FirstOrDefault();
+        var note = About(await NotesAsync(storage, teamId, effort.Stretch.Start, effort.Stretch.End, cancellationToken), effort.Stretch, effort.Stretches).FirstOrDefault();
         return TypedResults.Ok((await DetailAsync(storage, effort.Ride, effort.Track, effort.Rows, effort.Stretch, effort.Window, metres, cancellationToken))
             with { Name = note?.Name, Note = note?.Note });
     }
@@ -197,7 +197,7 @@ internal static class TeamEffortEndpoints
 
         // Somebody writing at the same moment can leave two; the newest is shown, and the next save clears both.
         var stretch = effort.Stretch;
-        var old = About(await NotesAsync(storage, teamId, stretch.Start, stretch.End, cancellationToken), stretch).Select(n => n.Id).ToList();
+        var old = About(await NotesAsync(storage, teamId, stretch.Start, stretch.End, cancellationToken), stretch, effort.Stretches).Select(n => n.Id).ToList();
         await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
         await storage.Set<TeamEffortNote>().Where(n => old.Contains(n.Id)).ExecuteDeleteAsync(cancellationToken);
         if (name is not null || note is not null)
@@ -223,11 +223,16 @@ internal static class TeamEffortEndpoints
     private static Task<List<TeamEffortNote>> NotesAsync(StatisticsDbContext storage, Guid teamId, DateTime from, DateTime to, CancellationToken cancellationToken) =>
         storage.Set<TeamEffortNote>().AsNoTracking().Where(n => n.TeamId == teamId && n.At >= from && n.At <= to).ToListAsync(cancellationToken);
 
-    /// <summary>What was written about a stretch, the newest first.</summary>
-    private static IEnumerable<TeamEffortNote> About(IEnumerable<TeamEffortNote> notes, TeamStretch stretch) =>
-        notes.Where(n => n.At >= stretch.Start && n.At <= stretch.End && n.Riders.Intersect(stretch.Riders).Any()).OrderByDescending(n => n.WrittenAt).ThenBy(n => n.Id);
+    /// <summary>
+    /// What was written about a stretch, the newest first. A rider can leave one group for another on the track at the same time, so what was
+    /// written belongs to the stretch that shares most riders with it, and to no other.
+    /// </summary>
+    private static IEnumerable<TeamEffortNote> About(IEnumerable<TeamEffortNote> notes, TeamStretch stretch, IReadOnlyList<TeamStretch> all) =>
+        notes.Where(n => ReferenceEquals(stretch, all.Where(s => n.At >= s.Start && n.At <= s.End && n.Riders.Intersect(s.Riders).Any())
+                .OrderByDescending(s => n.Riders.Intersect(s.Riders).Count()).ThenBy(s => s.Riders.Except(n.Riders).Count()).ThenBy(s => s.Start).FirstOrDefault()))
+            .OrderByDescending(n => n.WrittenAt).ThenBy(n => n.Id);
 
-    private sealed record Found(Ride Ride, TeamTrack Track, IReadOnlyList<Row> Rows, TeamStretch Stretch, TeamWindow Window);
+    private sealed record Found(Ride Ride, TeamTrack Track, IReadOnlyList<Row> Rows, IReadOnlyList<TeamStretch> Stretches, TeamStretch Stretch, TeamWindow Window);
 
     /// <summary>The effort that starts nearest a time, over a distance or as the whole stretch.</summary>
     private static async Task<Found?> FindAsync(StatisticsDbContext storage, FacilityGate gate, RidingTeamDTO team, DateTime at, int? metres,
@@ -241,7 +246,7 @@ internal static class TeamEffortEndpoints
                 if ((metres is { } distance
                         ? TeamLine.Windows(track, stretch, distance).MinBy(w => Math.Abs((stretch.Passes[w.First].Time - at).Ticks))
                         : TeamLine.Whole(track, stretch)) is { } window)
-                    found.Add(new(ride, track, line.Rows, stretch, window));
+                    found.Add(new(ride, track, line.Rows, line.Stretches, stretch, window));
         }
         return found.OrderBy(f => Math.Abs((f.Stretch.Passes[f.Window.First].Time - at).Ticks)).ThenByDescending(f => f.Stretch.Riders.Count).FirstOrDefault();
     }

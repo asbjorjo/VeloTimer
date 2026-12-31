@@ -167,9 +167,9 @@
             while (_read < _blocks)
             {
                 var to = _until.AddDays(-_read * Days);
-                var efforts = await Efforts.ListAsync(team, to.AddDays(-Days), to, metres, _lifetime.Token);
+                var efforts = await Every(team, to.AddDays(-Days), to, metres);
                 if (read != _reads) return;
-                _efforts = [.. _efforts, .. efforts.Efforts];
+                _efforts = [.. _efforts, .. efforts];
                 _read++;
                 StateHasChanged();
             }
@@ -179,6 +179,15 @@
         catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { if (read == _reads) _missing = true; }
         catch (Exception) { if (read == _reads) _error = true; }
         finally { if (read == _reads) _loading = false; }
+    }
+
+    /// <summary>A list holds the fastest only when there are too many, so a period with more is read in halves.</summary>
+    private async Task<IReadOnlyList<TeamEffortSummaryDTO>> Every(Guid team, DateTimeOffset from, DateTimeOffset to, int metres)
+    {
+        var list = await Efforts.ListAsync(team, from, to, metres, _lifetime.Token);
+        if (!list.More || to - from < TimeSpan.FromHours(2)) return list.Efforts;
+        var middle = from + (to - from) / 2;
+        return [.. await Every(team, from, middle, metres), .. await Every(team, middle, to, metres)];
     }
 
     private async Task<IReadOnlyList<TeamTargetDTO>> Targets(Guid team)
