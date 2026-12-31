@@ -1269,7 +1269,7 @@
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Your settings, such as language, display preferences and home facility.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
   <data name="PrivacyStoredWeight" xml:space="preserve"><value>Your weight with bike and kit, if you enter it on a session page, to work out your CdA. Only you can see it. Coaches you have invited see a CdA worked out with your weight rounded to the nearest 10 kg. Remove it on the session page; it is also deleted with your statistics profile.</value></data>
-  <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
+  <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence, temperature and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone, with the name from your account unless you choose another. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
@@ -1290,6 +1290,21 @@
   <data name="PrivacyRightsBody" xml:space="preserve"><value>You can ask to see the data we hold about you, have it corrected or deleted, or get a copy to take elsewhere.</value></data>
   <data name="PrivacyContactLead" xml:space="preserve"><value>Send questions and requests to</value></data>
   <data name="PrivacyAuthority" xml:space="preserve"><value>If you think we handle your data wrongly, you can complain to the Norwegian Data Protection Authority,</value></data>
+  <data name="TermsSubtitle" xml:space="preserve"><value>Who runs VeloTime, and what you can expect from it.</value></data>
+  <data name="TermsOperatorTitle" xml:space="preserve"><value>Who runs VeloTime</value></data>
+  <data name="TermsOperatorBody" xml:space="preserve"><value>VeloTime is run by {0}, a Norwegian limited company. When these terms say “we”, they mean this company.</value></data>
+  <data name="TermsOrganisationNumber" xml:space="preserve"><value>Organisation number</value></data>
+  <data name="TermsContact" xml:space="preserve"><value>Contact</value></data>
+  <data name="TermsPaymentTitle" xml:space="preserve"><value>Payment</value></data>
+  <data name="TermsPaymentBody" xml:space="preserve"><value>We take no payment from you for using VeloTime. The facilities pay a maintenance fee.</value></data>
+  <data name="TermsGuaranteeTitle" xml:space="preserve"><value>No guarantees</value></data>
+  <data name="TermsGuaranteeIntro" xml:space="preserve"><value>We do our best, but VeloTime is provided as it is, without guarantees:</value></data>
+  <data name="TermsGuaranteeAvailability" xml:space="preserve"><value>VeloTime can be unavailable, and we can change or close all or part of it.</value></data>
+  <data name="TermsGuaranteeResults" xml:space="preserve"><value>Times, results and statistics can be wrong, delayed or missing. They are not official results.</value></data>
+  <data name="TermsGuaranteeData" xml:space="preserve"><value>Data can be lost. Keep your own copy of anything you can't do without.</value></data>
+  <data name="TermsLiability" xml:space="preserve"><value>As far as the law allows, we are not liable for loss caused by errors, downtime or lost data. Rights you have by law still apply.</value></data>
+  <data name="TermsDataTitle" xml:space="preserve"><value>Your data</value></data>
+  <data name="TermsDataBody" xml:space="preserve"><value>We do not sell your data. What we store, and who can see it, is described under</value></data>
   <data name="CookieConsentLabel" xml:space="preserve"><value>Cookie choice</value></data>
   <data name="CookieConsentBody" xml:space="preserve"><value>VeloTime would like to use optional cookies. They stay off unless you allow them.</value></data>
   <data name="CookieConsentMore" xml:space="preserve"><value>Read more</value></data>
@@ -1933,7 +1948,7 @@
     <value>Could not send the session. Try again.</value>
   </data>
   <data name="PrivacyStoredExport" xml:space="preserve">
-    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. A session sent to Strava includes the heart rate, power and cadence from device files you uploaded for it. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
+    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. A session sent to Strava includes the heart rate, power and cadence from device files you uploaded for it, and their temperature when the track has no measured one. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
   </data>
   <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Timing and statistics for velodrome riders, coaches and facilities.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>

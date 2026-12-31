@@ -19,6 +19,10 @@ public static class ExportActivityText
     public static readonly IReadOnlyList<double> FlyingDistances = [500, 1000];
     /// <summary>The temperature source of a hall's typical value, entered by an admin rather than measured.</summary>
     internal const string TypicalTemperature = "Typical";
+    /// <summary>The temperature source of a sensor at the track.</summary>
+    internal const string SensorTemperature = "FacilitySensor";
+    /// <summary>The environment of a facility in the open, where the weather is the air at the track.</summary>
+    internal const string OutdoorEnvironment = "Outdoor";
     private static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
 
     /// <param name="device">The session's device data: with recordings, a line names the device and the channels it
@@ -150,7 +154,7 @@ public static class ExportActivityText
             parts.Add(string.Format(culture, conditions.TemperatureSource == TypicalTemperature ? strings.TypicalTemperature : "{0} °C", value));
             // Indoors an unmeasured humidity is assumed, which shows only as an estimated density (or none to tell by).
             if (conditions.RelativeHumidity is { } humidity
-                && conditions is { Environment: "Outdoor" } or { AirDensity: not null, AirDensityEstimated: false })
+                && conditions is { Environment: OutdoorEnvironment } or { AirDensity: not null, AirDensityEstimated: false })
                 parts.Add(string.Format(culture, strings.Humidity, (humidity * 100).ToString("N0", culture)));
         }
         if (conditions.Pressure is { } pressure) parts.Add($"{(pressure / 100).ToString("N0", culture)} hPa");
