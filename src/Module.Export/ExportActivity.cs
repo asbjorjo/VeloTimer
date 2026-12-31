@@ -18,6 +18,8 @@ namespace VeloTime.Module.Export;
 /// <param name="Truncated">The session had more samples than Statistics returns; the activity ends early.</param>
 /// <param name="Sport">The session's sport (a Facilities <c>SportType</c> name); see <see cref="ExportSport"/>.</param>
 /// <param name="Device">Heart rate, power and cadence over the activity's device seconds, or null without device data.</param>
+/// <param name="Temperature">Mean temperature during the session in kelvin, or null when it is unknown or only the hall's
+/// typical value (api/export-contract.md "Conditions").</param>
 public sealed record ExportActivity(
     Guid SessionId,
     DateTimeOffset Start,
@@ -30,7 +32,8 @@ public sealed record ExportActivity(
     IReadOnlyList<ExportPause> Pauses,
     bool Truncated,
     string Sport = "TrackCycling",
-    ExportDeviceTotals? Device = null)
+    ExportDeviceTotals? Device = null,
+    double? Temperature = null)
 {
     /// <summary>From the first to the last passing.</summary>
     public TimeSpan ElapsedTime => End - Start;

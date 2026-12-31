@@ -296,9 +296,15 @@ internal static class RiderSessionEndpoints
                 ? await courses.GetAsync(session.Session.FacilityId, cancellationToken)
                 : null;
             // The merged activity when the session has device recordings (api/export-contract.md "Device data").
+            var log = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("VeloTime.WebUI.Mud.Export");
             var device = await Services.ExportDeviceData.ReadAsync(http.RequestServices.GetService<IDeviceRecordingService>(), rider, id,
-                http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("VeloTime.WebUI.Mud.Export"), cancellationToken);
-            var activity = ExportActivityBuilder.Build(session.Session, samples, course, device, lap);
+                log, cancellationToken);
+            // Only FIT has a place for the temperature.
+            var conditions = format == "fit"
+                ? await Services.ExportConditions.ReadAsync(
+                    http.RequestServices.GetService<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService>(), rider, id, log, cancellationToken)
+                : null;
+            var activity = ExportActivityBuilder.Build(session.Session, samples, course, device, lap, conditions);
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.{format}";
             return format == "fit"
                 ? Results.File(FitActivityWriter.Write(activity), FitActivityWriter.ContentType, name)

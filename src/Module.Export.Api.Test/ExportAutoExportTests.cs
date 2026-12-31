@@ -105,6 +105,9 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         await ConnectAsync(client);
         (await SetAutoExportAsync(client, true)).Dispose();
         var data = Session(TimeSpan.FromMinutes(5), 18, 18, 17, 16);
+        var conditions = new RiderSessionConditionsDTO(SessionId, data.Detail.Session.FacilityId, "Indoor", 1, 1.184, 1.184, 1.184, false, null,
+            101_325, 294.55, 0.45, "FacilitySensor", null, null);
+        factory.Sessions.Sessions[SessionId] = data = data with { Conditions = conditions };
 
         await factory.HandleAsync(Changed(data));
         await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
@@ -123,6 +126,8 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
             var stored = await db.Jobs.SingleAsync();
             Assert.Equal("Track session at Sola Arena", stored.Name);
             Assert.StartsWith("Distance: 1,000 m\n", stored.Description);
+            Assert.Contains("\nConditions: 21.4 °C, humidity 45 %, 1,013 hPa, air density 1.184 kg/m³.", stored.Description);
+            Assert.Equal(FitActivityWriter.Write(ExportActivityBuilder.Build(data.Detail.Session, data.Samples, data.Course, conditions: conditions)), stored.File);
             Assert.Equal(ExportContentHash.Of(data.Detail.Session, data.Samples), stored.ContentHash);
             Assert.Empty(db.SessionWatches);
         }
@@ -444,6 +449,53 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         factory.Time.Advance(TimeSpan.FromMinutes(2));
         Assert.True(await factory.RunAutoExportAsync());
         Assert.True(Assert.Single(await ExportsAsync(client)).Automatic);
+    }
+
+    [PostgresFact]
+    public async Task Conditions_that_stay_unreadable_neither_stop_a_send_nor_strip_a_sent_line()
+    {
+        using var client = factory.Rider(RiderId);
+        await ConnectAsync(client);
+        (await SetAutoExportAsync(client, true)).Dispose();
+        var data = Session(TimeSpan.FromMinutes(5), 18, 18);
+        await factory.HandleAsync(Changed(data));
+        factory.Time.Now = data.Detail.Session.ClosesAt!.Value + TimeSpan.FromMinutes(10);
+        factory.Sessions.ConditionsDown = true;
+
+        async Task RunToTheLastAttemptAsync()
+        {
+            for (var attempt = 1; attempt <= AutoExportWorker.MaximumAttempts; attempt++)
+            {
+                Assert.True(await factory.RunAutoExportAsync());
+                factory.Time.Advance(TimeSpan.FromMinutes(Math.Pow(2, attempt)));
+            }
+            Assert.False(await factory.RunAutoExportAsync());
+        }
+        await RunToTheLastAttemptAsync();
+
+        const string sent = "Conditions: 21.4 °C. Weather data: MET Norway (CC BY 4.0)";
+        await using (var db = factory.Db())
+        {
+            var job = await db.Jobs.SingleAsync();
+            Assert.Equal(ExportJobStatus.Queued, job.Status);
+            Assert.DoesNotContain("Conditions:", job.Description);
+            // As sent with conditions; then a recompute changes a sample.
+            (job.Status, job.RemoteActivityId, job.Description) = (ExportJobStatus.Done, "3030", sent);
+            await db.SaveChangesAsync();
+        }
+        factory.Sessions.Sessions[SessionId] = data with
+        {
+            Samples = new(data.Samples.Samples.Select(sample => sample with { DistanceMetres = 251 }).ToList(), false)
+        };
+        await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
+        factory.Time.Advance(TimeSpan.FromMinutes(10));
+        await RunToTheLastAttemptAsync();
+
+        await using var after = factory.Db();
+        var kept = await after.Jobs.SingleAsync();
+        Assert.NotNull(kept.OutOfDateAt);
+        Assert.Equal(sent, kept.Description);
+        Assert.Null(kept.UpdateDueAt);
     }
 
     [PostgresFact]

@@ -206,7 +206,22 @@ internal static class RiderSessionEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired);
+        // The temperature in the file and the conditions line in the description (api/export-contract.md "Conditions").
+        export.MapGet("{id:guid}/conditions", ExportConditions).WithName("GetRidingSessionConditionsForExport")
+            .WithSummary("Get the atmospheric conditions during one of a rider's sessions, for export (Export service account only)")
+            .Produces<RiderSessionConditionsDTO>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired);
     }
+
+    private static async Task<Results<Ok<RiderSessionConditionsDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ExportConditions(
+        Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate,
+        CancellationToken cancellationToken) =>
+        AdministrationAuthorization.IsServiceAccount(user)
+            ? await RiderConditionsEndpoints.SessionOf(riderId, await gate.ScopeAsync(cancellationToken), id, http, storage, cancellationToken)
+            : TypedResults.Forbid();
 
     private static async Task<Results<Ok<RiderSessionDetailDTO>, NotFound, ProblemHttpResult, ForbidHttpResult>> ExportGet(
         Guid riderId, Guid id, ClaimsPrincipal user, HttpContext http, StatisticsDbContext storage, FacilityGate gate,
