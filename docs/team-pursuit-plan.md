@@ -1,6 +1,6 @@
 # Team pursuit pacing
 
-Status: phases 1 (teams) and 2 (pacing) built, not yet checked on four riders in a line. Requested by the owner on 2026-12-30, who confirmed the
+Status: phases 1 (teams) and 2 (pacing) built, and checked on two real rides by a team of four. Requested by the owner on 2026-12-30, who confirmed the
 [decisions](#decisions) the same day. Surveyed `develop` at 2.18.7.
 
 ## Ask
@@ -53,9 +53,18 @@ Three 4000 m rides by two riders taking turns, from public results at Sola, two 
 - In the lap of a change, the rider swinging off had a lap 0.13 to 0.21 s slower than the front of the pair. That is
   the misleading lap above, as large as the pacing errors riders look for.
 
-**Not checked:** a full team of four. Four transponders cross a loop within about half a second, and it is not known how often one
-is missed. No real ride by four known riders was at hand while building phase 2, so the page is tried on calculated rides with
-readings taken out. Check a real one before relying on the turns of a full team.
+Two rides by the same team of four, 4000 m and 3000 m, also from public results at Sola, run through the phase 2 calculation:
+
+- The loops missed nobody: about 200 readings at Red and Green while the riders were in or just behind the line.
+- Turns, team time and gaps agree with the readings, and Red, Green and Finish together give the same turns as Red and Green alone. Each ride
+  had five turns, from one to six laps, and finished with three riders after the first leader swung off for good.
+- Gaps in the line were mostly 0.14 to 0.20 s, until the sprint for the line.
+- With any one reading taken out, a change moved half a lap at most and no wrong time was shown. With only Red and Green, a turn of one lap
+  could then disappear into the one before. With Finish as well it did not.
+- The front was 0.16 to 0.20 s slower in every half lap with a change. Nearly all of that is the gap the new leader already had, so turns and
+  change cost now leave it out. What is left is between -0.02 and 0.08 s.
+
+**Not checked:** more teams than one, a standing start by a team of four, and four riders close together all the way to the finish.
 
 ### Limits
 
@@ -118,10 +127,10 @@ On phones the turns come first and the pace table is collapsed.
 
 | Figure | Definition |
 | --- | --- |
-| Team pace | Time between the first member crossing a loop and the first member crossing it one lap (or half lap) later. Not affected by changes |
+| Team pace | Time between the first member crossing a loop and the first member crossing it one lap (or half lap) later. The old leader's way to the back is not in it, but a change adds the gap the new leader had |
 | Team time | First member over the start to the third member over the finish. The second counts for a pair, and the page says which |
-| Turn | The time a rider is first at consecutive loops, counted in half laps |
-| Change cost | Team pace in the half lap of the change, against the mean of the half laps before and after |
+| Turn | The time a rider is first at consecutive loops, counted in half laps. Its average lap leaves out the gap of the rider who takes over |
+| Change cost | Team pace in the half lap of the change, against the mean of the half laps before and after, without the gaps the new leaders had |
 | Back on | Time from last being first to being last in the line and within 1 s of the rider ahead |
 | Off the line | More than 1 s behind the rider ahead until the end of the effort. Dropping the fourth rider can be planned, so it is a fact, not a fault. Others see them for one more lap |
 
@@ -197,7 +206,7 @@ Deploy order: Access migration and API, Statistics API, then WebUI. All changes 
 ## Tests that decide it works
 
 - Four riders with known turns give the right order, turns and changes, also with one reading missing at any loop.
-- A change does not alter the team pace when the front keeps its speed.
+- A change does not alter the pace of the turns or cost anything when the line keeps its speed.
 - A member never sees another member's passing outside the shared stretch, from before they joined, or after they left.
 - An unknown rider in the line is never named.
 - The team time equals the third member's finish minus the first member's start.
