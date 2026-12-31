@@ -215,7 +215,7 @@ internal static class TeamEffortEndpoints
         static string? Text(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 
-    private static ValidationProblem WrongDistance(string without) => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+    internal static ValidationProblem WrongDistance(string without) => TypedResults.ValidationProblem(new Dictionary<string, string[]>
     {
         ["metres"] = [$"Use {string.Join(", ", TeamEffortLimits.Distances)}, or leave it out for {without}."]
     });
@@ -251,7 +251,7 @@ internal static class TeamEffortEndpoints
         return found.OrderBy(f => Math.Abs((f.Stretch.Passes[f.Window.First].Time - at).Ticks)).ThenByDescending(f => f.Stretch.Riders.Count).FirstOrDefault();
     }
 
-    private static async Task<(RidingTeamDTO? Team, ProblemHttpResult? Unavailable)> TeamAsync(IRidingTeamReader teams, Guid teamId, ILogger logger,
+    internal static async Task<(RidingTeamDTO? Team, ProblemHttpResult? Unavailable)> TeamAsync(IRidingTeamReader teams, Guid teamId, ILogger logger,
         CancellationToken cancellationToken)
     {
         try
@@ -270,16 +270,16 @@ internal static class TeamEffortEndpoints
         new(Math.Clamp(time.Ticks + (long)(seconds * TimeSpan.TicksPerSecond), DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks), DateTimeKind.Utc);
 
     /// <summary>Sessions of at least two of the team's riders that overlap at one facility.</summary>
-    private sealed record Ride(Guid FacilityId, IReadOnlyList<Part> Parts);
+    internal sealed record Ride(Guid FacilityId, IReadOnlyList<Part> Parts);
 
     /// <summary>What a rider shares of one session.</summary>
-    private sealed record Part(Guid Rider, RidingSession Session, DateTime From);
+    internal sealed record Part(Guid Rider, RidingSession Session, DateTime From);
 
-    private sealed record Row(Guid Rider, Guid TransponderId, Guid StartPassingId, DateTime TimeStart, DateTime TimeEnd, Guid From, Guid To, double Distance, double? Lap);
+    internal sealed record Row(Guid Rider, Guid TransponderId, Guid StartPassingId, DateTime TimeStart, DateTime TimeEnd, Guid From, Guid To, double Distance, double? Lap);
 
-    private sealed record Line(TeamTrack? Track, IReadOnlyList<Row> Rows, IReadOnlyList<TeamStretch> Stretches);
+    internal sealed record Line(TeamTrack? Track, IReadOnlyList<Row> Rows, IReadOnlyList<TeamStretch> Stretches);
 
-    private static async Task<IReadOnlyList<Ride>> RidesAsync(StatisticsDbContext storage, FacilityGate gate, RidingTeamDTO team, DateTime from, DateTime to,
+    internal static async Task<IReadOnlyList<Ride>> RidesAsync(StatisticsDbContext storage, FacilityGate gate, RidingTeamDTO team, DateTime from, DateTime to,
         CancellationToken cancellationToken)
     {
         var riders = team.People.Where(p => p.Role == RidingTeamRoles.Rider).ToDictionary(p => p.UserId);
@@ -323,7 +323,7 @@ internal static class TeamEffortEndpoints
         return rider.SharesAfter is { } after && after.UtcDateTime > day ? after.UtcDateTime : day;
     }
 
-    private static async Task<Line> LineAsync(StatisticsDbContext storage, Ride ride, CancellationToken cancellationToken)
+    internal static async Task<Line> LineAsync(StatisticsDbContext storage, Ride ride, CancellationToken cancellationToken, double minMetres = TeamLine.MinMetres)
     {
         var parts = ride.Parts.ToDictionary(p => p.Session.Id);
         var ids = parts.Keys.ToList();
@@ -336,7 +336,7 @@ internal static class TeamEffortEndpoints
                 s.Distance, s.ClosedLoopDistanceMetres)).ToList();
         if (TeamTrack.From(rows.Select(r => (r.From, r.To, r.Distance, r.Lap))) is not { } track) return new(null, rows, []);
         var crossings = rows.SelectMany(r => new[] { new TeamCrossing(r.Rider, r.From, r.TimeStart), new TeamCrossing(r.Rider, r.To, r.TimeEnd) }).Distinct();
-        return new(track, rows, TeamLine.Find(track, crossings));
+        return new(track, rows, TeamLine.Find(track, crossings, minMetres));
     }
 
     private static async Task<TeamEffortDTO> DetailAsync(StatisticsDbContext storage, Ride ride, TeamTrack track, IReadOnlyList<Row> rows, TeamStretch stretch,
@@ -368,7 +368,7 @@ internal static class TeamEffortEndpoints
                 p.Places.Select(x => new TeamEffortPlaceDTO(x.Rider, State(x.State), x.Gap)).ToList())).ToList());
     }
 
-    private static string State(TeamRiderState state) => state switch
+    internal static string State(TeamRiderState state) => state switch
     {
         TeamRiderState.InLine => TeamPlaceStates.InLine,
         TeamRiderState.Off => TeamPlaceStates.Off,

@@ -57,6 +57,24 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
 - `derny`: a derny was on the track, read by the loops or entered by an admin.
 - `choices`, `earlier` and `later`: what to ask for to see another distance or a start one lap away.
 
+## Live
+
+`GET /api/statistics/teams/{teamId}/live?metres&start` (`StreamTeamLive`), Server-Sent Events, for a coach at the track
+
+- `team` events carry a `TeamLiveDTO` that replaces the one before, sent first and then whenever it changed. `heartbeat` is empty.
+- Same access and limits on what is shared as above. Access is asked again every 30 seconds. The stream ends when the caller is out of the team,
+  their token ran out, the riders or what they share changed, or Access has been away for five minutes. Then reconnect; a 404 is final. 429 when the
+  caller has too many live streams open.
+- An effort shows from 500 m in a line, and for 30 minutes after its last reading. `efforts` has the latest ones: groups last read within 60
+  seconds of each other ride at the same time, the largest first.
+- `metres` (default 4000) is the distance to ride, `distanceMetres` what the loops allow and `riddenMetres` how far the front has come.
+- Without `start` it counts from where the line began. With it, from the loop nearest in time; `earlier` and `later` are the loops beside it, and
+  `rolling` says that they were in a line before the start. A start more than 30 seconds after the last reading waits for the next time they ride in a line.
+- `seconds` is the team time once `finished`. It is null until the deciding rider is read, and stays null when a loop missed the finish or them.
+- `marks`, `turns` and `line` are as in one effort. In `line`, a rider the latest loop has not read yet is `NotTimed`.
+- Nothing is sent from a facility without the Website subscription. `liveTimingOffFacilityId` is where the team rides now while live timing is switched off.
+- No derny, `othersInLine`, name or note: one effort has them afterwards.
+
 ## Names and notes
 
 `PUT /api/statistics/teams/{teamId}/efforts/note?start&metres` (`SaveTeamEffortNote`), with `start` and `metres` as for one effort

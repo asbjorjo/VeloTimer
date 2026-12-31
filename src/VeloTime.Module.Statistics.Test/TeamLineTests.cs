@@ -286,6 +286,48 @@ public sealed class TeamLineTests
     }
 
     [Fact]
+    public void An_effort_under_way_shows_what_is_ridden_and_never_a_turn_that_turns_out_wrong()
+    {
+        var whole = Ride(Passes, Rotation);
+        var turns = Analyse(whole).Turns.Select(t => (t.Rider, t.StartMetres)).ToList();
+        // From 500 m on, after every single reading.
+        for (var read = 26; read <= whole.Count; read++)
+        {
+            var stretch = Assert.Single(TeamLine.Find(Track, whole.Take(read), TeamLine.JoinMetres));
+            var progress = TeamLine.Running(Track, stretch, 0, 4000);
+            Assert.Equal(4000, progress.Metres);
+            Assert.Equal(progress.Effort.Turns.Select(t => (t.Rider, t.StartMetres)), turns.Take(progress.Effort.Turns.Count));
+            Assert.All(progress.Effort.Marks.Where(m => m.HalfLapSeconds is not null && m.Metres is not (375 or 875)), m => Assert.Equal(8, m.HalfLapSeconds!.Value, 3));
+            if (!progress.Finished) Assert.Null(progress.Effort.Window.Seconds);
+            else if (progress.Effort.Window.Seconds is { } seconds) Assert.Equal(256 + 4 * Gap, seconds, 3);
+        }
+        Assert.Equal(256 + 4 * Gap, TeamLine.Running(Track, Assert.Single(TeamLine.Find(Track, whole)), 0, 4000).Effort.Window.Seconds!.Value, 3);
+    }
+
+    [Fact]
+    public void Five_hundred_metres_is_enough_to_show_an_effort_under_way()
+    {
+        Assert.Empty(TeamLine.Find(Track, Ride(6, _ => [A, B, C]), TeamLine.JoinMetres));
+        Assert.Single(TeamLine.Find(Track, Ride(7, _ => [A, B, C]), TeamLine.JoinMetres));
+        Assert.Empty(TeamLine.Find(Track, Ride(12, _ => [A, B, C])));
+    }
+
+    [Fact]
+    public void A_flying_start_counts_from_the_loop_given_and_a_missed_finish_gives_no_time()
+    {
+        var ride = Ride(Passes + 6, _ => [A, B, C]);
+        var stretch = Assert.Single(TeamLine.Find(Track, ride));
+        var progress = TeamLine.Running(Track, stretch, 4, 4000);
+        Assert.True(progress.Finished);
+        Assert.Equal((256 + 2 * Gap, 4000), (Math.Round(progress.Effort.Window.Seconds!.Value, 3), progress.Effort.Window.Metres));
+        // The loop did not read anyone at the finish.
+        var missed = Assert.Single(TeamLine.Find(Track, ride.Where((_, i) => i / 3 != 4 + 48)));
+        progress = TeamLine.Running(Track, missed, 4, 4000);
+        Assert.True(progress.Finished);
+        Assert.Null(progress.Effort.Window.Seconds);
+    }
+
+    [Fact]
     public void A_track_without_loops_the_distance_apart_uses_the_nearest_laps()
     {
         var track = new TeamTrack(390, new Dictionary<Guid, double> { [Red] = 0 });

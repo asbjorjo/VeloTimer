@@ -4469,6 +4469,52 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/teams/{teamId}/live:
+    get:
+      operationId: StreamTeamLive
+      tags: [TeamEfforts]
+      summary: Stream what a riding team rides together, as it is ridden, as Server-Sent Events (anyone in the team)
+      description: 'Each team event''s data is a TeamLiveDTO that replaces the one before; heartbeat is empty. Without start the
+        effort begins where the riders got into a line. The stream ends after a few hours, and when the team''s riders change;
+        reconnect.'
+      security:
+        - Bearer: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: metres
+          in: query
+          description: 4000 (the default), 3000, 2000 or 1000.
+          schema:
+            type: integer
+            format: int32
+        - name: start
+          in: query
+          description: When the effort started; the nearest loop counts.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
   /api/statistics/teams/{teamId}/efforts/note:
     put:
       operationId: SaveTeamEffortNote
