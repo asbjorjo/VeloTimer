@@ -3504,8 +3504,8 @@
   <data name="TeamEffortOthers" xml:space="preserve"><value>Noen som ikke er med på laget, eller ikke deler denne turen, lå i rekken eller rett foran den. Det er ikke sikkert at det var en av dere som lå først hele veien.</value></data>
   <data name="TeamEffortDerny" xml:space="preserve"><value>En derny var på banen under dette draget.</value></data>
   <data name="TeamEffortPace" xml:space="preserve"><value>Fart</value></data>
-  <data name="TeamEffortPaceHalfHelp" xml:space="preserve"><value>Sekunder for hver halve runde helt foran. Prikkene viser hvem som lå først.</value></data>
-  <data name="TeamEffortPaceHelp" xml:space="preserve"><value>Sekunder for hver runde helt foran. Prikkene viser hvem som lå først.</value></data>
+  <data name="TeamEffortPaceHalfHelp" xml:space="preserve"><value>Sekunder for hver halve runde helt foran. Prikkene viser hvem som lå først. Et bytte legger til luken opp til den som lå først, også i samme fart.</value></data>
+  <data name="TeamEffortPaceHelp" xml:space="preserve"><value>Sekunder for hver runde helt foran. Prikkene viser hvem som lå først. Et bytte legger til luken opp til den som lå først, også i samme fart.</value></data>
   <data name="TeamEffortChartOpening" xml:space="preserve"><value>Åpningsrunden er ikke med i grafen.</value></data>
   <data name="TeamEffortPaceTable" xml:space="preserve"><value>Alle tider</value></data>
   <data name="TeamEffortHalfLap" xml:space="preserve"><value>Halv runde</value></data>
@@ -3517,15 +3517,15 @@
   <data name="TeamEffortRunningHelp" xml:space="preserve"><value>Mot jevn fart: sekunder bak (+) eller foran (−) det å kjøre hele draget i samme fart.</value></data>
   <data name="TeamEffortRunningStandingHelp" xml:space="preserve"><value>Mot jevn fart: sekunder bak (+) eller foran (−) det å kjøre alt etter åpningsrunden i samme fart.</value></data>
   <data name="TeamEffortTurns" xml:space="preserve"><value>Føringer</value></data>
-  <data name="TeamEffortTurnsHelp" xml:space="preserve"><value>Regnet fra sløyfe til sløyfe, så et bytte kan ha skjedd litt tidligere.</value></data>
-  <data name="TeamEffortTurnsLapHelp" xml:space="preserve"><value>Regnet fra sløyfe til sløyfe, så et bytte kan ha skjedd litt tidligere. Banen har ikke sløyfer en halv runde fra hverandre, så det går ikke å si hva et bytte kostet.</value></data>
+  <data name="TeamEffortTurnsHelp" xml:space="preserve"><value>Regnet fra sløyfe til sløyfe, så et bytte kan ha skjedd litt tidligere. Luken til den som overtar, er trukket fra rundetidene.</value></data>
+  <data name="TeamEffortTurnsLapHelp" xml:space="preserve"><value>Regnet fra sløyfe til sløyfe, så et bytte kan ha skjedd litt tidligere. Luken til den som overtar, er trukket fra rundetidene. Banen har ikke sløyfer en halv runde fra hverandre, så det går ikke å si hva et bytte kostet.</value></data>
   <data name="TeamEffortRider" xml:space="preserve"><value>Rytter</value></data>
   <data name="TeamEffortLaps" xml:space="preserve"><value>Runder</value></data>
   <data name="TeamEffortFromPrevious" xml:space="preserve"><value>Fra forrige</value></data>
   <data name="TeamEffortChangeCost" xml:space="preserve"><value>Bytte</value></data>
   <data name="TeamEffortBackOn" xml:space="preserve"><value>Tilbake på hjul</value></data>
   <data name="TeamEffortSeconds" xml:space="preserve"><value>{0} s</value></data>
-  <data name="TeamEffortChangeHelp" xml:space="preserve"><value>Bytte: den halve runden der rytteren overtok, mot de halve rundene før og etter. Pluss er tapt tid.</value></data>
+  <data name="TeamEffortChangeHelp" xml:space="preserve"><value>Bytte: den halve runden der rytteren overtok, mot de halve rundene før og etter, uten luken opp til den som lå først. Pluss er tapt fart.</value></data>
   <data name="TeamEffortBackOnHelp" xml:space="preserve"><value>Tilbake på hjul: fra den siste sløyfen helt foran til sist i rekken.</value></data>
   <data name="TeamEffortFrontShare" xml:space="preserve"><value>Først</value></data>
   <data name="TeamEffortFrontLap" xml:space="preserve"><value>Runde som først</value></data>

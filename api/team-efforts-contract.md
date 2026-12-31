@@ -39,12 +39,14 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
 
 - `seconds`: first rider over the start to `timedRider` over the finish. That is the third, as in the rules, or the second for a pair and for a
   team that is down to two. Null when a loop missed somebody who may decide it.
-- `marks`: the front of the team at every half lap (`halfLaps`) or lap, whoever it is, so a change of leader does not slow it. Null where
+- `marks`: the front of the team at every half lap (`halfLaps`) or lap, whoever it is. A new leader was a wheel behind, so a change adds that
+  gap (about 0.15 s) to the lap and half lap it is in, also at the same speed. Null where
   the loop may have missed the leader. A leader who gets more than 1 s clear is still the front, with the gap on the second rider, for a
   lap or until they are back in the line. The lap where such a leader is gone has no time.
 - `turns`: a rider leads from the first loop where they are in front and still ahead of the old leader the next time both are read. One missed
-  reading is never a change; it can move one to the next loop. `changeSeconds` is the half lap of the change against the mean of its
-  neighbours, `backOnSeconds` the time from the last loop in front to being last in the line.
+  reading is never a change; it can move one to the next loop. `lapSeconds` and `changeSeconds` are
+  without the gap of the rider taking over, read at the loop before, so an even speed gives even laps and changes of zero. `changeSeconds` is the
+  half lap of the change against the mean of its neighbours, `backOnSeconds` the time from the last loop in front to being last in the line.
 - `riders`: share of the distance in front, average lap there, average gap in the line, and `leftAtMetres` when they were more than 1 s behind
   until the end, for at least half a lap.
 - `passes`: the line at every loop. `state` is `InLine`, `Off` (left the line at most a lap ago, or at the finish), `NotTimed` (missed by the loop) or `Away`.
