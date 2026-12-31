@@ -43,6 +43,8 @@ internal static class TeamLiveEndpoints
         var riders = team.People.Where(p => p.Role == RidingTeamRoles.Rider).Select(p => p.UserId).ToList();
         if (broker.TryOpen(riders, caller, coach: true) is not { } subscription) return TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
 
+        // Closes the subscription even when the response never starts; disposing twice is harmless.
+        http.Response.RegisterForDispose(subscription);
         http.Response.Headers.CacheControl = "no-store";
         // Tell reverse proxies (nginx-style) not to buffer the stream.
         http.Response.Headers["X-Accel-Buffering"] = "no";

@@ -36,8 +36,12 @@ internal static class TeamLiveReader
         }
         if (found.Count == 0) return new([], off);
         var latest = found.Max(f => f.Stretch.End);
-        return new(found.Where(f => f.Stretch.End >= latest - SameTime).OrderByDescending(f => f.Stretch.Riders.Count).ThenBy(f => f.Stretch.Start)
-            .Select(f => Effort(f.Facility, f.Track, f.Stretch, metres, start)).ToList());
+        // Each rider's latest line: a group that is done stays to be talked through while another one rides.
+        var shown = new List<(Guid Facility, TeamTrack Track, TeamStretch Stretch)>();
+        foreach (var next in found.OrderByDescending(f => f.Stretch.End).ThenByDescending(f => f.Stretch.Riders.Count))
+            if (!shown.Any(s => s.Stretch.Riders.Any(next.Stretch.Riders.Contains))) shown.Add(next);
+        return new(shown.OrderByDescending(f => f.Stretch.End >= latest - SameTime ? DateTime.MaxValue : f.Stretch.End)
+            .ThenByDescending(f => f.Stretch.Riders.Count).ThenBy(f => f.Stretch.Start).Select(f => Effort(f.Facility, f.Track, f.Stretch, metres, start)).ToList());
     }
 
     private static TeamLiveEffortDTO Effort(Guid facility, TeamTrack track, TeamStretch stretch, int metres, DateTime? start)
@@ -48,6 +52,7 @@ internal static class TeamLiveReader
         // While the leader's time is on its way, the line at the loop before is the last one known.
         var last = effort.Passes.Count - 1;
         while (last > 0 && effort.Passes[last].Leader is null) last--;
+        var latest = first + effort.Passes.Count >= passes.Count;
         return new(RiderSessionEndpoints.Utc(effort.Start), RiderSessionEndpoints.Utc(effort.End), facility, track.LapMetres, distance, effort.Window.Metres, finished,
             effort.Window.Seconds, effort.Window.TimedRider, first > 0, effort.Standing, effort.HalfLaps, Loop(first - 1), Loop(first + 1),
             effort.Marks.Select(m => new TeamEffortMarkDTO(m.Metres, m.Seconds, m.LapSeconds, m.HalfLapSeconds)).ToList(),
@@ -57,7 +62,8 @@ internal static class TeamLiveReader
         DateTimeOffset? Loop(int i) => i >= 0 && i < passes.Count ? RiderSessionEndpoints.Utc(passes[i].Time) : null;
 
         // Nothing comes after the latest loop to tell a rider who stopped from one it has not read: whoever was in the line before it still is.
-        TeamRiderState Now(TeamPlace place) => place.State == TeamRiderState.Away && last > 0
+        // Riders who went on after the finish have told it.
+        TeamRiderState Now(TeamPlace place) => latest && place.State == TeamRiderState.Away && last > 0
             && effort.Passes[last - 1].Places.Any(p => p.Rider == place.Rider && p.State is TeamRiderState.InLine or TeamRiderState.NotTimed)
             ? TeamRiderState.NotTimed : place.State;
     }

@@ -17,6 +17,9 @@ internal sealed class TeamLiveStream(RidingTeamDTO team, Func<CancellationToken,
     Func<CancellationToken, Task<RidingTeamDTO?>> recheck, RiderLiveSubscription subscription, RiderLiveOptions options, JsonSerializerOptions json,
     Metrics metrics, TimeProvider time)
 {
+    /// <summary>How long Access gets to answer: the riders keep passing meanwhile, and nothing is sent.</summary>
+    internal static readonly TimeSpan RecheckBudget = TimeSpan.FromSeconds(3);
+
     public async IAsyncEnumerable<SseItem<string>> RunAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         metrics.LiveStreamOpened();
@@ -34,10 +37,12 @@ internal sealed class TeamLiveStream(RidingTeamDTO team, Func<CancellationToken,
                 if (time.GetUtcNow() - asked >= options.TeamRecheckInterval)
                 {
                     asked = time.GetUtcNow();
+                    using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    budget.CancelAfter(RecheckBudget);
                     try
                     {
                         // The stream is worked out for these riders and what they shared when it began; the client opens a new one.
-                        if (await recheck(cancellationToken) is not { } now || !Shares(now).SetEquals(Shares(team))) yield break;
+                        if (await recheck(budget.Token) is not { } now || !Shares(now).SetEquals(Shares(team))) yield break;
                         confirmed = asked;
                     }
                     // Access is away for a moment; not for so long that nobody can leave the team.

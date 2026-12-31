@@ -65,13 +65,13 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
 - Same access and limits on what is shared as above. Access is asked again every 30 seconds. The stream ends when the caller is out of the team,
   their token ran out, the riders or what they share changed, or Access has been away for five minutes. Then reconnect; a 404 is final. 429 when the
   caller has too many live streams open.
-- An effort shows from 500 m in a line, and for 30 minutes after its last reading. `efforts` has the latest ones: groups last read within 60
-  seconds of each other ride at the same time, the largest first.
+- An effort shows from 500 m in a line, and for 30 minutes after its last reading. `efforts` has each rider's latest one, so two groups
+  are two efforts, also when one is done. Those last read within 60 seconds of the newest come first, the largest of them on top.
 - `metres` (default 4000) is the distance to ride, `distanceMetres` what the loops allow and `riddenMetres` how far the front has come.
 - Without `start` it counts from where the line began. With it, from the loop nearest in time; `earlier` and `later` are the loops beside it, and
   `rolling` says that they were in a line before the start. A start more than 30 seconds after the last reading waits for the next time they ride in a line.
 - `seconds` is the team time once `finished`. It is null until the deciding rider is read, and stays null when a loop missed the finish or them.
-- `marks`, `turns` and `line` are as in one effort. In `line`, a rider the latest loop has not read yet is `NotTimed`.
+- `marks`, `turns` and `line` are as in one effort. In `line`, a rider the latest loop has not read yet is `NotTimed`, until a later loop tells that they left.
 - Nothing is sent from a facility without the Website subscription. `liveTimingOffFacilityId` is where the team rides now while live timing is switched off.
 - No power (`watts` on the turns is null), derny, `othersInLine`, name or note: one effort has them afterwards.
 

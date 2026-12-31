@@ -44,7 +44,17 @@ public sealed class TeamLiveEndpointTests : IAsyncLifetime
     {
         public volatile List<RidingTeamPersonDTO>? People = [];
         public volatile Exception? Failure;
-        public Task<RidingTeamDTO?> GetAsync(Guid teamId, CancellationToken cancellationToken) => Failure is { } failure ? throw failure
+        /// <summary>Access hangs until the caller gives up.</summary>
+        public volatile bool Hangs;
+        public volatile int GaveUp;
+        public async Task<RidingTeamDTO?> GetAsync(Guid teamId, CancellationToken cancellationToken)
+        {
+            try { if (Hangs) await Task.Delay(Timeout.Infinite, cancellationToken); }
+            finally { if (Hangs) GaveUp++; }
+            return await AnswerAsync(teamId);
+        }
+
+        private Task<RidingTeamDTO?> AnswerAsync(Guid teamId) => Failure is { } failure ? throw failure
             : Task.FromResult(People is { } people ? new RidingTeamDTO(teamId, "Team", LongAgo, RidingTeamRoles.Coach, false, people, null, null) : null);
     }
 
@@ -171,6 +181,50 @@ public sealed class TeamLiveEndpointTests : IAsyncLifetime
             Assert.True(await events.MoveNextAsync());
             Assert.Equal(TeamLiveEvents.Heartbeat, events.Current.EventType);
         }
+    }
+
+    [Fact]
+    public async Task A_slow_access_does_not_hold_the_laps_back()
+    {
+        var sessions = await RideAsync([anna, ben, cleo], 0, 5);
+        await using var events = await OpenAsync();
+        await TeamAsync(events);
+        teams.Hangs = true;
+        await RideAsync([anna, ben, cleo], 6, 7, sessions);
+        // The question about the team is on its way when the hint comes.
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        Hint(anna);
+        Assert.Equal(875, Assert.Single((await TeamAsync(events).WaitAsync(TimeSpan.FromSeconds(15))).Efforts).RiddenMetres);
+        Assert.True(teams.GaveUp > 0);
+    }
+
+    [Fact]
+    public async Task A_group_that_is_done_stays_while_another_one_rides()
+    {
+        var (dina, erik) = (Guid.NewGuid(), Guid.NewGuid());
+        teams.People!.AddRange([Person(dina), Person(erik)]);
+        await RideAsync([anna, ben, cleo], 0, 8);
+        var later = start.AddMinutes(3);
+        await RideAsync([dina, erik], 0, 6, at: later);
+        var efforts = (await FirstAsync("?metres=1000")).Efforts;
+        Assert.Equal([(dina, false), (anna, true)], efforts.Select(e => (e.Line[0].Rider, e.Finished)));
+
+        // Anna rides again: her earlier effort is on the pacing page.
+        await RideAsync([anna, dina, erik], 0, 6, at: later.AddMinutes(2));
+        Assert.Equal([anna, dina, erik], Assert.Single((await FirstAsync("?metres=1000")).Efforts).Line.Select(p => p.Rider));
+    }
+
+    [Fact]
+    public async Task A_rider_who_left_before_the_finish_is_not_waited_for()
+    {
+        // Cleo is read last a half lap before 1000 m; the others ride on.
+        var sessions = await RideAsync([anna, ben, cleo], 0, 7);
+        await RideAsync([anna, ben], 8, 8, sessions);
+        Assert.Equal("NotTimed", Cleo(await FirstAsync("?metres=1000")));
+        await RideAsync([anna, ben], 9, 14, sessions);
+        Assert.NotEqual("NotTimed", Cleo(await FirstAsync("?metres=1000")));
+
+        string? Cleo(TeamLiveDTO live) => Assert.Single(live.Efforts).Line.SingleOrDefault(p => p.Rider == cleo)?.State;
     }
 
     [Fact]
