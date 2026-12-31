@@ -126,6 +126,13 @@ public class StatisticsDbContext : BaseDbContext
             e.HasOne<StatisticsItem>().WithMany().HasForeignKey(m => m.StatisticsItemId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<TeamTarget>(e => e.HasKey(t => new { t.TeamId, t.Metres }));
+        modelBuilder.Entity<TeamEffortNote>(e =>
+        {
+            e.HasIndex(n => new { n.TeamId, n.At });
+            e.HasIndex(n => n.WrittenByUserId);
+            e.Property(n => n.Name).HasMaxLength(TeamEffortNote.MaxName);
+            e.Property(n => n.Note).HasMaxLength(TeamEffortNote.MaxNote);
+        });
         modelBuilder.Entity<TransponderBatteryWarning>(e =>
         {
             e.Property(w => w.LastError).HasMaxLength(2000);

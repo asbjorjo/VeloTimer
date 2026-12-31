@@ -287,6 +287,17 @@ internal static class StatsProfileEndpoints
             await storage.Set<SessionPower>().Where(p => p.UserId == userId).ExecuteDeleteAsync();
             await storage.Set<RiderTotalMass>().Where(m => m.UserId == userId).ExecuteDeleteAsync();
             await storage.Set<RaceEffortMark>().Where(m => m.UserId == userId).ExecuteDeleteAsync();
+            // What the rider wrote about team rides goes too, and their id from what others wrote. In one statement, so that somebody saving a
+            // note at the same moment cannot fail the deletion. Without riders a note belongs to no ride, and nobody can reach it.
+            await storage.Set<TeamEffortNote>().Where(n => n.WrittenByUserId == userId).ExecuteDeleteAsync();
+            if (storage.Database.IsNpgsql())
+                await storage.Database.ExecuteSqlAsync($"UPDATE statistics.team_effort_note SET riders = array_remove(riders, {userId}) WHERE {userId} = ANY(riders)");
+            else
+            {
+                foreach (var note in await storage.Set<TeamEffortNote>().Where(n => n.Riders.Contains(userId)).ToListAsync()) note.Riders = [.. note.Riders.Where(r => r != userId)];
+                await storage.SaveChangesAsync();
+            }
+            await storage.Set<TeamEffortNote>().Where(n => n.Riders.Count == 0).ExecuteDeleteAsync();
             storage.Set<StatsProfile>().Remove(profile);
             await storage.SaveChangesAsync();
             await transaction.CommitAsync();

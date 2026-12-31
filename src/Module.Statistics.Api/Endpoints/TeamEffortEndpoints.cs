@@ -12,7 +12,7 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
 /// What a riding team rode together, and its pacing (docs/team-pursuit-plan.md, api/team-efforts-contract.md). Worked out on
-/// every read from the riders' samples; only the times a team aims for are stored. Open to the people in the team, as Access has them, and not to
+/// every read from the riders' samples; only the times a team aims for, and its names and notes, are stored. Open to the people in the team, as Access has them, and not to
 /// personal access tokens. A rider's times count from the day they joined, and only what was ridden in a line leaves here.
 /// </summary>
 internal static class TeamEffortEndpoints
@@ -37,6 +37,14 @@ internal static class TeamEffortEndpoints
         teams.MapGet("/detail", Get).WithName("GetTeamEffort")
             .WithSummary("Get the pacing of one effort of a riding team: laps, turns in front, and the line at every loop (anyone in the team)")
             .Produces<TeamEffortDTO>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        teams.MapPut("/note", SaveNote).WithName("SaveTeamEffortNote")
+            .WithSummary("Name what a riding team rode together at a time and write a note about it; empty removes them (anyone in the team)")
+            .Produces<TeamEffortNoteDTO>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
@@ -113,7 +121,7 @@ internal static class TeamEffortEndpoints
     }
 
     private static async Task<Results<Ok<TeamEffortsDTO>, NotFound, ValidationProblem, ProblemHttpResult>> List(
-        Guid teamId, [FromQuery] DateTimeOffset from, [FromQuery] DateTimeOffset to, HttpContext http, IRidingTeamReader teams,
+        Guid teamId, [FromQuery] DateTimeOffset from, [FromQuery] DateTimeOffset to, [FromQuery] int? metres, HttpContext http, IRidingTeamReader teams,
         StatisticsDbContext storage, FacilityGate gate, ILogger<IRidingTeamReader> logger, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -122,6 +130,7 @@ internal static class TeamEffortEndpoints
             {
                 ["to"] = [$"Use a period of at most {TeamEffortLimits.MaxDays} days."]
             });
+        if (metres is { } asked && !TeamEffortLimits.Distances.Contains(asked)) return WrongDistance("the longest of them that fits");
         var (team, unavailable) = await TeamAsync(teams, teamId, logger, cancellationToken);
         if (unavailable is not null) return unavailable;
         if (team is null) return TypedResults.NotFound();
@@ -129,17 +138,20 @@ internal static class TeamEffortEndpoints
         var scope = await gate.ScopeAsync(cancellationToken);
         var (start, end) = (from.UtcDateTime, to.UtcDateTime);
         var efforts = new List<TeamEffortSummaryDTO>();
+        IReadOnlyList<int> distances = metres is { } only ? [only] : TeamEffortLimits.Distances;
+        var notes = await NotesAsync(storage, teamId, Moved(start, -RideReach.TotalSeconds), Moved(end, RideReach.TotalSeconds), cancellationToken);
         foreach (var ride in await RidesAsync(storage, gate, team, start, end, cancellationToken))
         {
             if (!scope.Allows(ride.FacilityId) || await LineAsync(storage, ride, cancellationToken) is not { Track: { } track } line) continue;
             foreach (var stretch in line.Stretches)
             {
-                var window = TeamEffortLimits.Distances.Select(d => TeamLine.Fastest(track, stretch, d)).FirstOrDefault(w => w is not null);
+                var window = distances.Select(d => TeamLine.Fastest(track, stretch, d)).FirstOrDefault(w => w is not null);
                 if (window is null) continue;
                 var at = stretch.Passes[window.First].Time;
                 if (at < start || at >= end) continue;
                 efforts.Add(new(RiderSessionEndpoints.Utc(at), window.Metres, window.Seconds!.Value, window.TimedRider,
-                    window.Seconds.Value / window.Metres * track.LapMetres, ride.FacilityId, TeamLine.Riders(stretch, window), stretch.Metres));
+                    window.Seconds.Value / window.Metres * track.LapMetres, ride.FacilityId, TeamLine.Riders(stretch, window), stretch.Metres,
+                    About(notes, stretch, line.Stretches).FirstOrDefault()?.Name));
             }
         }
         return TypedResults.Ok(new TeamEffortsDTO(efforts.OrderBy(e => e.Seconds / e.DistanceMetres).ThenBy(e => e.Start)
@@ -151,17 +163,82 @@ internal static class TeamEffortEndpoints
         StatisticsDbContext storage, FacilityGate gate, ILogger<IRidingTeamReader> logger, CancellationToken cancellationToken)
     {
         http.Response.Headers.CacheControl = "no-store";
-        if (metres is { } asked && !TeamEffortLimits.Distances.Contains(asked))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["metres"] = [$"Use {string.Join(", ", TeamEffortLimits.Distances)}, or leave it out for the whole stretch."]
-            });
+        if (metres is { } asked && !TeamEffortLimits.Distances.Contains(asked)) return WrongDistance("the whole stretch");
         var (team, unavailable) = await TeamAsync(teams, teamId, logger, cancellationToken);
         if (unavailable is not null) return unavailable;
         if (team is null) return TypedResults.NotFound();
 
-        var at = start.UtcDateTime;
-        var found = new List<(Ride Ride, TeamTrack Track, IReadOnlyList<Row> Rows, TeamStretch Stretch, TeamWindow Window)>();
+        if (await FindAsync(storage, gate, team, start.UtcDateTime, metres, cancellationToken) is not { } effort) return TypedResults.NotFound();
+        if (!(await gate.ScopeAsync(cancellationToken)).Allows(effort.Ride.FacilityId)) return FacilityInactive.Problem();
+        var note = About(await NotesAsync(storage, teamId, effort.Stretch.Start, effort.Stretch.End, cancellationToken), effort.Stretch, effort.Stretches).FirstOrDefault();
+        return TypedResults.Ok((await DetailAsync(storage, effort.Ride, effort.Track, effort.Rows, effort.Stretch, effort.Window, metres, cancellationToken))
+            with { Name = note?.Name, Note = note?.Note });
+    }
+
+    /// <summary>The name and note are of the stretch, so every effort in it has the same.</summary>
+    private static async Task<Results<Ok<TeamEffortNoteDTO>, NotFound, UnauthorizedHttpResult, ValidationProblem, ProblemHttpResult>> SaveNote(
+        Guid teamId, [FromQuery] DateTimeOffset start, [FromQuery] int? metres, TeamEffortNoteDTO request, HttpContext http, IRidingTeamReader teams,
+        StatisticsDbContext storage, FacilityGate gate, TimeProvider clock, ILogger<IRidingTeamReader> logger, CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (RiderSessionEndpoints.Rider(http.User) is not { } writer) return TypedResults.Unauthorized();
+        if (metres is { } asked && !TeamEffortLimits.Distances.Contains(asked)) return WrongDistance("the whole stretch");
+        var (name, note) = (Text(request.Name), Text(request.Note));
+        if (name?.Length > TeamEffortLimits.MaxNameLength || note?.Length > TeamEffortLimits.MaxNoteLength || name?.Any(char.IsControl) == true || note?.Contains('\0') == true)
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["name"] = [$"Use a name of one line and at most {TeamEffortLimits.MaxNameLength} characters, and a note of at most {TeamEffortLimits.MaxNoteLength}."]
+            });
+        var (team, unavailable) = await TeamAsync(teams, teamId, logger, cancellationToken);
+        if (unavailable is not null) return unavailable;
+        if (team is null) return TypedResults.NotFound();
+        if (await FindAsync(storage, gate, team, start.UtcDateTime, metres, cancellationToken) is not { } effort) return TypedResults.NotFound();
+        if (!(await gate.ScopeAsync(cancellationToken)).Allows(effort.Ride.FacilityId)) return FacilityInactive.Problem();
+
+        // Somebody writing at the same moment can leave two; the newest is shown, and the next save clears both.
+        var stretch = effort.Stretch;
+        var old = About(await NotesAsync(storage, teamId, stretch.Start, stretch.End, cancellationToken), stretch, effort.Stretches).Select(n => n.Id).ToList();
+        await using var transaction = await storage.Database.BeginTransactionAsync(cancellationToken);
+        await storage.Set<TeamEffortNote>().Where(n => old.Contains(n.Id)).ExecuteDeleteAsync(cancellationToken);
+        if (name is not null || note is not null)
+        {
+            storage.Add(new TeamEffortNote
+            {
+                Id = Guid.CreateVersion7(), TeamId = teamId, At = stretch.Start + (stretch.End - stretch.Start) / 2, Riders = [.. stretch.Riders],
+                Name = name, Note = note, WrittenByUserId = writer, WrittenAt = clock.GetUtcNow().UtcDateTime
+            });
+            await storage.SaveChangesAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Ok(new TeamEffortNoteDTO(name, note));
+
+        static string? Text(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+
+    private static ValidationProblem WrongDistance(string without) => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+    {
+        ["metres"] = [$"Use {string.Join(", ", TeamEffortLimits.Distances)}, or leave it out for {without}."]
+    });
+
+    private static Task<List<TeamEffortNote>> NotesAsync(StatisticsDbContext storage, Guid teamId, DateTime from, DateTime to, CancellationToken cancellationToken) =>
+        storage.Set<TeamEffortNote>().AsNoTracking().Where(n => n.TeamId == teamId && n.At >= from && n.At <= to).ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// What was written about a stretch, the newest first. A rider can leave one group for another on the track at the same time, so what was
+    /// written belongs to the stretch that shares most riders with it, and to no other.
+    /// </summary>
+    private static IEnumerable<TeamEffortNote> About(IEnumerable<TeamEffortNote> notes, TeamStretch stretch, IReadOnlyList<TeamStretch> all) =>
+        notes.Where(n => ReferenceEquals(stretch, all.Where(s => n.At >= s.Start && n.At <= s.End && n.Riders.Intersect(s.Riders).Any())
+                .OrderByDescending(s => n.Riders.Intersect(s.Riders).Count()).ThenBy(s => s.Riders.Except(n.Riders).Count()).ThenBy(s => s.Start).FirstOrDefault()))
+            .OrderByDescending(n => n.WrittenAt).ThenBy(n => n.Id);
+
+    private sealed record Found(Ride Ride, TeamTrack Track, IReadOnlyList<Row> Rows, IReadOnlyList<TeamStretch> Stretches, TeamStretch Stretch, TeamWindow Window);
+
+    /// <summary>The effort that starts nearest a time, over a distance or as the whole stretch.</summary>
+    private static async Task<Found?> FindAsync(StatisticsDbContext storage, FacilityGate gate, RidingTeamDTO team, DateTime at, int? metres,
+        CancellationToken cancellationToken)
+    {
+        var found = new List<Found>();
         foreach (var ride in await RidesAsync(storage, gate, team, Moved(at, -1), Moved(at, 1), cancellationToken))
         {
             if (await LineAsync(storage, ride, cancellationToken) is not { Track: { } track } line) continue;
@@ -169,12 +246,9 @@ internal static class TeamEffortEndpoints
                 if ((metres is { } distance
                         ? TeamLine.Windows(track, stretch, distance).MinBy(w => Math.Abs((stretch.Passes[w.First].Time - at).Ticks))
                         : TeamLine.Whole(track, stretch)) is { } window)
-                    found.Add((ride, track, line.Rows, stretch, window));
+                    found.Add(new(ride, track, line.Rows, line.Stretches, stretch, window));
         }
-        if (found.Count == 0) return TypedResults.NotFound();
-        var effort = found.OrderBy(f => Math.Abs((f.Stretch.Passes[f.Window.First].Time - at).Ticks)).ThenByDescending(f => f.Stretch.Riders.Count).First();
-        if (!(await gate.ScopeAsync(cancellationToken)).Allows(effort.Ride.FacilityId)) return FacilityInactive.Problem();
-        return TypedResults.Ok(await DetailAsync(storage, effort.Ride, effort.Track, effort.Rows, effort.Stretch, effort.Window, metres, cancellationToken));
+        return found.OrderBy(f => Math.Abs((f.Stretch.Passes[f.Window.First].Time - at).Ticks)).ThenByDescending(f => f.Stretch.Riders.Count).FirstOrDefault();
     }
 
     private static async Task<(RidingTeamDTO? Team, ProblemHttpResult? Unavailable)> TeamAsync(IRidingTeamReader teams, Guid teamId, ILogger logger,

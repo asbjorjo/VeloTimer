@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Statistics.Api.Endpoints;
@@ -150,6 +151,133 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task A_name_and_a_note_belong_to_the_whole_ride_and_to_those_who_rode_it()
+    {
+        await RideAsync([anna, ben]);
+        // The other half of the team, on the track at the same time.
+        await RideAsync([cleo, dina], Start.AddSeconds(4));
+        using var client = Client(anna);
+        var response = await client.PutAsJsonAsync(Note(Utc(Start), 4000), new TeamEffortNoteDTO(" Before the race ", "Headwind\non the back straight"));
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        Assert.Equal(new("Before the race", "Headwind\non the back straight"), await response.Content.ReadFromJsonAsync<TeamEffortNoteDTO>());
+
+        var efforts = await EffortsAsync(client);
+        Assert.Equal([("Before the race", true), (null, false)], efforts.OrderBy(e => e.Start).Select(e => (e.Name, e.Riders.Contains(anna))));
+        // Every distance in the stretch has it.
+        foreach (var metres in new int?[] { 4000, 1000, null })
+            Assert.Equal(("Before the race", "Headwind\non the back straight"), await DetailAsync(client, Utc(Start), metres) is var e ? (e.Name, e.Note) : default);
+
+        await PutAsync(Utc(Start.AddSeconds(Lap)), 2000, new("Second try", null));
+        Assert.Equal(("Second try", null), await DetailAsync(client, Utc(Start)) is var changed ? (changed.Name, changed.Note) : default);
+        await PutAsync(Utc(Start), null, new("", " "));
+        Assert.All(await EffortsAsync(client), e => Assert.Null(e.Name));
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<TeamEffortNote>());
+
+        async Task PutAsync(DateTimeOffset start, int? metres, TeamEffortNoteDTO note) =>
+            (await client.PutAsJsonAsync(Note(start, metres), note)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task A_rider_who_changes_group_does_not_take_the_note_along()
+    {
+        var erik = Guid.NewGuid();
+        teams.People.Add(Person(erik));
+        // Cleo rides behind Ben for half of it, and then behind Erik in the group four seconds back.
+        await RideAsync([anna, ben, cleo, dina, erik], behind: (rider, pass) =>
+            rider == anna ? 0 : rider == ben ? Gap : rider == dina ? 4 : rider == erik ? 4 + Gap : pass <= 20 ? 2 * Gap : 4 + 2 * Gap);
+        using var client = Client(anna);
+        var (first, second) = (Utc(Start), Utc(Start.AddSeconds(4)));
+        Assert.All([await DetailAsync(client, first, null), await DetailAsync(client, second, null)], e => Assert.Contains(e.Riders, r => r.Rider == cleo));
+
+        await SaveAsync(first, "Front group");
+        Assert.Equal(("Front group", null), await NamesAsync());
+        await SaveAsync(second, null);
+        Assert.Equal(("Front group", null), await NamesAsync());
+        await SaveAsync(second, "Back group");
+        Assert.Equal(("Front group", "Back group"), await NamesAsync());
+        await SaveAsync(first, null);
+        Assert.Equal((null, "Back group"), await NamesAsync());
+
+        async Task SaveAsync(DateTimeOffset start, string? name) =>
+            (await client.PutAsJsonAsync(Note(start, null), new TeamEffortNoteDTO(name, null))).EnsureSuccessStatusCode();
+        async Task<(string?, string?)> NamesAsync() => ((await DetailAsync(client, first, null)).Name, (await DetailAsync(client, second, null)).Name);
+    }
+
+    [Fact]
+    public async Task A_note_is_refused_where_there_is_nothing_to_write_about_and_by_others()
+    {
+        await RideAsync([anna, ben]);
+        using var client = Client(anna);
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(client, Utc(Start.AddDays(-1)), new("Name", null)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(client, Utc(Start), new(new string('x', TeamEffortLimits.MaxNameLength + 1), null)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(client, Utc(Start), new(null, new string('x', TeamEffortLimits.MaxNoteLength + 1))));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(client, Utc(Start), new("Two\nlines", null)));
+        factory.Visibility.Hide(facility);
+        Assert.Equal(HttpStatusCode.PaymentRequired, await StatusAsync(client, Utc(Start), new("Name", null)));
+        teams.Failure = new HttpRequestException("down");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await StatusAsync(client, Utc(Start), new("Name", null)));
+
+        await using var outside = new StatisticsApiFactory { ConfigureAdditionalServices = s => s.AddSingleton<IRidingTeamReader>(new NoTeam()) };
+        await outside.InitializeDatabaseAsync();
+        using var stranger = outside.CreateClient();
+        stranger.DefaultRequestHeaders.Add("X-Test-Subject", Guid.NewGuid().ToString());
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(stranger, Utc(Start), new("Name", null)));
+        stranger.DefaultRequestHeaders.Add("X-Test-Anonymous", "1");
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(stranger, Utc(Start), new("Name", null)));
+
+        async Task<HttpStatusCode> StatusAsync(HttpClient http, DateTimeOffset start, TeamEffortNoteDTO note) =>
+            (await http.PutAsJsonAsync(Note(start, 4000), note)).StatusCode;
+    }
+
+    [Fact]
+    public async Task The_list_can_be_asked_for_one_distance()
+    {
+        await RideAsync([anna, ben]);
+        using var client = factory.CreateClient();
+        Assert.Equal(3000, Assert.Single((await client.GetFromJsonAsync<TeamEffortsDTO>(List() + "&metres=3000"))!.Efforts).DistanceMetres);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(List() + "&metres=1234")).StatusCode);
+    }
+
+    [Fact]
+    public async Task What_a_rider_wrote_goes_with_their_profile_and_their_id_from_what_others_wrote()
+    {
+        await RideAsync([anna, ben]);
+        await RideAsync([anna, ben], Start.AddHours(1));
+        await RideAsync([cleo, dina], Start.AddHours(2));
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<StatisticsDbContext>();
+            storage.AddRange(new[] { anna, cleo, dina }.Select(id => new StatsProfile { UserId = id, ProfileName = $"Rider {id}" }));
+            await storage.SaveChangesAsync();
+        }
+        using var one = Client(anna);
+        using var other = Client(ben);
+        using var admin = Client(Guid.NewGuid());
+        admin.DefaultRequestHeaders.Add("X-Test-Grant", "statistics.definitions.manage|platform|");
+        (await one.PutAsJsonAsync(Note(Utc(Start), 4000), new TeamEffortNoteDTO("Anna's", null))).EnsureSuccessStatusCode();
+        (await other.PutAsJsonAsync(Note(Utc(Start.AddHours(1)), 4000), new TeamEffortNoteDTO("Ben's", null))).EnsureSuccessStatusCode();
+
+        (await other.PutAsJsonAsync(Note(Utc(Start.AddHours(2)), 4000), new TeamEffortNoteDTO("Of two who leave", null))).EnsureSuccessStatusCode();
+
+        // The last one goes when nobody who rode it is left.
+        foreach (var id in new[] { anna, cleo, dina })
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/statistics/profiles/{id}")).StatusCode);
+        await using var after = factory.Services.CreateAsyncScope();
+        var left = await after.ServiceProvider.GetRequiredService<StatisticsDbContext>().Set<TeamEffortNote>().SingleAsync();
+        Assert.Equal("Ben's", left.Name);
+        Assert.Equal([ben], left.Riders);
+    }
+
+    private HttpClient Client(Guid user)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Subject", user.ToString());
+        return client;
+    }
+
+    private string Note(DateTimeOffset start, int? metres) => Detail(start, metres).Replace("/detail?", "/note?", StringComparison.Ordinal);
     private string Targets(int? metres = null, Guid? id = null) => $"/api/statistics/teams/{id ?? team}/targets{(metres is { } m ? $"/{m}" : "")}";
 
     private sealed class NoTeam : IRidingTeamReader
@@ -289,7 +417,7 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
     }
 
     /// <summary>Twenty laps in a line over two loops half a lap apart. The first rider leads four laps and then goes last.</summary>
-    private async Task<Dictionary<Guid, Guid>> RideAsync(Guid[] riders, DateTime? start = null, (Guid Rider, DateTime Until)? ownedUntil = null)
+    private async Task<Dictionary<Guid, Guid>> RideAsync(Guid[] riders, DateTime? start = null, (Guid Rider, DateTime Until)? ownedUntil = null, Func<Guid, int, double>? behind = null)
     {
         var begin = start ?? Start;
         const int passes = 41;
@@ -302,7 +430,7 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
             var passings = Enumerable.Range(0, passes).Select(i => new PassingFact
             {
                 PassingId = Guid.NewGuid(), TransponderId = transponders[rider], TimingPointId = loops[i % 2],
-                Time = begin.AddSeconds(i * Lap / 2 + Gap * (i < 8 ? place : (place + riders.Length - 1) % riders.Length))
+                Time = begin.AddSeconds(i * Lap / 2 + (behind?.Invoke(rider, i) ?? Gap * (i < 8 ? place : (place + riders.Length - 1) % riders.Length)))
             }).ToList();
             var session = new RidingSession
             {

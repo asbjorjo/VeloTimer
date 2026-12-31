@@ -2,7 +2,7 @@
 
 What the riders of a [riding team](access-contract.md#riding-teams) rode together, and how they paced it
 (plan: [docs/team-pursuit-plan.md](../docs/team-pursuit-plan.md)). Owner: Module.Statistics. Times are UTC, quantities SI, durations
-in seconds. Responses are `no-store` and worked out on every read; only the targets are stored.
+in seconds. Responses are `no-store` and worked out on every read; only the targets, names and notes are stored.
 
 ## Access
 
@@ -27,6 +27,7 @@ outside the team, shows as `othersInLine` and nothing more.
 - Each stretch gives one effort: the fastest 4,000 m in it, or 3,000, 2,000 or 1,000 m when it is shorter. A start with a loop half
   a lap away is preferred, because only it gives half laps. On a track whose loops never lie that far apart, it is the nearest whole
   number of laps, so `distanceMetres` can be 3,900.
+- `metres` (4000, 3000, 2000 or 1000) asks for the fastest over that distance in each stretch instead, for a trend. Shorter stretches are left out.
 - `TeamEffortsDTO`: the fastest average speed first, at most 100, and `more` when there were others. Facilities without the Website
   subscription are left out.
 
@@ -55,6 +56,19 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
   team's.
 - `derny`: a derny was on the track, read by the loops or entered by an admin.
 - `choices`, `earlier` and `later`: what to ask for to see another distance or a start one lap away.
+
+## Names and notes
+
+`PUT /api/statistics/teams/{teamId}/efforts/note?start&metres` (`SaveTeamEffortNote`), with `start` and `metres` as for one effort
+
+- A name of one line (80 characters) and a note (1,000 characters) for the stretch the effort is in, so every distance in it has the same. They
+  come with `GetTeamEffort`, and the name with `ListTeamEfforts`. Both empty removes them.
+- Anyone in the team, coaches included, can change them. The last change counts.
+- They are kept by the time halfway through the stretch and who rode it, so they stay on the right ride after a recompute, and two groups riding at
+  the same time have their own. When a rider goes from one group to another, they belong to the ride that shares most riders with them.
+- They go when the statistics profile of the person who last saved them is deleted, or the last one of those who rode. They stay for the rest of
+  the team when the writer or a rider leaves it. They stay when the team is deleted, and nobody can read them then.
+- 402, 404 and 503 as for one effort.
 
 ## Targets
 

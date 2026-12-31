@@ -4405,6 +4405,12 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: metres
+          in: query
+          description: The fastest over this distance in each stretch; left out, the longest of 4000, 3000, 2000 and 1000 that fits.
+          schema:
+            type: integer
+            format: int32
       responses:
         '200':
           description: OK
@@ -4453,6 +4459,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamEffortDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequiredProblem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/teams/{teamId}/efforts/note:
+    put:
+      operationId: SaveTeamEffortNote
+      tags: [TeamEfforts]
+      summary: Name what a riding team rode together at a time and write a note about it; empty removes them (anyone in the
+        team)
+      security:
+        - Bearer: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: metres
+          in: query
+          schema:
+            type: integer
+            format: int32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamEffortNoteDTO'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamEffortNoteDTO'
         '400':
           $ref: '#/components/responses/BadRequestValidationProblem'
         '401':
@@ -7915,6 +7970,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeamEffortPassDTO'
+        name:
+          type: ['null', string]
+        note:
+          type: ['null', string]
+    TeamEffortNoteDTO:
+      type: object
+      required:
+        - name
+        - note
+      properties:
+        name:
+          type: ['null', string]
+        note:
+          type: ['null', string]
     SaveTeamTargetRequest:
       type: object
       required:
@@ -8061,6 +8130,8 @@ components:
         stretchMetres:
           type: number
           format: double
+        name:
+          type: ['null', string]
     TeamEffortTurnDTO:
       type: object
       required:

@@ -852,6 +852,14 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-pace-distances { position: relative; height: 20px; margin: 4px 8px 0 48px; font-size: 0.75rem; color: var(--vt-text-muted); }
 .vt-pace-distances span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .vt-pace-distances .is-end { transform: translateX(-100%); }
+.vt-team-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vt-session-team { list-style: none; margin: 0; padding: 0; }
+.vt-session-team li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; }
+.vt-trend-dot { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.vt-trend-dot::after, .vt-trend-key { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--vt-primary); box-shadow: 0 0 0 2px var(--vt-surface); }
+.vt-trend-dot::after { position: absolute; inset: 7px; }
+.vt-trend-dot:hover::after { transform: scale(1.4); }
+.vt-trend-dot.is-best::after, .vt-trend-key.is-best { background: var(--vt-surface); border: 3px solid var(--vt-primary); box-sizing: border-box; }
 .vt-compare-line { fill: none; stroke: var(--vt-primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .vt-compare-line.is-other { stroke: var(--vt-text-muted); stroke-width: 2; stroke-dasharray: 6 4; }
 .vt-compare-key { display: inline-block; width: 18px; border-top: 3px solid var(--vt-primary); vertical-align: middle; }

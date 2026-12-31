@@ -1290,6 +1290,21 @@
   <data name="PrivacyRightsBody" xml:space="preserve"><value>Du kan be om å se opplysningene vi har om deg, få dem rettet eller slettet, eller få en kopi du kan ta med deg.</value></data>
   <data name="PrivacyContactLead" xml:space="preserve"><value>Send spørsmål og forespørsler til</value></data>
   <data name="PrivacyAuthority" xml:space="preserve"><value>Hvis du mener vi behandler opplysningene dine feil, kan du klage til</value></data>
+  <data name="TermsSubtitle" xml:space="preserve"><value>Hvem som driver VeloTime, og hva du kan forvente av tjenesten.</value></data>
+  <data name="TermsOperatorTitle" xml:space="preserve"><value>Hvem som driver VeloTime</value></data>
+  <data name="TermsOperatorBody" xml:space="preserve"><value>VeloTime drives av {0}. Når det står «vi» i disse vilkårene, mener vi dette selskapet.</value></data>
+  <data name="TermsOrganisationNumber" xml:space="preserve"><value>Organisasjonsnummer</value></data>
+  <data name="TermsContact" xml:space="preserve"><value>Kontakt</value></data>
+  <data name="TermsPaymentTitle" xml:space="preserve"><value>Ingen betaling</value></data>
+  <data name="TermsPaymentBody" xml:space="preserve"><value>Vi tar ikke betalt av deg for å bruke VeloTime.</value></data>
+  <data name="TermsGuaranteeTitle" xml:space="preserve"><value>Ingen garantier</value></data>
+  <data name="TermsGuaranteeIntro" xml:space="preserve"><value>Vi gjør så godt vi kan, men VeloTime leveres som den er, uten garantier:</value></data>
+  <data name="TermsGuaranteeAvailability" xml:space="preserve"><value>VeloTime kan være utilgjengelig, og vi kan endre eller legge ned hele eller deler av tjenesten.</value></data>
+  <data name="TermsGuaranteeResults" xml:space="preserve"><value>Tider, resultater og statistikk kan være feil, forsinket eller mangle. De er ikke offisielle resultater.</value></data>
+  <data name="TermsGuaranteeData" xml:space="preserve"><value>Data kan gå tapt. Ta vare på en egen kopi av det du ikke kan være foruten.</value></data>
+  <data name="TermsLiability" xml:space="preserve"><value>Så langt loven tillater det, er vi ikke ansvarlige for tap som skyldes feil, nedetid eller tapte data. Rettighetene du har etter loven, gjelder fortsatt.</value></data>
+  <data name="TermsDataTitle" xml:space="preserve"><value>Opplysningene dine</value></data>
+  <data name="TermsDataBody" xml:space="preserve"><value>Vi selger ikke opplysningene dine. Hva vi lagrer, og hvem som kan se det, står under</value></data>
   <data name="CookieConsentLabel" xml:space="preserve"><value>Valg om informasjonskapsler</value></data>
   <data name="CookieConsentBody" xml:space="preserve"><value>VeloTime vil gjerne bruke valgfrie informasjonskapsler. De er av med mindre du tillater dem.</value></data>
   <data name="CookieConsentMore" xml:space="preserve"><value>Les mer</value></data>
@@ -3289,7 +3304,7 @@
   <data name="MeNoChallenges" xml:space="preserve"><value>Du er ikke med i noen utfordring nå.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Ikke med i noen utfordring nå.</value></data>
   <data name="PrivacyStoredChallenges" xml:space="preserve"><value>Utfordringene du blir med i, resultatene dine i dem og trofeene dine. I utfordringer for alle som kjører lagres dette bare mens profilen din er offentlig, eller hvis du hadde et resultat da utfordringen sluttet. Navnet og resultatet ditt vises i rangeringen for alle som er logget inn, med mindre profilen din er privat. På et lag teller resultatet ditt også for laget, og de andre på laget ser navnet og resultatet ditt med mindre profilen din er privat. Trenere du har invitert, ser fremgangen og trofeene dine.</value></data>
-  <data name="PrivacyStoredTeams" xml:space="preserve"><value>Lagene du er med på, om du kjører eller er trener, når du ble med og navnet fra kontoen din på det tidspunktet. Alle på laget ser dette, og dragene rytterne kjører sammen fra den dagen de blir med. Når du forlater laget eller det blir slettet, ser de det ikke lenger, men vi beholder det, sammen med når du sluttet og hvem som avsluttet det.</value></data>
+  <data name="PrivacyStoredTeams" xml:space="preserve"><value>Lagene du er med på, om du kjører eller er trener, når du ble med og navnet fra kontoen din på det tidspunktet. Alle på laget ser dette, og dragene rytterne kjører sammen fra den dagen de blir med. Når du forlater laget eller det blir slettet, ser de det ikke lenger, men vi beholder det, sammen med når du sluttet og hvem som avsluttet det. Alle på laget ser også navnene og notatene dere skriver på dragene. Vi lagrer hvem som skrev dem sist. De blir stående når du forlater laget, og blir slettet med statistikkprofilen til den som skrev dem sist.</value></data>
   <data name="ScreenChallenge" xml:space="preserve"><value>Utfordring</value></data>
   <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} deltar</value></data>
   <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starter {0}</value></data>
@@ -3590,19 +3605,31 @@
   <data name="TeamCompareTracks" xml:space="preserve"><value>{0} var på {1}, {2} på {3}.</value></data>
   <data name="TeamCompareLapLengths" xml:space="preserve"><value>Rundene er ikke like lange, så rundene sammenlignes ikke.</value></data>
   <data name="TeamCompareStanding" xml:space="preserve"><value>{0} ser ut som en stående start og det andre ikke, så åpningsrunden står for mye av forskjellen.</value></data>
-  <data name="TermsSubtitle" xml:space="preserve"><value>Hvem som driver VeloTime, og hva du kan forvente av tjenesten.</value></data>
-  <data name="TermsOperatorTitle" xml:space="preserve"><value>Hvem som driver VeloTime</value></data>
-  <data name="TermsOperatorBody" xml:space="preserve"><value>VeloTime drives av {0}. Når det står «vi» i disse vilkårene, mener vi dette selskapet.</value></data>
-  <data name="TermsOrganisationNumber" xml:space="preserve"><value>Organisasjonsnummer</value></data>
-  <data name="TermsContact" xml:space="preserve"><value>Kontakt</value></data>
-  <data name="TermsPaymentTitle" xml:space="preserve"><value>Ingen betaling</value></data>
-  <data name="TermsPaymentBody" xml:space="preserve"><value>Vi tar ikke betalt av deg for å bruke VeloTime.</value></data>
-  <data name="TermsGuaranteeTitle" xml:space="preserve"><value>Ingen garantier</value></data>
-  <data name="TermsGuaranteeIntro" xml:space="preserve"><value>Vi gjør så godt vi kan, men VeloTime leveres som den er, uten garantier:</value></data>
-  <data name="TermsGuaranteeAvailability" xml:space="preserve"><value>VeloTime kan være utilgjengelig, og vi kan endre eller legge ned hele eller deler av tjenesten.</value></data>
-  <data name="TermsGuaranteeResults" xml:space="preserve"><value>Tider, resultater og statistikk kan være feil, forsinket eller mangle. De er ikke offisielle resultater.</value></data>
-  <data name="TermsGuaranteeData" xml:space="preserve"><value>Data kan gå tapt. Ta vare på en egen kopi av det du ikke kan være foruten.</value></data>
-  <data name="TermsLiability" xml:space="preserve"><value>Så langt loven tillater det, er vi ikke ansvarlige for tap som skyldes feil, nedetid eller tapte data. Rettighetene du har etter loven, gjelder fortsatt.</value></data>
-  <data name="TermsDataTitle" xml:space="preserve"><value>Opplysningene dine</value></data>
-  <data name="TermsDataBody" xml:space="preserve"><value>Vi selger ikke opplysningene dine. Hva vi lagrer, og hvem som kan se det, står under</value></data>
+  <data name="TeamNote" xml:space="preserve"><value>Navn og notat</value></data>
+  <data name="TeamNoteHelp" xml:space="preserve"><value>For alt dere kjørte sammen den gangen. Alle på laget ser det og kan endre det. La begge stå tomme for å fjerne dem.</value></data>
+  <data name="TeamNoteName" xml:space="preserve"><value>Navn</value></data>
+  <data name="TeamNoteText" xml:space="preserve"><value>Notat</value></data>
+  <data name="TeamNoteFailed" xml:space="preserve"><value>Dette kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="TeamEffortCsv" xml:space="preserve"><value>CSV</value></data>
+  <data name="TeamTrend" xml:space="preserve"><value>Utvikling</value></data>
+  <data name="TeamTrendTitle" xml:space="preserve"><value>Lagtid over tid</value></data>
+  <data name="TeamTrendSince" xml:space="preserve"><value>Siden {0}</value></data>
+  <data name="TeamTrendLoading" xml:space="preserve"><value>Laster tilbake til {0} …</value></data>
+  <data name="TeamTrendPartial" xml:space="preserve"><value>Noe av perioden kunne ikke lastes.</value></data>
+  <data name="TeamTrendEmpty" xml:space="preserve"><value>Ingenting over {0} i denne perioden</value></data>
+  <data name="TeamTrendEmptyHelp" xml:space="preserve"><value>Prøv en kortere distanse, eller se lenger tilbake.</value></data>
+  <data name="TeamTrendBest" xml:space="preserve"><value>Beste</value></data>
+  <data name="TeamTrendLast" xml:space="preserve"><value>Siste dag</value></data>
+  <data name="TeamTrendOffBest" xml:space="preserve"><value>{0} s fra beste</value></data>
+  <data name="TeamTrendOffBestColumn" xml:space="preserve"><value>Fra beste</value></data>
+  <data name="TeamTrendTarget" xml:space="preserve"><value>Mål</value></data>
+  <data name="TeamTrendToTarget" xml:space="preserve"><value>Beste mot målet: {0} s</value></data>
+  <data name="TeamTrendChart" xml:space="preserve"><value>Hver gang</value></data>
+  <data name="TeamTrendHelp" xml:space="preserve"><value>Den raskeste lagtiden hver gang dere kjørte sammen. Lavere er raskere. Linjen følger den beste hver dag.</value></data>
+  <data name="TeamTrendRide" xml:space="preserve"><value>Én gang</value></data>
+  <data name="TeamTrendScaled" xml:space="preserve"><value>Noen baner går ikke opp i nøyaktig {0}. De tidene er regnet om til distansen i samme fart.</value></data>
+  <data name="TeamTrendRides" xml:space="preserve"><value>Alle ganger</value></data>
+  <data name="TeamTrendFurther" xml:space="preserve"><value>Se lenger tilbake</value></data>
+  <data name="SessionTeamHelp" xml:space="preserve"><value>Det du kjørte med lagene dine i denne økten.</value></data>
+  <data name="SessionTeamWith" xml:space="preserve"><value>med {0}</value></data>
 </root>
