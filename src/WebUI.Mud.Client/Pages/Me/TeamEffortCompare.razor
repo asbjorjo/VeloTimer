@@ -225,7 +225,10 @@
 
     private IEnumerable<Row> Rows(TeamEffortDTO first, TeamEffortDTO second)
     {
-        yield return Seconds(L["TeamEffortTime"], first.Seconds, second.Seconds, s => TeamEffortText.Time(Display, s));
+        // Whole laps nearest the distance, so a track of odd length gives a shorter or longer effort.
+        var sameDistance = Math.Abs(first.DistanceMetres - second.DistanceMetres) < 2;
+        if (!sameDistance) yield return new(L["TeamEffortDistance"], TeamEffortText.Metres(Display, first.DistanceMetres), TeamEffortText.Metres(Display, second.DistanceMetres), "–");
+        yield return Seconds(L["TeamEffortTime"], first.Seconds, second.Seconds, s => TeamEffortText.Time(Display, s), sameDistance);
         var (one, two) = (TeamEffortPace.Laps(first), TeamEffortPace.Laps(second));
         if (one.Count > 0 && two.Count > 0)
         {

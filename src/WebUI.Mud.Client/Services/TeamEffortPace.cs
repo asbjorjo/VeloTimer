@@ -12,6 +12,15 @@ public static class TeamEffortPace
     public static bool IsWholeLap(TeamEffortDTO effort, TeamEffortMarkDTO mark) =>
         Math.Abs(mark.DistanceMetres / effort.LapMetres - Math.Round(mark.DistanceMetres / effort.LapMetres)) < 0.01;
 
+    /// <summary>
+    /// Whether <see cref="TeamEffortDTO.Standing"/> says anything: without a time for the opening lap, or with fewer than three, it is false either way.
+    /// </summary>
+    public static bool IsStartKnown(TeamEffortDTO effort)
+    {
+        var laps = effort.Marks.Where(m => m.LapSeconds is not null).ToList();
+        return laps.Count > 2 && laps[0].DistanceMetres <= effort.LapMetres + 2;
+    }
+
     /// <summary>The timed laps, without the opening one after a standing start.</summary>
     public static IReadOnlyList<double> Laps(TeamEffortDTO effort) => effort.Marks
         .Where(m => m.LapSeconds is not null && IsWholeLap(effort, m) && !(effort.Standing && m.DistanceMetres < effort.LapMetres * 1.5))

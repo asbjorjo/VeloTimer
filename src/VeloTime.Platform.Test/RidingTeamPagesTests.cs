@@ -346,6 +346,49 @@ public sealed class RidingTeamPagesTests
     }
 
     [Fact]
+    public async Task ATimeOverAnotherDistanceGetsNoDifference()
+    {
+        await using var test = Compare(new() { OtherLap = 390, OtherMetres = 3900 }, FakeTeamEfforts.Start.AddDays(-7));
+        await test.Run(() =>
+        {
+            Assert.Contains("3,900 m", test.Html);
+            Assert.Contains("4:24.28", test.Html);
+            Assert.DoesNotContain("−6.02", WebUtility.HtmlDecode(test.Html));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(22d, false)]
+    public async Task AnOpeningLapNeedsToKnowHowTheEffortStarted(double? opening, bool compared)
+    {
+        await using var test = Effort(new() { OpeningTimed = false, Targets = [new(4000, 262, opening)] });
+        await test.Run(() =>
+        {
+            Assert.Equal(!compared, test.Html.Contains("does not tell whether this was a standing start"));
+            Assert.Equal(compared, test.Html.Contains("Target 4:22.00"));
+            Assert.DoesNotContain("flying start", test.Html);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task AnAddressWithoutAnEffortOffersNothingForTheOneBefore()
+    {
+        await using var test = Effort(new());
+        await test.Run(async () =>
+        {
+            Assert.Contains("team-effort-compare", test.Html);
+            test.Set("StartQuery", "2020-01-01T00:00:00Z");
+            await test.Invoke("OnParametersSetAsync");
+            Assert.Contains("No effort here", test.Html);
+            Assert.DoesNotContain("team-effort-compare", test.Html);
+            Assert.DoesNotContain("team-effort-target-edit", test.Html);
+        });
+    }
+
+    [Fact]
     public async Task AComparisonWithNothingSaysSo()
     {
         await using var test = Compare(new(), FakeTeamEfforts.Start.AddDays(-30));

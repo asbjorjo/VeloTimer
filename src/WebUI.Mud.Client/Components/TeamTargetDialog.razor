@@ -7,8 +7,8 @@
 <MudDialog>
     <DialogContent>
         <MudText Typo="Typo.body2" Class="mb-3">@L["TeamTargetHelp"]</MudText>
-        <MudTextField T="string" @bind-Value="_time" Immediate="true" AutoFocus="true" Label="@L["TeamEffortTime"]" Placeholder="4:20.0" Variant="Variant.Outlined" OnKeyUp="Enter" data-testid="team-target-time" />
-        <MudTextField T="string" @bind-Value="_opening" Immediate="true" Label="@L["TeamTargetOpening"]" HelperText="@L["TeamTargetOpeningHelp"]" Variant="Variant.Outlined" Class="mt-3" OnKeyUp="Enter" data-testid="team-target-opening" />
+        <MudTextField T="string" @bind-Value="_time" Immediate="true" AutoFocus="true" Label="@L["TeamEffortTime"]" Placeholder="4:20.0" Variant="Variant.Outlined" OnKeyDown="Enter" data-testid="team-target-time" />
+        <MudTextField T="string" @bind-Value="_opening" Immediate="true" Label="@L["TeamTargetOpening"]" HelperText="@L["TeamTargetOpeningHelp"]" Variant="Variant.Outlined" Class="mt-3" OnKeyDown="Enter" data-testid="team-target-opening" />
         <MudText Typo="Typo.body1" Class="mt-3" aria-live="polite" data-testid="team-target-lap">
             @if (Request is { } request) { @L["TeamTargetLap", TeamEffortText.Lap(Display, TeamSchedule.Lap(Metres, LapMetres, request.Seconds, request.OpeningLapSeconds))] }
             else if (!string.IsNullOrWhiteSpace(_time)) { @L["TeamTargetInvalid"] }
@@ -17,21 +17,18 @@
     </DialogContent>
     <DialogActions>
         @if (Target is not null) { <MudButton OnClick="Remove" Disabled="_busy" Color="Color.Error" data-testid="team-target-remove">@L["Remove"]</MudButton> }
-        <MudButton OnClick="() => Dialog.Cancel()">@L["Cancel"]</MudButton>
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="_busy">@L["Cancel"]</MudButton>
         <MudButton OnClick="Save" Disabled="@(_busy || Request is null)" Color="Color.Primary" Variant="Variant.Filled" data-testid="team-target-save">@L["Save"]</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    /// <summary>What was saved; without a target it was removed.</summary>
-    public sealed record Change(TeamTargetDTO? Target);
-
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
     [Parameter, EditorRequired] public int Metres { get; set; }
     /// <summary>Of the track the effort was on, to show the lap time.</summary>
     [Parameter, EditorRequired] public double LapMetres { get; set; }
     [Parameter] public TeamTargetDTO? Target { get; set; }
-    [Parameter, EditorRequired] public Func<SaveTeamTargetRequest, Task<TeamTargetDTO>> OnSave { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<SaveTeamTargetRequest, Task> OnSave { get; set; } = default!;
     [Parameter, EditorRequired] public Func<Task> OnRemove { get; set; } = default!;
     private string? _time, _opening;
     private bool _busy, _failed;
@@ -49,28 +46,32 @@
         && (string.IsNullOrWhiteSpace(_opening) ? (true, (double?)null) : (RacePaceFormat.Parse(_opening) is not null, RacePaceFormat.Parse(_opening))) is (true, var opening)
         && TeamEffortLimits.IsTarget(Metres, seconds, opening) ? new(seconds, opening) : null;
 
-    private Task Enter(KeyboardEventArgs e) => e.Key == "Enter" ? Save() : Task.CompletedTask;
-    private Task Save() => Request is { } request ? Do(async () => new Change(await OnSave(request))) : Task.CompletedTask;
-    private Task Remove() => Do(async () => { await OnRemove(); return new Change(null); });
+    // On the way down: letting go of the Enter that opened the dialog lands in its first field.
+    private Task Enter(KeyboardEventArgs e) => e is { Key: "Enter", Repeat: false } ? Save() : Task.CompletedTask;
+    private Task Save() => Request is { } request ? Do(() => OnSave(request)) : Task.CompletedTask;
+    private Task Remove() => Do(OnRemove);
 
-    private async Task Do(Func<Task<Change>> action)
+    private async Task Do(Func<Task> action)
     {
         if (_busy) return;
         (_busy, _failed) = (true, false);
-        try { Dialog.Close(DialogResult.Ok(await action())); }
+        try
+        {
+            await action();
+            Dialog.Close(DialogResult.Ok(true));
+        }
         catch (Exception) { _failed = true; }
         finally { _busy = false; }
     }
 
-    /// <summary>What changed, or null when cancelled.</summary>
-    public static async Task<Change?> ShowAsync(IDialogService dialogs, string title, int metres, double lapMetres, TeamTargetDTO? target,
-        Func<SaveTeamTargetRequest, Task<TeamTargetDTO>> save, Func<Task> remove)
+    /// <summary>The caller keeps what was saved: the dialog can be closed while it is on its way.</summary>
+    public static Task ShowAsync(IDialogService dialogs, string title, int metres, double lapMetres, TeamTargetDTO? target,
+        Func<SaveTeamTargetRequest, Task> save, Func<Task> remove)
     {
         var parameters = new DialogParameters<TeamTargetDialog>
         {
             { d => d.Metres, metres }, { d => d.LapMetres, lapMetres }, { d => d.Target, target }, { d => d.OnSave, save }, { d => d.OnRemove, remove }
         };
-        var dialog = await dialogs.ShowAsync<TeamTargetDialog>(title, parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraSmall });
-        return await dialog.Result is { Canceled: false, Data: Change change } ? change : null;
+        return dialogs.ShowAsync<TeamTargetDialog>(title, parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraSmall });
     }
 }

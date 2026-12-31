@@ -3550,6 +3550,7 @@
   <data name="TeamTargetAgainst" xml:space="preserve"><value>Mot målet</value></data>
   <data name="TeamTargetCaption" xml:space="preserve"><value>Mål {0}, runder på {1}</value></data>
   <data name="TeamTargetFlying" xml:space="preserve"><value>{0} med flygende start, runder på {1}</value></data>
+  <data name="TeamTargetStartUnknown" xml:space="preserve"><value>Den første runden viser ikke om dette var en stående start</value></data>
   <data name="TeamEffortTargetLine" xml:space="preserve"><value>Mål {0}</value></data>
   <data name="TeamTargetRunningHelp" xml:space="preserve"><value>Mot målet: sekunder den som ligger først var bak (+) eller foran (−) målfarten. Lagtiden tas på en rytter lenger bak, så den ender litt mer bak.</value></data>
   <data name="TeamCompare" xml:space="preserve"><value>Sammenlign</value></data>

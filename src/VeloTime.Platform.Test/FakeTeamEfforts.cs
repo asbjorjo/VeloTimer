@@ -20,6 +20,8 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
     public HttpStatusCode? RefuseTargets { get; set; }
     /// <summary>The lap of the track a week before.</summary>
     public double OtherLap { get; init; } = 250;
+    public double OtherMetres { get; init; } = 4000;
+    public bool OpeningTimed { get; init; } = true;
     public List<TeamTargetDTO> Targets { get; init; } = [];
     public List<string> Calls { get; } = [];
 
@@ -47,10 +49,10 @@ public sealed class FakeTeamEfforts : ITeamEffortsService
         foreach (var (half, i) in Halves.Select((h, i) => (h, i))) times.Add(times[^1] + half + (before == 7 ? 0.25 - i * 0.004 : 0) + (Standing && before == 0 && i < 2 ? 3 - i : 0));
         double? At(int half) => half == 9 ? null : times[half];
         var marks = Enumerable.Range(0, 33).Where(i => HalfLaps || i % 2 == 0).Select(i => new TeamEffortMarkDTO(i * 125, At(i),
-            i < 2 ? null : At(i) - At(i - 2), i < 1 || !HalfLaps ? null : At(i) - At(i - 1))).ToList();
+            i < 2 || i < 4 && !OpeningTimed ? null : At(i) - At(i - 2), i < 1 || !HalfLaps ? null : At(i) - At(i - 1))).ToList();
         (Guid Rider, int From, int To)[] turns = [(Kari, 0, 6), (Ida, 6, 11), (Jonas, 11, 16), (Unnamed, 16, 18), (Kari, 18, 23), (Ida, 23, 28), (Jonas, 28, 32)];
         var lap = turns.Select(t => (times[t.To] - times[t.From]) / (t.To - t.From) * 2).ToList();
-        return Task.FromResult(new TeamEffortDTO(start, start.AddSeconds(times[^1]), Guid.Empty, metres ?? 5250, times[^1] + 0.31, 3, before == 7 ? OtherLap : 250, before == 7 ? 1.204 : 1.187, true, Standing && before == 0,
+        return Task.FromResult(new TeamEffortDTO(start, start.AddSeconds(times[^1]), Guid.Empty, before == 7 ? OtherMetres : metres ?? 5250, times[^1] + 0.31, 3, before == 7 ? OtherLap : 250, before == 7 ? 1.204 : 1.187, true, Standing && before == 0,
             HalfLaps, Standing, false,
             [new(Start, 4000, 258.35, false), new(Start.AddSeconds(32), 3000, 193.1, false), new(Start.AddSeconds(48), 2000, 127.7, false),
                 new(Start.AddSeconds(96), 1000, 63.4, false), new(Start, 5250, null, true)],
