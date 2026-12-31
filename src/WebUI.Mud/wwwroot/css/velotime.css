@@ -25,6 +25,16 @@ td, th, .mud-table-cell, .vt-num { font-variant-numeric: tabular-nums; }
 .vt-banner-icon { color: var(--vt-tone); flex: none; }
 .vt-banner-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-banner-text strong { margin-right: 8px; }
+/* Features in testing (BetaFeatures.cs): the text wraps, so a phone shows all of it. */
+.vt-beta .vt-banner-text { white-space: normal; font-size: 0.875rem; }
+.vt-beta-tag { flex: none; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--vt-tone); font-size: 0.75rem; font-weight: 700; }
+.vt-beta-report { flex: none; padding: 6px 12px 6px 4px; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--vt-primary); background: none; border: none; cursor: pointer; }
+.vt-beta-report:hover { text-decoration: underline; }
+.vt-bug-report-facts { margin: 0; font-size: 0.875rem; }
+.vt-bug-report-facts dt { color: var(--vt-text-muted); }
+.vt-bug-report-facts dd { margin: 0 0 6px; }
+.vt-bug-report-text { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vt-beta-section { margin-bottom: 12px; padding-left: 12px; border-bottom: none; border-radius: 4px; }
 /* Facility notices (issue #213) name their facility before the title. */
 .vt-banner-facility { margin-right: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--vt-text-muted); }
 .vt-banner-facility::after { content: " ·"; }
@@ -827,3 +837,77 @@ tr.vt-clickable-row:hover > td { background: color-mix(in srgb, var(--vt-line) 3
 .vt-scatter-x { left: 0; right: 0; bottom: 0; height: 18px; }
 .vt-scatter-x span { position: absolute; transform: translateX(-50%); }
 .vt-scatter-axis-title { margin-top: 2px; text-align: center; font-size: 0.75rem; color: var(--vt-text-muted); }
+
+/* Team pacing (/me/teams/{id}/efforts, docs/team-pursuit-plan.md) */
+.vt-rider { display: inline-flex; align-items: center; gap: 8px; }
+.vt-rider-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.vt-effort-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+.vt-effort-pick nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-choice { padding: 6px 14px; border: 1px solid var(--vt-line); border-radius: 999px; background: var(--vt-surface); color: var(--vt-text); font-size: 0.875rem; text-decoration: none; }
+.vt-choice:hover { border-color: var(--vt-primary); }
+.vt-choice.active { border-color: var(--vt-primary); box-shadow: inset 0 0 0 1px var(--vt-primary); font-weight: 600; }
+.vt-effort-tiles { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.vt-effort-sections .mud-simple-table td.vt-num { white-space: nowrap; }
+/* A team effort while it is ridden, read at arm's length trackside. */
+.vt-team-live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.vt-team-live-distances { display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-team-live-controls button.vt-choice { cursor: pointer; font-family: inherit; }
+.vt-team-live-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vt-team-live-tiles .vt-team-live-big .vt-stat-value { font-size: clamp(2.5rem, 13vw, 6rem); line-height: 1.05; white-space: nowrap; }
+.vt-team-live-tiles .vt-team-live-time .vt-stat-value { font-size: clamp(1.75rem, 10.5vw, 6rem); }
+.vt-team-live-order { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.vt-team-live-order li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--vt-line); border-radius: 999px; font-size: 1.125rem; }
+.vt-team-live-order li:first-child { border-color: var(--vt-text); font-weight: 600; }
+.vt-effort-sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 16px; align-items: start; }
+.vt-team-live-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vt-effort-pace, .vt-effort-power, .vt-effort-line { grid-column: 1 / -1; }
+.vt-pace { --vt-combo-height: 240px; position: relative; }
+.vt-pace-plot { padding: 8px 8px 8px 48px; }
+.vt-pace-plot .vt-combo-axis { bottom: 8px; }
+.vt-pace-line { fill: none; stroke: var(--vt-text-muted); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vt-pace-average { stroke: var(--vt-text-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.vt-pace-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--vt-surface); }
+.vt-pace-leaders { display: flex; margin: 0 8px 0 48px; }
+.vt-pace-leaders span { overflow: hidden; font-size: 0.75rem; text-align: center; color: var(--vt-text); }
+.vt-pace-leaders i { display: block; height: 8px; margin-right: 2px; border-radius: 4px; }
+.vt-pace-distances { position: relative; height: 20px; margin: 4px 8px 0 48px; font-size: 0.75rem; color: var(--vt-text-muted); }
+.vt-pace-distances span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.vt-pace-distances .is-end { transform: translateX(-100%); }
+.vt-team-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vt-session-team { list-style: none; margin: 0; padding: 0; }
+.vt-session-team li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 0; }
+.vt-trend-dot { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.vt-trend-dot::after, .vt-trend-key { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--vt-primary); box-shadow: 0 0 0 2px var(--vt-surface); }
+.vt-trend-dot::after { position: absolute; inset: 7px; }
+.vt-trend-dot:hover::after { transform: scale(1.4); }
+.vt-trend-dot.is-best::after, .vt-trend-key.is-best { background: var(--vt-surface); border: 3px solid var(--vt-primary); box-sizing: border-box; }
+.vt-compare-line { fill: none; stroke: var(--vt-primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.vt-compare-line.is-other { stroke: var(--vt-text-muted); stroke-width: 2; stroke-dasharray: 6 4; }
+.vt-compare-key { display: inline-block; width: 18px; border-top: 3px solid var(--vt-primary); vertical-align: middle; }
+.vt-compare-key.is-other { border-top: 2px dashed var(--vt-text-muted); }
+.vt-compare th .vt-compare-key { display: block; margin-top: 4px; }
+.vt-compare td.vt-num { white-space: nowrap; }
+.vt-compare tbody th { font-weight: 400; text-align: left; }
+.vt-compare-turns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; align-items: start; }
+.vt-compare-turns .vt-pace-leaders { margin: 6px 0; }
+.vt-line-scroll { overflow-x: auto; }
+.vt-line-table { border-collapse: collapse; font-size: 0.875rem; white-space: nowrap; }
+.vt-line-table th, .vt-line-table td { padding: 6px 12px 6px 0; text-align: left; border-bottom: 1px solid var(--vt-line); }
+.vt-line-table th { font-weight: 500; color: var(--vt-text-muted); }
+.vt-line-table .vt-num { text-align: right; padding-right: 20px; }
+.vt-gap { color: var(--vt-text-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.vt-gap-open { padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--vt-tone-warning) 20%, transparent); color: var(--vt-text); font-weight: 600; }
+@media (max-width: 959.95px) {
+    .vt-effort-sections { grid-template-columns: minmax(0, 1fr); }
+    .vt-effort-turns { order: -1; }
+    .vt-compare-turns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 599.98px) {
+    .vt-pace-plot { padding-left: 40px; padding-right: 8px; }
+    .vt-pace-distances .is-minor { display: none; }
+    .vt-effort-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+    :is(.vt-effort-sections, .vt-effort-list) .mud-simple-table table * tr > :is(th, td) { padding-inline: 6px; }
+    .vt-pace-leaders, .vt-pace-distances { margin-left: 40px; }
+    .vt-compare .mud-simple-table table :is(th, td) { padding-left: 4px; padding-right: 4px; font-size: 0.8125rem; }
+    .vt-effort-wide, .vt-effort-riders { display: none !important; }
+}

@@ -17,32 +17,39 @@ public sealed record ExportActivityTexts(string Name, string Description);
 public static class ExportActivityText
 {
     public static readonly IReadOnlyList<double> FlyingDistances = [500, 1000];
+    /// <summary>The temperature source of a hall's typical value, entered by an admin rather than measured.</summary>
+    internal const string TypicalTemperature = "Typical";
+    /// <summary>The temperature source of a sensor at the track.</summary>
+    internal const string SensorTemperature = "FacilitySensor";
+    /// <summary>The environment of a facility in the open, where the weather is the air at the track.</summary>
+    internal const string OutdoorEnvironment = "Outdoor";
     private static readonly TimeSpan MovingPause = TimeSpan.FromMinutes(2);
 
     /// <param name="device">The session's device data: with recordings, a line names the device and the channels it
     /// recorded (api/export-contract.md "Device data").</param>
+    /// <param name="conditions">The conditions during the session, for the conditions line ("Conditions").</param>
     public static ExportActivityTexts Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, string? facilityName,
-        ExportTextSettings text, SessionDeviceDataDTO? device = null)
+        ExportTextSettings text, SessionDeviceDataDTO? device = null, RiderSessionConditionsDTO? conditions = null)
     {
         var strings = StringsFor(text);
-        return Build(session, samples, facilityName, text, strings, DeviceLine(device, strings));
+        return Build(session, samples, facilityName, text, strings, DeviceLine(device, strings), conditions);
     }
 
     /// <summary>
     /// The texts for an activity already on the service, after a recompute: the timing text follows the session, the device
     /// line stays as it was sent (api/export-contract.md "Device data"). Strava keeps the uploaded file, so a recording added
     /// or deleted since does not change what the activity holds; the line (or its absence) is read back from
-    /// <paramref name="sentDescription"/>, the description the activity carries, and written in the rider's current language.
+    /// <paramref name="sentDescription"/>, the description the activity carries, and written in the rider's current language. The conditions line follows <paramref name="conditions"/>, as the timing does.
     /// </summary>
     public static ExportActivityTexts Rebuild(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, string? facilityName,
-        ExportTextSettings text, string? sentDescription)
+        ExportTextSettings text, string? sentDescription, RiderSessionConditionsDTO? conditions = null)
     {
         var strings = StringsFor(text);
-        return Build(session, samples, facilityName, text, strings, SentDeviceLine(sentDescription, strings));
+        return Build(session, samples, facilityName, text, strings, SentDeviceLine(sentDescription, strings), conditions);
     }
 
     private static ExportActivityTexts Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, string? facilityName,
-        ExportTextSettings text, Strings strings, string? deviceLine)
+        ExportTextSettings text, Strings strings, string? deviceLine, RiderSessionConditionsDTO? conditions)
     {
         var culture = Culture(text.NumberLocale);
         var feet = text.DistanceUnit == "ft";
@@ -63,6 +70,7 @@ public static class ExportActivityText
             if (FastestFlying(samples.Samples, metres) is { } flying)
                 lines.Add($"{string.Format(culture, strings.FastestFlying, Distance(metres, feet, culture))}: {Result(flying.Time)} ({Speed(flying.Speed, text.SpeedUnit, culture)})");
         if (deviceLine is not null) lines.Add(deviceLine);
+        if (ConditionsLine(conditions, strings, culture) is { } conditionsLine) lines.Add(conditionsLine);
         lines.Add("");
         lines.Add(strings.TimedBy);
         return new(Clip(name, ExportLimits.MaximumNameLength), Clip(string.Join("\n", lines), ExportLimits.MaximumDescriptionLength));
@@ -128,6 +136,31 @@ public static class ExportActivityText
             if (best is null || speed > best.Value.Speed) best = (TimeSpan.FromSeconds(metres / speed), speed);
         }
         return best;
+    }
+
+    /// <summary>
+    /// "Conditions: 21.4 °C, humidity 45 %, 1,013 hPa, air density 1.184 kg/m³. Weather data: MET Norway (CC BY 4.0)" (WebUI
+    /// ExportConditionsLine): what is known of the air riders met, saying so when it rests on the hall's typical values,
+    /// with the credit MET Norway's licence asks for; null when nothing is known.
+    /// </summary>
+    private static string? ConditionsLine(RiderSessionConditionsDTO? conditions, Strings strings, CultureInfo culture)
+    {
+        if (conditions is null) return null;
+        var parts = new List<string>();
+        if (conditions.Temperature is { } kelvin)
+        {
+            var celsius = Math.Round(kelvin - 273.15, 1, MidpointRounding.AwayFromZero);
+            var value = (celsius < 0 ? "−" : "") + Math.Abs(celsius).ToString("N1", culture);
+            parts.Add(string.Format(culture, conditions.TemperatureSource == TypicalTemperature ? strings.TypicalTemperature : "{0} °C", value));
+            // Indoors an unmeasured humidity is assumed, which shows only as an estimated density (or none to tell by).
+            if (conditions.RelativeHumidity is { } humidity
+                && conditions is { Environment: OutdoorEnvironment } or { AirDensity: not null, AirDensityEstimated: false })
+                parts.Add(string.Format(culture, strings.Humidity, (humidity * 100).ToString("N0", culture)));
+        }
+        if (conditions.Pressure is { } pressure) parts.Add($"{(pressure / 100).ToString("N0", culture)} hPa");
+        if (conditions.AirDensity is { } density)
+            parts.Add(string.Format(culture, conditions.AirDensityEstimated ? strings.EstimatedDensity : strings.Density, density.ToString("N3", culture)));
+        return parts.Count == 0 ? null : string.Format(culture, strings.Conditions, string.Join(", ", parts));
     }
 
     /// <summary>
@@ -219,14 +252,17 @@ public static class ExportActivityText
 
     private sealed record Strings(string Name, string NameNoFacility, string NameSkating, string NameNoFacilitySkating, string Distance,
         string MovingTime, string AverageSpeed, string TopSpeed, string FastestFlying, string TimedBy,
-        string HeartRate, string Power, string Cadence, string And, string UnnamedDevice);
+        string HeartRate, string Power, string Cadence, string And, string UnnamedDevice,
+        string Conditions, string TypicalTemperature, string Humidity, string Density, string EstimatedDensity);
 
     // The WebUI's SharedResource strings for the same keys (ExportActivityName*, Distance, Session*, ExportTimedBy, and
-    // ExportDeviceHeartRate, ExportDevicePower, ExportDeviceCadence, ExportDeviceAnd, ExportDeviceUnnamed).
+    // ExportDeviceHeartRate, ExportDevicePower, ExportDeviceCadence, ExportDeviceAnd, ExportDeviceUnnamed, and ExportConditions*).
     private static readonly Strings English = new("Track session at {0}", "Track session", "Skating session at {0}", "Skating session",
         "Distance", "Moving time", "Average speed", "Top speed", "Fastest flying {0}", "Timed by VeloTime",
-        "Heart rate", "Power", "Cadence", "and", "unnamed device");
+        "Heart rate", "Power", "Cadence", "and", "unnamed device",
+        "Conditions: {0}. Weather data: MET Norway (CC BY 4.0)", "{0} °C (typical)", "humidity {0} %", "air density {0} kg/m³", "air density {0} kg/m³ (estimated)");
     private static readonly Strings Norwegian = new("Baneøkt på {0}", "Baneøkt", "Skøyteøkt på {0}", "Skøyteøkt",
         "Distanse", "Tid i bevegelse", "Snittfart", "Toppfart", "Raskeste flygende {0}", "Tidtatt av VeloTime",
-        "Puls", "Effekt", "Tråkkfrekvens", "og", "ukjent enhet");
+        "Puls", "Effekt", "Tråkkfrekvens", "og", "ukjent enhet",
+        "Forhold: {0}. Værdata: MET Norway (CC BY 4.0)", "{0} °C (vanlig)", "luftfuktighet {0} %", "lufttetthet {0} kg/m³", "lufttetthet {0} kg/m³ (anslått)");
 }

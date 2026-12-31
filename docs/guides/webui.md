@@ -119,6 +119,28 @@ Browser libraries that WebUI serves (today MapLibre GL JS for the track maps) ar
 builds WebUI, CI and release runners included, needs Node.js and npm. Dependabot opens weekly `build(deps)` PRs for
 them; to update by hand, run `npm install maplibre-gl@<version>` in that folder and commit both files.
 
+## Features in testing
+
+A feature that is live but not finished gets a **Beta** banner with a **Report a bug** link. Features are marked in code,
+in [BetaFeatures.cs](../../src/WebUI.Mud.Client/Beta/BetaFeatures.cs):
+
+- **Whole pages:** give the feature its paths. The layout shows the banner on those pages and every page below them.
+- **Part of a page:** leave the paths out and put `<BetaBanner Feature="BetaFeatures.X" InSection="true" />` in that part.
+
+Add the name shown on the banner to both resource files. When the feature is finished, remove its entry and any
+`<BetaBanner>` that uses it. Either change reaches users with the next release.
+
+**Report a bug** opens a form in VeloTime, so nobody needs a GitHub account. The user says what happened; the feature,
+page, version, language, browser and window size are added. The Notifications service stores the report with the user's
+name (table `notifications.bug_report`, at most 10 a day from one user) and shows platform admins a notice for 7 days, or
+until the report is handled.
+
+Platform admins read the reports under **Admin → Bug reports**. **Create GitHub issue** opens the
+[bug report form](../../.github/ISSUE_TEMPLATE/bug-report.yml) on GitHub filled in from the report
+([BugReportLinks.cs](../../src/WebUI.Mud.Client/Beta/BugReportLinks.cs)). Issues are public, so the user's name, ids, invite
+tokens and the query string are left out; check the user's own text before you submit. GitHub reads the form from
+`master`: a change to it works from the next stable release.
+
 ## Design tokens
 
 Colours, fonts and the theme switcher live in the framework-free `VeloTime.Ui.Tokens` library

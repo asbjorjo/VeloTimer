@@ -39,6 +39,7 @@ public sealed partial class WebUiBffTests
         var sample = Assert.Single(own.Samples);
         Assert.Equal(DeviceStart.AddSeconds(0.37), sample.Time); // the session's clock, not a whole second
         Assert.Equal((152, 310, 98), (sample.HeartRate, sample.Power, sample.Cadence));
+        Assert.Equal(297.15, sample.Temperature);
         Assert.Equal(0.013, Assert.Single(own.Sets).ExtraDistanceRatio);
         Assert.Equal(7.39, own.Sets[0].DevelopmentMetres);
         Assert.Equal(new DevicePowerBestDTO(TimeSpan.FromSeconds(5), 993.4, DeviceStart.AddMinutes(3)), Assert.Single(own.PowerBests!));
@@ -270,7 +271,7 @@ public sealed partial class WebUiBffTests
     private static Wire.SessionDeviceDataDTO WireData(string? device) => new()
     {
         Recordings = [WireRecording(DeviceStart.AddHours(2), device)],
-        Samples = [new Wire.DeviceSampleDTO { Time = DeviceStart.AddSeconds(0.37), DistanceMetres = 3.2, Speed = 12.4, HeartRate = 152, Power = 310, Cadence = 98 }],
+        Samples = [new Wire.DeviceSampleDTO { Time = DeviceStart.AddSeconds(0.37), DistanceMetres = 3.2, Speed = 12.4, HeartRate = 152, Power = 310, Cadence = 98, Temperature = 297.15 }],
         Sets = [new Wire.DeviceSetDTO { Start = DeviceStart, End = DeviceStart.AddMinutes(20), ExtraDistanceRatio = 0.013, DevelopmentMetres = 7.39 }],
         PowerBests = [WireBest()]
     };

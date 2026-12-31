@@ -1,0 +1,225 @@
+@page "/me/teams/{TeamId:guid}"
+@attribute [Authorize]
+@using Microsoft.JSInterop
+@using VeloTime.Module.Access.Interface.Data
+@inherits PresentationComponentBase
+@inject IRidingTeamsService Api
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IDisposable
+@* One riding team: what they rode together, who is in it and, for its managers, the links, names and people. *@
+
+<PageTitle>@(_team?.Name ?? L["RidingTeamsTitle"].Value)</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@(_team?.Name ?? L["RidingTeamsTitle"].Value)">
+        <Actions>
+            @if (_team is { } own && own.People.Any(p => p.Role == RidingTeamRoles.Rider))
+            {
+                <MudButton Href="@TeamLiveRoutes.Page(TeamId)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Timer" data-testid="riding-team-live">@L["TeamLive"]</MudButton>
+                <MudButton Href="@TeamEffortRoutes.Trend(TeamId, 4000)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ShowChart" data-testid="riding-team-trend">@L["TeamTrend"]</MudButton>
+            }
+            <MudButton Href="@RiderRoutes.Teams" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@L["RidingTeamBack"]</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_error is not null) { <ErrorState Message="@L[_error]" OnRetry="Load" /> }
+    else if (_team is not { } team || !Display.IsReady) { <LoadState Loading="true" Kind="LoadState.LoadKind.Block" Rows="4" /> }
+    else
+    {
+        var riders = team.People.Where(p => p.Role == RidingTeamRoles.Rider).ToList();
+        var coaches = team.People.Where(p => p.Role == RidingTeamRoles.Coach).ToList();
+        @if (riders.Count > 0) { <TeamEffortList Team="team" Names="@(new TeamRiderNames(team, L["RidingTeamUnnamed"]))" /> }
+        <PageSection Title="@L["RidingTeamRidersTitle"]" Subtitle="@L["RidingTeamPlaces", riders.Count, RidingTeamLimits.Riders]" TestId="riding-team-riders">
+            @if (riders.Count == 0) { <p class="vt-muted">@L["RidingTeamNoRiders"]</p> }
+            else { @People(riders) }
+            <MudText Typo="Typo.body2" Class="vt-muted">@L["RidingTeamSharing"]</MudText>
+            @if (riders.SingleOrDefault(p => p.IsMe) is { } me)
+            {
+                <MudSwitch @key="_powerSwitch" T="bool" Value="me.SharesPower" ValueChanged="SharePower" Color="Color.Primary" Disabled="_busy" Label="@L["RidingTeamSharePower"]" Class="mt-3" data-testid="riding-team-power" />
+                <MudText Typo="Typo.body2" Class="vt-muted">@L["RidingTeamSharePowerHelp"]</MudText>
+            }
+        </PageSection>
+        @if (coaches.Count > 0)
+        {
+            <PageSection Title="@L["RidingTeamCoachesTitle"]" Class="mt-4" TestId="riding-team-coaches">@People(coaches)</PageSection>
+        }
+        @if (team.Manages)
+        {
+            <PageSection Title="@L["RidingTeamLinksTitle"]" Subtitle="@L["RidingTeamLinksHelp"]" Class="mt-4" TestId="riding-team-links">
+                @Invite(RidingTeamRoles.Rider, team.RiderLink)
+                @Invite(RidingTeamRoles.Coach, team.CoachLink)
+            </PageSection>
+        }
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            @if (team.Manages)
+            {
+                <MudButton Variant="Variant.Outlined" OnClick="Rename" Disabled="_busy" data-testid="riding-team-rename">@L["RidingTeamRename"]</MudButton>
+            }
+            <MudButton Variant="Variant.Text" OnClick="Leave" Disabled="_busy" data-testid="riding-team-leave">@L["RidingTeamLeave"]</MudButton>
+            @if (team.Manages)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="Delete" Disabled="_busy" data-testid="riding-team-delete">@L["RidingTeamDelete"]</MudButton>
+            }
+        </div>
+    }
+</MudContainer>
+
+@code {
+    [Parameter] public Guid TeamId { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private RidingTeamDTO? _team;
+    private Guid? _loadedFor;
+    private string? _error;
+    private bool _busy;
+    /// <summary>Counts refused choices: the switch keeps the value it was set to, so a new one shows what is saved.</summary>
+    private int _powerSwitch;
+
+    private RenderFragment People(IReadOnlyList<RidingTeamPersonDTO> people) => @<ul class="vt-team-members">
+        @foreach (var person in people)
+        {
+            <li @key="person.UserId" data-testid="riding-team-person">
+                <span class="vt-wrap">@(person.IsMe ? person.Name is { } own ? L["RidingTeamYou", own] : L["RidingTeamYouAlone"] : Name(person))</span>
+                @if (person.Manages) { <StatusChip Tone="StatusTone.Info" Text="@L["RidingTeamManager"]" State="manager" /> }
+                @if (person.SharesPower) { <StatusChip Tone="StatusTone.Neutral" Text="@L["RidingTeamPowerShared"]" State="power" /> }
+                <span class="vt-team-score vt-muted">@L["RidingTeamJoinedOn", Display.CalendarDate(person.JoinedAt).ToString("d", Display.DateTimeCulture)]</span>
+                @if (_team!.Manages && !person.IsMe)
+                {
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Disabled="_busy" AriaLabel="@L["RidingTeamManage", Name(person)]" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                        <MudMenuItem OnClick="() => SetManager(person)">@L[person.Manages ? "RidingTeamStopManager" : "RidingTeamMakeManager"]</MudMenuItem>
+                        <MudMenuItem OnClick="() => Remove(person)">@L["RidingTeamRemove"]</MudMenuItem>
+                    </MudMenu>
+                }
+            </li>
+        }
+    </ul>;
+
+    private RenderFragment Invite(string role, string? token) => @<div class="mb-3">
+        <MudText Typo="Typo.subtitle2" HtmlTag="h3">@L[$"RidingTeamLink_{role}"]</MudText>
+        <div class="vt-invite-link">
+            <code data-testid="@($"riding-team-link-{role}")">@Link(token)</code>
+            <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="() => Copy(token)" aria-label="@($"{L["RidingTeamLinkCopy"]}: {L[$"RidingTeamRole_{role}"]}")" title="@L["RidingTeamLinkCopy"]" />
+            <MudIconButton Icon="@Icons.Material.Filled.Autorenew" Size="Size.Small" OnClick="() => ReplaceLink(role)" Disabled="_busy" aria-label="@($"{L["RidingTeamLinkReplace"]}: {L[$"RidingTeamRole_{role}"]}")" title="@L["RidingTeamLinkReplace"]" />
+        </div>
+    </div>;
+
+    private string Name(RidingTeamPersonDTO person) => person.Name ?? L["RidingTeamUnnamed"];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == TeamId) return;
+        (_loadedFor, _team) = (TeamId, null);
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var id = TeamId;
+        _error = null;
+        try
+        {
+            var team = await Api.GetAsync(id, _lifetime.Token);
+            if (id == TeamId) _team = team;
+        }
+        catch (AccessUiException e) { _error = e.ResourceKey; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "AccessRequestFailed"; }
+    }
+
+    private async Task Rename()
+    {
+        if (await RidingTeamDialog.ShowAsync(Dialogs, L["RidingTeamRename"], L["Save"], _team?.Name, askRides: false,
+                (name, _) => Api.RenameAsync(TeamId, name, _lifetime.Token)) is not { } team) return;
+        _team = team;
+        Snackbar.Add(L["RidingTeamRenamed"], Severity.Success);
+    }
+
+    private Task SetManager(RidingTeamPersonDTO person) =>
+        Change(async () => _team = await Api.SetManagerAsync(TeamId, person.UserId, !person.Manages, _lifetime.Token), null);
+
+    private async Task SharePower(bool shares)
+    {
+        await Change(async () =>
+        {
+            var id = TeamId;
+            var team = await Api.SharePowerAsync(id, shares, _lifetime.Token);
+            if (id == TeamId) _team = team;
+        }, L[shares ? "RidingTeamPowerOn" : "RidingTeamPowerOff"]);
+        if (_team?.People.SingleOrDefault(p => p.IsMe)?.SharesPower != shares) _powerSwitch++;
+    }
+
+    private async Task Remove(RidingTeamPersonDTO person)
+    {
+        if (!await Ask("RidingTeamRemove", L[$"RidingTeamRemoveHelp_{person.Role}", Name(person)])) return;
+        await Change(async () =>
+        {
+            await Api.RemoveAsync(TeamId, person.UserId, _lifetime.Token);
+            _team = await Api.GetAsync(TeamId, _lifetime.Token);
+        }, L["RidingTeamRemoved", Name(person)]);
+    }
+
+    private async Task ReplaceLink(string role)
+    {
+        if (await Ask("RidingTeamLinkReplace", L["RidingTeamLinkReplaceHelp"]))
+            await Change(async () => _team = await Api.ReplaceLinkAsync(TeamId, role, _lifetime.Token), L["RidingTeamLinkReplaced"]);
+    }
+
+    private async Task Leave()
+    {
+        if (_team?.People.SingleOrDefault(p => p.IsMe) is not { } me) return;
+        var help = _team.People.Count == 1 ? "RidingTeamLeaveLastHelp" : me.Role == RidingTeamRoles.Rider ? "RidingTeamLeaveRiderHelp" : "RidingTeamLeaveCoachHelp";
+        if (await Ask("RidingTeamLeave", L[help])) await Gone(() => Api.RemoveAsync(TeamId, me.UserId, _lifetime.Token), L["RidingTeamLeft"]);
+    }
+
+    private async Task Delete()
+    {
+        if (await Ask("RidingTeamDelete", L["RidingTeamDeleteHelp"])) await Gone(() => Api.DeleteAsync(TeamId, _lifetime.Token), L["RidingTeamDeleted"]);
+    }
+
+    private Task Gone(Func<Task> change, string done) => Change(async () =>
+    {
+        await change();
+        Navigation.NavigateTo(RiderRoutes.Teams);
+    }, done);
+
+    private async Task<bool> Ask(string action, string message) => await Dialogs.ShowMessageBoxAsync(L[action], message, yesText: L[action], cancelText: L["Cancel"]) == true;
+
+    private async Task Change(Func<Task> change, string? done)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await change();
+            if (done is not null) Snackbar.Add(done, Severity.Success);
+        }
+        catch (AccessUiException e)
+        {
+            Snackbar.Add(L[e.ResourceKey], Severity.Error);
+            // Refused because something changed meanwhile: show the team as it is now.
+            await Load();
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { Snackbar.Add(L["AccessRequestFailed"], Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    private string Link(string? token) => Navigation.ToAbsoluteUri(RiderRoutes.RidingTeamInvite(token ?? "")).ToString();
+
+    private async Task Copy(string? token)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Link(token));
+            Snackbar.Add(L["CoachInviteCopied"], Severity.Success);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            // No clipboard access: the link stays selectable.
+            Snackbar.Add(L["CoachInviteCopyFailed"], Severity.Warning);
+        }
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

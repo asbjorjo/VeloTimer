@@ -431,9 +431,13 @@ public sealed class DisplaySettingsBrowserHostTests
         builder.Services.AddSingleton<IChallengesAdministrationService>(new FakeChallengesAdministration());
         // Challenges for riders (/challenges, /me/trophies and the overview cards).
         builder.Services.AddSingleton<IChallengesService>(new FakeChallenges());
+        // Riding teams (/me/teams).
+        builder.Services.AddSingleton<IRidingTeamsService>(new FakeRidingTeams());
+        builder.Services.AddSingleton<ITeamEffortsService>(new FakeTeamEfforts { Power = true });
         // Admin Overview (/admin): agents and loops at the harness facility, and the facility saved on the account.
         builder.Services.AddSingleton(HarnessLoopHealth());
         builder.Services.AddSingleton<IDeadLetterService, FakeDeadLetterService>();
+        builder.Services.AddSingleton<IBugReportService, FakeBugReportService>();
         builder.Services.AddSingleton<IAdminFacilityService, FakeAdminFacilityService>();
         builder.Services.AddScoped<AdminFacilityChoice>();
         builder.Services.AddSingleton<IFacilityActivityService, FakeFacilityActivityService>();
@@ -1059,7 +1063,7 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task DisconnectAssistantsAsync(CancellationToken cancellationToken = default) { _assistant = false; return Task.CompletedTask; }
     }
 
-    private static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
+    internal static readonly Guid FacilityId = Guid.Parse("000000f1-0000-0000-0000-000000000001");
     /// <summary>VELOTIMER_HARNESS_LIVE=off: Harness Arena has live timing switched off.</summary>
     private static bool LiveTimingOff => Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE") == "off";
     private static readonly Guid HarnessDerny = Guid.Parse("0000de71-0000-0000-0000-000000000001");
@@ -1610,6 +1614,32 @@ public sealed class DisplaySettingsBrowserHostTests
         public Task<IAsyncEnumerable<RiderLiveMessage>> OpenSquadAsync(IReadOnlyList<Guid> riderIds, CancellationToken cancellationToken) =>
             Task.FromResult(StreamAsync(riderIds, [SquadRiders[^1].Id], cancellationToken,
                 off: LiveTimingOff && SquadRiders.Count > 1 ? [SquadRiders[^2].Id] : []));
+
+        /// <summary>A team from 500 m to the finish, a half lap each second. VELOTIMER_HARNESS_LIVE=idle waits, =off is switched off, =groups has two,
+        /// and VELOTIMER_HARNESS_TEAM_HALVES stops after so many half laps.</summary>
+        public async Task<IAsyncEnumerable<RiderLiveMessage>> OpenTeamAsync(Guid teamId, int metres, DateTimeOffset? start, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            return Ride();
+
+            async IAsyncEnumerable<RiderLiveMessage> Ride()
+            {
+                var mode = Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_LIVE");
+                var last = int.TryParse(Environment.GetEnvironmentVariable("VELOTIMER_HARNESS_TEAM_HALVES"), out var stop) ? stop : 32;
+                if (mode == "idle") yield return FakeTeamLive.Message();
+                else if (LiveTimingOff) yield return Message(Stats.TeamLiveEvents.Team, new Stats.TeamLiveDTO([], FacilityId));
+                else
+                    for (var half = Math.Min(4, last); half <= last && !cancellationToken.IsCancellationRequested; half++)
+                    {
+                        var effort = FakeTeamLive.At(half, DateTimeOffset.UtcNow.AddSeconds(-8 * half - 2), metres, rolling: start is not null);
+                        yield return mode == "groups" ? FakeTeamLive.Message(effort, effort with { Line = effort.Line.Skip(2).ToList() }) : FakeTeamLive.Message(effort);
+                        try { await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken); }
+                        catch (OperationCanceledException) { }
+                    }
+                try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+                catch (OperationCanceledException) { }
+            }
+        }
 
         private sealed class Rider(Guid id, Guid session, DateTimeOffset start, int seed)
         {

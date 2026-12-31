@@ -67,7 +67,7 @@ public sealed class ServerNotificationsService(
         _ => "session"
     };
 
-    private static async Task<T> Call<T>(Func<Task<T>> call)
+    internal static async Task<T> Call<T>(Func<Task<T>> call)
     {
         try { return await call(); }
         catch (ApiException<VeloTime.Module.Notifications.Client.HttpValidationProblemDetails> exception)

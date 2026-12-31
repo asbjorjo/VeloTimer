@@ -1,0 +1,221 @@
+@page "/me/teams/{TeamId:guid}/trend"
+@attribute [Authorize]
+@using System.Globalization
+@using System.Net
+@using VeloTime.Module.Access.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@inherits PresentationComponentBase
+@inject IRidingTeamsService Teams
+@inject ITeamEffortsService Efforts
+@implements IDisposable
+@* How a riding team's time over one distance developed (docs/team-pursuit-plan.md "Trend"). Read four weeks at a time, the newest first. *@
+
+<PageTitle>@L["TeamTrendTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
+    <PageHeader Title="@L["TeamTrendTitle"]" Subtitle="@_team?.Name">
+        <Actions>
+            <MudButton Href="@RiderRoutes.Team(TeamId)" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">@(_team?.Name ?? L["RidingTeamsTitle"].Value)</MudButton>
+        </Actions>
+    </PageHeader>
+    @if (_missing) { <EmptyState Title="@L["RidingTeamNotFound"]" Icon="@Icons.Material.Outlined.Groups" /> }
+    else if (_error && _efforts.Count == 0) { <ErrorState Message="@L["TeamEffortsFailed"]" OnRetry="Load" /> }
+    else if (_names is not { } names || !Display.IsReady) { <LoadState Loading="true" Kind="LoadState.LoadKind.Tiles" Rows="3" /> }
+    else
+    {
+        <div class="vt-effort-pick">
+            <nav aria-label="@L["TeamEffortDistance"]">
+                @foreach (var distance in TeamEffortLimits.Distances)
+                {
+                    <a class="@($"vt-choice{(distance == Distance ? " active" : "")}")" aria-current="@(distance == Distance ? "true" : null)" href="@TeamEffortRoutes.Trend(TeamId, distance)">@TeamEffortText.Metres(Display, distance)</a>
+                }
+            </nav>
+            <MudText Typo="Typo.body2" Class="vt-muted" role="status" data-testid="team-trend-period">@L[_loading ? "TeamTrendLoading" : "TeamTrendSince", Display.CalendarDate(_from).ToString("d", Display.DateTimeCulture)]</MudText>
+        </div>
+        @if (_error)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3" data-testid="team-trend-partial">@L["TeamTrendPartial"] <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="Load">@L["Retry"]</MudButton></MudAlert>
+        }
+        @if (_efforts.Count == 0)
+        {
+            @if (_loading) { <LoadState Loading="true" /> }
+            else { <EmptyState Title="@L["TeamTrendEmpty", TeamEffortText.Metres(Display, Distance)]" Message="@L["TeamTrendEmptyHelp"]" Icon="@Icons.Material.Outlined.ShowChart" /> }
+        }
+        else
+        {
+            var best = _efforts.MinBy(Time)!;
+            var last = _efforts.GroupBy(e => Display.CalendarDate(e.Start)).MaxBy(g => g.Key)!.MinBy(Time)!;
+            <div class="vt-tiles vt-effort-tiles">
+                <StatTile Label="@L["TeamTrendBest"]" Value="@TeamEffortText.Time(Display, Time(best))" Caption="@Display.ShortTimestamp(best.Start)" Tone="StatusTone.Info" TestId="team-trend-best" />
+                <StatTile Label="@L["TeamTrendLast"]" Value="@TeamEffortText.Time(Display, Time(last))" TestId="team-trend-last"
+                          Caption="@(last == best ? Display.ShortTimestamp(last.Start) : $"{Display.ShortTimestamp(last.Start)} · {L["TeamTrendOffBest", TeamEffortText.Change(Display, Time(last) - Time(best))]}")" />
+                @if (Target is { } goal)
+                {
+                    <StatTile Label="@L["TeamTrendTarget"]" Value="@TeamEffortText.Time(Display, goal)" Caption="@L["TeamTrendToTarget", TeamEffortText.Change(Display, Time(best) - goal)]" TestId="team-trend-target" />
+                }
+            </div>
+            <PageSection Title="@L["TeamTrendChart"]" Subtitle="@L["TeamTrendHelp"]" TestId="team-trend" Class="mb-4">
+                @{
+                    var (min, max, ticks) = TeamEffortPace.Scale(Target is { } aim ? _efforts.Select(Time).Append(aim) : _efforts.Select(Time));
+                    double Y(double seconds) => (max - seconds) / (max - min) * 100;
+                }
+                <div class="vt-pace vt-trend" data-testid="team-trend-chart" aria-hidden="true">
+                    <div class="vt-combo-plot vt-pace-plot">
+                        <div class="vt-combo-axis vt-combo-axis-left">
+                            @foreach (var tick in ticks) { <span style="@($"top: {Num(Y(tick))}%")">@Tick(tick)</span> }
+                        </div>
+                        <div class="vt-combo-area">
+                            <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+                                @foreach (var tick in ticks) { <line class="vt-combo-grid" x1="0" x2="100" y1="@Num(Y(tick))" y2="@Num(Y(tick))" vector-effect="non-scaling-stroke" /> }
+                                @if (Target is { } line) { <line class="vt-pace-average" x1="0" x2="100" y1="@Num(Y(line))" y2="@Num(Y(line))" vector-effect="non-scaling-stroke" /> }
+                                <polyline class="vt-pace-line" points="@string.Join(' ', _efforts.GroupBy(e => Display.CalendarDate(e.Start)).Select(g => g.MinBy(Time)!).OrderBy(e => e.Start).Select(e => $"{Num(X(e.Start))},{Num(Y(Time(e)))}"))" vector-effect="non-scaling-stroke" />
+                            </svg>
+                            @foreach (var effort in _efforts)
+                            {
+                                <a @key="effort.Start" class="@($"vt-trend-dot{(effort == best ? " is-best" : "")}")" tabindex="-1" href="@Page(effort)" style="@($"left: {Num(X(effort.Start))}%; top: {Num(Y(Time(effort)))}%")"
+                                   title="@($"{Display.ShortTimestamp(effort.Start)}: {TeamEffortText.Time(Display, Time(effort))}{(effort.Name is { } called ? $" · {called}" : "")}")"></a>
+                            }
+                        </div>
+                    </div>
+                    <div class="vt-pace-distances">
+                        @foreach (var (month, index) in Months().Select((m, i) => (m, i))) { <span class="@(X(month.At) > 94 ? "is-end" : index % 2 == 1 ? "is-minor" : null)" style="@($"left: {Num(X(month.At))}%")">@month.Text</span> }
+                    </div>
+                    <div class="vt-combo-legend">
+                        <span><i class="vt-trend-key"></i>@L["TeamTrendRide"]</span><span><i class="vt-trend-key is-best"></i>@L["TeamTrendBest"]</span>
+                        @if (Target is not null) { <span><i class="vt-combo-swatch is-previous"></i>@L["TeamTrendTarget"]</span> }
+                    </div>
+                </div>
+                @if (_efforts.Any(e => Math.Abs(e.DistanceMetres - Distance) > 2)) { <MudText Typo="Typo.caption" Class="d-block vt-muted">@L["TeamTrendScaled", TeamEffortText.Metres(Display, Distance)]</MudText> }
+            </PageSection>
+            <PageSection Title="@L["TeamTrendRides"]" TestId="team-trend-rides">
+                <MudSimpleTable Dense="true" Hover="true">
+                    <thead><tr><th>@L["Date"]</th><th class="vt-num">@L["Time"]</th><th class="vt-num">@L["TeamTrendOffBestColumn"]</th><th class="vt-num">@L["TeamEffortAverageLap"]</th><th class="vt-effort-riders">@L["RidingTeamRidersTitle"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var effort in _efforts.OrderByDescending(e => e.Start).Take(_rows))
+                        {
+                            <tr @key="effort.Start" data-testid="team-trend-ride">
+                                <td><MudLink Href="@Page(effort)">@Display.ShortTimestamp(effort.Start)</MudLink>@if (effort.Name is { } name) { <div class="vt-wrap">@name</div> }</td>
+                                <td class="vt-num">@TeamEffortText.Time(Display, Time(effort))</td>
+                                <td class="vt-num">@TeamEffortText.Change(Display, Time(effort) - Time(best))</td>
+                                <td class="vt-num">@TeamEffortText.Lap(Display, effort.LapSeconds)</td>
+                                <td class="vt-effort-riders">@string.Join(", ", effort.Riders.Select(names.Short).Order(StringComparer.CurrentCulture))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_efforts.Count > _rows) { <MudButton Variant="Variant.Text" Color="Color.Primary" Class="mt-2" OnClick="() => _rows += Rows">@L["ShowMore"]</MudButton> }
+            </PageSection>
+        }
+        @if (!_loading && !_error && _blocks < MaxBlocks)
+        {
+            <MudButton Variant="Variant.Outlined" Class="mt-4" OnClick="Further" data-testid="team-trend-further">@L["TeamTrendFurther"]</MudButton>
+        }
+    }
+</MudContainer>
+
+@code {
+    private const int Days = 28, Step = 6, MaxBlocks = 26, Rows = 25;
+
+    [Parameter] public Guid TeamId { get; set; }
+    [SupplyParameterFromQuery(Name = "metres")] public int? Metres { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private (Guid Team, int Metres)? _loadedFor;
+    private RidingTeamDTO? _team;
+    private TeamRiderNames? _names;
+    private IReadOnlyList<TeamTargetDTO> _targets = [];
+    private IReadOnlyList<TeamEffortSummaryDTO> _efforts = [];
+    /// <summary>Four-week periods asked for, and read so far.</summary>
+    private int _blocks = Step, _read, _reads, _rows = Rows;
+    private DateTimeOffset _until, _from;
+    private bool _loading, _error, _missing;
+
+    private int Distance => Metres is { } metres && TeamEffortLimits.Distances.Contains(metres) ? metres : TeamEffortLimits.Distances[0];
+    private double? Target => _targets.FirstOrDefault(t => t.DistanceMetres == Distance)?.Seconds;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (TeamId, Distance);
+        if (_loadedFor == key) return;
+        if (_loadedFor?.Team != TeamId) (_team, _names, _targets) = (null, null, []);
+        (_loadedFor, _efforts, _blocks, _read, _rows, _missing) = (key, [], Step, 0, Rows, false);
+        _until = Display.DayRange(Display.CalendarDate(DateTimeOffset.UtcNow)).EndExclusive;
+        await Load();
+    }
+
+    private Task Further()
+    {
+        _blocks = Math.Min(MaxBlocks, _blocks + Step);
+        return Load();
+    }
+
+    /// <summary>Goes on where it stopped, so a retry reads only what is missing.</summary>
+    private async Task Load()
+    {
+        var (read, team, metres) = (++_reads, TeamId, Distance);
+        (_loading, _error) = (true, false);
+        _from = _until.AddDays(-_blocks * Days);
+        try
+        {
+            if (_team is null)
+            {
+                var loaded = await Teams.GetAsync(team, _lifetime.Token);
+                var targets = await Targets(team);
+                if (read != _reads) return;
+                (_team, _names, _targets) = (loaded, new(loaded, L["RidingTeamUnnamed"]), targets);
+                StateHasChanged();
+            }
+            while (_read < _blocks)
+            {
+                var to = _until.AddDays(-_read * Days);
+                var efforts = await Every(team, to.AddDays(-Days), to, metres);
+                if (read != _reads) return;
+                _efforts = [.. _efforts, .. efforts];
+                _read++;
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (AccessUiException e) when (e.Status == 404) { if (read == _reads) _missing = true; }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { if (read == _reads) _missing = true; }
+        catch (Exception) { if (read == _reads) _error = true; }
+        finally { if (read == _reads) _loading = false; }
+    }
+
+    /// <summary>A list holds the fastest only when there are too many, so a period with more is read in halves.</summary>
+    private async Task<IReadOnlyList<TeamEffortSummaryDTO>> Every(Guid team, DateTimeOffset from, DateTimeOffset to, int metres)
+    {
+        var list = await Efforts.ListAsync(team, from, to, metres, _lifetime.Token);
+        if (!list.More || to - from < TimeSpan.FromHours(2)) return list.Efforts;
+        var middle = from + (to - from) / 2;
+        return [.. await Every(team, from, middle, metres), .. await Every(team, middle, to, metres)];
+    }
+
+    private async Task<IReadOnlyList<TeamTargetDTO>> Targets(Guid team)
+    {
+        try { return await Efforts.TargetsAsync(team, _lifetime.Token); }
+        catch (Exception) when (!_lifetime.IsCancellationRequested) { return []; }
+    }
+
+    /// <summary>On a track of odd length the ride is a little shorter or longer; its time is moved to the distance.</summary>
+    private double Time(TeamEffortSummaryDTO effort) =>
+        Math.Abs(effort.DistanceMetres - Distance) > 2 ? effort.Seconds / effort.DistanceMetres * Distance : effort.Seconds;
+
+    private string Page(TeamEffortSummaryDTO effort) => TeamEffortRoutes.Page(TeamId, effort.Start, Distance);
+
+    private double X(DateTimeOffset at) => Math.Clamp((at - _from) / (_until - _from) * 100, 0, 100);
+
+    private IEnumerable<(DateTimeOffset At, string Text)> Months()
+    {
+        var first = Display.CalendarDate(_from);
+        var step = _blocks > 13 ? 3 : 1;
+        for (var month = new DateOnly(first.Year, first.Month, 1).AddMonths(1); Display.DayRange(month).StartInclusive < _until; month = month.AddMonths(step))
+            yield return (Display.DayRange(month).StartInclusive, month.ToString(month.Month <= step ? "MMM yyyy" : "MMM", Display.DateTimeCulture));
+    }
+
+    /// <summary>"4:20", with tenths only when the scale is that fine.</summary>
+    private string Tick(double seconds) => Display.Duration(TimeSpan.FromMilliseconds((long)Math.Round(seconds * 100) * 10), Math.Abs(seconds - Math.Round(seconds)) < 0.001 ? 0 : 1);
+
+    private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

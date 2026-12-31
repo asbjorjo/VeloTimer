@@ -115,7 +115,7 @@ internal static class AccessBffEndpoints
             service.AcceptInviteAsync(body.Token, ct));
     }
 
-    private static async ValueTask<object?> Guard(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> Guard(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
         http.Response.Headers.CacheControl = "no-store";

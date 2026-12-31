@@ -50,13 +50,12 @@ public static class AccessEndpoints
 
     private static async Task<AccessActor> ActorAsync(ClaimsPrincipal user, IAccessSnapshotResolver resolver, CancellationToken ct)
     {
-        var id = AdministrationAuthorization.UserId(user)
-                 ?? throw new AccessException(AccessProblemCodes.Forbidden, 403, "A user account is required.");
-        // Access keeps the token's claim names (MapInboundClaims = false), so these are the raw OIDC claims.
-        var name = new[] { user.FindFirstValue("name"), user.FindFirstValue("preferred_username") }
-            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        return new AccessActor(id, await resolver.GetAsync(user, ct), name);
+        return new AccessActor(Owner(user), await resolver.GetAsync(user, ct), Name(user));
     }
+
+    /// <summary>The caller's name. Access keeps the token's claim names (MapInboundClaims = false), so these are the raw OIDC claims.</summary>
+    internal static string? Name(ClaimsPrincipal user) =>
+        new[] { user.FindFirstValue("name"), user.FindFirstValue("preferred_username") }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     private static async Task<Ok<AccessSnapshotDTO>> MySnapshot(ClaimsPrincipal user, AccessService service, CancellationToken ct)
     {
@@ -67,7 +66,7 @@ public static class AccessEndpoints
     private static Results<Ok<PersonalTokenIdentityDTO>, ForbidHttpResult> MyPersonalToken(ClaimsPrincipal user) =>
         PersonalTokenAuthentication.Identity(user) is { } identity ? TypedResults.Ok(identity) : TypedResults.Forbid();
 
-    private static Guid Owner(ClaimsPrincipal user) =>
+    internal static Guid Owner(ClaimsPrincipal user) =>
         AdministrationAuthorization.UserId(user) ?? throw new AccessException(AccessProblemCodes.Forbidden, 403, "A user account is required.");
 
     private static async Task<Ok<IReadOnlyList<PersonalTokenDTO>>> ListPersonalTokens(ClaimsPrincipal user, PersonalTokenService tokens,
@@ -131,7 +130,7 @@ public static class AccessEndpoints
         TypedResults.Ok(await service.AcceptInviteAsync(await ActorAsync(user, resolver, ct), request.Token, ct));
 
     /// <summary>Maps <see cref="AccessException"/> to ProblemDetails with a stable <c>code</c>.</summary>
-    private static async ValueTask<object?> Problems(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> Problems(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         try
         {

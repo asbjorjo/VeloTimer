@@ -125,6 +125,11 @@ public sealed class AccessUiException(int status, string code) : Exception(code)
         AccessUiCodes.CoachIsSelf => "CoachIsSelf",
         AccessProblemCodes.TokenLimit => "TokenLimitReached",
         AccessProblemCodes.TokenNotFound => "TokenNotFound",
+        AccessProblemCodes.TeamNotFound => "RidingTeamNotFound",
+        AccessProblemCodes.TeamName => "RidingTeamNameInvalid",
+        AccessProblemCodes.TeamFull => "RidingTeamFull",
+        AccessProblemCodes.TeamLimit => "RidingTeamLimit",
+        AccessProblemCodes.LastTeamManager => "RidingTeamLastManager",
         _ => Status switch
         {
             401 => "SignInRequired",

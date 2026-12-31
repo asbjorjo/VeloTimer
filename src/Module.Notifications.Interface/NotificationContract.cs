@@ -116,6 +116,7 @@ public static class NotificationErrorCodes
     public const string AuthenticationRequired = "notifications.authentication_required";
     public const string Forbidden = "notifications.forbidden";
     public const string RequestFailed = "notifications.request_failed";
+    public const string TooManyBugReports = "notifications.too_many_bug_reports";
     public const string DependencyUnavailable = "notifications.dependency_unavailable";
     public const string NotFound = "notifications.not_found";
     public const string VersionConflict = "notifications.version_conflict";

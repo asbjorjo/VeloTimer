@@ -21,6 +21,83 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.19.0-alpha.10"></a>
+## [2.19.0-alpha.10](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.10) (2026-12-31)
+
+### Features
+
+* **webui:** let users send bug reports from the beta banner ([#625](https://www.github.com/asbjorjo/VeloTimer/issues/625)) ([9a8c542](https://www.github.com/asbjorjo/VeloTimer/commit/9a8c5422b41ef2291aa13023e557870a53f3241f))
+
+<a name="2.19.0-alpha.9"></a>
+## [2.19.0-alpha.9](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.9) (2026-12-31)
+
+### Features
+
+* **webui:** follow a team effort live from trackside ([#623](https://www.github.com/asbjorjo/VeloTimer/issues/623)) ([f8bb085](https://www.github.com/asbjorjo/VeloTimer/commit/f8bb085380caf8503a2c6da9f5ec345ea616aeae))
+
+<a name="2.19.0-alpha.8"></a>
+## [2.19.0-alpha.8](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.8) (2026-12-31)
+
+### Features
+
+* **statistics:** show power in front and in the line of a team ([#622](https://www.github.com/asbjorjo/VeloTimer/issues/622)) ([11b2423](https://www.github.com/asbjorjo/VeloTimer/commit/11b2423f50e9e440d156dbc7d19e9b4274469644))
+
+<a name="2.19.0-alpha.7"></a>
+## [2.19.0-alpha.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.7) (2026-12-31)
+
+### Features
+
+* **export:** use the device's temperature when the track has none ([#621](https://www.github.com/asbjorjo/VeloTimer/issues/621)) ([a7c103c](https://www.github.com/asbjorjo/VeloTimer/commit/a7c103c4c42044a0270a14d8d9cd0abb41242ece))
+
+<a name="2.19.0-alpha.6"></a>
+## [2.19.0-alpha.6](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.6) (2026-12-31)
+
+### Features
+
+* **webui:** say who runs VeloTime on the terms page ([#620](https://www.github.com/asbjorjo/VeloTimer/issues/620)) ([03d6379](https://www.github.com/asbjorjo/VeloTimer/commit/03d6379c08cee35ffbba7354e25bb71e647cf88f))
+
+<a name="2.19.0-alpha.5"></a>
+## [2.19.0-alpha.5](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.5) (2026-12-31)
+
+### Features
+
+* **webui:** name team rides, follow a distance over time and download CSV ([#619](https://www.github.com/asbjorjo/VeloTimer/issues/619)) ([005fcb8](https://www.github.com/asbjorjo/VeloTimer/commit/005fcb82011789335896907a9c1686310c8238a8))
+
+<a name="2.19.0-alpha.4"></a>
+## [2.19.0-alpha.4](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.4) (2026-12-31)
+
+### Features
+
+* **export:** send the track's temperature and conditions to Strava ([#618](https://www.github.com/asbjorjo/VeloTimer/issues/618)) ([b43ead1](https://www.github.com/asbjorjo/VeloTimer/commit/b43ead139a7940d44f94ecb5c0879e7e3b8d11e1))
+
+<a name="2.19.0-alpha.3"></a>
+## [2.19.0-alpha.3](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.3) (2026-12-31)
+
+### Features
+
+* **webui:** add team target times and compare two efforts ([#617](https://www.github.com/asbjorjo/VeloTimer/issues/617)) ([65f7b28](https://www.github.com/asbjorjo/VeloTimer/commit/65f7b2839ed12ccfbc4db59528749ed276d0bd10))
+
+<a name="2.19.0-alpha.2"></a>
+## [2.19.0-alpha.2](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.2) (2026-12-31)
+
+### Bug Fixes
+
+* **statistics:** leave the new leader's gap out of team turns and changes ([#616](https://www.github.com/asbjorjo/VeloTimer/issues/616)) ([d60126e](https://www.github.com/asbjorjo/VeloTimer/commit/d60126e49c18443d6963077b02ac17513a061f3c))
+
+<a name="2.19.0-alpha.1"></a>
+## [2.19.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.1) (2026-12-31)
+
+### Features
+
+* **webui:** show riding teams their pacing, turns and gaps ([#615](https://www.github.com/asbjorjo/VeloTimer/issues/615)) ([1d8db03](https://www.github.com/asbjorjo/VeloTimer/commit/1d8db030933b8cfd4fe02443f49157f8c3bdd664))
+
+<a name="2.19.0-alpha.0"></a>
+## [2.19.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.0) (2026-12-31)
+
+### Features
+
+* **access:** add riding teams with invite links ([#614](https://www.github.com/asbjorjo/VeloTimer/issues/614)) ([5a4a925](https://www.github.com/asbjorjo/VeloTimer/commit/5a4a925d636811b79d692c6a6369837956d07068))
+
 <a name="2.18.7"></a>
 ## [2.18.7](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.18.7) (2026-12-30)
 

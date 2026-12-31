@@ -1,0 +1,80 @@
+@page "/me/teams/join/{Token}"
+@attribute [Authorize]
+@using VeloTime.Module.Access.Interface.Data
+@inherits PresentationComponentBase
+@inject IRidingTeamsService Api
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@implements IDisposable
+@* Where a riding team's link leads: the team, what joining shares, and the button. *@
+
+<PageTitle>@L["RidingTeamJoinTitle"]</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Small" Class="py-6">
+    <PageHeader Title="@L["RidingTeamJoinTitle"]" />
+    <LoadState Loading="_loading">
+        @if (_invite is { } invite)
+        {
+            <PageSection TestId="riding-team-offer" Class="vt-challenge-about">
+                <MudText Typo="Typo.h6" HtmlTag="h2" Class="vt-wrap mb-2">@invite.Name</MudText>
+                @if (invite.CurrentRole == invite.Role)
+                {
+                    <p>@L["RidingTeamAlreadyIn"]</p>
+                    <MudButton Href="@RiderRoutes.Team(invite.TeamId)" Color="Color.Primary" Variant="Variant.Filled" data-testid="riding-team-open">@L["RidingTeamOpen"]</MudButton>
+                }
+                else
+                {
+                    <p>@L[$"RidingTeamJoinOffer_{invite.Role}"] @L["RidingTeamJoinSoFar", invite.Riders == 1 ? L["RidingTeamOneRider"].Value : L["RidingTeamRiders", invite.Riders].Value]</p>
+                    <p>@L[$"RidingTeamJoinShares_{invite.Role}"]</p>
+                    @if (invite.Role == RidingTeamRoles.Rider) { <p class="vt-muted">@L["RidingTeamJoinPrivate_rider"]</p> }
+                    @if (invite.CurrentRole is not null) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">@L[$"RidingTeamJoinChange_{invite.Role}"]</MudAlert> }
+                    @if (_joinError is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@L[_joinError]</MudAlert> }
+                    @if (invite.Full) { <MudAlert Severity="Severity.Warning" Dense="true">@L["RidingTeamFull"]</MudAlert> }
+                    else
+                    {
+                        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Join" Disabled="_busy" data-testid="riding-team-join">@L[$"RidingTeamJoin_{invite.Role}"]</MudButton>
+                    }
+                }
+            </PageSection>
+        }
+        else if (_error is not null) { <ErrorState Message="@L[_error]" /> }
+    </LoadState>
+</MudContainer>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private RidingTeamInviteDTO? _invite;
+    private string? _error, _joinError;
+    private bool _loading = true, _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_loading, _error, _joinError, _invite) = (true, null, null, null);
+        try { _invite = await Api.PreviewAsync(Token, _lifetime.Token); }
+        catch (AccessUiException e) { _error = Reason(e); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _error = "AccessRequestFailed"; }
+        finally { _loading = false; }
+    }
+
+    private async Task Join()
+    {
+        if (_busy) return;
+        (_busy, _joinError) = (true, null);
+        try
+        {
+            var team = await Api.AcceptAsync(Token, _lifetime.Token);
+            Snackbar.Add(L["RidingTeamJoined", team.Name], Severity.Success);
+            Navigation.NavigateTo(RiderRoutes.Team(team.Id));
+        }
+        catch (AccessUiException e) { _joinError = Reason(e); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { _joinError = "AccessRequestFailed"; }
+        finally { _busy = false; }
+    }
+
+    private static string Reason(AccessUiException e) => e.Status == 404 ? "RidingTeamLinkGone" : e.ResourceKey;
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

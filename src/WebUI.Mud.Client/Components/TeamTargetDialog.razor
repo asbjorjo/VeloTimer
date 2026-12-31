@@ -1,0 +1,77 @@
+@using System.Globalization
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.Conditions
+@inherits PresentationComponentBase
+
+@* The time a team aims for over a distance, and the opening lap from a standing start. Stays open with the reason when it is not saved. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-3">@L["TeamTargetHelp"]</MudText>
+        <MudTextField T="string" @bind-Value="_time" Immediate="true" AutoFocus="true" Label="@L["TeamEffortTime"]" Placeholder="4:20.0" Variant="Variant.Outlined" OnKeyDown="Enter" data-testid="team-target-time" />
+        <MudTextField T="string" @bind-Value="_opening" Immediate="true" Label="@L["TeamTargetOpening"]" HelperText="@L["TeamTargetOpeningHelp"]" Variant="Variant.Outlined" Class="mt-3" OnKeyDown="Enter" data-testid="team-target-opening" />
+        <MudText Typo="Typo.body1" Class="mt-3" aria-live="polite" data-testid="team-target-lap">
+            @if (Request is { } request) { @if (LapMetres > 0) { @L["TeamTargetLap", TeamEffortText.Lap(Display, TeamSchedule.Lap(Metres, LapMetres, request.Seconds, request.OpeningLapSeconds))] } }
+            else if (!string.IsNullOrWhiteSpace(_time)) { @L["TeamTargetInvalid"] }
+        </MudText>
+        @if (_failed) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@L["TeamTargetFailed"]</MudAlert> }
+    </DialogContent>
+    <DialogActions>
+        @if (Target is not null) { <MudButton OnClick="Remove" Disabled="_busy" Color="Color.Error" data-testid="team-target-remove">@L["Remove"]</MudButton> }
+        <MudButton OnClick="() => Dialog.Cancel()" Disabled="_busy">@L["Cancel"]</MudButton>
+        <MudButton OnClick="Save" Disabled="@(_busy || Request is null)" Color="Color.Primary" Variant="Variant.Filled" data-testid="team-target-save">@L["Save"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Parameter, EditorRequired] public int Metres { get; set; }
+    /// <summary>Of the track the effort was on, to show the lap time; 0 when the track is not known yet.</summary>
+    [Parameter, EditorRequired] public double LapMetres { get; set; }
+    [Parameter] public TeamTargetDTO? Target { get; set; }
+    [Parameter, EditorRequired] public Func<SaveTeamTargetRequest, Task> OnSave { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<Task> OnRemove { get; set; } = default!;
+    private string? _time, _opening;
+    private bool _busy, _failed;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Target is not { } target) return;
+        _time = $"{(int)(target.Seconds / 60)}:{(target.Seconds % 60).ToString("00.0##", CultureInfo.InvariantCulture)}";
+        _opening = target.OpeningLapSeconds?.ToString("0.0##", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>What is typed, when it is something a team can aim for.</summary>
+    private SaveTeamTargetRequest? Request => RacePaceFormat.Parse(_time) is { } seconds
+        && (string.IsNullOrWhiteSpace(_opening) ? (true, (double?)null) : (RacePaceFormat.Parse(_opening) is not null, RacePaceFormat.Parse(_opening))) is (true, var opening)
+        && TeamEffortLimits.IsTarget(Metres, seconds, opening) ? new(seconds, opening) : null;
+
+    // On the way down: letting go of the Enter that opened the dialog lands in its first field.
+    private Task Enter(KeyboardEventArgs e) => e is { Key: "Enter", Repeat: false } ? Save() : Task.CompletedTask;
+    private Task Save() => Request is { } request ? Do(() => OnSave(request)) : Task.CompletedTask;
+    private Task Remove() => Do(OnRemove);
+
+    private async Task Do(Func<Task> action)
+    {
+        if (_busy) return;
+        (_busy, _failed) = (true, false);
+        try
+        {
+            await action();
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception) { _failed = true; }
+        finally { _busy = false; }
+    }
+
+    /// <summary>The caller keeps what was saved: the dialog can be closed while it is on its way.</summary>
+    public static Task ShowAsync(IDialogService dialogs, string title, int metres, double lapMetres, TeamTargetDTO? target,
+        Func<SaveTeamTargetRequest, Task> save, Func<Task> remove)
+    {
+        var parameters = new DialogParameters<TeamTargetDialog>
+        {
+            { d => d.Metres, metres }, { d => d.LapMetres, lapMetres }, { d => d.Target, target }, { d => d.OnSave, save }, { d => d.OnRemove, remove }
+        };
+        return dialogs.ShowAsync<TeamTargetDialog>(title, parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraSmall });
+    }
+}

@@ -41,6 +41,13 @@ public sealed class RiderLiveOptions
     [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
     public TimeSpan GrantRecheckInterval { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Team streams ask Access this often who is in the team, and end when that changed for the caller or the riders. Shorter than
+    /// <see cref="GrantRecheckInterval"/>, because leaving a team stops the sharing at once.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:01", "00:05:00")]
+    public TimeSpan TeamRecheckInterval { get; set; } = TimeSpan.FromSeconds(30);
+
     /// <summary>The shortest time between two database reads of one facility's live feed, however many riders pass.</summary>
     [Range(typeof(TimeSpan), "00:00:00", "00:00:10")]
     public TimeSpan FacilityReadDelay { get; set; } = TimeSpan.FromMilliseconds(500);

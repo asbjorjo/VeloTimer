@@ -78,6 +78,12 @@ public static class AccessProblemCodes
     public const string TokenNotFound = "token_not_found";
     public const string TokenLimit = "token_limit";
     public const string InvalidToken = "invalid_token";
+    public const string TeamNotFound = "team_not_found";
+    public const string TeamName = "team_name";
+    public const string TeamFull = "team_full";
+    public const string TeamLimit = "team_limit";
+    /// <summary>The only manager can't leave or stop managing while others are in the team.</summary>
+    public const string LastTeamManager = "last_team_manager";
 }
 
 public static class AccessRoutes
@@ -95,4 +101,13 @@ public static class AccessRoutes
     public const string MyPersonalTokenById = "/api/access/me/tokens/{id:guid}";
     /// <summary>Called with a personal access token as the bearer: what the token stands for.</summary>
     public const string MyPersonalToken = "/api/access/me/token";
+    /// <summary>Riding teams (docs/team-pursuit-plan.md).</summary>
+    public const string Teams = "/api/access/teams";
+    public const string Team = "/api/access/teams/{id:guid}";
+    public const string TeamLink = "/api/access/teams/{id:guid}/links/{role}";
+    /// <summary>The caller's own choice, so no user id.</summary>
+    public const string TeamPower = "/api/access/teams/{id:guid}/power";
+    public const string TeamPerson = "/api/access/teams/{id:guid}/people/{userId:guid}";
+    public const string TeamInvitePreview = "/api/access/teams/invite/preview";
+    public const string TeamInviteAccept = "/api/access/teams/invite/accept";
 }

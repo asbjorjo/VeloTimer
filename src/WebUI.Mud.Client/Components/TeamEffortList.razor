@@ -1,0 +1,112 @@
+@using System.Net
+@using VeloTime.Module.Access.Interface.Data
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inherits PresentationComponentBase
+@inject ITeamEffortsService Efforts
+@inject IFacilityService Facilities
+@implements IDisposable
+@* What a riding team rode together, 28 days at a time, the fastest first. Links to the pacing page, or picks an effort for another page. *@
+<PageSection Title="@(Title ?? L["TeamEffortsTitle"])" Subtitle="@(Help ?? L["TeamEffortsHelp"])" TestId="team-efforts" Class="mb-4 vt-effort-list">
+    <Actions>
+        <div class="d-flex align-center gap-1">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" OnClick="() => Move(-1)" Disabled="_loading" aria-label="@L["TeamEffortsEarlier"]" title="@L["TeamEffortsEarlier"]" />
+            <span class="vt-num" data-testid="team-efforts-period">@_first.ToString("d", Display.DateTimeCulture)–@_last.ToString("d", Display.DateTimeCulture)</span>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" OnClick="() => Move(1)" Disabled="_loading || _back == 0" aria-label="@L["TeamEffortsLater"]" title="@L["TeamEffortsLater"]" />
+        </div>
+    </Actions>
+    <ChildContent>
+        @if (_error) { <ErrorState Message="@L["TeamEffortsFailed"]" OnRetry="Load" /> }
+        else if (_efforts is not { } all) { <LoadState Loading="true" /> }
+        else if (all.Efforts.Where(e => Show?.Invoke(e) ?? true).ToList() is not { Count: > 0 } shown) { <EmptyState Title="@L["TeamEffortsEmpty"]" Message="@(EmptyHelp ?? L["TeamEffortsEmptyHelp"])" Icon="@Icons.Material.Outlined.Groups" /> }
+        else
+        {
+            <MudSimpleTable Dense="true" Hover="true">
+                <thead><tr><th>@L["Date"]</th><th class="vt-num">@L["TeamEffortDistance"]</th><th class="vt-num">@L["Time"]</th><th class="vt-num">@L["TeamEffortAverageLap"]</th><th class="vt-effort-riders">@L["RidingTeamRidersTitle"]</th></tr></thead>
+                <tbody>
+                    @foreach (var effort in shown)
+                    {
+                        <tr @key="effort.Start" data-testid="team-effort">
+                            <td>
+                                <MudLink Href="@(Link?.Invoke(effort) ?? TeamEffortRoutes.Page(Team.Id, effort.Start, TeamEffortPace.Kilometres(effort.DistanceMetres)))">@Display.ShortTimestamp(effort.Start)</MudLink>
+                                @if (effort.Name is { } name) { <div class="vt-wrap" data-testid="team-effort-name">@name</div> }
+                                @if (Facility(effort.FacilityId) is { } track) { <div class="vt-muted">@track</div> }
+                            </td>
+                            <td class="vt-num">@TeamEffortText.Metres(Display, effort.DistanceMetres)</td>
+                            <td class="vt-num">@TeamEffortText.Time(Display, effort.Seconds)</td>
+                            <td class="vt-num">@TeamEffortText.Lap(Display, effort.LapSeconds)</td>
+                            <td class="vt-effort-riders">@string.Join(", ", effort.Riders.Select(Names.Short).Order(StringComparer.CurrentCulture))</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            @if (all.More) { <MudText Typo="Typo.body2" Class="vt-muted mt-2">@L["TeamEffortsMore", TeamEffortLimits.MaxListed]</MudText> }
+        }
+    </ChildContent>
+</PageSection>
+
+@code {
+    private const int Days = 28;
+
+    [Parameter, EditorRequired] public RidingTeamDTO Team { get; set; } = null!;
+    [Parameter, EditorRequired] public TeamRiderNames Names { get; set; } = null!;
+
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? EmptyHelp { get; set; }
+    /// <summary>Which efforts to list; all when left out.</summary>
+    [Parameter] public Func<TeamEffortSummaryDTO, bool>? Show { get; set; }
+    /// <summary>Where an effort leads; its pacing page when left out.</summary>
+    [Parameter] public Func<TeamEffortSummaryDTO, string>? Link { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<FacilityView> _facilities = [];
+    private TeamEffortsDTO? _efforts;
+    private DateOnly _first, _last;
+    private string? _loadedFor;
+    private int _back, _reads;
+    private bool _error, _loading;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Again when somebody left or was taken out: they no longer share.
+        var key = $"{Team.Id} {string.Join(' ', Team.People.Select(p => p.UserId).Order())}";
+        if (_loadedFor == key) return;
+        _loadedFor = key;
+        await Load();
+    }
+
+    private Task Move(int step)
+    {
+        _back = Math.Max(0, _back - step);
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        var read = ++_reads;
+        (_error, _loading, _efforts) = (false, true, null);
+        _last = Display.CalendarDate(DateTimeOffset.UtcNow).AddDays(-_back * Days);
+        _first = _last.AddDays(1 - Days);
+        try
+        {
+            if (_facilities.Count == 0) _facilities = await Tracks();
+            var efforts = await Efforts.ListAsync(Team.Id, Display.DayRange(_first).StartInclusive, Display.DayRange(_last).EndExclusive, cancellationToken: _lifetime.Token);
+            if (read == _reads) _efforts = efforts;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception) { if (read == _reads) _error = true; }
+        finally { if (read == _reads) _loading = false; }
+    }
+
+    /// <summary>Track names are extra: the efforts show without them.</summary>
+    private async Task<IReadOnlyList<FacilityView>> Tracks()
+    {
+        try { return (await Facilities.GetFacilitiesAsync(_lifetime.Token)).ToList(); }
+        catch (Exception) when (!_lifetime.IsCancellationRequested) { return []; }
+    }
+
+    private string? Facility(Guid id) => _facilities.FirstOrDefault(f => f.Id == id)?.Name;
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

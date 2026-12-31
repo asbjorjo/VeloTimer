@@ -33,7 +33,7 @@ public sealed class AccessPermissionMatrixTests
         "Administration.References", "Timing.Ownership.Read", "Transponder.Status.Admin", "Notifications.Admin", "Access.Admin",
         "Timing.Installations.Admin", "Timing.View", "Transponders.Seen", "Statistics.Entries.Moderate", "Facilities.Subscriptions.Admin",
         "Notifications.Send", "Facility.Overview", "Statistics.Sessions.Export", "Messaging.Admin",
-        "Challenges.Admin", "Statistics.Scores.Read"
+        "Challenges.Admin", "Statistics.Scores.Read", "BugReports.Admin"
     ];
 
     private static readonly string[] Permissions =

@@ -41,6 +41,9 @@ httpRoute:
         value: /api/riders
     - path:
         type: PathPrefix
+        value: /api/teams
+    - path:
+        type: PathPrefix
         value: /bff/facilities
     timeouts:
       request: 0s

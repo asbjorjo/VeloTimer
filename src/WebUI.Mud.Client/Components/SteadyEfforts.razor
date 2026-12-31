@@ -11,6 +11,7 @@
 @if (Display.IsReady && (_failed || _data is { Efforts.Count: > 0 } or { NoneReason: not null }))
 {
     <PageSection Title="@L["SteadyEffortsTitle"]" Subtitle="@L["SteadyEffortsNote"]" TestId="steady-efforts" @bind-Expanded="_expanded">
+        <BetaBanner Feature="BetaFeatures.DragArea" InSection="true" />
         @if (_failed)
         {
             <ErrorState Message="@L["SteadyEffortsLoadFailed"]" OnRetry="LoadAsync" />

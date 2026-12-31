@@ -1,0 +1,108 @@
+@using System.Globalization
+@using VeloTime.Module.Statistics.Interface.Data
+@using VeloTime.WebUI.Mud.Client.ViewModel
+@inherits PresentationComponentBase
+@* The front of the team, lap by lap or half lap by half lap: one line, a dot in the colour of the rider in front, and who led
+   underneath. The pace table on the page has the same numbers, so the drawing is hidden from screen readers. *@
+@if (_points.Count > 1)
+{
+    <div class="vt-pace" data-testid="team-pace-chart" aria-hidden="true">
+        <div class="vt-combo-plot vt-pace-plot">
+            <div class="vt-combo-axis vt-combo-axis-left">
+                @foreach (var tick in _ticks) { <span style="@($"top: {Num(Y(tick))}%")">@tick.ToString("0.0#", Display.NumberCulture)</span> }
+            </div>
+            <div class="vt-combo-area">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+                    @foreach (var tick in _ticks) { <line class="vt-combo-grid" x1="0" x2="100" y1="@Num(Y(tick))" y2="@Num(Y(tick))" vector-effect="non-scaling-stroke" /> }
+                    <line class="vt-pace-average" x1="0" x2="100" y1="@Num(Y(_line))" y2="@Num(Y(_line))" vector-effect="non-scaling-stroke" />
+                    @foreach (var line in Lines()) { <polyline class="vt-pace-line" points="@line" vector-effect="non-scaling-stroke" /> }
+                </svg>
+                @foreach (var point in _points.Where(p => p.Seconds is not null))
+                {
+                    <i class="vt-pace-dot" style="@($"left: {Num(X(point.Middle))}%; top: {Num(Y(point.Seconds!.Value))}%; background: {Names.Color(point.Leader)}")"></i>
+                }
+                <div class="vt-combo-hits" @onmouseleave="() => _hover = null">
+                    @for (var i = 0; i < _points.Count; i++)
+                    {
+                        var index = i;
+                        <div class="vt-combo-hit" @onmouseenter="() => _hover = index" @onclick="() => _hover = index"></div>
+                    }
+                </div>
+                @if (_hover is { } hovered && hovered < _points.Count)
+                {
+                    var point = _points[hovered];
+                    var left = X(point.Middle);
+                    <div class="@($"vt-combo-tip{(left > 55 ? " is-left" : "")}")" style="@($"left: {Num(left)}%")">
+                        <strong>@TeamEffortText.Metres(Display, point.From)–@TeamEffortText.Metres(Display, point.To)</strong>
+                        <span>@L[Effort.HalfLaps ? "TeamEffortHalfLap" : "TeamEffortLap"]: @(point.Seconds is { } seconds ? TeamEffortText.Lap(Display, seconds) : L["TeamEffortNotTimed"].Value)</span>
+                        <span><i class="vt-rider-dot" style="background: @Names.Color(point.Leader)"></i> @L["TeamEffortInFront", Names.Name(point.Leader)]</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="vt-pace-leaders">
+            @foreach (var turn in Effort.Turns)
+            {
+                var (from, to) = (Math.Max(turn.StartMetres, _from), turn.StartMetres + turn.DistanceMetres);
+                if (to <= _from) continue;
+                var width = (to - from) / (Effort.DistanceMetres - _from) * 100;
+                <span style="@($"width: {Num(width)}%")" title="@Names.Name(turn.Rider)"><i style="background: @Names.Color(turn.Rider)"></i>@(width >= 7 ? Names.Initials(turn.Rider) : "")</span>
+            }
+        </div>
+        <div class="vt-pace-distances">
+            @foreach (var (metres, index) in TeamEffortPace.Distances(_from, Effort.DistanceMetres).Select((m, i) => (m, i))) { <span class="@(X(metres) > 97 ? "is-end" : index % 2 == 1 ? "is-minor" : null)" style="@($"left: {Num(X(metres))}%")">@TeamEffortText.Metres(Display, metres)</span> }
+        </div>
+        <div class="vt-combo-legend">
+            @foreach (var rider in Effort.Turns.Select(t => t.Rider).Distinct()) { <span><i class="vt-rider-dot" style="background: @Names.Color(rider)"></i>@Names.Name(rider)</span> }
+            <span><i class="vt-combo-swatch is-previous"></i>@L[Schedule is null ? "TeamEffortAverageLine" : "TeamEffortTargetLine", TeamEffortText.Lap(Display, _line)]</span>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed record Point(double From, double To, double? Seconds, Guid Leader) { public double Middle => (From + To) / 2; }
+
+    [Parameter, EditorRequired] public TeamEffortDTO Effort { get; set; } = null!;
+    [Parameter, EditorRequired] public TeamRiderNames Names { get; set; } = null!;
+
+    /// <summary>The team's target, drawn instead of the average.</summary>
+    [Parameter] public TeamSchedule? Schedule { get; set; }
+
+    private IReadOnlyList<Point> _points = [];
+    private IReadOnlyList<double> _ticks = [];
+    private double _min, _max, _average, _line, _from;
+    private int? _hover;
+
+    protected override void OnParametersSet()
+    {
+        _hover = null;
+        // A standing lap is so slow that the rest would be a flat line.
+        _from = Effort.Standing ? Effort.LapMetres : 0;
+        _points = Effort.Marks.Zip(Effort.Marks.Skip(1)).Where(m => m.First.DistanceMetres >= _from - 1).Select(m => new Point(m.First.DistanceMetres,
+            m.Second.DistanceMetres, Effort.HalfLaps ? m.Second.HalfLapSeconds : m.Second.LapSeconds, Leader((m.First.DistanceMetres + m.Second.DistanceMetres) / 2))).ToList();
+        var times = _points.Where(p => p.Seconds is not null).Select(p => p.Seconds!.Value).ToList();
+        if (times.Count < 2) { _points = []; return; }
+        _average = times.Average();
+        _line = Schedule is null ? _average : Effort.HalfLaps ? Schedule.LapSeconds / 2 : Schedule.LapSeconds;
+        (_min, _max, _ticks) = TeamEffortPace.Scale(times.Append(_line));
+    }
+
+    private Guid Leader(double metres) => (Effort.Turns.LastOrDefault(t => t.StartMetres <= metres) ?? Effort.Turns[0]).Rider;
+    private double X(double metres) => (metres - _from) / (Effort.DistanceMetres - _from) * 100;
+    private double Y(double seconds) => (_max - seconds) / (_max - _min) * 100;
+
+    /// <summary>The line, broken where a time is missing.</summary>
+    private IEnumerable<string> Lines()
+    {
+        var line = new List<string>();
+        foreach (var point in _points)
+        {
+            if (point.Seconds is { } seconds) { line.Add($"{Num(X(point.Middle))},{Num(Y(seconds))}"); continue; }
+            if (line.Count > 1) yield return string.Join(' ', line);
+            line.Clear();
+        }
+        if (line.Count > 1) yield return string.Join(' ', line);
+    }
+
+    private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

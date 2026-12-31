@@ -109,25 +109,17 @@ internal static class SteadyEffortEndpoints
         var data = await DeviceRecordingEndpoints.CalibrateAsync(storage, session, recordings, cancellationToken);
         if (!data.Records.Values.Any(r => r.Any(s => s.Power is not null))) return TypedResults.Ok(Answer([], null, null));
 
-        var hours = await HoursAsync(storage, session, cancellationToken);
+        var hours = await HoursAsync(storage, session.FacilityId, session.TimeStart, session.TimeEnd, cancellationToken);
         var outdoor = hours.Values.Any(h => h.Environment == "Outdoor");
         var (intervals, traffic) = await IntervalsAsync(storage, rider, session, cancellationToken);
-        var dernies = await storage.Set<DernyPresence>().AsNoTracking()
-            .Where(p => p.FacilityId == session.FacilityId && p.TimeStart <= session.TimeEnd && p.TimeEnd >= session.TimeStart)
-            .Select(p => new { p.TimeStart, p.TimeEnd })
-            // Derny sessions an admin entered by hand, where the loops did not read the derny.
-            .Concat(storage.Set<LeaderboardExclusion>().AsNoTracking()
-                .Where(p => p.FacilityId == session.FacilityId && p.Kind == LeaderboardExclusionKind.Derny
-                    && p.StartsAtUtc < session.TimeEnd && p.EndsAtUtc > session.TimeStart)
-                .Select(p => new { TimeStart = p.StartsAtUtc, TimeEnd = p.EndsAtUtc }))
-            .ToListAsync(cancellationToken);
+        var dernies = await DerniesAsync(storage, session.FacilityId, session.TimeStart, session.TimeEnd, cancellationToken);
 
         var (efforts, none) = SteadyEfforts.Find(intervals,
             data.Recordings.Select(r => new SteadyRecording(
                 data.Records[r.Recording.Id],
                 r.Result.OffsetSeconds)).ToList(),
             data.LapMetres ?? DeviceCalibration.DefaultLapMetres, mass, time => outdoor ? null : Density(hours, time),
-            dernies.Select(p => (p.TimeStart, p.TimeEnd)).ToList());
+            dernies);
         // An hour without density leaves out its own efforts only; those say so with a null AirDensity.
         var dense = efforts.Count > 0 ? efforts.Any(e => e.AirDensity is not null) : hours.Values.Any(h => h.AirDensity is not null);
         var missing = outdoor ? DragAreaMissingReasons.Outdoor
@@ -159,19 +151,30 @@ internal static class SteadyEffortEndpoints
         return (entered.LastOrDefault(m => m.ValidFrom <= session.TimeEnd) ?? entered.FirstOrDefault())?.Kilograms;
     }
 
-    private static async Task<Dictionary<DateTime, FacilityConditionsHour>> HoursAsync(StatisticsDbContext storage, RidingSession session,
-        CancellationToken cancellationToken)
+    /// <summary>When a derny was on the track, read by the loops or entered by an admin by hand.</summary>
+    internal static async Task<IReadOnlyList<(DateTime Start, DateTime End)>> DerniesAsync(StatisticsDbContext storage, Guid facilityId, DateTime start,
+        DateTime end, CancellationToken cancellationToken) =>
+        (await storage.Set<DernyPresence>().AsNoTracking()
+            .Where(p => p.FacilityId == facilityId && p.TimeStart <= end && p.TimeEnd >= start)
+            .Select(p => new { p.TimeStart, p.TimeEnd })
+            .Concat(storage.Set<LeaderboardExclusion>().AsNoTracking()
+                .Where(p => p.FacilityId == facilityId && p.Kind == LeaderboardExclusionKind.Derny && p.StartsAtUtc < end && p.EndsAtUtc > start)
+                .Select(p => new { TimeStart = p.StartsAtUtc, TimeEnd = p.EndsAtUtc }))
+            .ToListAsync(cancellationToken)).Select(p => (p.TimeStart, p.TimeEnd)).ToList();
+
+    internal static async Task<Dictionary<DateTime, FacilityConditionsHour>> HoursAsync(StatisticsDbContext storage, Guid facilityId, DateTime start,
+        DateTime end, CancellationToken cancellationToken)
     {
-        var (from, to) = (Hour(session.TimeStart), Hour(session.TimeEnd).AddHours(1));
+        var (from, to) = (Hour(start), Hour(end).AddHours(1));
         return await storage.Set<FacilityConditionsHour>().AsNoTracking()
-            .Where(h => h.FacilityId == session.FacilityId && h.HourStart >= from && h.HourStart <= to)
+            .Where(h => h.FacilityId == facilityId && h.HourStart >= from && h.HourStart <= to)
             .ToDictionaryAsync(h => DateTime.SpecifyKind(h.HourStart, DateTimeKind.Utc), cancellationToken);
     }
 
     private static DateTime Hour(DateTime time) => new(time.Ticks - time.Ticks % TimeSpan.TicksPerHour, DateTimeKind.Utc);
 
     /// <summary>The air density between the hours either side, or of the one that is known.</summary>
-    private static double? Density(Dictionary<DateTime, FacilityConditionsHour> hours, DateTime time)
+    internal static double? Density(Dictionary<DateTime, FacilityConditionsHour> hours, DateTime time)
     {
         var hour = Hour(time);
         var before = hours.GetValueOrDefault(hour)?.AirDensity;

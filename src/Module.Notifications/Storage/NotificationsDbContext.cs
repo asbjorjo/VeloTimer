@@ -11,6 +11,7 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
 {
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationHide> Hides => Set<NotificationHide>();
+    public DbSet<BugReport> BugReports => Set<BugReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +45,24 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
             entity.Property(h => h.Subject).UseCollation("C");
             entity.Property(h => h.Option).HasConversion<string>().HasMaxLength(16);
             entity.HasIndex(h => h.NotificationId);
+        });
+
+        modelBuilder.Entity<BugReport>(entity =>
+        {
+            entity.ToTable("bug_report");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property(r => r.ReporterIssuer).UseCollation("C");
+            entity.Property(r => r.ReporterSubject).UseCollation("C");
+            entity.Property(r => r.ReporterName).HasMaxLength(BugReportLimits.MaximumReporterNameLength);
+            entity.Property(r => r.Feature).HasMaxLength(BugReportLimits.MaximumFeatureLength);
+            entity.Property(r => r.Page).HasMaxLength(BugReportLimits.MaximumPageLength);
+            entity.Property(r => r.Version).HasMaxLength(BugReportLimits.MaximumVersionLength);
+            entity.Property(r => r.Language).HasMaxLength(BugReportLimits.MaximumLanguageLength);
+            entity.Property(r => r.Browser).HasMaxLength(BugReportLimits.MaximumBrowserLength);
+            entity.Property(r => r.WhatHappened).HasMaxLength(BugReportLimits.MaximumWhatHappenedLength);
+            entity.Property(r => r.Steps).HasMaxLength(BugReportLimits.MaximumStepsLength);
+            entity.HasIndex(r => r.CreatedAtUtc);
         });
     }
 }

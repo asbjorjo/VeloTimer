@@ -5,12 +5,14 @@ namespace VeloTime.Module.Statistics.Service.DeviceData;
 /// <summary>One sample of a riding session: two consecutive passings and the track distance between them (metres).</summary>
 public readonly record struct TimingInterval(DateTime TimeStart, DateTime TimeEnd, double DistanceMetres);
 
-/// <summary>One recorded second of a device, on the device's clock. Quantities in SI units.</summary>
-public readonly record struct DeviceRecord(DateTime Time, double? DistanceMetres, double? Speed, int? HeartRate, int? Power, int? Cadence);
+/// <summary>One recorded second of a device, on the device's clock. Quantities in SI units, temperature in kelvin.</summary>
+public readonly record struct DeviceRecord(DateTime Time, double? DistanceMetres, double? Speed, int? HeartRate, int? Power, int? Cadence,
+    double? Temperature = null);
 
 /// <summary>A device record on the session's timeline: distance and speed pinned to the passings (null in pauses or
-/// without accepted speed), heart rate, power and cadence from the device.</summary>
-public readonly record struct PinnedSample(DateTime Time, double? DistanceMetres, double? Speed, int? HeartRate, int? Power, int? Cadence);
+/// without accepted speed), heart rate, power, cadence and temperature from the device.</summary>
+public readonly record struct PinnedSample(DateTime Time, double? DistanceMetres, double? Speed, int? HeartRate, int? Power, int? Cadence,
+    double? Temperature = null);
 
 /// <summary>A set of the session (riding between track exits), as the session's <c>/sets</c>.</summary>
 public readonly record struct SessionSet(DateTime Start, DateTime End);
@@ -204,7 +206,7 @@ public static class DeviceCalibration
                     speed = (pd[i + 1] - pd[i]) / (pt[i + 1] - pt[i]);
                 }
             }
-            pinned[j] = new PinnedSample(time, distance[j], speed, record.HeartRate, record.Power, record.Cadence);
+            pinned[j] = new PinnedSample(time, distance[j], speed, record.HeartRate, record.Power, record.Cadence, record.Temperature);
         }
 
         var reference = accepted ? ReferenceScale(laps) : null;

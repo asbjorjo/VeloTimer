@@ -2,12 +2,86 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
-      "date": "2026-12-30",
+      "date": "2026-12-31",
       "title": {
-        "en": "Clearer messages when a transponder can't be registered",
-        "nb": "Tydeligere meldinger når en transponder ikke kan registreres"
+        "en": "Team pacing with targets and trend, and conditions on Strava",
+        "nb": "Lagfart med mål og utvikling, og forholdene med til Strava"
       },
       "items": [
+        {
+          "audience": "coaches",
+          "en": "Follow a team effort live from trackside: the last lap, how far ahead or behind the target the team is, who leads and the turns so far. Open it with Live on the team's page.",
+          "nb": "Følg et lagdrag direkte fra banekanten: siste runde, hvor langt foran eller bak målet laget ligger, hvem som fører og føringene så langt. Åpne det med Direkte på lagets side."
+        },
+        {
+          "audience": "riders",
+          "en": "Set a target time for the team over 1000, 2000, 3000 or 4000 m, with an opening lap if you start from a standstill. The pacing page then shows how far ahead or behind you were, lap by lap.",
+          "nb": "Sett en måltid for laget over 1000, 2000, 3000 eller 4000 m, med en åpningsrunde hvis dere starter stående. Fartssiden viser da hvor langt foran eller bak dere lå, runde for runde."
+        },
+        {
+          "audience": "riders",
+          "en": "Compare two efforts over the same distance: team time, every lap, the turns in front, the gaps and the air.",
+          "nb": "Sammenlign to drag over samme distanse: lagtid, hver runde, føringene, lukene og luften."
+        },
+        {
+          "audience": "riders",
+          "en": "See how the team's time over a distance has developed, under Trend on the team's page.",
+          "nb": "Se hvordan lagets tid over en distanse har utviklet seg, under Utvikling på lagets side."
+        },
+        {
+          "audience": "riders",
+          "en": "Give what you rode together a name and a note, and download every loop time as CSV.",
+          "nb": "Gi det dere kjørte sammen et navn og et notat, og last ned alle sløyfetidene som CSV."
+        },
+        {
+          "audience": "riders",
+          "en": "A session now shows what you rode with your teams, with a link to the pacing.",
+          "nb": "En økt viser nå det du kjørte med lagene dine, med lenke til farten."
+        },
+        {
+          "audience": "riders",
+          "en": "See the watts it takes to lead and to sit behind. Turn on sharing of power on the team's page, and the pacing page shows your average in front, behind the others and in each turn, from the device files you upload. It stays off until you choose it.",
+          "nb": "Se hvor mange watt det koster å ligge foran og å ligge bak. Slå på deling av watt på lagets side, så viser fartssiden snittet ditt foran, bak de andre og i hver føring, fra enhetsfilene du laster opp. Det er av til du velger det."
+        },
+        {
+          "audience": "riders",
+          "en": "Sessions sent to Strava now carry the temperature at the track, and the description says what the air was like: temperature, humidity, air pressure and air density. FIT downloads have the temperature too. If the track has no measured temperature, the one from your bike computer or watch is used. For a recording you uploaded earlier, upload the same file again to add it.",
+          "nb": "Økter som sendes til Strava, har nå med temperaturen på banen, og beskrivelsen forteller hvordan lufta var: temperatur, luftfuktighet, lufttrykk og lufttetthet. FIT-filer du laster ned, har også med temperaturen. Har ikke banen en målt temperatur, brukes den fra sykkelcomputeren eller klokka di. For et opptak du har lastet opp før, laster du opp den samme fila på nytt for å få den med."
+        },
+        {
+          "audience": "everyone",
+          "en": "Features we are still testing now have a Beta banner: CdA analysis, team pursuit and the coaching pages. Found something wrong? Choose Report a bug on the banner and tell us what happened. We fill in the rest, and only those who run VeloTime can read it.",
+          "nb": "Funksjoner vi fortsatt tester, har nå et Beta-banner: CdA-analyse, lagforfølgelse og trenersidene. Fant du noe som er feil? Velg Meld feil på banneret og fortell hva som skjedde. Vi fyller ut resten, og bare de som driver VeloTime, kan lese det."
+        },
+        {
+          "audience": "everyone",
+          "en": "The Terms page now says who runs VeloTime and what you can expect: no payment from you, no guarantees, and we do not sell your data.",
+          "nb": "Siden Vilkår forteller nå hvem som driver VeloTime og hva du kan forvente: ingen betaling fra deg, ingen garantier, og vi selger ikke opplysningene dine."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-30",
+      "title": {
+        "en": "Team pacing: see how you rode together",
+        "nb": "Fart som lag: se hvordan dere kjørte sammen"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Create a team on the Teams page and send the link to those you ride with. Riding you do in a line, such as a team pursuit, then shows up by itself with the team time, the pace of every lap, who was in front, and the gaps between you.",
+          "nb": "Opprett et lag på siden Lag og send lenken til dem du kjører med. Det dere kjører i rekke, for eksempel lagforfølgelse, dukker da opp av seg selv med lagtiden, farten på hver runde, hvem som lå først og lukene mellom dere."
+        },
+        {
+          "audience": "riders",
+          "en": "The team only sees what you ride together, from the day you join. The rest of your sessions stay yours.",
+          "nb": "Laget ser bare det dere kjører sammen, fra den dagen du blir med. Resten av øktene dine er fortsatt dine egne."
+        },
+        {
+          "audience": "coaches",
+          "en": "Coaches join with a link of their own and see the same pacing as the riders.",
+          "nb": "Trenere blir med via en egen lenke og ser det samme som rytterne."
+        },
         {
           "audience": "riders",
           "en": "If a transponder is registered to someone else, or its code isn't valid, the registration form now says so and tells you what to do.",

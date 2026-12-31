@@ -1269,7 +1269,7 @@
   <data name="PrivacyStoredSettings" xml:space="preserve"><value>Your settings, such as language, display preferences and home facility.</value></data>
   <data name="PrivacyStoredTiming" xml:space="preserve"><value>Your transponders, the passings they record at the track, and the lap times, sessions and statistics worked out from them.</value></data>
   <data name="PrivacyStoredWeight" xml:space="preserve"><value>Your weight with bike and kit, if you enter it on a session page, to work out your CdA. Only you can see it. Coaches you have invited see a CdA worked out with your weight rounded to the nearest 10 kg. Remove it on the session page; it is also deleted with your statistics profile.</value></data>
-  <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile.</value></data>
+  <data name="PrivacyStoredDevice" xml:space="preserve"><value>The parts of a device file you upload (from your head unit or watch) that fall within your sessions, with 10 minutes either side: time, distance, speed, heart rate, power, cadence, temperature and the device name. The file itself is not kept. Coaches you have invited see this data. Delete it from the session page; it is also deleted with your statistics profile. If you turn on sharing of power in a riding team, everyone in that team sees your average watts in the efforts you ride together.</value></data>
   <data name="PrivacyStoredPublic" xml:space="preserve"><value>Results from public profiles are shown to everyone, with the name from your account unless you choose another. Results from private profiles are shown only to you.</value></data>
   <data name="PrivacyStoredAnonymous" xml:space="preserve"><value>If you only browse without signing in, VeloTime stores nothing about you beyond the cookies below.</value></data>
   <data name="PrivacyCookiesTitle" xml:space="preserve"><value>Cookies</value></data>
@@ -1290,6 +1290,21 @@
   <data name="PrivacyRightsBody" xml:space="preserve"><value>You can ask to see the data we hold about you, have it corrected or deleted, or get a copy to take elsewhere.</value></data>
   <data name="PrivacyContactLead" xml:space="preserve"><value>Send questions and requests to</value></data>
   <data name="PrivacyAuthority" xml:space="preserve"><value>If you think we handle your data wrongly, you can complain to the Norwegian Data Protection Authority,</value></data>
+  <data name="TermsSubtitle" xml:space="preserve"><value>Who runs VeloTime, and what you can expect from it.</value></data>
+  <data name="TermsOperatorTitle" xml:space="preserve"><value>Who runs VeloTime</value></data>
+  <data name="TermsOperatorBody" xml:space="preserve"><value>VeloTime is run by {0}, a Norwegian limited company. When these terms say “we”, they mean this company.</value></data>
+  <data name="TermsOrganisationNumber" xml:space="preserve"><value>Organisation number</value></data>
+  <data name="TermsContact" xml:space="preserve"><value>Contact</value></data>
+  <data name="TermsPaymentTitle" xml:space="preserve"><value>Payment</value></data>
+  <data name="TermsPaymentBody" xml:space="preserve"><value>We take no payment from you for using VeloTime. The facilities pay a maintenance fee.</value></data>
+  <data name="TermsGuaranteeTitle" xml:space="preserve"><value>No guarantees</value></data>
+  <data name="TermsGuaranteeIntro" xml:space="preserve"><value>We do our best, but VeloTime is provided as it is, without guarantees:</value></data>
+  <data name="TermsGuaranteeAvailability" xml:space="preserve"><value>VeloTime can be unavailable, and we can change or close all or part of it.</value></data>
+  <data name="TermsGuaranteeResults" xml:space="preserve"><value>Times, results and statistics can be wrong, delayed or missing. They are not official results.</value></data>
+  <data name="TermsGuaranteeData" xml:space="preserve"><value>Data can be lost. Keep your own copy of anything you can't do without.</value></data>
+  <data name="TermsLiability" xml:space="preserve"><value>As far as the law allows, we are not liable for loss caused by errors, downtime or lost data. Rights you have by law still apply.</value></data>
+  <data name="TermsDataTitle" xml:space="preserve"><value>Your data</value></data>
+  <data name="TermsDataBody" xml:space="preserve"><value>We do not sell your data. What we store, and who can see it, is described under</value></data>
   <data name="CookieConsentLabel" xml:space="preserve"><value>Cookie choice</value></data>
   <data name="CookieConsentBody" xml:space="preserve"><value>VeloTime would like to use optional cookies. They stay off unless you allow them.</value></data>
   <data name="CookieConsentMore" xml:space="preserve"><value>Read more</value></data>
@@ -1869,6 +1884,21 @@
   <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>the points you saved are not timed now, so laps start at the lap line</value></data>
   <data name="ExportLapPointsReset" xml:space="preserve"><value>Use the lap line</value></data>
   <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Use the lap line at {0}</value></data>
+  <data name="ExportConditions" xml:space="preserve">
+    <value>Conditions: {0}. Weather data: MET Norway (CC BY 4.0)</value>
+  </data>
+  <data name="ExportConditionsTypicalTemperature" xml:space="preserve">
+    <value>{0} °C (typical)</value>
+  </data>
+  <data name="ExportConditionsHumidity" xml:space="preserve">
+    <value>humidity {0} %</value>
+  </data>
+  <data name="ExportConditionsDensity" xml:space="preserve">
+    <value>air density {0} kg/m³</value>
+  </data>
+  <data name="ExportConditionsDensityEstimated" xml:space="preserve">
+    <value>air density {0} kg/m³ (estimated)</value>
+  </data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Files and Strava uploads include heart rate, power and cadence from your device.</value>
   </data>
@@ -1918,7 +1948,7 @@
     <value>Could not send the session. Try again.</value>
   </data>
   <data name="PrivacyStoredExport" xml:space="preserve">
-    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. A session sent to Strava includes the heart rate, power and cadence from device files you uploaded for it. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
+    <value>If you connect Strava to send sessions there: your Strava athlete ID and encrypted access keys, and the sessions you send until they are uploaded. A session sent to Strava includes the heart rate, power and cadence from device files you uploaded for it, and their temperature when the track has no measured one. Disconnecting, or removing VeloTime in Strava, deletes the keys. VeloTime only writes to Strava and never reads your other activities.</value>
   </data>
   <data name="AboutVeloTimeSubtitle" xml:space="preserve"><value>Timing and statistics for velodrome riders, coaches and facilities.</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
@@ -3274,6 +3304,7 @@
   <data name="MeNoChallenges" xml:space="preserve"><value>You are not in a challenge now.</value></data>
   <data name="CoachNoChallenges" xml:space="preserve"><value>Not in a challenge now.</value></data>
   <data name="PrivacyStoredChallenges" xml:space="preserve"><value>The challenges you join, your results in them and your trophies. In challenges for everyone who rides, this is stored only while your profile is public, or if you had a result when the challenge ended. Your name and result show in the ranking to everyone signed in, unless your profile is private. In a team, your result also counts for the team, and the others on it see your name and result unless your profile is private. Coaches you have invited see your progress and your trophies.</value></data>
+  <data name="PrivacyStoredTeams" xml:space="preserve"><value>The teams you are in, whether you ride or coach, when you joined and the name from your account at that time. Everyone in the team sees this, and the efforts the riders ride together from the day they join. When you leave or the team is deleted, they no longer see it, but we keep it, together with when you left and who ended it. If you turn on sharing of power, we keep since when, and everyone in the team sees your average watts in those efforts until you turn it off or leave. Everyone in the team also sees the names and notes you write on the efforts. We keep who last saved them. They stay when you leave the team, and are deleted with the statistics profile of the person who last saved them.</value></data>
   <data name="ScreenChallenge" xml:space="preserve"><value>Challenge</value></data>
   <data name="ScreenChallengeRiders" xml:space="preserve"><value>{0} taking part</value></data>
   <data name="ScreenChallengeStarts" xml:space="preserve"><value>Starts {0}</value></data>
@@ -3402,4 +3433,280 @@
   <data name="ChallengePreviousTeam" xml:space="preserve"><value>You were on {0} last time. Join the challenge to be back on it, or make a new team.</value></data>
   <data name="ChallengesTeamsDraftHelp" xml:space="preserve"><value>The teams have no riders yet. Riders who were on a copied team are back on it when they join before the start.</value></data>
   <data name="ChallengesTeamCreatedDraft" xml:space="preserve"><value>The team is made. Its invite link is here once the challenge is published.</value></data>
+  <data name="RidingTeamsTitle" xml:space="preserve"><value>Teams</value></data>
+  <data name="RidingTeamsSubtitle" xml:space="preserve"><value>Check the pacing of the efforts you ride together.</value></data>
+  <data name="RidingTeamsEmpty" xml:space="preserve"><value>You're not in a team yet</value></data>
+  <data name="RidingTeamsEmptyHelp" xml:space="preserve"><value>Create a team and share its link with those you ride with, or open a link someone has sent you.</value></data>
+  <data name="RidingTeamCreate" xml:space="preserve"><value>Create team</value></data>
+  <data name="RidingTeamCreated" xml:space="preserve"><value>The team is ready. Share the link with the others.</value></data>
+  <data name="RidingTeamName" xml:space="preserve"><value>Team name</value></data>
+  <data name="RidingTeamIRide" xml:space="preserve"><value>I ride in this team</value></data>
+  <data name="RidingTeamIRideHelp" xml:space="preserve"><value>Leave this off if you only coach the team.</value></data>
+  <data name="RidingTeamRiders" xml:space="preserve"><value>{0} riders</value></data>
+  <data name="RidingTeamOneRider" xml:space="preserve"><value>1 rider</value></data>
+  <data name="RidingTeamRole_rider" xml:space="preserve"><value>Rider</value></data>
+  <data name="RidingTeamRole_coach" xml:space="preserve"><value>Coach</value></data>
+  <data name="RidingTeamManager" xml:space="preserve"><value>Manager</value></data>
+  <data name="RidingTeamRidersTitle" xml:space="preserve"><value>Riders</value></data>
+  <data name="RidingTeamCoachesTitle" xml:space="preserve"><value>Coaches</value></data>
+  <data name="RidingTeamNoRiders" xml:space="preserve"><value>No riders yet. Share the riders' link below.</value></data>
+  <data name="RidingTeamPlaces" xml:space="preserve"><value>{0} of {1} places taken</value></data>
+  <data name="RidingTeamJoinedOn" xml:space="preserve"><value>Joined {0}</value></data>
+  <data name="RidingTeamYou" xml:space="preserve"><value>{0} (you)</value></data>
+  <data name="RidingTeamYouAlone" xml:space="preserve"><value>You</value></data>
+  <data name="RidingTeamUnnamed" xml:space="preserve"><value>Unnamed</value></data>
+  <data name="RidingTeamManage" xml:space="preserve"><value>Manage {0}</value></data>
+  <data name="RidingTeamMakeManager" xml:space="preserve"><value>Make manager</value></data>
+  <data name="RidingTeamStopManager" xml:space="preserve"><value>Remove as manager</value></data>
+  <data name="RidingTeamRemove" xml:space="preserve"><value>Remove from the team</value></data>
+  <data name="RidingTeamRemoveHelp_rider" xml:space="preserve"><value>{0} leaves the team and stops sharing with it, also efforts already ridden. The invite links are replaced, so share the new ones with anyone who hasn't joined yet.</value></data>
+  <data name="RidingTeamRemoveHelp_coach" xml:space="preserve"><value>{0} leaves the team and no longer sees its efforts. The invite links are replaced, so share the new ones with anyone who hasn't joined yet.</value></data>
+  <data name="RidingTeamRemoved" xml:space="preserve"><value>{0} is no longer in the team.</value></data>
+  <data name="RidingTeamLinksTitle" xml:space="preserve"><value>Invite people</value></data>
+  <data name="RidingTeamLinksHelp" xml:space="preserve"><value>Anyone signed in with a link can join, and each link works for several people. Only managers see the links.</value></data>
+  <data name="RidingTeamLink_rider" xml:space="preserve"><value>Link for riders</value></data>
+  <data name="RidingTeamLink_coach" xml:space="preserve"><value>Link for coaches, who see the efforts without being timed</value></data>
+  <data name="RidingTeamLinkCopy" xml:space="preserve"><value>Copy link</value></data>
+  <data name="RidingTeamLinkReplace" xml:space="preserve"><value>Replace link</value></data>
+  <data name="RidingTeamLinkReplaceHelp" xml:space="preserve"><value>The link you have shared stops working. Those who have joined stay in the team.</value></data>
+  <data name="RidingTeamLinkReplaced" xml:space="preserve"><value>The team has a new link.</value></data>
+  <data name="RidingTeamRename" xml:space="preserve"><value>Rename</value></data>
+  <data name="RidingTeamRenamed" xml:space="preserve"><value>The team has a new name.</value></data>
+  <data name="RidingTeamLeave" xml:space="preserve"><value>Leave the team</value></data>
+  <data name="RidingTeamLeaveRiderHelp" xml:space="preserve"><value>You stop sharing with the team at once, also efforts you have already ridden.</value></data>
+  <data name="RidingTeamLeaveCoachHelp" xml:space="preserve"><value>You no longer see the team's efforts.</value></data>
+  <data name="RidingTeamLeaveLastHelp" xml:space="preserve"><value>You are the only one left, so the team is deleted.</value></data>
+  <data name="RidingTeamLeft" xml:space="preserve"><value>You have left the team.</value></data>
+  <data name="RidingTeamDelete" xml:space="preserve"><value>Delete the team</value></data>
+  <data name="RidingTeamDeleteHelp" xml:space="preserve"><value>The team disappears for everyone, and nobody shares with it any more. This can't be undone.</value></data>
+  <data name="RidingTeamDeleted" xml:space="preserve"><value>The team is deleted.</value></data>
+  <data name="RidingTeamBack" xml:space="preserve"><value>All teams</value></data>
+  <data name="RidingTeamSharing" xml:space="preserve"><value>Riders share the efforts they ride together, from the day they join: loop times, order, gaps and pace. The rest of a rider's sessions and personal bests stay private, and power is shared only by those who turn it on.</value></data>
+  <data name="RidingTeamJoinTitle" xml:space="preserve"><value>Join a team</value></data>
+  <data name="RidingTeamJoinOffer_rider" xml:space="preserve"><value>You are invited to ride in this team.</value></data>
+  <data name="RidingTeamJoinOffer_coach" xml:space="preserve"><value>You are invited to coach this team.</value></data>
+  <data name="RidingTeamJoinSoFar" xml:space="preserve"><value>The team has {0} so far.</value></data>
+  <data name="RidingTeamJoinShares_rider" xml:space="preserve"><value>From today, everyone in the team, coaches included, sees the efforts you ride together: your loop times, place in the line, gaps and pace. They also see the name from your account.</value></data>
+  <data name="RidingTeamJoinPrivate_rider" xml:space="preserve"><value>The rest of your sessions, your personal bests and your power stay private, unless you choose to share your power later. You can leave at any time, and then the sharing stops, also for earlier efforts.</value></data>
+  <data name="RidingTeamJoinShares_coach" xml:space="preserve"><value>You see the efforts the riders ride together. You share nothing of your own riding, and the team sees the name from your account.</value></data>
+  <data name="RidingTeamJoinChange_rider" xml:space="preserve"><value>You are a coach in this team now. If you join as a rider, you start sharing.</value></data>
+  <data name="RidingTeamJoinChange_coach" xml:space="preserve"><value>You are a rider in this team now. If you become a coach, you stop sharing, also efforts you have already ridden.</value></data>
+  <data name="RidingTeamJoin_rider" xml:space="preserve"><value>Join as a rider</value></data>
+  <data name="RidingTeamJoin_coach" xml:space="preserve"><value>Join as a coach</value></data>
+  <data name="RidingTeamJoined" xml:space="preserve"><value>You are now in {0}.</value></data>
+  <data name="RidingTeamAlreadyIn" xml:space="preserve"><value>You are already in this team.</value></data>
+  <data name="RidingTeamOpen" xml:space="preserve"><value>Open the team</value></data>
+  <data name="RidingTeamLinkGone" xml:space="preserve"><value>This invite link doesn't work any more. Ask the team for a new one.</value></data>
+  <data name="RidingTeamNotFound" xml:space="preserve"><value>You are not in this team, or it has been deleted.</value></data>
+  <data name="RidingTeamNameInvalid" xml:space="preserve"><value>Give the team a name of at most 60 characters.</value></data>
+  <data name="RidingTeamFull" xml:space="preserve"><value>The team is full.</value></data>
+  <data name="RidingTeamLimit" xml:space="preserve"><value>You are in 20 teams, which is the most one person can be in. Leave one first.</value></data>
+  <data name="RidingTeamLastManager" xml:space="preserve"><value>The team needs a manager. Make someone else a manager first, or delete the team.</value></data>
+  <data name="TeamEffortsTitle" xml:space="preserve"><value>Ridden together</value></data>
+  <data name="TeamEffortsHelp" xml:space="preserve"><value>The fastest part of each time at least two of you rode in a line, over up to 4000 m.</value></data>
+  <data name="TeamEffortsEarlier" xml:space="preserve"><value>Earlier</value></data>
+  <data name="TeamEffortsLater" xml:space="preserve"><value>Later</value></data>
+  <data name="TeamEffortsEmpty" xml:space="preserve"><value>Nothing ridden together in this period</value></data>
+  <data name="TeamEffortsEmptyHelp" xml:space="preserve"><value>Efforts show up here by themselves when at least two riders in the team ride 1000 m or more in a line, at most a second apart.</value></data>
+  <data name="TeamEffortsFailed" xml:space="preserve"><value>The efforts could not be loaded.</value></data>
+  <data name="TeamEffortsMore" xml:space="preserve"><value>Only the {0} fastest are shown.</value></data>
+  <data name="TeamEffortPacing" xml:space="preserve"><value>Team pacing</value></data>
+  <data name="TeamLive" xml:space="preserve"><value>Live</value></data>
+  <data name="TeamLiveTitle" xml:space="preserve"><value>Live: {0}</value></data>
+  <data name="TeamLiveHelp" xml:space="preserve"><value>For the coach trackside: laps, target and turns while the team rides.</value></data>
+  <data name="TeamLiveWaiting" xml:space="preserve"><value>Waiting for the team</value></data>
+  <data name="TeamLiveWaitingHelp" xml:space="preserve"><value>The effort shows up by itself when at least two riders in the team have ridden 500 m in a line. Keep the page open.</value></data>
+  <data name="TeamLiveTimingOffHelp" xml:space="preserve"><value>The facility has switched off live times for now. You find the effort on the team's page afterwards.</value></data>
+  <data name="TeamLiveStart" xml:space="preserve"><value>Start now</value></data>
+  <data name="TeamLiveStartHelp" xml:space="preserve"><value>The effort counts from where the riders got into a line. For a flying start, press “Start now” as they cross the line.</value></data>
+  <data name="TeamLiveStartedAt" xml:space="preserve"><value>Counted from {0}.</value></data>
+  <data name="TeamLiveEarlier" xml:space="preserve"><value>A loop earlier</value></data>
+  <data name="TeamLiveLater" xml:space="preserve"><value>A loop later</value></data>
+  <data name="TeamLiveAutomatic" xml:space="preserve"><value>From the line-up</value></data>
+  <data name="TeamLiveGroups" xml:space="preserve"><value>Groups on the track</value></data>
+  <data name="TeamLiveLastLap" xml:space="preserve"><value>Last lap</value></data>
+  <data name="TeamLiveTargetLap" xml:space="preserve"><value>Target {0}</value></data>
+  <data name="TeamLiveHalfLap" xml:space="preserve"><value>Half lap {0}</value></data>
+  <data name="TeamLiveRidden" xml:space="preserve"><value>Ridden</value></data>
+  <data name="TeamLiveToGo" xml:space="preserve"><value>{0} laps to go</value></data>
+  <data name="TeamLiveToGoOne" xml:space="preserve"><value>1 lap to go</value></data>
+  <data name="TeamLiveDone" xml:space="preserve"><value>Finished</value></data>
+  <data name="TeamLiveClock" xml:space="preserve"><value>Time</value></data>
+  <data name="TeamLiveLastReading" xml:space="preserve"><value>Last reading {0} s ago</value></data>
+  <data name="TeamLiveStopped" xml:space="preserve"><value>Not in a line any more</value></data>
+  <data name="TeamLiveOpeningAhead" xml:space="preserve"><value>After the opening lap</value></data>
+  <data name="TeamLiveNoTarget" xml:space="preserve"><value>No target set</value></data>
+  <data name="TeamLiveTimeComing" xml:space="preserve"><value>Waiting for the rider who decides the time</value></data>
+  <data name="TeamLiveLine" xml:space="preserve"><value>The line now</value></data>
+  <data name="TeamLivePacing" xml:space="preserve"><value>See the pacing</value></data>
+  <data name="TeamLiveTurnsHelp" xml:space="preserve"><value>Newest first. A change shows when the new leader is still ahead at the next loop.</value></data>
+  <data name="TeamLiveLaps" xml:space="preserve"><value>Laps</value></data>
+  <data name="TeamLiveLapsHelp" xml:space="preserve"><value>Newest first, timed on the front rider whoever leads.</value></data>
+  <data name="TeamEffortTitle" xml:space="preserve"><value>{0} together</value></data>
+  <data name="TeamEffortFailed" xml:space="preserve"><value>The effort could not be loaded.</value></data>
+  <data name="TeamEffortMissing" xml:space="preserve"><value>No effort here</value></data>
+  <data name="TeamEffortMissingHelp" xml:space="preserve"><value>The team rode nothing together at this time, or you are not in the team.</value></data>
+  <data name="TeamEffortDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="TeamEffortWhole" xml:space="preserve"><value>Everything ({0})</value></data>
+  <data name="TeamEffortEarlier" xml:space="preserve"><value>Start a lap earlier</value></data>
+  <data name="TeamEffortLater" xml:space="preserve"><value>Start a lap later</value></data>
+  <data name="TeamEffortTime" xml:space="preserve"><value>Team time</value></data>
+  <data name="TeamEffortThird" xml:space="preserve"><value>First rider over the start to the third over the finish</value></data>
+  <data name="TeamEffortSecond" xml:space="preserve"><value>First rider over the start to the second over the finish</value></data>
+  <data name="TeamEffortNoTime" xml:space="preserve"><value>A loop missed a rider who decides the time</value></data>
+  <data name="TeamEffortAverageLap" xml:space="preserve"><value>Average lap</value></data>
+  <data name="TeamEffortFrontNote" xml:space="preserve"><value>Of the front rider, whoever leads</value></data>
+  <data name="TeamEffortAfterOpening" xml:space="preserve"><value>Of the front rider, without the opening lap</value></data>
+  <data name="TeamEffortFastestSlowest" xml:space="preserve"><value>Fastest–slowest lap</value></data>
+  <data name="TeamEffortSpread" xml:space="preserve"><value>{0} s between them</value></data>
+  <data name="TeamEffortAir" xml:space="preserve"><value>Air density</value></data>
+  <data name="TeamEffortAirEstimated" xml:space="preserve"><value>Estimated for the hall</value></data>
+  <data name="TeamEffortStanding" xml:space="preserve"><value>The first lap is so slow that this looks like a standing start. The clock starts at the first loop, so the time before it isn't included.</value></data>
+  <data name="TeamEffortOthers" xml:space="preserve"><value>Someone who isn't in the team, or doesn't share this ride, was in the line or just ahead of it. The front may not have been one of you all the way.</value></data>
+  <data name="TeamEffortDerny" xml:space="preserve"><value>A derny was on the track during this effort.</value></data>
+  <data name="TeamEffortPace" xml:space="preserve"><value>Pace</value></data>
+  <data name="TeamEffortPaceHalfHelp" xml:space="preserve"><value>Seconds for each half lap at the front. The dots show who led. A change adds the gap up to the old leader, even at the same speed.</value></data>
+  <data name="TeamEffortPaceHelp" xml:space="preserve"><value>Seconds for each lap at the front. The dots show who led. A change adds the gap up to the old leader, even at the same speed.</value></data>
+  <data name="TeamEffortChartOpening" xml:space="preserve"><value>The opening lap isn't in the chart.</value></data>
+  <data name="TeamEffortPaceTable" xml:space="preserve"><value>All times</value></data>
+  <data name="TeamEffortHalfLap" xml:space="preserve"><value>Half lap</value></data>
+  <data name="TeamEffortLap" xml:space="preserve"><value>Lap</value></data>
+  <data name="TeamEffortNotTimed" xml:space="preserve"><value>not timed</value></data>
+  <data name="TeamEffortInFront" xml:space="preserve"><value>{0} in front</value></data>
+  <data name="TeamEffortAverageLine" xml:space="preserve"><value>Average {0}</value></data>
+  <data name="TeamEffortRunning" xml:space="preserve"><value>Against even pace</value></data>
+  <data name="TeamEffortRunningHelp" xml:space="preserve"><value>Against even pace: seconds behind (+) or ahead (−) of riding the whole effort at the same speed.</value></data>
+  <data name="TeamEffortRunningStandingHelp" xml:space="preserve"><value>Against even pace: seconds behind (+) or ahead (−) of riding everything after the opening lap at the same speed.</value></data>
+  <data name="TeamEffortTurns" xml:space="preserve"><value>Turns in front</value></data>
+  <data name="TeamEffortTurnsHelp" xml:space="preserve"><value>Counted from loop to loop, so a change can have happened a little earlier. The new leader's gap is taken out of the lap times.</value></data>
+  <data name="TeamEffortTurnsLapHelp" xml:space="preserve"><value>Counted from loop to loop, so a change can have happened a little earlier. The new leader's gap is taken out of the lap times. This track has no loops half a lap apart, so what a change cost can't be told.</value></data>
+  <data name="TeamEffortRider" xml:space="preserve"><value>Rider</value></data>
+  <data name="TeamEffortLaps" xml:space="preserve"><value>Laps</value></data>
+  <data name="TeamEffortFromPrevious" xml:space="preserve"><value>From previous</value></data>
+  <data name="TeamEffortChangeCost" xml:space="preserve"><value>Change</value></data>
+  <data name="TeamEffortBackOn" xml:space="preserve"><value>Back on</value></data>
+  <data name="TeamEffortSeconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="TeamEffortChangeHelp" xml:space="preserve"><value>Change: the half lap in which the rider took over, against the half laps before and after, without the gap they had to the old leader. Plus is speed lost.</value></data>
+  <data name="TeamEffortBackOnHelp" xml:space="preserve"><value>Back on: from the last loop in front until last in the line.</value></data>
+  <data name="TeamEffortFrontShare" xml:space="preserve"><value>In front</value></data>
+  <data name="TeamEffortFrontLap" xml:space="preserve"><value>Lap in front</value></data>
+  <data name="TeamEffortGap" xml:space="preserve"><value>Gap ahead</value></data>
+  <data name="TeamEffortGapHelp" xml:space="preserve"><value>Gap ahead: the average time to the rider in front while in the line.</value></data>
+  <data name="TeamEffortLeft" xml:space="preserve"><value>Left the line at {0}</value></data>
+  <data name="TeamEffortMissedOne" xml:space="preserve"><value>Missed by one loop</value></data>
+  <data name="TeamEffortMissed" xml:space="preserve"><value>Missed by {0} loops</value></data>
+  <data name="TeamEffortLine" xml:space="preserve"><value>The line at every loop</value></data>
+  <data name="TeamEffortLineHelp" xml:space="preserve"><value>Who came in which order, and the seconds to the rider ahead. Gaps over half a second are marked.</value></data>
+  <data name="TeamEffortAway" xml:space="preserve"><value>not there</value></data>
+  <data name="TeamEffortOff" xml:space="preserve"><value>off the line</value></data>
+  <data name="TeamTargetSet" xml:space="preserve"><value>Set target</value></data>
+  <data name="TeamTargetChange" xml:space="preserve"><value>Change target</value></data>
+  <data name="TeamTargetTitle" xml:space="preserve"><value>Target for {0}</value></data>
+  <data name="TeamTargetHelp" xml:space="preserve"><value>The team time you aim for. It counts for every effort the team rides over this distance, and everyone in the team can change it.</value></data>
+  <data name="TeamTargetOpening" xml:space="preserve"><value>Opening lap from a standing start (optional)</value></data>
+  <data name="TeamTargetOpeningHelp" xml:space="preserve"><value>Seconds. Leave it empty when every lap is to be the same.</value></data>
+  <data name="TeamTargetLap" xml:space="preserve"><value>{0} s a lap on this track</value></data>
+  <data name="TeamTargetInvalid" xml:space="preserve"><value>Enter a time a team can ride, such as 4:20.0. The opening lap can be at most half of it.</value></data>
+  <data name="TeamTargetFailed" xml:space="preserve"><value>The target could not be saved. Try again.</value></data>
+  <data name="TeamTargetAgainst" xml:space="preserve"><value>Against target</value></data>
+  <data name="TeamTargetCaption" xml:space="preserve"><value>Target {0}, laps of {1}</value></data>
+  <data name="TeamTargetFlying" xml:space="preserve"><value>{0} from a flying start, laps of {1}</value></data>
+  <data name="TeamTargetStartUnknown" xml:space="preserve"><value>The first lap does not tell whether this was a standing start</value></data>
+  <data name="TeamEffortTargetLine" xml:space="preserve"><value>Target {0}</value></data>
+  <data name="TeamTargetRunningHelp" xml:space="preserve"><value>Against target: seconds the front was behind (+) or ahead (−) of the target pace. The team time is taken on a rider further back, so it ends a little further behind.</value></data>
+  <data name="TeamCompare" xml:space="preserve"><value>Compare</value></data>
+  <data name="TeamCompareTitle" xml:space="preserve"><value>Two efforts side by side</value></data>
+  <data name="TeamCompareOther" xml:space="preserve"><value>Compare with another</value></data>
+  <data name="TeamCompareToTeam" xml:space="preserve"><value>To the team</value></data>
+  <data name="TeamComparePick" xml:space="preserve"><value>Compare with</value></data>
+  <data name="TeamComparePickHelp" xml:space="preserve"><value>Pick another effort of at least {0}. A longer one is compared over the {0} from where it starts.</value></data>
+  <data name="TeamCompareEmpty" xml:space="preserve"><value>There is no other effort over the same distance in this period. Try an earlier one.</value></data>
+  <data name="TeamCompareResult" xml:space="preserve"><value>Result</value></data>
+  <data name="TeamCompareResultHelp" xml:space="preserve"><value>The difference is the first effort against the second: minus is faster, or less.</value></data>
+  <data name="TeamCompareDifference" xml:space="preserve"><value>Difference</value></data>
+  <data name="TeamCompareFastest" xml:space="preserve"><value>Fastest lap</value></data>
+  <data name="TeamCompareSlowest" xml:space="preserve"><value>Slowest lap</value></data>
+  <data name="TeamCompareTurns" xml:space="preserve"><value>Turns in front</value></data>
+  <data name="TeamCompareChange" xml:space="preserve"><value>Lost in a change, on average</value></data>
+  <data name="TeamCompareGap" xml:space="preserve"><value>Gap ahead, on average</value></data>
+  <data name="TeamComparePaceHelp" xml:space="preserve"><value>Seconds for each lap at the front.</value></data>
+  <data name="TeamCompareSoFar" xml:space="preserve"><value>So far</value></data>
+  <data name="TeamCompareSoFarHelp" xml:space="preserve"><value>So far: how many seconds the first effort was behind (+) or ahead (−) of the second at the same distance.</value></data>
+  <data name="TeamCompareTurnsHelp" xml:space="preserve"><value>Who was in front, for how long and how fast.</value></data>
+  <data name="TeamCompareTracks" xml:space="preserve"><value>{0} was at {1}, {2} at {3}.</value></data>
+  <data name="TeamCompareLapLengths" xml:space="preserve"><value>The laps are not the same length, so the laps are not compared.</value></data>
+  <data name="TeamCompareStanding" xml:space="preserve"><value>{0} looks like a standing start and the other does not, so the opening lap makes much of the difference.</value></data>
+  <data name="TeamNote" xml:space="preserve"><value>Name and note</value></data>
+  <data name="TeamNoteHelp" xml:space="preserve"><value>For everything you rode together that time. Everyone in the team sees it and can change it. Leave both empty to remove them.</value></data>
+  <data name="TeamNoteName" xml:space="preserve"><value>Name</value></data>
+  <data name="TeamNoteText" xml:space="preserve"><value>Note</value></data>
+  <data name="TeamNoteFailed" xml:space="preserve"><value>This could not be saved. Try again.</value></data>
+  <data name="TeamEffortCsv" xml:space="preserve"><value>CSV</value></data>
+  <data name="TeamTrend" xml:space="preserve"><value>Trend</value></data>
+  <data name="TeamTrendTitle" xml:space="preserve"><value>Team time over time</value></data>
+  <data name="TeamTrendSince" xml:space="preserve"><value>Since {0}</value></data>
+  <data name="TeamTrendLoading" xml:space="preserve"><value>Loading back to {0} …</value></data>
+  <data name="TeamTrendPartial" xml:space="preserve"><value>Some of the period could not be loaded.</value></data>
+  <data name="TeamTrendEmpty" xml:space="preserve"><value>Nothing over {0} in this period</value></data>
+  <data name="TeamTrendEmptyHelp" xml:space="preserve"><value>Try a shorter distance, or look further back.</value></data>
+  <data name="TeamTrendBest" xml:space="preserve"><value>Best</value></data>
+  <data name="TeamTrendLast" xml:space="preserve"><value>Last day</value></data>
+  <data name="TeamTrendOffBest" xml:space="preserve"><value>{0} s from the best</value></data>
+  <data name="TeamTrendOffBestColumn" xml:space="preserve"><value>From best</value></data>
+  <data name="TeamTrendTarget" xml:space="preserve"><value>Target</value></data>
+  <data name="TeamTrendToTarget" xml:space="preserve"><value>Best against target: {0} s</value></data>
+  <data name="TeamTrendChart" xml:space="preserve"><value>Every ride</value></data>
+  <data name="TeamTrendHelp" xml:space="preserve"><value>The fastest team time each time you rode together. Lower is faster. The line follows the best of each day.</value></data>
+  <data name="TeamTrendRide" xml:space="preserve"><value>A ride</value></data>
+  <data name="TeamTrendScaled" xml:space="preserve"><value>Some tracks don't add up to exactly {0}. Those times are moved to it at the same speed.</value></data>
+  <data name="TeamTrendRides" xml:space="preserve"><value>All rides</value></data>
+  <data name="TeamTrendFurther" xml:space="preserve"><value>Look further back</value></data>
+  <data name="SessionTeamHelp" xml:space="preserve"><value>What you rode with your teams in this session.</value></data>
+  <data name="SessionTeamWith" xml:space="preserve"><value>with {0}</value></data>
+  <data name="RidingTeamSharePower" xml:space="preserve"><value>Share my power with the team</value></data>
+  <data name="RidingTeamSharePowerHelp" xml:space="preserve"><value>Off until you turn it on. Everyone in the team, coaches included, then sees your average watts in the efforts you ride together, earlier ones too: in front, behind the others and in all. The rest of your power, your heart rate and your weight stay private. Turn it off and they no longer see it.</value></data>
+  <data name="RidingTeamPowerShared" xml:space="preserve"><value>Shares power</value></data>
+  <data name="RidingTeamPowerOn" xml:space="preserve"><value>The team now sees your power in the efforts you ride together.</value></data>
+  <data name="RidingTeamPowerOff" xml:space="preserve"><value>The team no longer sees your power.</value></data>
+  <data name="TeamEffortPower" xml:space="preserve"><value>Power</value></data>
+  <data name="TeamEffortPowerHelp" xml:space="preserve"><value>From the device files of those who share their power with the team.</value></data>
+  <data name="TeamEffortPowerFront" xml:space="preserve"><value>In front</value></data>
+  <data name="TeamEffortPowerBehind" xml:space="preserve"><value>Behind others</value></data>
+  <data name="TeamEffortPowerPlace" xml:space="preserve"><value>Place {0}</value></data>
+  <data name="TeamEffortPowerAll" xml:space="preserve"><value>Whole effort</value></data>
+  <data name="TeamEffortPowerNote" xml:space="preserve"><value>Averages while the rider was in the line. The percentage is against their own power in front. The stretch where a rider takes the front or leaves it counts only in the whole effort.</value></data>
+  <data name="TeamEffortPowerOnlyYou" xml:space="preserve"><value>Only you see this</value></data>
+  <data name="TeamEffortPowerClock" xml:space="preserve"><value>Uses the device's own clock, which can be a few seconds off</value></data>
+  <data name="TeamEffortPowerShare" xml:space="preserve"><value>Share your power with the team</value></data>
+  <data name="BetaTag" xml:space="preserve"><value>Beta</value></data>
+  <data name="BetaNotice" xml:space="preserve"><value>{0} is still being tested. Something may be missing or wrong.</value></data>
+  <data name="BetaReport" xml:space="preserve"><value>Report a bug</value></data>
+  <data name="BetaDragArea" xml:space="preserve"><value>CdA analysis</value></data>
+  <data name="BetaTeamPursuit" xml:space="preserve"><value>Team pursuit</value></data>
+  <data name="BetaCoaching" xml:space="preserve"><value>Coaching</value></data>
+  <data name="BugReportWhat" xml:space="preserve"><value>What happened?</value></data>
+  <data name="BugReportWhatHelp" xml:space="preserve"><value>Also say what you expected to see.</value></data>
+  <data name="BugReportSteps" xml:space="preserve"><value>What did you do just before?</value></data>
+  <data name="BugReportIncluded" xml:space="preserve"><value>We also get your name, the feature ({0}), the address of this page, the VeloTime version, and your language, browser and window size. Only those who run VeloTime can read the report. If we make a public bug report from it, we leave out your name.</value></data>
+  <data name="BugReportSend" xml:space="preserve"><value>Send</value></data>
+  <data name="BugReportSent" xml:space="preserve"><value>Thank you! The report is sent.</value></data>
+  <data name="BugReportTooMany" xml:space="preserve"><value>You have sent many reports today. Try again tomorrow.</value></data>
+  <data name="BugReportFailed" xml:space="preserve"><value>The report could not be sent. Try again.</value></data>
+  <data name="BugReportsTitle" xml:space="preserve"><value>Bug reports</value></data>
+  <data name="BugReportsHelp" xml:space="preserve"><value>What users have reported from the Beta banner. GitHub issues are public: remove personal details before you submit one.</value></data>
+  <data name="BugReportsShowHandled" xml:space="preserve"><value>Show handled reports</value></data>
+  <data name="BugReportsNone" xml:space="preserve"><value>No reports waiting</value></data>
+  <data name="BugReportsNoneHandled" xml:space="preserve"><value>No handled reports</value></data>
+  <data name="BugReportsUnnamed" xml:space="preserve"><value>No name</value></data>
+  <data name="BugReportsPage" xml:space="preserve"><value>Page</value></data>
+  <data name="BugReportsVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="BugReportsBrowser" xml:space="preserve"><value>Browser</value></data>
+  <data name="BugReportsCreateIssue" xml:space="preserve"><value>Create GitHub issue</value></data>
+  <data name="BugReportsTextLeftOut" xml:space="preserve"><value>This report is too long for a GitHub link. Copy the text above into the issue yourself.</value></data>
+  <data name="BugReportsMarkHandled" xml:space="preserve"><value>Mark as handled</value></data>
+  <data name="BugReportsReopen" xml:space="preserve"><value>Move back</value></data>
+  <data name="BugReportsDeleteTitle" xml:space="preserve"><value>Delete the report?</value></data>
+  <data name="BugReportsDeleteText" xml:space="preserve"><value>The report is gone for good.</value></data>
+  <data name="BugReportsFailed" xml:space="preserve"><value>The bug reports could not be read or changed. Try again.</value></data>
+  <data name="PrivacyStoredBugReports" xml:space="preserve"><value>Bug reports you send: what you write, your name, the address of the page you were on, the VeloTime version, and your language, browser and window size. Only those who run VeloTime can read them. If we make a public bug report on GitHub from one, we leave out your name and other personal details. We keep the report until we delete it, or until you ask us to.</value></data>
 </root>

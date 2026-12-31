@@ -17,6 +17,11 @@ internal static class RiderSessionEndpoints
         var me = endpoints.MapGroup("/me").RequireAuthorization();
         MapReads(me);
         MapRacePace(me);
+        MapTeamEfforts(endpoints.MapGroup("/teams/{teamId:guid}/efforts").RequireAuthorization());
+        MapTeamTargets(endpoints.MapGroup("/teams/{teamId:guid}/targets").RequireAuthorization());
+        endpoints.MapGet("/teams/{teamId:guid}/live", (Guid teamId, HttpContext http, [FromServices] IRiderLiveService live, CancellationToken cancellationToken,
+            int metres = 4000, DateTimeOffset? start = null) => RelayAsync(http, live.OpenTeamAsync(teamId, metres, start, cancellationToken), cancellationToken))
+            .RequireAuthorization();
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
         // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
         me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
@@ -158,6 +163,50 @@ internal static class RiderSessionEndpoints
     private static Guid? Rider(HttpContext http) =>
         http.GetRouteValue("riderId") is { } value && Guid.TryParse(value.ToString(), out var rider) ? rider : null;
 
+    /// <summary>What a riding team rode together (api/team-efforts-contract.md); the Statistics API asks Access who is in it.</summary>
+    private static void MapTeamEfforts(RouteGroupBuilder group)
+    {
+        group.MapGet("", async (Guid teamId, DateTimeOffset from, DateTimeOffset to, int? metres, HttpContext http, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await efforts.ListAsync(teamId, from, to, metres, cancellationToken));
+        });
+        group.MapGet("/detail", async (Guid teamId, DateTimeOffset start, int? metres, HttpContext http, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await efforts.GetAsync(teamId, start, metres, cancellationToken));
+        });
+        group.MapGet("/detail.csv", async (Guid teamId, DateTimeOffset start, int? metres, HttpContext http, [FromServices] ITeamEffortsService efforts,
+            [FromServices] IRidingTeamsService teams, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var effort = await efforts.GetAsync(teamId, start, metres, cancellationToken);
+            var team = await teams.GetAsync(teamId, cancellationToken);
+            var name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"team-{effort.Start.UtcDateTime:yyyyMMdd-HHmm}-{effort.DistanceMetres:0}m.csv");
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(Services.TeamEffortCsv.Write(effort, team)), "text/csv; charset=utf-8", name);
+        });
+        group.MapPut("/note", async (Guid teamId, DateTimeOffset start, int? metres, TeamEffortNoteDTO note, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) => Results.Ok(await efforts.SaveNoteAsync(teamId, start, metres, note, cancellationToken)));
+    }
+
+    private static void MapTeamTargets(RouteGroupBuilder group)
+    {
+        group.MapGet("", async (Guid teamId, HttpContext http, [FromServices] ITeamEffortsService efforts, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await efforts.TargetsAsync(teamId, cancellationToken));
+        });
+        group.MapPut("/{metres:int}", async (Guid teamId, int metres, SaveTeamTargetRequest request, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) => Results.Ok(await efforts.SaveTargetAsync(teamId, metres, request, cancellationToken)));
+        group.MapDelete("/{metres:int}", async (Guid teamId, int metres, [FromServices] ITeamEffortsService efforts, CancellationToken cancellationToken) =>
+        {
+            await efforts.DeleteTargetAsync(teamId, metres, cancellationToken);
+            return Results.NoContent();
+        });
+    }
+
     /// <summary>Race pace and the race effort marks it starts from (api/race-pace-contract.md); the Statistics API checks the values.</summary>
     private static void MapRacePace(RouteGroupBuilder group)
     {
@@ -250,9 +299,15 @@ internal static class RiderSessionEndpoints
                 ? await courses.GetAsync(session.Session.FacilityId, cancellationToken)
                 : null;
             // The merged activity when the session has device recordings (api/export-contract.md "Device data").
+            var log = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("VeloTime.WebUI.Mud.Export");
             var device = await Services.ExportDeviceData.ReadAsync(http.RequestServices.GetService<IDeviceRecordingService>(), rider, id,
-                http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("VeloTime.WebUI.Mud.Export"), cancellationToken);
-            var activity = ExportActivityBuilder.Build(session.Session, samples, course, device, lap);
+                log, cancellationToken);
+            // Only FIT has a place for the temperature.
+            var conditions = format == "fit"
+                ? await Services.ExportConditions.ReadAsync(
+                    http.RequestServices.GetService<VeloTime.WebUI.Mud.Client.Conditions.IRiderConditionsService>(), rider, id, log, cancellationToken)
+                : null;
+            var activity = ExportActivityBuilder.Build(session.Session, samples, course, device, lap, conditions);
             var name = $"session-{session.Session.TimeStart.UtcDateTime:yyyyMMdd-HHmm}.{format}";
             return format == "fit"
                 ? Results.File(FitActivityWriter.Write(activity), FitActivityWriter.ContentType, name)

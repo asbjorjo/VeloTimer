@@ -55,6 +55,8 @@
 @code {
     [Parameter] public Guid? RiderId { get; set; }
     [Parameter, EditorRequired] public Guid SessionId { get; set; }
+    /// <summary>Raised with the session's conditions once read, when it has any.</summary>
+    [Parameter] public EventCallback<RiderSessionConditionsDTO> OnLoaded { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
     private RiderSessionConditionsDTO? _conditions;
@@ -69,6 +71,7 @@
         try
         {
             _conditions = await Conditions.GetSessionAsync(RiderId, SessionId, _lifetime.Token);
+            if (_conditions is { } loaded) await OnLoaded.InvokeAsync(loaded);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)

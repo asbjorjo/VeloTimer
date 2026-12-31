@@ -10,7 +10,9 @@ namespace VeloTime.Module.Export;
 /// positions on laps and the session. With device data (api/export-contract.md "Device data") records carry heart rate,
 /// power and cadence, and laps and the session their average and maximum heart rate and power and average cadence. FIT
 /// record timestamps are whole seconds: with device data, one record per second, a passing winning over a device second
-/// or a position point on the same second (without, every record is written as before). Lap times keep milliseconds.
+/// or a position point on the same second (without, every record is written as before). Lap times keep milliseconds. The track's temperature
+/// (api/export-contract.md "Conditions") is on every record, lap and the session; without one, the device's own on the records
+/// that have it and its average on laps and the session. Whole degrees Celsius, as FIT has.
 /// </summary>
 public static class FitActivityWriter
 {
@@ -19,6 +21,7 @@ public static class FitActivityWriter
     public static byte[] Write(ExportActivity activity)
     {
         var sport = ExportSport.For(activity.Sport);
+        var temperature = Celsius(activity.Temperature);
         using var stream = new MemoryStream();
         var encoder = new Encode(ProtocolVersion.V20);
         encoder.Open(stream);
@@ -67,6 +70,7 @@ public static class FitActivityWriter
             if (Byte(record.HeartRate) is { } heartRate) mesg.SetHeartRate(heartRate);
             if (UShort(record.Power) is { } power) mesg.SetPower(power);
             if (Byte(record.Cadence) is { } cadence) mesg.SetCadence(cadence);
+            if ((temperature ?? Celsius(record.Temperature)) is { } degrees) mesg.SetTemperature(degrees);
             encoder.Write(mesg);
         }
         encoder.Write(TimerEvent(activity.End, EventType.StopAll));
@@ -96,6 +100,7 @@ public static class FitActivityWriter
                 mesg.SetStartPositionLat(Semicircles(lapStart.Latitude));
                 mesg.SetStartPositionLong(Semicircles(lapStart.Longitude));
             }
+            if ((temperature ?? Celsius(lap.Device?.AverageTemperature)) is { } degrees) mesg.SetAvgTemperature(degrees);
             if (lap.Device is { } device)
             {
                 if (Byte(device.AverageHeartRate) is { } avgHeartRate) mesg.SetAvgHeartRate(avgHeartRate);
@@ -134,6 +139,7 @@ public static class FitActivityWriter
             session.SetStartPositionLat(Semicircles(sessionStart.Latitude));
             session.SetStartPositionLong(Semicircles(sessionStart.Longitude));
         }
+        if ((temperature ?? Celsius(activity.Device?.AverageTemperature)) is { } mean) session.SetAvgTemperature(mean);
         if (activity.Device is { } totals)
         {
             if (Byte(totals.AverageHeartRate) is { } avgHeartRate) session.SetAvgHeartRate(avgHeartRate);
@@ -180,6 +186,11 @@ public static class FitActivityWriter
     /// <summary>A FIT uint16 value (65535 is invalid), rounded, or null outside its range.</summary>
     private static ushort? UShort(double? value) =>
         value is { } v && double.IsFinite(v) && Math.Round(v) is >= 0 and < ushort.MaxValue ? (ushort)Math.Round(v) : null;
+
+    /// <summary>Kelvin as a FIT sint8 in degrees Celsius (127 is invalid), or null outside its range.</summary>
+    private static sbyte? Celsius(double? kelvin) =>
+        kelvin is { } k && Math.Round(k - 273.15, MidpointRounding.AwayFromZero) is > sbyte.MinValue and < sbyte.MaxValue and var celsius
+            ? (sbyte)celsius : null;
 
     /// <summary>FIT positions are semicircles: 2^31 per 180 degrees.</summary>
     internal static int Semicircles(double degrees) => (int)Math.Round(degrees * (2147483648.0 / 180.0));
