@@ -91,7 +91,7 @@ public sealed record TeamEffort(TeamWindow Window, DateTime Start, DateTime End,
 
 /// <summary>
 /// Works out how a team rode together from when each rider crossed each loop (docs/team-pursuit-plan.md). It knows nothing of
-/// names or storage. The team's pace is always the front of the line, so a change of leader does not show as a slow lap.
+/// names or storage. The team's pace is always the front of the line, so the old leader's way to the back does not show as a slow lap.
 /// </summary>
 public static class TeamLine
 {
@@ -487,6 +487,12 @@ public static class TeamLine
         starts.RemoveRange(0, opening);
         starts[0] = (starts[0].Rider, first);
 
+        // Nothing is behind at the start; every later turn begins with a new leader who was.
+        var behind = starts.Select((s, i) => i == 0 ? 0 : Behind(track, passes, first, s.At)).ToList();
+        var paces = halves.Select(m => m.HalfLapSeconds - Enumerable.Range(0, starts.Count)
+            .Where(i => m.Metres - lines[starts[i].At - first].Metres is var after && after >= -MetresTolerance && after < track.LapMetres / 2 - MetresTolerance)
+            .Aggregate((double?)0, (sum, i) => sum + behind[i])).ToList();
+
         var turns = new List<TeamTurn>();
         for (var i = 0; i < starts.Count; i++)
         {
@@ -496,9 +502,11 @@ public static class TeamLine
             var metres = end.Metres - begin.Metres;
             // The last loop decided by a change at the finish line itself has no length.
             if (metres <= 0) continue;
-            var lap = AnyNewFront(lines, begin.Metres, end.Metres) ? null : (end.Seconds - begin.Seconds) / metres * track.LapMetres;
+            // The next leader ends the turn, and was behind this one all the time.
+            var lap = AnyNewFront(lines, begin.Metres, end.Metres) ? null
+                : (end.Seconds - begin.Seconds - (i + 1 < starts.Count ? behind[i + 1] : 0)) / metres * track.LapMetres;
             turns.Add(new(rider, begin.Metres, metres, lap, i == 0 ? null : lap - turns[^1].LapSeconds,
-                i == 0 ? null : ChangeCost(halves, begin.Metres, standing), i + 1 < starts.Count ? BackOn(passes, first, last, rider, to) : null));
+                i == 0 ? null : ChangeCost(halves, paces, begin.Metres, standing), i + 1 < starts.Count ? BackOn(passes, first, last, rider, to) : null));
         }
         return turns;
     }
@@ -521,12 +529,27 @@ public static class TeamLine
         return later && passes.Skip(at + 1).TakeWhile(p => p.Metres - passes[at].Metres <= track.LapMetres).Any(p => p.All.Any(c => c.Rider == front));
     }
 
-    private static double? ChangeCost(IReadOnlyList<TeamMark> halves, double metres, bool standing)
+    /// <summary>
+    /// How far the rider who takes over at a loop was behind the old leader at the last loop, at most a lap back, that read them both.
+    /// The front falls back by that much at every change, also when nobody slows down, so it is no part of anybody's pace.
+    /// </summary>
+    private static double? Behind(TeamTrack track, IReadOnlyList<TeamPass> passes, int first, int change)
+    {
+        var rider = passes[change].Line[0].Rider;
+        for (var at = change - 1; at >= first && passes[change].Metres - passes[at].Metres <= track.LapMetres + MetresTolerance; at--)
+        {
+            var (pass, place) = (passes[at], passes[at].Line.Select(c => c.Rider).ToList().IndexOf(rider));
+            if (place > 0 && !LeaderMissed(track, passes, at)) return (pass.Line[place].Time - pass.Time).TotalSeconds;
+        }
+        return null;
+    }
+
+    private static double? ChangeCost(IReadOnlyList<TeamMark> halves, IReadOnlyList<double?> paces, double metres, bool standing)
     {
         var at = halves.ToList().FindIndex(m => m.Metres >= metres - MetresTolerance);
         // From a standing start the first lap is slow whoever leads.
         if (at < (standing ? 4 : 2) || at + 1 >= halves.Count) return null;
-        return halves[at].HalfLapSeconds - (halves[at - 1].HalfLapSeconds + halves[at + 1].HalfLapSeconds) / 2;
+        return paces[at] - (paces[at - 1] + paces[at + 1]) / 2;
     }
 
     /// <summary>Seconds from the rider's last time in front, before <paramref name="change"/>, until they are last in the line.</summary>

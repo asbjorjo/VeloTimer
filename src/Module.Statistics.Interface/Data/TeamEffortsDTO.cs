@@ -53,10 +53,10 @@ public sealed record TeamEffortChoiceDTO(DateTimeOffset Start, double DistanceMe
 public sealed record TeamEffortMarkDTO(double DistanceMetres, double? Seconds, double? LapSeconds, double? HalfLapSeconds);
 
 /// <summary>From the loop where a rider was first to lead until the next rider's.</summary>
-/// <param name="LapSeconds">The average lap in front.</param>
+/// <param name="LapSeconds">The average lap in front, without the gap the next leader had.</param>
 /// <param name="LapChange">The average lap against the turn before; negative is faster.</param>
-/// <param name="ChangeSeconds">The half lap in which the rider took over against the mean of the half laps on either side; positive
-/// is time lost.</param>
+/// <param name="ChangeSeconds">The half lap in which the rider took over against the mean of the half laps on either side, without
+/// the gaps the new leaders had; positive is speed lost.</param>
 /// <param name="BackOnSeconds">From the rider's last loop in front until they are last in the line.</param>
 public sealed record TeamEffortTurnDTO(Guid Rider, double StartMetres, double DistanceMetres, double? LapSeconds, double? LapChange,
     double? ChangeSeconds, double? BackOnSeconds);

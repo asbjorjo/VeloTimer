@@ -14,10 +14,21 @@ public sealed class TeamLineTests
     private static Guid Loop(int pass) => (pass % 3) switch { 0 => Red, 1 => Finish, _ => Green };
     private static double Metres(int pass) => pass / 3 * 250 + (pass % 3) switch { 0 => 0, 1 => 60, _ => 125 };
 
-    /// <summary>Riders in the order given by <paramref name="line"/> at every loop, the front at an even <paramref name="lap"/> seconds a lap.</summary>
-    private static List<TeamCrossing> Ride(int passes, Func<int, Guid[]> line, double lap = 16, double gap = Gap, DateTime? start = null) =>
-        Enumerable.Range(0, passes).SelectMany(pass => line(pass)
-            .Select((rider, place) => new TeamCrossing(rider, Loop(pass), (start ?? Start).AddSeconds(Metres(pass) / 250 * lap + place * gap)))).ToList();
+    /// <summary>
+    /// Riders in the order given by <paramref name="line"/> at every loop, each at an even <paramref name="lap"/> seconds a lap. Whoever
+    /// takes over keeps their speed, so the front falls back by their gap.
+    /// </summary>
+    private static List<TeamCrossing> Ride(int passes, Func<int, Guid[]> line, double lap = 16, double gap = Gap, DateTime? start = null)
+    {
+        var (crossings, back) = (new List<TeamCrossing>(), 0.0);
+        for (var pass = 0; pass < passes; pass++)
+        {
+            var riders = line(pass);
+            if (pass > 0) back += Array.IndexOf(line(pass - 1), riders[0]) * gap;
+            crossings.AddRange(riders.Select((rider, place) => new TeamCrossing(rider, Loop(pass), (start ?? Start).AddSeconds(Metres(pass) / 250 * lap + back + place * gap))));
+        }
+        return crossings;
+    }
 
     /// <summary>A leads a lap and a half (to 375 m), then B two laps, then C.</summary>
     private static Guid[] Rotation(int pass) => Metres(pass) switch { < 375 => [A, B, C, D], < 875 => [B, C, D, A], _ => [C, D, A, B] };
@@ -37,18 +48,18 @@ public sealed class TeamLineTests
         var effort = Analyse(Ride(Passes, Rotation));
 
         Assert.Equal((4000, 3), (effort.Window.Metres, effort.Window.TimedRider));
-        // First over the start to third over the finish.
-        Assert.Equal(16 * 16 + 2 * Gap, effort.Window.Seconds!.Value, 3);
+        // First over the start to third over the finish, who was fourth behind the first two leaders.
+        Assert.Equal(16 * 16 + 4 * Gap, effort.Window.Seconds!.Value, 3);
         Assert.Equal([(A, 0, 375), (B, 375, 500), (C, 875, 3125)], effort.Turns.Select(t => (t.Rider, t.StartMetres, t.Metres)));
         Assert.All(effort.Turns, t => Assert.Equal(16, t.LapSeconds!.Value, 3));
-        // The front keeps its speed through the changes, so they cost nothing.
+        // The line keeps its speed through the changes, so they cost nothing. The front falls back by a wheel at each.
         Assert.True(effort.HalfLaps);
         Assert.False(effort.Standing);
-        Assert.All(effort.Marks.Skip(1), m => Assert.Equal(8, m.HalfLapSeconds!.Value, 3));
-        Assert.All(effort.Marks.Skip(2), m => Assert.Equal(16, m.LapSeconds!.Value, 3));
+        Assert.All(effort.Marks.Skip(1), m => Assert.Equal(m.Metres is 375 or 875 ? 8 + Gap : 8, m.HalfLapSeconds!.Value, 3));
+        Assert.All(effort.Marks.Skip(2), m => Assert.Equal(m.Metres is 375 or 500 or 875 or 1000 ? 16 + Gap : 16, m.LapSeconds!.Value, 3));
         Assert.All(effort.Turns.Skip(1), t => Assert.Equal(0, t.ChangeCost!.Value, 3));
         // A last led at 310 m, and was at the back of the line at 375 m.
-        Assert.Equal(65 / 250.0 * 16 + 3 * Gap, effort.Turns[0].BackOnSeconds!.Value, 3);
+        Assert.Equal(65 / 250.0 * 16 + 4 * Gap, effort.Turns[0].BackOnSeconds!.Value, 3);
         Assert.Null(effort.Turns[^1].BackOnSeconds);
         Assert.Equal([(C, 0.78125), (B, 0.125), (A, 0.09375), (D, 0)], effort.Riders.Select(r => (r.Rider, r.FrontShare)));
         Assert.All(effort.Riders, r => Assert.Equal((Gap, null, 0), (Math.Round(r.AverageGap!.Value, 3), r.LeftAtMetres, r.NotTimed)));
@@ -75,7 +86,7 @@ public sealed class TeamLineTests
     public void A_missed_leader_is_not_timed_and_leaves_no_false_pace()
     {
         // Pass 6 is Red after two laps, while B leads.
-        var crossings = Ride(Passes, Rotation).Where(c => !(c.Rider == B && c.Loop == Red && Math.Abs((c.Time - Start).TotalSeconds - 32) < 0.1)).ToList();
+        var crossings = Ride(Passes, Rotation).Where(c => !(c.Rider == B && c.Loop == Red && Math.Abs((c.Time - Start).TotalSeconds - 32 - Gap) < 0.01)).ToList();
         var effort = Analyse(crossings);
 
         var pass = effort.Passes.Single(p => p.Metres == 500);
@@ -94,6 +105,17 @@ public sealed class TeamLineTests
             .Select(c => (c.Time - Start).TotalSeconds >= 31.9 ? c with { Time = c.Time.AddSeconds(0.5) } : c).ToList()).Turns[1];
         Assert.Equal(500, change.StartMetres);
         Assert.Equal(0.5, change.ChangeCost!.Value, 3);
+    }
+
+    [Fact]
+    public void Turns_of_any_length_at_the_same_speed_have_the_same_pace()
+    {
+        // Half a lap, a lap, a lap and a half, and round again.
+        Guid[][] orders = [[A, B, C, D], [B, C, D, A], [C, D, A, B], [D, A, B, C]];
+        var effort = Analyse(Ride(Passes, pass => orders[(Metres(pass) % 750) switch { < 125 => 0, < 375 => 1, _ => 2 }]));
+        Assert.True(effort.Turns.Count > 12);
+        Assert.All(effort.Turns, t => Assert.Equal(16, t.LapSeconds!.Value, 3));
+        Assert.All(effort.Turns.Where(t => t.ChangeCost is not null), t => Assert.Equal(0, t.ChangeCost!.Value, 3));
     }
 
     [Fact]
@@ -259,7 +281,7 @@ public sealed class TeamLineTests
         for (var missing = 0; missing < whole.Count; missing++)
         {
             var stretch = Assert.Single(TeamLine.Find(Track, whole.Where((_, i) => i != missing)));
-            if (TeamLine.Whole(Track, stretch).Seconds is { } seconds) Assert.Equal(256.3, seconds, 3);
+            if (TeamLine.Whole(Track, stretch).Seconds is { } seconds) Assert.Equal(256 + 3 * Gap, seconds, 3);
         }
     }
 

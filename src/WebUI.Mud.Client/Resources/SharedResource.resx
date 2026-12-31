@@ -3504,8 +3504,8 @@
   <data name="TeamEffortOthers" xml:space="preserve"><value>Someone who isn't in the team, or doesn't share this ride, was in the line or just ahead of it. The front may not have been one of you all the way.</value></data>
   <data name="TeamEffortDerny" xml:space="preserve"><value>A derny was on the track during this effort.</value></data>
   <data name="TeamEffortPace" xml:space="preserve"><value>Pace</value></data>
-  <data name="TeamEffortPaceHalfHelp" xml:space="preserve"><value>Seconds for each half lap at the front. The dots show who led.</value></data>
-  <data name="TeamEffortPaceHelp" xml:space="preserve"><value>Seconds for each lap at the front. The dots show who led.</value></data>
+  <data name="TeamEffortPaceHalfHelp" xml:space="preserve"><value>Seconds for each half lap at the front. The dots show who led. A change adds the gap up to the old leader, even at the same speed.</value></data>
+  <data name="TeamEffortPaceHelp" xml:space="preserve"><value>Seconds for each lap at the front. The dots show who led. A change adds the gap up to the old leader, even at the same speed.</value></data>
   <data name="TeamEffortChartOpening" xml:space="preserve"><value>The opening lap isn't in the chart.</value></data>
   <data name="TeamEffortPaceTable" xml:space="preserve"><value>All times</value></data>
   <data name="TeamEffortHalfLap" xml:space="preserve"><value>Half lap</value></data>
@@ -3517,15 +3517,15 @@
   <data name="TeamEffortRunningHelp" xml:space="preserve"><value>Against even pace: seconds behind (+) or ahead (−) of riding the whole effort at the same speed.</value></data>
   <data name="TeamEffortRunningStandingHelp" xml:space="preserve"><value>Against even pace: seconds behind (+) or ahead (−) of riding everything after the opening lap at the same speed.</value></data>
   <data name="TeamEffortTurns" xml:space="preserve"><value>Turns in front</value></data>
-  <data name="TeamEffortTurnsHelp" xml:space="preserve"><value>Counted from loop to loop, so a change can have happened a little earlier.</value></data>
-  <data name="TeamEffortTurnsLapHelp" xml:space="preserve"><value>Counted from loop to loop, so a change can have happened a little earlier. This track has no loops half a lap apart, so what a change cost can't be told.</value></data>
+  <data name="TeamEffortTurnsHelp" xml:space="preserve"><value>Counted from loop to loop, so a change can have happened a little earlier. The new leader's gap is taken out of the lap times.</value></data>
+  <data name="TeamEffortTurnsLapHelp" xml:space="preserve"><value>Counted from loop to loop, so a change can have happened a little earlier. The new leader's gap is taken out of the lap times. This track has no loops half a lap apart, so what a change cost can't be told.</value></data>
   <data name="TeamEffortRider" xml:space="preserve"><value>Rider</value></data>
   <data name="TeamEffortLaps" xml:space="preserve"><value>Laps</value></data>
   <data name="TeamEffortFromPrevious" xml:space="preserve"><value>From previous</value></data>
   <data name="TeamEffortChangeCost" xml:space="preserve"><value>Change</value></data>
   <data name="TeamEffortBackOn" xml:space="preserve"><value>Back on</value></data>
   <data name="TeamEffortSeconds" xml:space="preserve"><value>{0} s</value></data>
-  <data name="TeamEffortChangeHelp" xml:space="preserve"><value>Change: the half lap in which the rider took over, against the half laps before and after. Plus is time lost.</value></data>
+  <data name="TeamEffortChangeHelp" xml:space="preserve"><value>Change: the half lap in which the rider took over, against the half laps before and after, without the gap they had to the old leader. Plus is speed lost.</value></data>
   <data name="TeamEffortBackOnHelp" xml:space="preserve"><value>Back on: from the last loop in front until last in the line.</value></data>
   <data name="TeamEffortFrontShare" xml:space="preserve"><value>In front</value></data>
   <data name="TeamEffortFrontLap" xml:space="preserve"><value>Lap in front</value></data>
