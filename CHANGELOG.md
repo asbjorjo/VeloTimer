@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. See [versio
 * **facilities:** return an empty layout list for an existing facility without layouts.
 * **authentication:** request the configured API-audience scope when forwarding signed-in users to protected domain APIs.
 
+<a name="2.19.0-alpha.1"></a>
+## [2.19.0-alpha.1](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.1) (2026-12-31)
+
+### Features
+
+* **webui:** show riding teams their pacing, turns and gaps ([#615](https://www.github.com/asbjorjo/VeloTimer/issues/615)) ([1d8db03](https://www.github.com/asbjorjo/VeloTimer/commit/1d8db030933b8cfd4fe02443f49157f8c3bdd664))
+
 <a name="2.19.0-alpha.0"></a>
 ## [2.19.0-alpha.0](https://www.github.com/asbjorjo/VeloTimer/releases/tag/v2.19.0-alpha.0) (2026-12-31)
 
