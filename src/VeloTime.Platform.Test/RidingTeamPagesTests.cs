@@ -171,6 +171,7 @@ public sealed class RidingTeamPagesTests
         Assert.Equal("Newer", (await service.RenameAsync(team.Id, "Newer", default)).Name);
         Assert.Equal("replaced-link", (await service.ReplaceLinkAsync(team.Id, RidingTeamRoles.Coach, default)).CoachLink);
         Assert.False((await service.SetManagerAsync(team.Id, FakeRidingTeams.Me, false, default)).People.Single().Manages);
+        Assert.True((await service.SharePowerAsync(team.Id, true, default)).People.Single().SharesPower);
         await service.DeleteAsync(team.Id, default);
         var gone = await Assert.ThrowsAsync<AccessUiException>(() => service.GetAsync(team.Id, default));
         Assert.Equal((404, "RidingTeamNotFound"), (gone.Status, gone.ResourceKey));
@@ -218,6 +219,48 @@ public sealed class RidingTeamPagesTests
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(test.Html, "aria-current=\"true\""));
             return Task.CompletedTask;
         });
+    }
+
+    [Fact]
+    public async Task PowerShowsInFrontAndBehindForThoseWhoHaveIt()
+    {
+        await using var test = Effort(new() { Power = true });
+        await test.Run(() =>
+        {
+            var text = WebUtility.HtmlDecode(test.Html);
+            Assert.Equal(2, text.Split("data-testid=\"team-effort-power-rider\"").Length - 1);
+            Assert.Contains("463 W", text);
+            Assert.Contains("318 W", text);
+            Assert.Contains("−31%", text);
+            Assert.Contains("Place 4", text);
+            Assert.Contains("456 W", text); // A turn.
+            // Kari's own, which the team does not see; and Jonas's on the device's clock.
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "Only you see this"));
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "own clock"));
+            Assert.Contains("team-effort-power-share", text);
+            return Task.CompletedTask;
+        });
+        await using var without = Effort(new());
+        await without.Run(() => { Assert.DoesNotContain("team-effort-power", without.Html); return Task.CompletedTask; });
+    }
+
+    [Fact]
+    public async Task OnlyRidersChooseToShareTheirPower()
+    {
+        var api = new FakeRidingTeams();
+        await using var test = TeamPage(api, FakeRidingTeams.ManagedId);
+        await test.Run(async () =>
+        {
+            Assert.Contains("Share my power with the team", test.Html);
+            Assert.DoesNotContain("data-state=\"power\"", test.Html);
+            await test.Invoke("SharePower", true);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(test.Html, "data-state=\"power\""));
+            await test.Invoke("SharePower", false);
+            Assert.DoesNotContain("data-state=\"power\"", test.Html);
+            Assert.Equal(["power True", "power False"], api.Calls);
+        });
+        await using var coach = TeamPage(new(), FakeRidingTeams.CoachedId);
+        await coach.Run(() => { Assert.DoesNotContain("Share my power", coach.Html); return Task.CompletedTask; });
     }
 
     [Fact]

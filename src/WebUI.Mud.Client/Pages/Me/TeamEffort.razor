@@ -88,6 +88,7 @@
             <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" data-testid="team-effort-notice">@L[note]</MudAlert>
         }
 
+        var turnPower = effort.Turns.Any(t => t.Watts is not null);
         <div class="vt-effort-sections">
             <PageSection Title="@L["TeamEffortPace"]" Subtitle="@L[effort.HalfLaps ? "TeamEffortPaceHalfHelp" : "TeamEffortPaceHelp"]" TestId="team-effort-pace" Class="vt-effort-pace">
                 <TeamPaceChart Effort="effort" Names="names" Schedule="_schedule" />
@@ -121,6 +122,7 @@
                         <tr>
                             <th>@L["TeamEffortRider"]</th><th class="vt-num">@L["TeamEffortLaps"]</th><th class="vt-num">@L["TeamEffortAverageLap"]</th><th class="vt-num">@L["TeamEffortFromPrevious"]</th>
                             @if (effort.HalfLaps) { <th class="vt-num vt-effort-wide">@L["TeamEffortChangeCost"]</th> }<th class="vt-num vt-effort-wide">@L["TeamEffortBackOn"]</th>
+                            @if (turnPower) { <th class="vt-num vt-effort-wide">@L["TeamEffortPower"]</th> }
                         </tr>
                     </thead>
                     <tbody>
@@ -133,6 +135,7 @@
                                 <td class="vt-num">@(turn.LapChange is { } change ? TeamEffortText.Change(Display, change) : "–")</td>
                                 @if (effort.HalfLaps) { <td class="vt-num vt-effort-wide">@(turn.ChangeSeconds is { } cost ? TeamEffortText.Change(Display, cost) : "–")</td> }
                                 <td class="vt-num vt-effort-wide">@(turn.BackOnSeconds is { } back ? L["TeamEffortSeconds", back.ToString("0.0", Display.NumberCulture)] : "–")</td>
+                                @if (turnPower) { <td class="vt-num vt-effort-wide">@Watts(turn.Watts)</td> }
                             </tr>
                         }
                     </tbody>
@@ -161,6 +164,46 @@
                 </MudSimpleTable>
                 <MudText Typo="Typo.caption" Class="d-block vt-muted mt-2">@L["TeamEffortGapHelp"]</MudText>
             </PageSection>
+
+            @if (effort.Power is { Count: > 0 } power)
+            {
+                var places = power.SelectMany(p => p.Places).Select(p => p.Place).Distinct().Order().ToList();
+                <PageSection Title="@L["TeamEffortPower"]" Subtitle="@L["TeamEffortPowerHelp"]" TestId="team-effort-power" Class="vt-effort-power">
+                    <MudSimpleTable Dense="true" Hover="true">
+                        <thead>
+                            <tr>
+                                <th>@L["TeamEffortRider"]</th><th class="vt-num">@L["TeamEffortPowerFront"]</th><th class="vt-num">@L["TeamEffortPowerBehind"]</th>
+                                @foreach (var place in places) { <th class="vt-num vt-effort-wide">@L["TeamEffortPowerPlace", place]</th> }
+                                <th class="vt-num">@L["TeamEffortPowerAll"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var rider in power)
+                            {
+                                <tr data-testid="team-effort-power-rider">
+                                    <td>
+                                        @Rider(rider.Rider)
+                                        @if (!rider.Shared) { <div class="vt-muted">@L["TeamEffortPowerOnlyYou"]</div> }
+                                        @if (!rider.ClockMatched) { <div class="vt-muted">@L["TeamEffortPowerClock"]</div> }
+                                    </td>
+                                    <td class="vt-num">@Watts(rider.FrontWatts)</td>
+                                    <td class="vt-num">
+                                        @Watts(rider.LineWatts)
+                                        @if (rider is { FrontWatts: > 0 and var front, LineWatts: { } line }) { <div class="vt-muted">@Percent(line / front - 1)</div> }
+                                    </td>
+                                    @foreach (var place in places) { <td class="vt-num vt-effort-wide">@Watts(rider.Places.FirstOrDefault(p => p.Place == place)?.Watts)</td> }
+                                    <td class="vt-num">@Watts(rider.Watts)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    <MudText Typo="Typo.caption" Class="d-block vt-muted mt-2">@L["TeamEffortPowerNote"]</MudText>
+                    @if (power.Any(p => !p.Shared))
+                    {
+                        <MudButton Href="@RiderRoutes.Team(TeamId)" Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" Class="mt-2" data-testid="team-effort-power-share">@L["TeamEffortPowerShare"]</MudButton>
+                    }
+                </PageSection>
+            }
 
             <PageSection Title="@L["TeamEffortLine"]" Subtitle="@L["TeamEffortLineHelp"]" TestId="team-effort-line" Class="vt-effort-line" @bind-Expanded="_lineOpen">
                 <div class="vt-line-scroll" tabindex="0" role="region" aria-label="@L["TeamEffortLine"]">
@@ -345,6 +388,9 @@
 
     private string Laps(double metres) => (metres / _effort!.LapMetres).ToString("0.#", Display.NumberCulture);
     private string Timed(double? seconds, Func<double, string> text, string? none = null) => seconds is { } value ? text(value) : none ?? L["TeamEffortNotTimed"];
+
+    private string Watts(double? watts) => watts is { } value ? $"{value.ToString("N0", Display.NumberCulture)} W" : "–";
+    private string Percent(double change) => $"{(change < 0 ? "−" : "+")}{Math.Abs(change).ToString("P0", Display.NumberCulture)}";
 
     private string Place(TeamEffortPlaceDTO place) => place.State switch
     {
