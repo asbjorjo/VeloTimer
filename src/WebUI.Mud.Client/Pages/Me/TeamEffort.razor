@@ -17,6 +17,12 @@
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6 vt-min-0">
     <PageHeader Title="@Title" Subtitle="@Subtitle">
         <Actions>
+            @if (_effort is { } any && !_missing && _error is null)
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.EditNote" OnClick="EditNote" Disabled="!Current" data-testid="team-effort-note-edit">@L["TeamNote"]</MudButton>
+                <MudButton Href="@TeamEffortRoutes.CsvUrl(TeamId, any.Start, Metres)" Disabled="!Current" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download"
+                           UserAttributes="@(new Dictionary<string, object> { ["download"] = "", ["data-testid"] = "team-effort-csv" })">@L["TeamEffortCsv"]</MudButton>
+            }
             @if (_effort is { } shown && Metres is { } distance && !_missing && _error is null)
             {
                 @if (_targets is not null)
@@ -55,6 +61,8 @@
             }
         </div>
 
+        @if (effort.Note is { } written) { <MudText Typo="Typo.body1" Class="mb-4 vt-team-note" data-testid="team-effort-written">@written</MudText> }
+
         <div class="vt-tiles vt-effort-tiles" data-testid="team-effort-result">
             <StatTile Label="@L["TeamEffortTime"]" Value="@(effort.Seconds is { } seconds ? TeamEffortText.Time(Display, seconds) : "–")" Tone="StatusTone.Info" TestId="team-effort-time"
                       Caption="@L[effort.Seconds is null ? "TeamEffortNoTime" : effort.TimedRider == 3 ? "TeamEffortThird" : "TeamEffortSecond"]" />
@@ -77,7 +85,7 @@
         </div>
         @foreach (var note in Notes(effort))
         {
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" data-testid="team-effort-note">@L[note]</MudAlert>
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3" data-testid="team-effort-notice">@L[note]</MudAlert>
         }
 
         <div class="vt-effort-sections">
@@ -214,7 +222,7 @@
     private bool _missing, _paceOpen, _lineOpen;
     private int _shown = Page;
 
-    private string Title => _effort is { } effort && Display.IsReady ? L["TeamEffortTitle", TeamEffortText.Metres(Display, effort.DistanceMetres)] : L["TeamEffortPacing"];
+    private string Title => _effort is { } effort && Display.IsReady ? effort.Name ?? L["TeamEffortTitle", TeamEffortText.Metres(Display, effort.DistanceMetres)] : L["TeamEffortPacing"];
 
     /// <summary>The effort on the page is the one in the address, not the one before it while the next loads.</summary>
     private bool Current => _shownFor == _loadedFor && !_missing && _error is null;
@@ -222,7 +230,7 @@
     private TeamTargetDTO? Target => _targets?.FirstOrDefault(t => t.DistanceMetres == Metres);
 
     private string? Subtitle => _effort is not { } effort || !Display.IsReady ? null
-        : string.Join(" · ", new[] { Display.ShortTimestamp(effort.Start), _facilities.FirstOrDefault(f => f.Id == effort.FacilityId)?.Name }.Where(s => s is not null));
+        : string.Join(" · ", new[] { effort.Name is null ? null : TeamEffortText.Metres(Display, effort.DistanceMetres), Display.ShortTimestamp(effort.Start), _facilities.FirstOrDefault(f => f.Id == effort.FacilityId)?.Name }.Where(s => s is not null));
 
     protected override async Task OnParametersSetAsync()
     {
@@ -291,6 +299,19 @@
             Plan();
             StateHasChanged();
         }
+    }
+
+    private async Task EditNote()
+    {
+        if (!Current || _effort is not { } effort) return;
+        var (team, metres) = (TeamId, Metres);
+        await TeamNoteDialog.ShowAsync(Dialogs, L["TeamNote"], effort.Name, effort.Note, async note =>
+        {
+            var saved = await Efforts.SaveNoteAsync(team, effort.Start, metres, note, _lifetime.Token);
+            // Another distance of the same ride can be on the page by now, and has the same name.
+            if (_effort is { } now && team == TeamId && now.Choices[^1] == effort.Choices[^1]) _effort = now with { Name = saved.Name, Note = saved.Note };
+            StateHasChanged();
+        });
     }
 
     /// <summary>Track names are extra: the page works without them.</summary>

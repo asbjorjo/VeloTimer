@@ -207,7 +207,8 @@
     private bool Comparable(TeamEffortSummaryDTO effort) => _first is { } first && TeamEffortPace.Kilometres(effort.DistanceMetres) >= Metres
         && (effort.Start >= first.End || effort.Start.AddSeconds(effort.Seconds) <= first.Start);
 
-    private string Name(TeamEffortDTO effort) => Display.ShortTimestamp(effort.Start);
+    private string Name(TeamEffortDTO effort) => effort.Name is { } name && name != Other(effort)?.Name ? name : Display.ShortTimestamp(effort.Start);
+    private TeamEffortDTO? Other(TeamEffortDTO effort) => effort == _first ? _second : _first;
 
     private IEnumerable<string> Notes(TeamEffortDTO first, TeamEffortDTO second)
     {

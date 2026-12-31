@@ -7,10 +7,12 @@ using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using VeloTime.Module.Access.Interface.Data;
 using VeloTime.Module.Statistics.Interface.Data;
+using VeloTime.WebUI.Mud.Client.Components;
 using VeloTime.WebUI.Mud.Client.Layout;
 using VeloTime.WebUI.Mud.Client.Pages.Me;
 using VeloTime.WebUI.Mud.Client.Services;
 using VeloTime.WebUI.Mud.Endpoints;
+using VeloTime.WebUI.Mud.Services;
 
 namespace VeloTime.Platform.Test;
 
@@ -210,7 +212,7 @@ public sealed class RidingTeamPagesTests
             Assert.Contains("Missed by one loop", test.Html);
             Assert.Contains("Back on", test.Html);
             Assert.Contains("MET Norway", test.Html);
-            Assert.DoesNotContain("team-effort-note", test.Html);
+            Assert.DoesNotContain("team-effort-notice", test.Html);
             // The start can only move later, and the chosen distance is marked.
             Assert.Contains(WebUtility.HtmlEncode(TeamEffortRoutes.Page(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start.AddSeconds(16), 4000)), test.Html);
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(test.Html, "aria-current=\"true\""));
@@ -395,6 +397,104 @@ public sealed class RidingTeamPagesTests
         await test.Run(() => { Assert.Contains("No effort here", test.Html); return Task.CompletedTask; });
     }
 
+    [Fact]
+    public async Task ANamedRideShowsItsNameAndNote()
+    {
+        var efforts = new FakeTeamEfforts { Written = new("Before the race", "Windy\nand cold") };
+        await using var test = Effort(efforts);
+        await using var team = Page<Team>(new(), new() { [nameof(Team.TeamId)] = FakeRidingTeams.ManagedId }, efforts);
+        await using var compare = Compare(efforts, FakeTeamEfforts.Start.AddDays(-7));
+        await test.Run(() =>
+        {
+            Assert.Contains("Before the race", test.Html);
+            Assert.Contains("4,000 m", test.Html);
+            Assert.Contains("Windy", test.Html);
+            Assert.Contains(WebUtility.HtmlEncode(TeamEffortRoutes.CsvUrl(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000)), test.Html);
+            return Task.CompletedTask;
+        });
+        await team.Run(() => { Assert.Contains("Before the race", team.Html); return Task.CompletedTask; });
+        await compare.Run(() => { Assert.Contains("Before the race", compare.Html); return Task.CompletedTask; });
+    }
+
+    [Fact]
+    public async Task TheTrendReadsHalfAYearFourWeeksAtATime()
+    {
+        var efforts = new FakeTeamEfforts { Targets = [new(4000, 256, null)] };
+        await using var test = Trend(efforts);
+        await test.Run(async () =>
+        {
+            Assert.Equal(Enumerable.Repeat("list 28 4000", 6), efforts.Calls);
+            Assert.Equal(14, test.Html.Split("class=\"vt-trend-dot").Length - 1);
+            Assert.Equal(14, test.Html.Split("data-testid=\"team-trend-ride\"").Length - 1);
+            Assert.Contains("Before the championship", test.Html);
+            Assert.Contains("+2.26", WebUtility.HtmlDecode(test.Html));
+            await test.Invoke("Further");
+            Assert.Equal(12, efforts.Calls.Count);
+        });
+    }
+
+    [Fact]
+    public async Task ATrendWithTooManyRidesInFourWeeksReadsThemInHalves()
+    {
+        var efforts = new FakeTeamEfforts { Most = 1 };
+        await using var test = Trend(efforts);
+        await test.Run(() =>
+        {
+            Assert.Contains("list 14 4000", efforts.Calls);
+            Assert.Equal(14, test.Html.Split("data-testid=\"team-trend-ride\"").Length - 1);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void TheCsvPairsALoopALittleOffHalfwayWithItsPass()
+    {
+        var rider = Guid.NewGuid();
+        var effort = new FakeTeamEfforts().GetAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000).Result with
+        {
+            Marks = [new(0, 0, null, null), new(125, 8, null, 8)],
+            Passes = [new(126.8, 8, [new(rider, TeamPlaceStates.InLine, null)])]
+        };
+        Assert.Contains("\r\n126.8,", TeamEffortCsv.Write(effort, new(Guid.NewGuid(), "Team", FakeTeamEfforts.Start, RidingTeamRoles.Rider, true, [], null, null)));
+        Assert.Contains(",8,,8,1,", TeamEffortCsv.Write(effort, new(Guid.NewGuid(), "Team", FakeTeamEfforts.Start, RidingTeamRoles.Rider, true, [], null, null)));
+    }
+
+    [Fact]
+    public async Task ATrendThatFailsHalfwayKeepsWhatItReadAndGoesOnFromThere()
+    {
+        var efforts = new FakeTeamEfforts { FailAfter = 2 };
+        await using var test = Trend(efforts);
+        await test.Run(async () =>
+        {
+            Assert.Contains("team-trend-partial", test.Html);
+            Assert.Contains("team-trend-chart", test.Html);
+            efforts.FailAfter = null;
+            await test.Invoke("Load");
+            Assert.DoesNotContain("team-trend-partial", test.Html);
+            Assert.Equal(3 + 4, efforts.Calls.Count);
+        });
+    }
+
+    [Fact]
+    public async Task ASessionLinksToWhatTheRiderRodeWithTheirTeams()
+    {
+        await using var test = Page<SessionTeamEfforts>(new(), Session());
+        await test.Run(() =>
+        {
+            Assert.Contains(WebUtility.HtmlEncode(TeamEffortRoutes.Page(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000)), test.Html);
+            Assert.Contains("4:18.35", test.Html);
+            return Task.CompletedTask;
+        });
+        // It is an extra: a session is shown without it.
+        await using var refused = Page<SessionTeamEfforts>(new(), Session(), new FakeTeamEfforts { Refuse = HttpStatusCode.ServiceUnavailable });
+        await refused.Run(() => { Assert.DoesNotContain("session-team-efforts", refused.Html); return Task.CompletedTask; });
+
+        static Dictionary<string, object?> Session() => new() { ["Start"] = FakeTeamEfforts.Start, ["End"] = FakeTeamEfforts.Start.AddHours(1) };
+    }
+
+    private static DisplayAdministrationTests.PageHarness<TeamTrend> Trend(FakeTeamEfforts efforts) =>
+        Page<TeamTrend>(new(), new() { [nameof(TeamTrend.TeamId)] = FakeRidingTeams.ManagedId }, efforts, TeamEffortRoutes.Trend(FakeRidingTeams.ManagedId, 4000));
+
     [Theory]
     [InlineData("nonsense", 4000)]
     [InlineData("2020-01-01T00:00:00Z", 4000)]
@@ -418,10 +518,11 @@ public sealed class RidingTeamPagesTests
     public async Task TheEffortsBffNeedsASignInAndServesTheWebAssemblyTransport()
     {
         var api = new FakeTeamEfforts();
-        await using var app = await DisplayAdministrationTests.Bff<ITeamEffortsService>(api, a => a.MapGroup("/api").MapRiderSessionEndpoints());
+        await using var app = await DisplayAdministrationTests.Bff<ITeamEffortsService>(api, a => a.MapGroup("/api").MapRiderSessionEndpoints(),
+            services => services.AddSingleton<IRidingTeamsService>(new FakeRidingTeams()));
         var browser = new DisplayAdministrationTests.Browser(app.GetTestClient());
         var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Where(e => e.RoutePattern.RawText!.Contains("/teams/")).ToList();
-        Assert.Equal(5, routes.Count);
+        Assert.Equal(7, routes.Count);
         Assert.All(routes, route => Assert.NotNull(route.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>()));
         await browser.SignIn("none");
         var service = new TeamEffortsHttpService(new HttpClient(new ChallengeAdministrationTests.ThroughBrowser(browser)) { BaseAddress = new("https://ui.invalid/") });
@@ -433,6 +534,24 @@ public sealed class RidingTeamPagesTests
             Assert.Equal("no-store", detail.Headers.CacheControl?.ToString());
         using (var targets = await browser.Send(HttpMethod.Get, TeamEffortRoutes.TargetsUrl(FakeRidingTeams.ManagedId)))
             Assert.Equal("no-store", targets.Headers.CacheControl?.ToString());
+        using (var csv = await browser.Send(HttpMethod.Get, TeamEffortRoutes.CsvUrl(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000)))
+        {
+            Assert.Equal(("text/csv", "no-store"), (csv.Content.Headers.ContentType?.MediaType, csv.Headers.CacheControl?.ToString()));
+            Assert.EndsWith("-4000m.csv", csv.Content.Headers.ContentDisposition?.FileName);
+            var lines = (await csv.Content.ReadAsStringAsync()).Split("\r\n");
+            Assert.Equal(TeamEffortCsv.Header, lines[0]);
+            Assert.Equal(1 + 33 * 4 + 1, lines.Length);
+            Assert.Matches("^0,[^,]+Z,0,,,1,Kari Nordmann,InLine,,0$", lines[1]);
+            // The third in the line is behind by both gaps.
+            Assert.Matches(",3,Jonas Lie,InLine,0.16,0.3$", lines[3]);
+            // A rider the loop missed has no times.
+            Assert.Matches("^1125,,,,,,Ida Berg,NotTimed,,$", Assert.Single(lines, l => l.Contains("NotTimed")));
+            // Somebody was in front of the first the loop read, so nobody has a place there.
+            Assert.All(lines.Where(l => l.StartsWith("1125,")), l => Assert.Matches("^1125,,,,,,[^,]+,[A-Za-z]+,[^,]*,$", l));
+        }
+        Assert.Equal(new("Final", "Fast"), await service.SaveNoteAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000, new("Final", "Fast")));
+        Assert.Equal("Final", (await service.GetAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, 4000)).Name);
+        Assert.Single((await service.ListAsync(FakeRidingTeams.ManagedId, FakeTeamEfforts.Start, FakeTeamEfforts.Start.AddDays(1), 4000)).Efforts);
         Assert.Equal(new(4000, 260, 21.5), await service.SaveTargetAsync(FakeRidingTeams.ManagedId, 4000, new(260, 21.5)));
         Assert.Equal([new(4000, 260, 21.5)], await service.TargetsAsync(FakeRidingTeams.ManagedId));
         await service.DeleteTargetAsync(FakeRidingTeams.ManagedId, 4000);
