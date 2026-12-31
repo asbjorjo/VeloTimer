@@ -103,12 +103,22 @@ public sealed class TeamLivePageTests
     [Fact]
     public void TheCoachStaysWithTheGroupTheyFollow()
     {
-        var (first, second) = (FakeTeamLive.At(4, Start), FakeTeamLive.At(6, Start));
+        var (first, second) = (FakeTeamLive.At(4, Start), FakeTeamLive.At(4, Start));
         first = first with { Line = first.Line.Take(2).ToList() };
         second = second with { Line = second.Line.Skip(2).ToList() };
         Assert.Same(first, TeamLivePace.Pick([first, second], []));
         Assert.Same(second, TeamLivePace.Pick([first, second], [second.Line[0].Rider]));
         Assert.Null(TeamLivePace.Pick([], []));
+        var (a, b) = (first.Line.Select(p => p.Rider).ToList(), second.Line.Select(p => p.Rider).ToList());
+        Assert.Equal(a, TeamLivePace.Follow([first], [], started: false));
+        Assert.Empty(TeamLivePace.Follow([first, second], [], started: false));
+        // Theirs is gone for a while: the other one shows and is not followed, unless the coach starts it.
+        Assert.Equal(a, TeamLivePace.Follow([second], a, started: false));
+        Assert.Equal(b, TeamLivePace.Follow([second], a, started: true));
+        Assert.Equal(b, TeamLivePace.Follow([first, second], b, started: true));
+        Assert.Equal(a, TeamLivePace.Follow([], a, started: true));
+        // Somebody left the group.
+        Assert.Equal([a[0]], TeamLivePace.Follow([first with { Line = first.Line.Take(1).ToList() }], a, started: false));
         Assert.False(TeamLivePace.HasStopped(first, first.LastPass.AddSeconds(30)));
         Assert.True(TeamLivePace.HasStopped(first, first.LastPass.AddSeconds(95)));
     }

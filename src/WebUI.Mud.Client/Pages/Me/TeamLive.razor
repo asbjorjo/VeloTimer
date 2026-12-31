@@ -166,8 +166,7 @@
                     var live = JsonSerializer.Deserialize<TeamLiveDTO>(message.Data, JsonSerializerOptions.Web);
                     (_live, _now) = (live, DateTimeOffset.UtcNow);
                     // The coach goes on with this group when riders come and go.
-                    // Another group is shown while theirs is gone, not followed.
-                    if (Effort is { } effort && (_followed.Count == 0 ? live!.Efforts.Count == 1 : effort.Line.Any(p => _followed.Contains(p.Rider)))) _followed = effort.Line.Select(p => p.Rider).ToList();
+                    if (live is not null) _followed = TeamLivePace.Follow(live.Efforts, _followed, start is not null);
                     await InvokeAsync(StateHasChanged);
                 }
                 // The server ends it now and then, to check who may watch. Not a fault to wait for.

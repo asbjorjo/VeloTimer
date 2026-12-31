@@ -57,6 +57,17 @@ public static class TeamLivePace
     public static TeamLiveEffortDTO? Pick(IReadOnlyList<TeamLiveEffortDTO> efforts, IReadOnlyCollection<Guid> followed) =>
         efforts.OrderByDescending(e => e.Line.Count(p => followed.Contains(p.Rider))).FirstOrDefault();
 
+    /// <summary>
+    /// Who the coach follows from now on, as riders come and go. Another group on show while theirs is gone is not followed, unless it was
+    /// given a start: the start belongs to the group that was riding then. Nobody is followed while there are several to pick from.
+    /// </summary>
+    public static IReadOnlyCollection<Guid> Follow(IReadOnlyList<TeamLiveEffortDTO> efforts, IReadOnlyCollection<Guid> followed, bool started)
+    {
+        if (Pick(efforts, followed) is not { } shown) return followed;
+        var theirs = shown.Line.Any(p => followed.Contains(p.Rider));
+        return theirs || started || followed.Count == 0 && efforts.Count == 1 ? shown.Line.Select(p => p.Rider).ToList() : followed;
+    }
+
     /// <summary>Two slow laps without a reading: they are not in a line any more.</summary>
     public static bool HasStopped(TeamLiveEffortDTO effort, DateTimeOffset now) => !effort.Finished && (now - effort.LastPass).TotalSeconds > 2 * effort.LapMetres / 5.5;
 }
