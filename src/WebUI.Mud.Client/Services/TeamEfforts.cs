@@ -13,6 +13,10 @@ public interface ITeamEffortsService
     Task<TeamEffortsDTO> ListAsync(Guid teamId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
     /// <summary>The effort over <paramref name="metres"/> that starts nearest <paramref name="start"/>; without a distance the whole stretch.</summary>
     Task<TeamEffortDTO> GetAsync(Guid teamId, DateTimeOffset start, int? metres, CancellationToken cancellationToken = default);
+    /// <summary>The team's target times, one for each distance at most.</summary>
+    Task<IReadOnlyList<TeamTargetDTO>> TargetsAsync(Guid teamId, CancellationToken cancellationToken = default);
+    Task<TeamTargetDTO> SaveTargetAsync(Guid teamId, int metres, SaveTeamTargetRequest target, CancellationToken cancellationToken = default);
+    Task DeleteTargetAsync(Guid teamId, int metres, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Shared routes for the BFF, its browser client and the pages.</summary>
@@ -22,6 +26,12 @@ public static class TeamEffortRoutes
     public static string Url(Guid teamId, DateTimeOffset start, int? metres) => $"api/teams/{teamId:D}/efforts/detail?{Query(start, metres)}";
     /// <summary>The pacing page of an effort.</summary>
     public static string Page(Guid teamId, DateTimeOffset start, int? metres) => $"{RiderRoutes.Team(teamId)}/efforts?{Query(start, metres)}";
+
+    public static string TargetsUrl(Guid teamId) => $"api/teams/{teamId:D}/targets";
+    public static string TargetUrl(Guid teamId, int metres) => $"{TargetsUrl(teamId)}/{metres.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>Two efforts side by side; without <paramref name="other"/> the page asks for it.</summary>
+    public static string Compare(Guid teamId, DateTimeOffset start, int metres, DateTimeOffset? other = null) =>
+        $"{RiderRoutes.Team(teamId)}/efforts/compare?{Query(start, metres)}{(other is { } o ? $"&other={Instant(o)}" : "")}";
 
     private static string Query(DateTimeOffset start, int? metres) =>
         $"start={Instant(start)}{(metres is { } m ? $"&metres={m.ToString(CultureInfo.InvariantCulture)}" : "")}";
@@ -38,6 +48,23 @@ public sealed class TeamEffortsHttpService(HttpClient httpClient) : ITeamEfforts
     public async Task<TeamEffortDTO> GetAsync(Guid teamId, DateTimeOffset start, int? metres, CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<TeamEffortDTO>(TeamEffortRoutes.Url(teamId, start, metres), cancellationToken)
             ?? throw new HttpRequestException("No team effort.", null, HttpStatusCode.BadGateway);
+
+    public async Task<IReadOnlyList<TeamTargetDTO>> TargetsAsync(Guid teamId, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<List<TeamTargetDTO>>(TeamEffortRoutes.TargetsUrl(teamId), cancellationToken)
+            ?? throw new HttpRequestException("No team targets.", null, HttpStatusCode.BadGateway);
+
+    public async Task<TeamTargetDTO> SaveTargetAsync(Guid teamId, int metres, SaveTeamTargetRequest target, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.PutAsJsonAsync(TeamEffortRoutes.TargetUrl(teamId, metres), target, cancellationToken);
+        return await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<TeamTargetDTO>(cancellationToken)
+            ?? throw new HttpRequestException("No team target.", null, HttpStatusCode.BadGateway);
+    }
+
+    public async Task DeleteTargetAsync(Guid teamId, int metres, CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.DeleteAsync(TeamEffortRoutes.TargetUrl(teamId, metres), cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 }
 
 /// <summary>

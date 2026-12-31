@@ -6,8 +6,8 @@
 @inject ITeamEffortsService Efforts
 @inject IFacilityService Facilities
 @implements IDisposable
-@* What a riding team rode together, 28 days at a time, the fastest first. *@
-<PageSection Title="@L["TeamEffortsTitle"]" Subtitle="@L["TeamEffortsHelp"]" TestId="team-efforts" Class="mb-4 vt-effort-list">
+@* What a riding team rode together, 28 days at a time, the fastest first. Links to the pacing page, or picks an effort for another page. *@
+<PageSection Title="@(Title ?? L["TeamEffortsTitle"])" Subtitle="@(Help ?? L["TeamEffortsHelp"])" TestId="team-efforts" Class="mb-4 vt-effort-list">
     <Actions>
         <div class="d-flex align-center gap-1">
             <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" OnClick="() => Move(-1)" Disabled="_loading" aria-label="@L["TeamEffortsEarlier"]" title="@L["TeamEffortsEarlier"]" />
@@ -17,18 +17,18 @@
     </Actions>
     <ChildContent>
         @if (_error) { <ErrorState Message="@L["TeamEffortsFailed"]" OnRetry="Load" /> }
-        else if (_efforts is not { } list) { <LoadState Loading="true" /> }
-        else if (list.Efforts.Count == 0) { <EmptyState Title="@L["TeamEffortsEmpty"]" Message="@L["TeamEffortsEmptyHelp"]" Icon="@Icons.Material.Outlined.Groups" /> }
+        else if (_efforts is not { } all) { <LoadState Loading="true" /> }
+        else if (all.Efforts.Where(e => Show?.Invoke(e) ?? true).ToList() is not { Count: > 0 } shown) { <EmptyState Title="@L["TeamEffortsEmpty"]" Message="@(EmptyHelp ?? L["TeamEffortsEmptyHelp"])" Icon="@Icons.Material.Outlined.Groups" /> }
         else
         {
             <MudSimpleTable Dense="true" Hover="true">
                 <thead><tr><th>@L["Date"]</th><th class="vt-num">@L["TeamEffortDistance"]</th><th class="vt-num">@L["Time"]</th><th class="vt-num">@L["TeamEffortAverageLap"]</th><th class="vt-effort-riders">@L["RidingTeamRidersTitle"]</th></tr></thead>
                 <tbody>
-                    @foreach (var effort in list.Efforts)
+                    @foreach (var effort in shown)
                     {
                         <tr @key="effort.Start" data-testid="team-effort">
                             <td>
-                                <MudLink Href="@TeamEffortRoutes.Page(Team.Id, effort.Start, (int)Math.Round(effort.DistanceMetres / 1000) * 1000)">@Display.ShortTimestamp(effort.Start)</MudLink>
+                                <MudLink Href="@(Link?.Invoke(effort) ?? TeamEffortRoutes.Page(Team.Id, effort.Start, TeamEffortPace.Kilometres(effort.DistanceMetres)))">@Display.ShortTimestamp(effort.Start)</MudLink>
                                 @if (Facility(effort.FacilityId) is { } track) { <div class="vt-muted">@track</div> }
                             </td>
                             <td class="vt-num">@TeamEffortText.Metres(Display, effort.DistanceMetres)</td>
@@ -39,7 +39,7 @@
                     }
                 </tbody>
             </MudSimpleTable>
-            @if (list.More) { <MudText Typo="Typo.body2" Class="vt-muted mt-2">@L["TeamEffortsMore", TeamEffortLimits.MaxListed]</MudText> }
+            @if (all.More) { <MudText Typo="Typo.body2" Class="vt-muted mt-2">@L["TeamEffortsMore", TeamEffortLimits.MaxListed]</MudText> }
         }
     </ChildContent>
 </PageSection>
@@ -49,6 +49,14 @@
 
     [Parameter, EditorRequired] public RidingTeamDTO Team { get; set; } = null!;
     [Parameter, EditorRequired] public TeamRiderNames Names { get; set; } = null!;
+
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? EmptyHelp { get; set; }
+    /// <summary>Which efforts to list; all when left out.</summary>
+    [Parameter] public Func<TeamEffortSummaryDTO, bool>? Show { get; set; }
+    /// <summary>Where an effort leads; its pacing page when left out.</summary>
+    [Parameter] public Func<TeamEffortSummaryDTO, string>? Link { get; set; }
 
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<FacilityView> _facilities = [];

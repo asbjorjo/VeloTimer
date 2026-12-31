@@ -12,4 +12,17 @@ public sealed class TeamEffortsService(IStatisticsClient statistics) : ITeamEffo
 
     public Task<TeamEffortDTO> GetAsync(Guid teamId, DateTimeOffset start, int? metres, CancellationToken cancellationToken = default) =>
         AdministrationClientCall.Execute(() => statistics.GetTeamEffortAsync(teamId, start, metres, cancellationToken));
+
+    public Task<IReadOnlyList<TeamTargetDTO>> TargetsAsync(Guid teamId, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute<IReadOnlyList<TeamTargetDTO>>(async () => [.. await statistics.ListTeamTargetsAsync(teamId, cancellationToken)]);
+
+    public Task<TeamTargetDTO> SaveTargetAsync(Guid teamId, int metres, SaveTeamTargetRequest target, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(() => statistics.SaveTeamTargetAsync(teamId, metres, target, cancellationToken));
+
+    public Task DeleteTargetAsync(Guid teamId, int metres, CancellationToken cancellationToken = default) =>
+        AdministrationClientCall.Execute(async () =>
+        {
+            await statistics.DeleteTeamTargetAsync(teamId, metres, cancellationToken);
+            return true;
+        });
 }

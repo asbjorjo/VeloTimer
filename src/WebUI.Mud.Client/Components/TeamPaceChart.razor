@@ -14,7 +14,7 @@
             <div class="vt-combo-area">
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
                     @foreach (var tick in _ticks) { <line class="vt-combo-grid" x1="0" x2="100" y1="@Num(Y(tick))" y2="@Num(Y(tick))" vector-effect="non-scaling-stroke" /> }
-                    <line class="vt-pace-average" x1="0" x2="100" y1="@Num(Y(_average))" y2="@Num(Y(_average))" vector-effect="non-scaling-stroke" />
+                    <line class="vt-pace-average" x1="0" x2="100" y1="@Num(Y(_line))" y2="@Num(Y(_line))" vector-effect="non-scaling-stroke" />
                     @foreach (var line in Lines()) { <polyline class="vt-pace-line" points="@line" vector-effect="non-scaling-stroke" /> }
                 </svg>
                 @foreach (var point in _points.Where(p => p.Seconds is not null))
@@ -50,11 +50,11 @@
             }
         </div>
         <div class="vt-pace-distances">
-            @foreach (var (metres, index) in Distances().Select((m, i) => (m, i))) { <span class="@(X(metres) > 97 ? "is-end" : index % 2 == 1 ? "is-minor" : null)" style="@($"left: {Num(X(metres))}%")">@TeamEffortText.Metres(Display, metres)</span> }
+            @foreach (var (metres, index) in TeamEffortPace.Distances(_from, Effort.DistanceMetres).Select((m, i) => (m, i))) { <span class="@(X(metres) > 97 ? "is-end" : index % 2 == 1 ? "is-minor" : null)" style="@($"left: {Num(X(metres))}%")">@TeamEffortText.Metres(Display, metres)</span> }
         </div>
         <div class="vt-combo-legend">
             @foreach (var rider in Effort.Turns.Select(t => t.Rider).Distinct()) { <span><i class="vt-rider-dot" style="background: @Names.Color(rider)"></i>@Names.Name(rider)</span> }
-            <span><i class="vt-combo-swatch is-previous"></i>@L["TeamEffortAverageLine", TeamEffortText.Lap(Display, _average)]</span>
+            <span><i class="vt-combo-swatch is-previous"></i>@L[Schedule is null ? "TeamEffortAverageLine" : "TeamEffortTargetLine", TeamEffortText.Lap(Display, _line)]</span>
         </div>
     </div>
 }
@@ -65,9 +65,12 @@
     [Parameter, EditorRequired] public TeamEffortDTO Effort { get; set; } = null!;
     [Parameter, EditorRequired] public TeamRiderNames Names { get; set; } = null!;
 
+    /// <summary>The team's target, drawn instead of the average.</summary>
+    [Parameter] public TeamSchedule? Schedule { get; set; }
+
     private IReadOnlyList<Point> _points = [];
     private IReadOnlyList<double> _ticks = [];
-    private double _min, _max, _average, _from;
+    private double _min, _max, _average, _line, _from;
     private int? _hover;
 
     protected override void OnParametersSet()
@@ -80,13 +83,8 @@
         var times = _points.Where(p => p.Seconds is not null).Select(p => p.Seconds!.Value).ToList();
         if (times.Count < 2) { _points = []; return; }
         _average = times.Average();
-        // Not from zero: the differences are tenths of a second. At least half a second high, so that an even pace looks even.
-        var (low, high) = (times.Min(), times.Max());
-        var spare = Math.Max(0, 0.5 - (high - low)) / 2;
-        (low, high) = (low - spare, high + spare);
-        var step = new[] { 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50 }.First(s => (high - low) / s <= 5);
-        (_min, _max) = (Math.Floor(low / step + 1e-9) * step, Math.Ceiling(high / step - 1e-9) * step);
-        _ticks = Enumerable.Range(0, (int)Math.Round((_max - _min) / step) + 1).Select(i => _min + i * step).ToList();
+        _line = Schedule is null ? _average : Effort.HalfLaps ? Schedule.LapSeconds / 2 : Schedule.LapSeconds;
+        (_min, _max, _ticks) = TeamEffortPace.Scale(times.Append(_line));
     }
 
     private Guid Leader(double metres) => (Effort.Turns.LastOrDefault(t => t.StartMetres <= metres) ?? Effort.Turns[0]).Rider;
@@ -104,12 +102,6 @@
             line.Clear();
         }
         if (line.Count > 1) yield return string.Join(' ', line);
-    }
-
-    private IEnumerable<double> Distances()
-    {
-        var step = new[] { 250, 500, 1000, 2000, 5000, 10000 }.FirstOrDefault(s => (Effort.DistanceMetres - _from) / s <= 5, 20000);
-        for (var at = Math.Ceiling(_from / step) * step; at <= Effort.DistanceMetres + 1; at += step) yield return at;
     }
 
     private static string Num(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
