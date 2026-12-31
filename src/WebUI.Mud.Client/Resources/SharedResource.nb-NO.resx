@@ -1869,6 +1869,21 @@
   <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>punktene du lagret har ikke tidtaking nå, så rundene starter ved rundelinjen</value></data>
   <data name="ExportLapPointsReset" xml:space="preserve"><value>Bruk rundelinjen</value></data>
   <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Bruk rundelinjen på {0}</value></data>
+  <data name="ExportConditions" xml:space="preserve">
+    <value>Forhold: {0}. Værdata: MET Norway (CC BY 4.0)</value>
+  </data>
+  <data name="ExportConditionsTypicalTemperature" xml:space="preserve">
+    <value>{0} °C (vanlig)</value>
+  </data>
+  <data name="ExportConditionsHumidity" xml:space="preserve">
+    <value>luftfuktighet {0} %</value>
+  </data>
+  <data name="ExportConditionsDensity" xml:space="preserve">
+    <value>lufttetthet {0} kg/m³</value>
+  </data>
+  <data name="ExportConditionsDensityEstimated" xml:space="preserve">
+    <value>lufttetthet {0} kg/m³ (anslått)</value>
+  </data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Filer og Strava-opplastinger tar med puls, effekt og tråkkfrekvens fra enheten din.</value>
   </data>

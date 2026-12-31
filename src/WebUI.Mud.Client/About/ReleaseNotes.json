@@ -2,6 +2,20 @@
   "$comment": "What's new in VeloTime, newest first. Written for riders, coaches and facility admins, not developers. Every text needs both 'en' and 'nb'. Audience is one of: everyone, riders, coaches, admins. See About/README.md.",
   "releases": [
     {
+      "date": "2026-12-31",
+      "title": {
+        "en": "The track's conditions on Strava",
+        "nb": "Forholdene på banen med til Strava"
+      },
+      "items": [
+        {
+          "audience": "riders",
+          "en": "Sessions sent to Strava now carry the temperature at the track, and the description says what the air was like: temperature, humidity, air pressure and air density. FIT downloads have the temperature too.",
+          "nb": "Økter som sendes til Strava, har nå med temperaturen på banen, og beskrivelsen forteller hvordan lufta var: temperatur, luftfuktighet, lufttrykk og lufttetthet. FIT-filer du laster ned, har også med temperaturen."
+        }
+      ]
+    },
+    {
       "date": "2026-12-30",
       "title": {
         "en": "Team pacing: see how you rode together",

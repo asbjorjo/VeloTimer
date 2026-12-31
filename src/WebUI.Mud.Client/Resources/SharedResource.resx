@@ -1869,6 +1869,21 @@
   <data name="ExportLapPointsNotTimed" xml:space="preserve"><value>the points you saved are not timed now, so laps start at the lap line</value></data>
   <data name="ExportLapPointsReset" xml:space="preserve"><value>Use the lap line</value></data>
   <data name="ExportLapPointsResetFor" xml:space="preserve"><value>Use the lap line at {0}</value></data>
+  <data name="ExportConditions" xml:space="preserve">
+    <value>Conditions: {0}. Weather data: MET Norway (CC BY 4.0)</value>
+  </data>
+  <data name="ExportConditionsTypicalTemperature" xml:space="preserve">
+    <value>{0} °C (typical)</value>
+  </data>
+  <data name="ExportConditionsHumidity" xml:space="preserve">
+    <value>humidity {0} %</value>
+  </data>
+  <data name="ExportConditionsDensity" xml:space="preserve">
+    <value>air density {0} kg/m³</value>
+  </data>
+  <data name="ExportConditionsDensityEstimated" xml:space="preserve">
+    <value>air density {0} kg/m³ (estimated)</value>
+  </data>
   <data name="ExportDeviceNote" xml:space="preserve">
     <value>Files and Strava uploads include heart rate, power and cadence from your device.</value>
   </data>

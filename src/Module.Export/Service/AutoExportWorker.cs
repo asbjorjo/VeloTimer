@@ -147,7 +147,7 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
                 // added or deleted since is in a new file only after Send again.
                 if (job.Status != ExportJobStatus.Done || string.IsNullOrEmpty(job.RemoteActivityId)
                     || connection is not { Status: ExportConnectionStatus.Connected, Text: { } text }) continue;
-                var texts = ExportActivityText.Rebuild(session, data.Samples, data.FacilityName, text, job.Description);
+                var texts = ExportActivityText.Rebuild(session, data.Samples, data.FacilityName, text, job.Description, data.Conditions);
                 if (texts.Name == job.Name && texts.Description == job.Description) continue;
                 (job.Name, job.Description) = (texts.Name, texts.Description);
                 job.UpdateDueAt = now;
@@ -166,9 +166,9 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
             .Where(choice => choice.UserId == watch.UserId && choice.FacilityId == session.FacilityId)
             .Select(choice => choice.CoursePointIds)
             .SingleOrDefaultAsync(cancellationToken);
-        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course, data.Device, lapPoints);
+        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course, data.Device, lapPoints, data.Conditions);
         var file = FitActivityWriter.Write(activity);
-        var description = ExportActivityText.Build(session, data.Samples, data.FacilityName, settings, data.Device);
+        var description = ExportActivityText.Build(session, data.Samples, data.FacilityName, settings, data.Device, data.Conditions);
         if (await jobService.QueueAutomaticAsync(watch.UserId, watch.SessionId, provider, file, description, hash, activity.HasPositions,
                 cancellationToken))
             logger.LogInformation("Queued automatic export of session {SessionId}", watch.SessionId);

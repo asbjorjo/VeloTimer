@@ -33,8 +33,13 @@ public sealed class StatisticsExportSessionSourceTests
         [new Contracts.DeviceSampleDTO(Start.AddSeconds(10.25), 131.5, 13.2, 151, 320, 96), new Contracts.DeviceSampleDTO(Start.AddSeconds(11.25), null, null, 152, null, null)],
         [new Contracts.DeviceSetDTO(Start, Start.AddSeconds(36), 0.012)]);
 
-    /// <summary>Statistics answering the session reads, and the device data read with <paramref name="device"/>.</summary>
-    private static StatisticsExportSessionSource Source(Func<HttpResponseMessage> device, bool sessionGone = false)
+    private static readonly Contracts.RiderSessionConditionsDTO Conditions = new(SessionId, Guid.NewGuid(), "Indoor", 1, 1.184, 1.183, 1.185,
+        false, 1.19, 101_325, 294.55, 0.45, "FacilitySensor", 275.15, 0.8);
+
+    /// <summary>Statistics answering the session reads, and the device data read with <paramref name="device"/>
+    /// and the conditions read with <paramref name="conditions"/> (none by default).</summary>
+    private static StatisticsExportSessionSource Source(Func<HttpResponseMessage> device, bool sessionGone = false,
+        Func<HttpResponseMessage>? conditions = null)
     {
         var statistics = new HttpClient(new Handler(request => request.RequestUri!.AbsolutePath switch
         {
@@ -42,6 +47,7 @@ public sealed class StatisticsExportSessionSourceTests
             var path when path == Root => Ok(Detail()),
             var path when path == Root + "/samples" => Ok(Samples()),
             var path when path == Root + "/device-data" => device(),
+            var path when path == Root + "/conditions" => conditions?.Invoke() ?? new HttpResponseMessage(HttpStatusCode.NotFound),
             _ => new HttpResponseMessage(HttpStatusCode.InternalServerError),
         })) { BaseAddress = new Uri("http://statistics") };
         // Facilities is down: the title leaves the facility out and the file its positions.
@@ -85,6 +91,17 @@ public sealed class StatisticsExportSessionSourceTests
         var source = Source(() => new HttpResponseMessage(status));
 
         await Assert.ThrowsAsync<VeloTime.Module.Statistics.Client.ApiException>(() => source.GetAsync(RiderId, SessionId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task The_conditions_come_with_the_session_when_there_are_any()
+    {
+        var none = () => new HttpResponseMessage(HttpStatusCode.NotFound);
+
+        Assert.Equal(Conditions, (await Source(none, conditions: () => Ok(Conditions)).GetAsync(RiderId, SessionId, CancellationToken.None))!.Conditions);
+        Assert.Null((await Source(none).GetAsync(RiderId, SessionId, CancellationToken.None))!.Conditions);
+        await Assert.ThrowsAsync<VeloTime.Module.Statistics.Client.ApiException>(() =>
+            Source(none, conditions: () => new HttpResponseMessage(HttpStatusCode.InternalServerError)).GetAsync(RiderId, SessionId, CancellationToken.None));
     }
 
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler

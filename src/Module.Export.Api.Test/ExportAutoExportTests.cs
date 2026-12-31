@@ -105,6 +105,9 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
         await ConnectAsync(client);
         (await SetAutoExportAsync(client, true)).Dispose();
         var data = Session(TimeSpan.FromMinutes(5), 18, 18, 17, 16);
+        var conditions = new RiderSessionConditionsDTO(SessionId, data.Detail.Session.FacilityId, "Indoor", 1, 1.184, 1.184, 1.184, false, null,
+            101_325, 294.55, 0.45, "FacilitySensor", null, null);
+        factory.Sessions.Sessions[SessionId] = data = data with { Conditions = conditions };
 
         await factory.HandleAsync(Changed(data));
         await factory.HandleAsync(Changed(data, RidingSessionChange.Updated));
@@ -123,6 +126,8 @@ public sealed class ExportAutoExportTests(PostgresFixture database) : IClassFixt
             var stored = await db.Jobs.SingleAsync();
             Assert.Equal("Track session at Sola Arena", stored.Name);
             Assert.StartsWith("Distance: 1,000 m\n", stored.Description);
+            Assert.Contains("\nConditions: 21.4 °C, humidity 45 %, 1,013 hPa, air density 1.184 kg/m³.", stored.Description);
+            Assert.Equal(FitActivityWriter.Write(ExportActivityBuilder.Build(data.Detail.Session, data.Samples, data.Course, conditions: conditions)), stored.File);
             Assert.Equal(ExportContentHash.Of(data.Detail.Session, data.Samples), stored.ContentHash);
             Assert.Empty(db.SessionWatches);
         }
