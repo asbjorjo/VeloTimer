@@ -15,6 +15,8 @@ public static class TeamEffortLimits
     public const double MinTargetSpeed = 5.5, MaxTargetSpeed = 25;
     public const double MinOpeningLapSeconds = 5;
 
+    public const int MaxNameLength = 80, MaxNoteLength = 1000;
+
     /// <summary>Whether a team can aim for this: a speed people ride at, and an opening lap that leaves time for the rest.</summary>
     public static bool IsTarget(int metres, double seconds, double? openingLap) => Distances.Contains(metres)
         && metres / seconds is >= MinTargetSpeed and <= MaxTargetSpeed && openingLap is null or >= MinOpeningLapSeconds && !(openingLap > seconds / 2);
@@ -28,6 +30,9 @@ public sealed record TeamTargetDTO(int DistanceMetres, double Seconds, double? O
 /// <inheritdoc cref="TeamTargetDTO"/>
 public sealed record SaveTeamTargetRequest(double Seconds, double? OpeningLapSeconds);
 
+/// <summary>What the team calls a stretch and wrote about it; both null when it has neither.</summary>
+public sealed record TeamEffortNoteDTO(string? Name, string? Note);
+
 /// <summary>The fastest part of a stretch over one of <see cref="TeamEffortLimits.Distances"/>.</summary>
 /// <param name="Start">The first rider over the first loop; with <paramref name="DistanceMetres"/> it names the effort.</param>
 /// <param name="Seconds">First rider over the start to <paramref name="TimedRider"/> over the finish.</param>
@@ -35,8 +40,9 @@ public sealed record SaveTeamTargetRequest(double Seconds, double? OpeningLapSec
 /// <param name="LapSeconds">The average lap of that time.</param>
 /// <param name="Riders">Who rode in the line, by user id.</param>
 /// <param name="StretchMetres">How far they rode together in all.</param>
+/// <param name="Name">What the team calls the stretch.</param>
 public sealed record TeamEffortSummaryDTO(DateTimeOffset Start, double DistanceMetres, double Seconds, int TimedRider, double LapSeconds,
-    Guid FacilityId, IReadOnlyList<Guid> Riders, double StretchMetres);
+    Guid FacilityId, IReadOnlyList<Guid> Riders, double StretchMetres, string? Name = null);
 
 /// <summary>
 /// The pacing of one effort. Times are seconds, distances metres from its start. Nothing in it tells who else was on the track.
@@ -53,10 +59,13 @@ public sealed record TeamEffortSummaryDTO(DateTimeOffset Start, double DistanceM
 /// <param name="Marks">The front of the team at every lap or half lap.</param>
 /// <param name="Riders">Most time in front first.</param>
 /// <param name="Passes">The line at every loop.</param>
+/// <param name="Name">What the team calls the stretch.</param>
+/// <param name="Note">What the team wrote about the stretch.</param>
 public sealed record TeamEffortDTO(DateTimeOffset Start, DateTimeOffset End, Guid FacilityId, double DistanceMetres, double? Seconds, int TimedRider,
     double LapMetres, double? AirDensity, bool AirDensityEstimated, bool Standing, bool HalfLaps, bool OthersInLine, bool Derny,
     IReadOnlyList<TeamEffortChoiceDTO> Choices, DateTimeOffset? Earlier, DateTimeOffset? Later, IReadOnlyList<TeamEffortMarkDTO> Marks,
-    IReadOnlyList<TeamEffortTurnDTO> Turns, IReadOnlyList<TeamEffortRiderDTO> Riders, IReadOnlyList<TeamEffortPassDTO> Passes);
+    IReadOnlyList<TeamEffortTurnDTO> Turns, IReadOnlyList<TeamEffortRiderDTO> Riders, IReadOnlyList<TeamEffortPassDTO> Passes,
+    string? Name = null, string? Note = null);
 
 /// <param name="Whole">The whole stretch, which is asked for without a distance.</param>
 public sealed record TeamEffortChoiceDTO(DateTimeOffset Start, double DistanceMetres, double? Seconds, bool Whole);
