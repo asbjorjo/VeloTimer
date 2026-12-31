@@ -194,6 +194,11 @@ next session with one (`statistics.rider_total_mass`: `user_id`, `valid_from`, `
 the first. Null removes every weight the rider entered. Deleting the statistics profile deletes them too. The weight is in
 no other response, export or event.
 
+### Sharing with a riding team
+
+A rider can turn on sharing of power for a [riding team](access-contract.md#riding-teams). Everyone in it then sees averages of the rider's
+watts over the efforts they ride together, and nothing else from the recordings: [team efforts](team-efforts-contract.md#power).
+
 ### Delete
 
 `DELETE /api/statistics/me/device-recordings/{recordingId}` (`DeleteOwnDeviceRecording`): the caller's recording
