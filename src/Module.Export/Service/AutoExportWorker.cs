@@ -67,7 +67,7 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
         ExportSessionData? data;
         try
         {
-            data = await source.GetAsync(watch.UserId, watch.SessionId, cancellationToken);
+            data = await source.GetAsync(watch.UserId, watch.SessionId, lastAttempt: watch.Attempts + 1 >= MaximumAttempts, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -145,9 +145,10 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
                 // Strava keeps the uploaded data; only the title and description can follow the recompute (or come back
                 // with the session). The device line describes the file that was sent, so it stays as sent: a recording
                 // added or deleted since is in a new file only after Send again.
-                if (job.Status != ExportJobStatus.Done || string.IsNullOrEmpty(job.RemoteActivityId)
+                // Without the conditions read, a rewrite would drop the line already sent.
+                if (data.ConditionsUnread || job.Status != ExportJobStatus.Done || string.IsNullOrEmpty(job.RemoteActivityId)
                     || connection is not { Status: ExportConnectionStatus.Connected, Text: { } text }) continue;
-                var texts = ExportActivityText.Rebuild(session, data.Samples, data.FacilityName, text, job.Description);
+                var texts = ExportActivityText.Rebuild(session, data.Samples, data.FacilityName, text, job.Description, data.Conditions);
                 if (texts.Name == job.Name && texts.Description == job.Description) continue;
                 (job.Name, job.Description) = (texts.Name, texts.Description);
                 job.UpdateDueAt = now;
@@ -166,9 +167,9 @@ public sealed class AutoExportWorker(IServiceScopeFactory scopes, IOptions<AutoE
             .Where(choice => choice.UserId == watch.UserId && choice.FacilityId == session.FacilityId)
             .Select(choice => choice.CoursePointIds)
             .SingleOrDefaultAsync(cancellationToken);
-        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course, data.Device, lapPoints);
+        var activity = ExportActivityBuilder.Build(session, data.Samples, data.Course, data.Device, lapPoints, data.Conditions);
         var file = FitActivityWriter.Write(activity);
-        var description = ExportActivityText.Build(session, data.Samples, data.FacilityName, settings, data.Device);
+        var description = ExportActivityText.Build(session, data.Samples, data.FacilityName, settings, data.Device, data.Conditions);
         if (await jobService.QueueAutomaticAsync(watch.UserId, watch.SessionId, provider, file, description, hash, activity.HasPositions,
                 cancellationToken))
             logger.LogInformation("Queued automatic export of session {SessionId}", watch.SessionId);

@@ -13,10 +13,13 @@ public sealed class FakeRiderConditionsService : IRiderConditionsService
     public List<RiderConditionsReference?> References { get; } = [];
     /// <summary>When set, an analysis call with a reference fails with this 400 detail.</summary>
     public string? ReferenceError { get; set; }
+    /// <summary>When set, session reads fail with it.</summary>
+    public Exception? ReadFailure { get; set; }
 
     public Task<RiderSessionConditionsDTO?> GetSessionAsync(Guid? riderId, Guid sessionId, CancellationToken cancellationToken = default)
     {
         lock (Calls) Calls.Add((riderId, sessionId));
+        if (ReadFailure is { } failure) return Task.FromException<RiderSessionConditionsDTO?>(failure);
         return Task.FromResult(Sessions.GetValueOrDefault(sessionId));
     }
 

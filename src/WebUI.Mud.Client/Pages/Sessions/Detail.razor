@@ -120,7 +120,7 @@
             }
         </div>
 
-        <SessionConditionsSection RiderId="_rider" SessionId="session.Id" />
+        <SessionConditionsSection RiderId="_rider" SessionId="session.Id" OnLoaded="ConditionsLoaded" />
 
         var speed = SpeedSeries();
         <PageSection Title="@L["SessionSpeedChart"]" Subtitle="@L["SessionSpeedChartNote", Display.SpeedUnit]" TestId="speed" @bind-Expanded="_speedExpanded">
@@ -602,6 +602,8 @@
     private IReadOnlyList<DeviceSetDTO> _deviceSets = [];
     /// <summary>The session's device data as last read: exported files and Strava sends include it.</summary>
     private SessionDeviceDataDTO? _deviceData;
+    /// <summary>The conditions during the session as last read, for the Strava description.</summary>
+    private RiderSessionConditionsDTO? _conditions;
     /// <summary>The device's power, averaged per result, part and passing pair; without any the tables have no power column.</summary>
     private DevicePower _power = DevicePower.None;
     private (Guid? Rider, Guid Session)? _deviceFor;
@@ -635,6 +637,7 @@
             _power = DevicePower.None;
             _deviceSets = [];
             _deviceData = null;
+            _conditions = null;
         }
         if (rider != _rider || (rider is not null && _riderName is null))
         {
@@ -671,6 +674,7 @@
         foreach (var flying in _flying)
             lines.Add($"{L["SessionFastestFlying", Display.Distance(flying.TargetMetres, "N0")]}: {RiderSessionFormat.Result(flying.Time)} ({RiderSessionFormat.Speed(Display, flying.SpeedMetresPerSecond)})");
         if (ExportDeviceLine.Format(_deviceData, L) is { } device) lines.Add(device);
+        if (ExportConditionsLine.Format(_conditions, L, Display.NumberCulture) is { } conditions) lines.Add(conditions);
         lines.Add("");
         lines.Add(L["ExportTimedBy"]);
         return string.Join("\n", lines);
@@ -779,6 +783,12 @@
             _lapPointsSaveFailed = Showing(detail.Session.Id, rider);
         }
         finally { _lapPointsSaving = false; }
+    }
+
+    private void ConditionsLoaded(RiderSessionConditionsDTO conditions)
+    {
+        // A slow read can finish after the page moved on to another session.
+        if (conditions.SessionId == Id) _conditions = conditions;
     }
 
     private void DeviceDataLoaded(SessionDeviceDataDTO data)

@@ -4,8 +4,8 @@
     {
       "date": "2026-12-31",
       "title": {
-        "en": "Team pacing: targets and comparison",
-        "nb": "Fart som lag: mål og sammenligning"
+        "en": "Team pacing targets, and conditions on Strava",
+        "nb": "Måltid for laget, og forholdene med til Strava"
       },
       "items": [
         {
@@ -17,6 +17,11 @@
           "audience": "riders",
           "en": "Compare two efforts over the same distance: team time, every lap, the turns in front, the gaps and the air.",
           "nb": "Sammenlign to drag over samme distanse: lagtid, hver runde, føringene, lukene og luften."
+        },
+        {
+          "audience": "riders",
+          "en": "Sessions sent to Strava now carry the temperature at the track, and the description says what the air was like: temperature, humidity, air pressure and air density. FIT downloads have the temperature too.",
+          "nb": "Økter som sendes til Strava, har nå med temperaturen på banen, og beskrivelsen forteller hvordan lufta var: temperatur, luftfuktighet, lufttrykk og lufttetthet. FIT-filer du laster ned, har også med temperaturen."
         }
       ]
     },

@@ -53,8 +53,10 @@ public static class ExportActivityBuilder
     /// <param name="device">The session's device data; null or without recordings, the activity is as without it.</param>
     /// <param name="lapPoints">The course points that start a new lap; null, empty, or none of
     /// them passed in the session, for the layout's lap line.</param>
+    /// <param name="conditions">The conditions during the session, for its temperature; null when there are none.</param>
     public static ExportActivity Build(RiderSessionSummaryDTO session, RiderSessionSamplesDTO samples, ExportCourse? course = null,
-        SessionDeviceDataDTO? device = null, IReadOnlyCollection<Guid>? lapPoints = null)
+        SessionDeviceDataDTO? device = null, IReadOnlyCollection<Guid>? lapPoints = null,
+        RiderSessionConditionsDTO? conditions = null)
     {
         var ordered = samples.Samples.OrderBy(s => s.TimeStart).ThenBy(s => s.TimeEnd).ToList();
         var placed = course is not null && Placeable(ordered, course);
@@ -178,8 +180,14 @@ public static class ExportActivityBuilder
             }).ToList();
             totals = ExportDeviceTotals.Of(records);
         }
-        return new ExportActivity(session.Id, start, end, timer, distance, maxSpeed, records, laps, pauses, samples.Truncated, session.Sport, totals);
+        return new ExportActivity(session.Id, start, end, timer, distance, maxSpeed, records, laps, pauses, samples.Truncated, session.Sport, totals,
+            MeasuredTemperature(conditions));
     }
+
+    /// <summary>The session's temperature, but not a hall's typical value, which says nothing about the day.</summary>
+    private static double? MeasuredTemperature(RiderSessionConditionsDTO? conditions) =>
+        conditions is { Temperature: { } kelvin, TemperatureSource: not (null or ExportActivityText.TypicalTemperature) } && double.IsFinite(kelvin)
+            ? kelvin : null;
 
     /// <summary>
     /// The records with the device seconds strictly inside the session merged in (see the class remarks), in time order

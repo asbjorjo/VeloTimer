@@ -179,13 +179,17 @@ public sealed class FakeSessions : IExportSessionSource
 {
     public Dictionary<Guid, ExportSessionData> Sessions { get; } = [];
     public Exception? Failure { get; set; }
+    /// <summary>The conditions read fails: throws, or on the last attempt reads as unread.</summary>
+    public bool ConditionsDown { get; set; }
     public int Reads { get; private set; }
 
-    public Task<ExportSessionData?> GetAsync(Guid riderId, Guid sessionId, CancellationToken cancellationToken)
+    public Task<ExportSessionData?> GetAsync(Guid riderId, Guid sessionId, bool lastAttempt, CancellationToken cancellationToken)
     {
         Reads++;
         if (Failure is not null) throw Failure;
-        return Task.FromResult(Sessions.TryGetValue(sessionId, out var data) && data.Detail.Session.Id == sessionId ? data : null);
+        if (ConditionsDown && !lastAttempt) throw new HttpRequestException("conditions down");
+        return Task.FromResult(Sessions.TryGetValue(sessionId, out var data) && data.Detail.Session.Id == sessionId
+            ? ConditionsDown ? data with { Conditions = null, ConditionsUnread = true } : data : null);
     }
 }
 
