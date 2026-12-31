@@ -12,7 +12,7 @@ namespace VeloTime.Module.Statistics.Api.Endpoints;
 
 /// <summary>
 /// What a riding team rode together, and its pacing (docs/team-pursuit-plan.md, api/team-efforts-contract.md). Worked out on
-/// every read from the riders' samples; nothing is stored. Open to the people in the team, as Access has them, and not to
+/// every read from the riders' samples; only the times a team aims for are stored. Open to the people in the team, as Access has them, and not to
 /// personal access tokens. A rider's times count from the day they joined, and only what was ridden in a line leaves here.
 /// </summary>
 internal static class TeamEffortEndpoints
@@ -42,6 +42,74 @@ internal static class TeamEffortEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status402PaymentRequired)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        var targets = endpoints.MapGroup("/teams/{teamId:guid}/targets").RequireAuthorization().WithTags(["TeamEfforts"]);
+        targets.MapGet("", ListTargets).WithName("ListTeamTargets")
+            .WithSummary("List the times a riding team aims for, the longest distance first (anyone in the team)")
+            .Produces<List<TeamTargetDTO>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        targets.MapPut("/{metres:int}", SaveTarget).WithName("SaveTeamTarget")
+            .WithSummary("Set the time a riding team aims for over a distance (anyone in the team)")
+            .Produces<TeamTargetDTO>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        targets.MapDelete("/{metres:int}", DeleteTarget).WithName("DeleteTeamTarget")
+            .WithSummary("Remove the time a riding team aims for over a distance (anyone in the team)")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    private static async Task<Results<Ok<List<TeamTargetDTO>>, NotFound, ProblemHttpResult>> ListTargets(Guid teamId, HttpContext http,
+        IRidingTeamReader teams, StatisticsDbContext storage, ILogger<IRidingTeamReader> logger, CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var (team, unavailable) = await TeamAsync(teams, teamId, logger, cancellationToken);
+        if (unavailable is not null) return unavailable;
+        if (team is null) return TypedResults.NotFound();
+        return TypedResults.Ok(await storage.Set<TeamTarget>().AsNoTracking().Where(t => t.TeamId == teamId).OrderByDescending(t => t.Metres)
+            .Select(t => new TeamTargetDTO(t.Metres, t.Seconds, t.OpeningLapSeconds)).ToListAsync(cancellationToken));
+    }
+
+    private static async Task<Results<Ok<TeamTargetDTO>, NotFound, ValidationProblem, ProblemHttpResult>> SaveTarget(Guid teamId, int metres,
+        SaveTeamTargetRequest request, HttpContext http, IRidingTeamReader teams, StatisticsDbContext storage, ILogger<IRidingTeamReader> logger,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (!TeamEffortLimits.IsTarget(metres, request.Seconds, request.OpeningLapSeconds))
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["seconds"] = [$"Use a distance of {string.Join(", ", TeamEffortLimits.Distances)} m, a time that gives {TeamEffortLimits.MinTargetSpeed}-{TeamEffortLimits.MaxTargetSpeed} m/s, and an opening lap from {TeamEffortLimits.MinOpeningLapSeconds} s to half of the time."]
+            });
+        var (team, unavailable) = await TeamAsync(teams, teamId, logger, cancellationToken);
+        if (unavailable is not null) return unavailable;
+        if (team is null) return TypedResults.NotFound();
+        if (await UpdateAsync() == 0)
+        {
+            storage.Add(new TeamTarget { TeamId = teamId, Metres = metres, Seconds = request.Seconds, OpeningLapSeconds = request.OpeningLapSeconds });
+            try { await storage.SaveChangesAsync(cancellationToken); }
+            // Somebody else in the team set it at the same time: the last one counts.
+            catch (DbUpdateException) when (!cancellationToken.IsCancellationRequested) { if (await UpdateAsync() == 0) throw; }
+        }
+        return TypedResults.Ok(new TeamTargetDTO(metres, request.Seconds, request.OpeningLapSeconds));
+
+        Task<int> UpdateAsync() => storage.Set<TeamTarget>().Where(t => t.TeamId == teamId && t.Metres == metres).ExecuteUpdateAsync(set => set
+            .SetProperty(t => t.Seconds, request.Seconds).SetProperty(t => t.OpeningLapSeconds, request.OpeningLapSeconds), cancellationToken);
+    }
+
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteTarget(Guid teamId, int metres, IRidingTeamReader teams,
+        StatisticsDbContext storage, ILogger<IRidingTeamReader> logger, CancellationToken cancellationToken)
+    {
+        var (team, unavailable) = await TeamAsync(teams, teamId, logger, cancellationToken);
+        if (unavailable is not null) return unavailable;
+        if (team is null) return TypedResults.NotFound();
+        await storage.Set<TeamTarget>().Where(t => t.TeamId == teamId && t.Metres == metres).ExecuteDeleteAsync(cancellationToken);
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<Ok<TeamEffortsDTO>, NotFound, ValidationProblem, ProblemHttpResult>> List(
