@@ -18,6 +18,7 @@ internal static class RiderSessionEndpoints
         MapReads(me);
         MapRacePace(me);
         MapTeamEfforts(endpoints.MapGroup("/teams/{teamId:guid}/efforts").RequireAuthorization());
+        MapTeamTargets(endpoints.MapGroup("/teams/{teamId:guid}/targets").RequireAuthorization());
         // The live stream (docs/live-rider-feed-plan.md phase 2): relays the Statistics API's events to the browser.
         // The coaching page (docs/rider-overview-plan.md "Coaching area"): every coached rider with this week's distance.
         me.MapGet("/coaching", async (HttpContext http, [FromServices] IRiderOverviewService overview, CancellationToken cancellationToken,
@@ -173,6 +174,22 @@ internal static class RiderSessionEndpoints
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(await efforts.GetAsync(teamId, start, metres, cancellationToken));
+        });
+    }
+
+    private static void MapTeamTargets(RouteGroupBuilder group)
+    {
+        group.MapGet("", async (Guid teamId, HttpContext http, [FromServices] ITeamEffortsService efforts, CancellationToken cancellationToken) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await efforts.TargetsAsync(teamId, cancellationToken));
+        });
+        group.MapPut("/{metres:int}", async (Guid teamId, int metres, SaveTeamTargetRequest request, [FromServices] ITeamEffortsService efforts,
+            CancellationToken cancellationToken) => Results.Ok(await efforts.SaveTargetAsync(teamId, metres, request, cancellationToken)));
+        group.MapDelete("/{metres:int}", async (Guid teamId, int metres, [FromServices] ITeamEffortsService efforts, CancellationToken cancellationToken) =>
+        {
+            await efforts.DeleteTargetAsync(teamId, metres, cancellationToken);
+            return Results.NoContent();
         });
     }
 

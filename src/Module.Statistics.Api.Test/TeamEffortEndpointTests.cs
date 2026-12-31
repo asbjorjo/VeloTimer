@@ -91,6 +91,67 @@ public sealed class TeamEffortEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync(List())).StatusCode);
     }
 
+    [Fact]
+    public async Task Anyone_in_the_team_sets_a_target_and_nobody_else_sees_it()
+    {
+        using var client = factory.CreateClient();
+        Assert.Empty((await client.GetFromJsonAsync<List<TeamTargetDTO>>(Targets()))!);
+
+        Assert.Equal(new(4000, 262, null), await SavedAsync(4000, new(262, null)));
+        await SavedAsync(2000, new(130, null));
+        // The second one replaces the first.
+        Assert.Equal(new(4000, 260, 22.5), await SavedAsync(4000, new(260, 22.5)));
+        var response = await client.GetAsync(Targets());
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        Assert.Equal([new(4000, 260, 22.5), new(2000, 130, null)], await response.Content.ReadFromJsonAsync<List<TeamTargetDTO>>());
+        // Another team has its own.
+        Assert.Empty((await client.GetFromJsonAsync<List<TeamTargetDTO>>(Targets(id: Guid.NewGuid())))!);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(Targets(4000))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(Targets(4000))).StatusCode);
+        Assert.Equal([new(2000, 130, null)], await client.GetFromJsonAsync<List<TeamTargetDTO>>(Targets()));
+
+        async Task<TeamTargetDTO?> SavedAsync(int metres, SaveTeamTargetRequest target) =>
+            await (await client.PutAsJsonAsync(Targets(metres), target)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<TeamTargetDTO>();
+    }
+
+    [Theory]
+    [InlineData(3900, 260, null)]
+    [InlineData(4000, 100, null)]
+    [InlineData(4000, 900, null)]
+    [InlineData(4000, -260, null)]
+    [InlineData(4000, 260, 4.0)]
+    [InlineData(4000, 260, 131.0)]
+    public async Task A_target_nobody_could_ride_is_refused(int metres, double seconds, double? opening)
+    {
+        using var client = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(Targets(metres), new SaveTeamTargetRequest(seconds, opening))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Targets_are_closed_to_others_and_an_outage_of_access_is_not_a_missing_team()
+    {
+        using var client = factory.CreateClient();
+        teams.Failure = new HttpRequestException("down");
+        await All(client, HttpStatusCode.ServiceUnavailable);
+
+        await using var outside = new StatisticsApiFactory { ConfigureAdditionalServices = s => s.AddSingleton<IRidingTeamReader>(new NoTeam()) };
+        await outside.InitializeDatabaseAsync();
+        using var stranger = outside.CreateClient();
+        await All(stranger, HttpStatusCode.NotFound);
+        stranger.DefaultRequestHeaders.Add("X-Test-Anonymous", "1");
+        await All(stranger, HttpStatusCode.Unauthorized);
+
+        async Task All(HttpClient http, HttpStatusCode expected)
+        {
+            Assert.Equal(expected, (await http.GetAsync(Targets())).StatusCode);
+            Assert.Equal(expected, (await http.PutAsJsonAsync(Targets(4000), new SaveTeamTargetRequest(260, null))).StatusCode);
+            Assert.Equal(expected, (await http.DeleteAsync(Targets(4000))).StatusCode);
+        }
+    }
+
+    private string Targets(int? metres = null, Guid? id = null) => $"/api/statistics/teams/{id ?? team}/targets{(metres is { } m ? $"/{m}" : "")}";
+
     private sealed class NoTeam : IRidingTeamReader
     {
         public Task<RidingTeamDTO?> GetAsync(Guid teamId, CancellationToken cancellationToken) => Task.FromResult<RidingTeamDTO?>(null);

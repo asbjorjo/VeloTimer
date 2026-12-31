@@ -4427,6 +4427,104 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/teams/{teamId}/targets:
+    get:
+      operationId: ListTeamTargets
+      tags: [TeamEfforts]
+      summary: List the times a riding team aims for, the longest distance first (anyone in the team)
+      security:
+        - Bearer: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamTargetDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+  /api/statistics/teams/{teamId}/targets/{metres}:
+    put:
+      operationId: SaveTeamTarget
+      tags: [TeamEfforts]
+      summary: Set the time a riding team aims for over a distance (anyone in the team)
+      security:
+        - Bearer: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: metres
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveTeamTargetRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamTargetDTO'
+        '400':
+          $ref: '#/components/responses/BadRequestValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
+    delete:
+      operationId: DeleteTeamTarget
+      tags: [TeamEfforts]
+      summary: Remove the time a riding team aims for over a distance (anyone in the team)
+      security:
+        - Bearer: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: metres
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableProblem'
 components:
   securitySchemes:
     Bearer:
@@ -7781,6 +7879,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeamEffortPassDTO'
+    SaveTeamTargetRequest:
+      type: object
+      required:
+        - seconds
+        - openingLapSeconds
+      properties:
+        seconds:
+          type: number
+          format: double
+        openingLapSeconds:
+          type: ['null', number]
+          format: double
+    TeamTargetDTO:
+      type: object
+      required:
+        - distanceMetres
+        - seconds
+        - openingLapSeconds
+      properties:
+        distanceMetres:
+          type: integer
+          format: int32
+        seconds:
+          type: number
+          format: double
+        openingLapSeconds:
+          type: ['null', number]
+          format: double
     TeamEffortMarkDTO:
       type: object
       required:

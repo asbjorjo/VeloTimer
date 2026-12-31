@@ -2,7 +2,7 @@
 
 What the riders of a [riding team](access-contract.md#riding-teams) rode together, and how they paced it
 (plan: [docs/team-pursuit-plan.md](../docs/team-pursuit-plan.md)). Owner: Module.Statistics. Times are UTC, quantities SI, durations
-in seconds. Responses are `no-store` and worked out on every read; nothing is stored.
+in seconds. Responses are `no-store` and worked out on every read; only the targets are stored.
 
 ## Access
 
@@ -55,3 +55,14 @@ the whole stretch around `start`. 404 when nothing was ridden together then, 402
   team's.
 - `derny`: a derny was on the track, read by the loops or entered by an admin.
 - `choices`, `earlier` and `later`: what to ask for to see another distance or a start one lap away.
+
+## Targets
+
+`GET /api/statistics/teams/{teamId}/targets` (`ListTeamTargets`), `PUT` and `DELETE …/targets/{metres}` (`SaveTeamTarget`, `DeleteTeamTarget`)
+
+- One team time for each distance (4000, 3000, 2000 and 1000 m), and an opening lap for a standing start (`openingLapSeconds`, null when every lap
+  is to be the same). It is the same for all the team's efforts, earlier ones too.
+- Anyone in the team, coaches included, can change it. The last change counts.
+- 400 for another distance, an average outside 5.5 to 25 m/s, or an opening lap under 5 s or over half of the time.
+- The efforts do not carry the target; the WebUI spreads it over the laps.
+- A target holds no personal data. It stays when the team is deleted, and nobody can read it then.

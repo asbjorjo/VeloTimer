@@ -3,7 +3,9 @@ namespace VeloTime.WebUI.Mud.Client.Services;
 /// <summary>Pacing figures as text: times to a hundredth, which is what a loop can tell.</summary>
 public static class TeamEffortText
 {
-    public static string Time(EffectiveDisplaySettings display, double seconds) => display.Duration(TimeSpan.FromSeconds(Math.Round(seconds, 2)), 2);
+    /// <remarks>Whole hundredths: seconds as a fraction can end a tick short, and the text cuts the rest off.</remarks>
+    public static string Time(EffectiveDisplaySettings display, double seconds) =>
+        display.Duration(TimeSpan.FromMilliseconds((long)Math.Round(seconds * 100) * 10), 2);
 
     /// <summary>A lap or a gap in seconds: "16.02".</summary>
     public static string Lap(EffectiveDisplaySettings display, double seconds) =>

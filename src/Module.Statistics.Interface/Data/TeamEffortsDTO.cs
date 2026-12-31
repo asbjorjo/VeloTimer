@@ -11,7 +11,22 @@ public static class TeamEffortLimits
     public const int MaxListed = 100;
     /// <summary>The distances an effort can be worked out over, besides the whole stretch: the first that fits is suggested.</summary>
     public static readonly IReadOnlyList<int> Distances = [4000, 3000, 2000, 1000];
+    /// <summary>Average speeds a target may ask for, in metres per second.</summary>
+    public const double MinTargetSpeed = 5.5, MaxTargetSpeed = 25;
+    public const double MinOpeningLapSeconds = 5;
+
+    /// <summary>Whether a team can aim for this: a speed people ride at, and an opening lap that leaves time for the rest.</summary>
+    public static bool IsTarget(int metres, double seconds, double? openingLap) => Distances.Contains(metres)
+        && metres / seconds is >= MinTargetSpeed and <= MaxTargetSpeed && openingLap is null or >= MinOpeningLapSeconds && !(openingLap > seconds / 2);
 }
+
+/// <summary>What a riding team aims for over one of <see cref="TeamEffortLimits.Distances"/>, the same for all its efforts.</summary>
+/// <param name="Seconds">The team time.</param>
+/// <param name="OpeningLapSeconds">The first lap from a standing start; null when every lap is to be the same.</param>
+public sealed record TeamTargetDTO(int DistanceMetres, double Seconds, double? OpeningLapSeconds);
+
+/// <inheritdoc cref="TeamTargetDTO"/>
+public sealed record SaveTeamTargetRequest(double Seconds, double? OpeningLapSeconds);
 
 /// <summary>The fastest part of a stretch over one of <see cref="TeamEffortLimits.Distances"/>.</summary>
 /// <param name="Start">The first rider over the first loop; with <paramref name="DistanceMetres"/> it names the effort.</param>

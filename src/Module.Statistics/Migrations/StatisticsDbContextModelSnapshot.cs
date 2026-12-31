@@ -1437,6 +1437,30 @@ namespace VeloTime.Module.Statistics.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VeloTime.Module.Statistics.Model.TeamTarget", b =>
+                {
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<int>("Metres")
+                        .HasColumnType("integer")
+                        .HasColumnName("metres");
+
+                    b.Property<double?>("OpeningLapSeconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("opening_lap_seconds");
+
+                    b.Property<double>("Seconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("seconds");
+
+                    b.HasKey("TeamId", "Metres")
+                        .HasName("pk_team_target");
+
+                    b.ToTable("team_target", "statistics");
+                });
+
             modelBuilder.Entity("VeloTime.Module.Statistics.Model.TransponderBatteryWarning", b =>
                 {
                     b.Property<Guid>("Id")

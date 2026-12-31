@@ -3538,4 +3538,41 @@
   <data name="TeamEffortLineHelp" xml:space="preserve"><value>Who came in which order, and the seconds to the rider ahead. Gaps over half a second are marked.</value></data>
   <data name="TeamEffortAway" xml:space="preserve"><value>not there</value></data>
   <data name="TeamEffortOff" xml:space="preserve"><value>off the line</value></data>
+  <data name="TeamTargetSet" xml:space="preserve"><value>Set target</value></data>
+  <data name="TeamTargetChange" xml:space="preserve"><value>Change target</value></data>
+  <data name="TeamTargetTitle" xml:space="preserve"><value>Target for {0}</value></data>
+  <data name="TeamTargetHelp" xml:space="preserve"><value>The team time you aim for. It counts for every effort the team rides over this distance, and everyone in the team can change it.</value></data>
+  <data name="TeamTargetOpening" xml:space="preserve"><value>Opening lap from a standing start (optional)</value></data>
+  <data name="TeamTargetOpeningHelp" xml:space="preserve"><value>Seconds. Leave it empty when every lap is to be the same.</value></data>
+  <data name="TeamTargetLap" xml:space="preserve"><value>{0} s a lap on this track</value></data>
+  <data name="TeamTargetInvalid" xml:space="preserve"><value>Enter a time a team can ride, such as 4:20.0. The opening lap can be at most half of it.</value></data>
+  <data name="TeamTargetFailed" xml:space="preserve"><value>The target could not be saved. Try again.</value></data>
+  <data name="TeamTargetAgainst" xml:space="preserve"><value>Against target</value></data>
+  <data name="TeamTargetCaption" xml:space="preserve"><value>Target {0}, laps of {1}</value></data>
+  <data name="TeamTargetFlying" xml:space="preserve"><value>{0} from a flying start, laps of {1}</value></data>
+  <data name="TeamTargetStartUnknown" xml:space="preserve"><value>The first lap does not tell whether this was a standing start</value></data>
+  <data name="TeamEffortTargetLine" xml:space="preserve"><value>Target {0}</value></data>
+  <data name="TeamTargetRunningHelp" xml:space="preserve"><value>Against target: seconds the front was behind (+) or ahead (−) of the target pace. The team time is taken on a rider further back, so it ends a little further behind.</value></data>
+  <data name="TeamCompare" xml:space="preserve"><value>Compare</value></data>
+  <data name="TeamCompareTitle" xml:space="preserve"><value>Two efforts side by side</value></data>
+  <data name="TeamCompareOther" xml:space="preserve"><value>Compare with another</value></data>
+  <data name="TeamCompareToTeam" xml:space="preserve"><value>To the team</value></data>
+  <data name="TeamComparePick" xml:space="preserve"><value>Compare with</value></data>
+  <data name="TeamComparePickHelp" xml:space="preserve"><value>Pick another effort of at least {0}. A longer one is compared over the {0} from where it starts.</value></data>
+  <data name="TeamCompareEmpty" xml:space="preserve"><value>There is no other effort over the same distance in this period. Try an earlier one.</value></data>
+  <data name="TeamCompareResult" xml:space="preserve"><value>Result</value></data>
+  <data name="TeamCompareResultHelp" xml:space="preserve"><value>The difference is the first effort against the second: minus is faster, or less.</value></data>
+  <data name="TeamCompareDifference" xml:space="preserve"><value>Difference</value></data>
+  <data name="TeamCompareFastest" xml:space="preserve"><value>Fastest lap</value></data>
+  <data name="TeamCompareSlowest" xml:space="preserve"><value>Slowest lap</value></data>
+  <data name="TeamCompareTurns" xml:space="preserve"><value>Turns in front</value></data>
+  <data name="TeamCompareChange" xml:space="preserve"><value>Lost in a change, on average</value></data>
+  <data name="TeamCompareGap" xml:space="preserve"><value>Gap ahead, on average</value></data>
+  <data name="TeamComparePaceHelp" xml:space="preserve"><value>Seconds for each lap at the front.</value></data>
+  <data name="TeamCompareSoFar" xml:space="preserve"><value>So far</value></data>
+  <data name="TeamCompareSoFarHelp" xml:space="preserve"><value>So far: how many seconds the first effort was behind (+) or ahead (−) of the second at the same distance.</value></data>
+  <data name="TeamCompareTurnsHelp" xml:space="preserve"><value>Who was in front, for how long and how fast.</value></data>
+  <data name="TeamCompareTracks" xml:space="preserve"><value>{0} was at {1}, {2} at {3}.</value></data>
+  <data name="TeamCompareLapLengths" xml:space="preserve"><value>The laps are not the same length, so the laps are not compared.</value></data>
+  <data name="TeamCompareStanding" xml:space="preserve"><value>{0} looks like a standing start and the other does not, so the opening lap makes much of the difference.</value></data>
 </root>
